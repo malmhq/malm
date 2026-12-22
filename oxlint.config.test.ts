@@ -1,62 +1,8 @@
-import { execFile } from 'node:child_process';
-import { copyFileSync, mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-import { dirname, join } from 'node:path';
-import { promisify } from 'node:util';
 import { afterAll, expect, test } from 'vitest';
-import { z } from 'zod';
 
-const repository = import.meta.dirname;
-const oxlint = join(repository, 'node_modules/.bin/oxlint');
-const roots: string[] = [];
+import { lintText, removeLintRoots, rulesFor } from './lint/lint-text.ts';
 
-const reportSchema = z.object({
-  diagnostics: z.array(
-    z.object({ code: z.string().optional(), message: z.string(), help: z.string().optional() }),
-  ),
-});
-
-afterAll(() => {
-  for (const root of roots) {
-    rmSync(root, { recursive: true, force: true });
-  }
-});
-
-/** A throwaway copy of the repository's lint setup, so a sample can sit at its real path. */
-const lintRoot = () => {
-  const root = mkdtempSync(join(tmpdir(), 'malm-oxlint-'));
-  roots.push(root);
-  for (const file of ['oxlint.config.ts', 'tsconfig.base.json', 'apps/evals/tsconfig.json']) {
-    mkdirSync(dirname(join(root, file)), { recursive: true });
-    copyFileSync(join(repository, file), join(root, file));
-  }
-  symlinkSync(join(repository, 'lint'), join(root, 'lint'));
-  symlinkSync(join(repository, 'node_modules'), join(root, 'node_modules'));
-  return root;
-};
-
-type Diagnostic = { rule: string; message: string; help: string };
-
-/** Lint `source` as if it were the repository file `filePath`; rules are named `plugin/rule`. */
-const lintText = async (source: string, filePath: string): Promise<Diagnostic[]> => {
-  const root = lintRoot();
-  mkdirSync(dirname(join(root, filePath)), { recursive: true });
-  writeFileSync(join(root, filePath), source);
-  const { stdout } = await promisify(execFile)(
-    oxlint,
-    ['-c', 'oxlint.config.ts', '-f', 'json', filePath],
-    { cwd: root },
-  ).catch((error: { stdout: string }) => error);
-  return reportSchema.parse(JSON.parse(stdout)).diagnostics.map(({ code, message, help }) => ({
-    // A diagnostic without a rule is a parse error.
-    rule: code?.replace(/^(.*)\((.*)\)$/u, '$1/$2') ?? 'parse',
-    message,
-    help: help ?? '',
-  }));
-};
-
-const rulesFor = async (source: string, filePath: string) =>
-  (await lintText(source, filePath)).map(({ rule }) => rule);
+afterAll(removeLintRoots);
 
 const messagesFrom = async (rule: string, source: string, filePath: string) =>
   (await lintText(source, filePath))
@@ -525,4 +471,20 @@ test('the parser rejects duplicate parameters and legacy octal literals in TypeS
     'Identifier `a` has already been declared',
     "'0'-prefixed octal literals and octal escape sequences are deprecated",
   ]);
+});
+
+test('comments stay within two lines and 160 characters', async () => {
+  const sources = [
+    '// One.\n// Two.\nexport const value = 1;',
+    '// One.\n// Two.\n// Three.\nexport const value = 1;',
+    '/**\n * One.\n * Two.\n * Three.\n */\nexport const value = 1;',
+    `// ${'x'.repeat(161)}\nexport const value = 1;`,
+    '// One.\n\n// Two.\n// Three.\nexport const value = 1;',
+  ];
+  const flagged = await Promise.all(
+    sources.map(async (source) =>
+      (await rulesFor(source, 'packages/os-compat/src/errors.ts')).includes('malm/comment-size'),
+    ),
+  );
+  expect(flagged).toStrictEqual([false, true, true, true, false]);
 });

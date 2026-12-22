@@ -195,6 +195,7 @@ export default defineConfig({
       'error',
       { terms: ['oxlint-disable', 'oxlint-enable'], location: 'start' },
     ],
+    'malm/comment-size': 'error',
   },
   overrides: [
     { files: typescriptFiles, rules: eslintRecommended },

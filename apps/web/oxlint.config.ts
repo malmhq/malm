@@ -100,6 +100,7 @@ export default defineConfig({
   jsPlugins: [
     '@shadcn/lint',
     '../../lint/web/plugin.ts',
+    '../../lint/plugin.ts',
     '../../lint/import-plugin.ts',
     '../../lint/eslint-core.ts',
     { name: 'react-x', specifier: '@eslint-react/eslint-plugin' },
@@ -165,7 +166,6 @@ export default defineConfig({
         destructuredArrayIgnorePattern: '^_',
       },
     ],
-    // TanStack Router redirects by throwing redirect(); Biome's useThrowOnlyError allowed calls.
     // Biome's noRestrictedGlobals always bans these two: both read the browser's legacy globals by accident.
     'no-restricted-globals': [
       'error',
@@ -195,9 +195,10 @@ export default defineConfig({
       },
     ],
     'jsx-a11y/aria-role': ['error', { ignoreNonDOM: true }],
-    // The web app's own rules (the Biome GritQL plugins and the earlier oxlint plugin).
-    // Arbitrary Tailwind values: shadcn/no-arbitrary-values below. Native dialogs: no-alert.
+    // The web app's own rules, replacing the Biome GritQL plugins. Arbitrary Tailwind values are shadcn/no-arbitrary-values below; native dialogs are no-alert.
     'malm-web/no-abbreviations': 'error',
+    'malm/comment-size': 'error',
+    'sonarjs/no-commented-code': 'error',
     'eslint-js/no-restricted-syntax': ['error', ...restrictedSyntax],
     // An oxlint-* directive would skip the eslint-comments checks; write eslint-disable with a reason.
     'no-warning-comments': [
