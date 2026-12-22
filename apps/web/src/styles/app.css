@@ -80,20 +80,6 @@
   --color-error-strong: oklch(54.712% 0.2204 27.277);
 }
 
-/* Figma's tinted status chips: the status token at 16% over the page, in the token's own colour. */
-@utility chip-success {
-  background-color: color-mix(in oklab, var(--status-success-icon) 16%, transparent);
-  color: var(--status-success-icon);
-}
-@utility chip-failure {
-  background-color: color-mix(in oklab, var(--status-failure) 16%, transparent);
-  color: var(--status-failure);
-}
-@utility chip-warning {
-  background-color: color-mix(in oklab, var(--status-warning) 16%, transparent);
-  color: var(--status-warning);
-}
-
 @custom-variant dark (&:is(.dark *));
 
 @theme {
