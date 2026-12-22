@@ -1,5 +1,9 @@
 import { chromium, type Browser, type Page } from 'playwright';
 import { afterAll, beforeAll, expect, test, vi } from 'vitest';
+import {
+  secretListSchema,
+  secretMetadataSchema,
+} from '../../packages/contracts/src/secrets.schema.ts';
 import { secretCipher } from '../../apps/api/src/secrets/encryption.ts';
 import { dbUrl } from '../support/disposable-postgres.fixture.ts';
 import {
@@ -21,9 +25,17 @@ const refreshToken = 'refresh-token-sentinel';
 const accessToken = 'access-token-sentinel';
 
 /** What the fake OpenCode answers to the next token request, and every request it got. */
-const opencode: { answer: string; codeLifetime: number; requests: string[] } = {
+const opencode: {
+  answer: string;
+  status: number;
+  codeLifetime: number;
+  tokenLifetime: number;
+  requests: string[];
+} = {
   answer: 'authorization_pending',
+  status: 400,
   codeLifetime: 600,
+  tokenLifetime: 2_592_000,
   requests: [],
 };
 
@@ -33,10 +45,10 @@ const tokenAnswer = () =>
         access_token: accessToken,
         refresh_token: refreshToken,
         token_type: 'Bearer',
-        expires_in: 2_592_000,
+        expires_in: opencode.tokenLifetime,
         org_id: null,
       })
-    : Response.json({ error: opencode.answer }, { status: 400 });
+    : Response.json({ error: opencode.answer }, { status: opencode.status });
 
 const answers: Record<string, () => Response> = {
   '/console/auth/device/code': () =>
@@ -91,7 +103,9 @@ afterAll(async () => {
 
 const reset = (answer = 'authorization_pending') => {
   opencode.answer = answer;
+  opencode.status = 400;
   opencode.codeLifetime = 600;
+  opencode.tokenLifetime = 2_592_000;
   opencode.requests = [];
 };
 
@@ -135,8 +149,15 @@ const start = async (page: Page, organizationId: string) => {
 /** Past the fake's one-second polling interval. */
 const nextPoll = () => new Promise((done) => setTimeout(done, 1100));
 
+/** The list as CLI 0.5.3 parses it: strictly, and with no `expires_at`. */
+const releasedListSchema = secretListSchema.extend({
+  items: secretMetadataSchema.omit({ expires_at: true }).array(),
+});
+
 const plans = async (page: Page, organizationId: string) => {
-  const list = await api(page, `/v1/orgs/${organizationId}/secrets`, { method: 'GET' });
+  const list = await api(page, `/v1/orgs/${organizationId}/secrets?include=expires_at`, {
+    method: 'GET',
+  });
   return secretRowsSchema
     .parse(list.body)
     .items.filter((item) => item['name'] === 'opencode-go-plan' && item['status'] === 'active');
@@ -216,6 +237,11 @@ test.skipIf(!dbUrl)(
     expect(plan).toMatchObject({ revision: 2, expires_at: isoTime });
     const days = (Date.parse(String(plan?.['expires_at'])) - Date.now()) / 86_400_000;
     expect(Math.round(days)).toBe(30);
+    const secretsPath = `/v1/orgs/${organizationId}/secrets`;
+    const released = await api(page, secretsPath, { method: 'GET' });
+    expect(releasedListSchema.safeParse(released.body).error).toBeUndefined();
+    const one = await api(page, `${secretsPath}/${String(plan?.['id'])}`, { method: 'GET' });
+    expect(one.body).not.toHaveProperty('expires_at');
 
     const rows = await stack.storedCredentials();
     expect(storedValue(rows)).toContain(`{"value":"${accessToken}\\nwrk_a"`);
@@ -231,7 +257,7 @@ test.skipIf(!dbUrl)(
       method: 'PUT',
     });
     expect(replaced.status).toBe(200);
-    expect(replaced.body).not.toHaveProperty('expires_at');
+    expect((await plans(page, organizationId))[0]).not.toHaveProperty('expires_at');
     await page.context().close();
   },
 );
@@ -253,6 +279,27 @@ test.skipIf(!dbUrl)('a refused or expired sign-in ends and saves nothing', async
   expect((await api(page, expired.check)).body).toMatchObject({ status: 'expired' });
   expect((await api(page, expired.check)).status).toBe(404);
   expect(await plans(page, organizationId)).toStrictEqual([]);
+  await page.context().close();
+});
+
+test.skipIf(!dbUrl)('a failing or throttling OpenCode does not end a sign-in', async () => {
+  reset();
+  const { page, organizationId } = await owner();
+  const signIn = await start(page, organizationId);
+  for (const [answer, status] of [
+    ['server_error', 503],
+    ['access_denied', 429],
+    ['invalid_request', 400],
+  ] as const) {
+    await nextPoll();
+    Object.assign(opencode, { answer, status });
+    expect((await api(page, signIn.check)).body).toMatchObject({
+      error: { code: 'OPENCODE_UNAVAILABLE' },
+    });
+  }
+  await nextPoll();
+  Object.assign(opencode, { answer: 'approve', status: 200 });
+  expect((await api(page, signIn.check)).body).toMatchObject({ status: 'approved' });
   await page.context().close();
 });
 
@@ -302,7 +349,7 @@ test.skipIf(!dbUrl)("nobody else can start or finish someone's sign-in", async (
 
 test.skipIf(!dbUrl)('an admin signs in to the plan in the app', async () => {
   reset();
-  const { page } = await owner();
+  const { page, organizationId } = await owner();
   await page.goto(`${appOrigin}/settings/ai-providers`);
   await page.getByRole('button', { name: 'Connect', exact: true }).nth(3).click();
   const choose = page.getByRole('dialog', { name: 'Connect OpenCode Go' });
@@ -327,7 +374,47 @@ test.skipIf(!dbUrl)('an admin signs in to the plan in the app', async () => {
 
   await expect.poll(() => page.getByText(/^Login expires [A-Z][a-z]{2} \d+$/u).count()).toBe(1);
   await expect.poll(() => page.getByText(/^Connected [A-Z][a-z]{2} \d+$/u).count()).toBe(1);
-  await expect.poll(() => page.getByRole('button', { name: 'Reconnect' }).count()).toBe(1);
   expect(await page.content()).not.toContain(accessToken);
+
+  // A login that works is disconnected, not renewed.
+  const reconnect = page.getByRole('button', { name: 'Reconnect' });
+  const connect = page.getByRole('button', { name: 'Connect', exact: true });
+  expect(await reconnect.count()).toBe(0);
+  await page.getByRole('button', { name: 'Disconnect' }).click();
+  await page
+    .getByRole('dialog', { name: 'Disconnect OpenCode Go?' })
+    .getByRole('button', { name: 'Disconnect' })
+    .click();
+  await expect.poll(() => connect.count()).toBe(4);
+
+  // Once expired it is renewed.
+  reset();
+  await connect.nth(3).click();
+  await page.getByRole('button', { name: 'Continue' }).click();
+  await dialog.getByText('WDJB-MJHT').waitFor();
+  Object.assign(opencode, { answer: 'approve', tokenLifetime: 1 });
+  await expect.poll(() => done.isDisabled(), { timeout: 15_000 }).toBe(false);
+  await done.click();
+  await nextPoll();
+  await page.reload();
+  await page.getByText(/^Login expired [A-Z][a-z]{2} \d+$/u).waitFor();
+  expect(await page.getByRole('button', { name: 'Disconnect' }).count()).toBe(0);
+
+  // Reconnect only signs in again: no choice of method, and no way back to one.
+  reset();
+  await page.getByRole('button', { name: 'Reconnect' }).click();
+  await dialog.getByText('WDJB-MJHT').waitFor();
+  expect(await dialog.getByRole('button', { name: 'Back' }).count()).toBe(0);
+
+  // Another sign-in replaces this one, so the dialog stops asking about it.
+  let checks = 0;
+  page.on('request', (request) => {
+    checks += request.url().endsWith('/check') ? 1 : 0;
+  });
+  await start(page, organizationId);
+  await dialog.getByText('The code expired.').waitFor();
+  const asked = checks;
+  await new Promise((done) => setTimeout(done, 2500));
+  expect(checks).toBe(asked);
   await page.context().close();
 });

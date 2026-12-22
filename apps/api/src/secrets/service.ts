@@ -42,7 +42,6 @@ export const secretMetadata = (row: typeof secrets.$inferSelect) =>
     check_status: publicCheckStatus[row.check_status] ?? 'not_checked',
     checked_at: row.checked_at?.toISOString() ?? null,
     updated_at: row.updated_at.toISOString(),
-    ...(row.expires_at && { expires_at: row.expires_at.toISOString() }),
   });
 const conflict = () =>
   new ApiError({
@@ -61,20 +60,6 @@ export const readSecret = async (db: Transaction, orgId: string, id: string) => 
   }
   return row;
 };
-export const listSecrets = async (db: Transaction, orgId: string) => ({
-  items: (
-    await db
-      .select()
-      .from(secrets)
-      .where(eq(secrets.org_id, orgId))
-      // Active secrets fill the page first, so a disabled row can never hide one.
-      .orderBy(sql`(case when ${secrets.status} = 'active' then 0 else 1 end)`, secrets.name)
-      .limit(64)
-  ).map(secretMetadata),
-  // The organization is capped at 64 active secrets, so every active secret
-  // is on the page; disabled rows follow and may be cut off by the limit.
-  next_cursor: null,
-});
 const requireSpace = async (db: Transaction, orgId: string) => {
   const [count] = await db
     .select({ total: sql<number>`count(*)::int` })

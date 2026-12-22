@@ -54,21 +54,23 @@ const useCheck = (enabled: boolean, signIn: ReturnType<typeof useStart>['data'])
         ? false
         : (state.data?.interval_seconds ?? signIn?.interval_seconds ?? 5) * 1000,
     queryFn: async () => {
-      const { data, error } = await createFetchApiClient(apiAddress).POST(
+      const { data, error, response } = await createFetchApiClient(apiAddress).POST(
         '/v1/orgs/{orgId}/opencode-go-sign-ins/{signInId}/check',
         { params: { path: { orgId: organizationId, signInId: signIn?.id ?? '' } } },
       );
-      if (data === undefined) {
+      // The sign-in is over: finished or replaced elsewhere, so there is nothing left to ask.
+      const gone = response.status === 404;
+      if (data === undefined && !gone) {
         throw new Error(shortErrorMessage(error));
       }
-      if (data.status === 'approved') {
+      if (gone || data?.status === 'approved') {
         await queryClient.invalidateQueries({
           queryKey: api.queryOptions('get', '/v1/orgs/{orgId}/secrets', {
             params: { path: { orgId: organizationId } },
           }).queryKey,
         });
       }
-      return data;
+      return data ?? { status: 'expired' as const, interval_seconds: 1 };
     },
   });
 };

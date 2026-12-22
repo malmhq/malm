@@ -25896,16 +25896,18 @@
     "/v1/orgs/{orgId}/secrets": {
       "get": {
         "summary": "List secrets.",
-        "security": [
-          {
-            "bearer": []
-          },
-          {
-            "sessionCookie": []
-          }
-        ],
-        "x-malm-access": "organization",
         "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "expires_at"
+              ]
+            },
+            "in": "query",
+            "name": "include",
+            "required": false
+          },
           {
             "schema": {
               "type": "string"
@@ -25915,6 +25917,15 @@
             "required": true
           }
         ],
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "sessionCookie": []
+          }
+        ],
+        "x-malm-access": "organization",
         "responses": {
           "200": {
             "description": "Default Response",

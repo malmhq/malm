@@ -101,7 +101,9 @@ export interface paths {
         /** List secrets. */
         get: {
             parameters: {
-                query?: never;
+                query?: {
+                    include?: "expires_at";
+                };
                 header?: never;
                 path: {
                     orgId: string;

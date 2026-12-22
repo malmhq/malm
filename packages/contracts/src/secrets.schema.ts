@@ -155,6 +155,8 @@ export const secretListSchema = z.strictObject({
   items: z.array(secretMetadataSchema).max(64),
   next_cursor: z.string().nullable(),
 });
+/** Optional secret fields the list adds only when asked, so older clients can still parse it. */
+export const secretListQuerySchema = z.object({ include: z.literal('expires_at').optional() });
 /** Route parameter naming the secret for secret endpoints. */
 export const secretParamsSchema = z.object({ secretId: resourceIdSchema });
 /** Environment variables delivered to a run, keyed by shell-safe names. */

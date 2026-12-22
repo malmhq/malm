@@ -1,94 +1,12 @@
 import { Button, cn } from '@malmhq/design-system';
-import { ArrowSquareOutIcon, KeyIcon, LockKeyIcon } from '@phosphor-icons/react';
-import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { useRouteContext } from '@tanstack/react-router';
+import { KeyIcon } from '@phosphor-icons/react';
 import { useCallback, useId, useState } from 'react';
-import type { ReactNode, SubmitEvent } from 'react';
+import type { ReactNode } from 'react';
 
-import { HeaderChip } from '#/components/page-header';
 import { SettingsDialog } from '#/components/settings/settings-dialog';
-import { SettingsField } from '#/components/settings/settings-field';
+import { KeyForm, useSaveKey } from '#/features/settings-ai-providers/key-form';
 import { PlanSignIn, useOpencodeGoSignIn } from '#/features/settings-ai-providers/plan-sign-in';
 import type { Provider } from '#/features/settings-ai-providers/providers';
-import { createFetchApiClient } from '#/lib/api-client';
-import { errorMessage } from '#/lib/error-message';
-import { formText } from '#/lib/format';
-
-const KeyChips = ({ provider }: { provider: Provider }) => (
-  <div className="flex flex-wrap gap-1.5">
-    <HeaderChip icon={<LockKeyIcon aria-hidden />}>Encrypted</HeaderChip>
-    <a href={provider.keyPage.href} target="_blank" rel="noreferrer">
-      <HeaderChip icon={<ArrowSquareOutIcon aria-hidden />}>
-        Get a key at {provider.keyPage.label}
-      </HeaderChip>
-    </a>
-  </div>
-);
-
-/** Saves the key as the provider's `model` secret, then reloads the list. */
-const useSaveKey = (provider: Provider, onSaved: () => void) => {
-  const { api, apiAddress, organizationId } = useRouteContext({
-    from: '/_authenticated/settings',
-  });
-  const queryClient = useQueryClient();
-  return useMutation({
-    mutationFn: async (value: string) => {
-      const { error } = await createFetchApiClient(apiAddress).POST('/v1/orgs/{orgId}/secrets', {
-        params: { path: { orgId: organizationId } },
-        body: {
-          name: provider.id,
-          use: 'model',
-          auth: { type: 'static' },
-          destinations: [],
-          value,
-        },
-      });
-      if (error !== undefined) {
-        throw new Error(errorMessage(error));
-      }
-    },
-    onSuccess: async () => {
-      await queryClient.invalidateQueries({
-        queryKey: api.queryOptions('get', '/v1/orgs/{orgId}/secrets', {
-          params: { path: { orgId: organizationId } },
-        }).queryKey,
-      });
-      onSaved();
-    },
-  });
-};
-
-const KeyForm = ({
-  id,
-  provider,
-  save,
-}: {
-  id: string;
-  provider: Provider;
-  save: ReturnType<typeof useSaveKey>;
-}) => {
-  const { mutate } = save;
-  const submit = useCallback(
-    (event: SubmitEvent<HTMLFormElement>) => {
-      event.preventDefault();
-      mutate(formText(new FormData(event.currentTarget), 'key').trim());
-    },
-    [mutate],
-  );
-  return (
-    <form id={id} className="flex flex-col gap-4" onSubmit={submit}>
-      <SettingsField
-        label="API key"
-        name="key"
-        type="password"
-        autoComplete="off"
-        required
-        error={save.error?.message}
-      />
-      <KeyChips provider={provider} />
-    </form>
-  );
-};
 
 type Method = 'plan' | 'key';
 
@@ -164,10 +82,11 @@ const MethodChoice = ({
   </div>
 );
 
-/** Which step is open. A provider with no sign-in here has only its key. */
-const useSteps = (provider: Provider) => {
+/** Which step is open. A reconnect only signs in again, so it has no step to go back to. */
+const useSteps = (provider: Provider, reconnect: boolean) => {
   const signIn = provider.signIn !== undefined;
-  const [step, setStep] = useState<'choose' | Method>(signIn ? 'choose' : 'key');
+  const first = signIn ? 'choose' : 'key';
+  const [step, setStep] = useState<'choose' | Method>(reconnect ? 'plan' : first);
   const [method, setMethod] = useState<Method>('plan');
   const handleNext = useCallback(() => {
     setStep(method);
@@ -175,7 +94,14 @@ const useSteps = (provider: Provider) => {
   const handleBack = useCallback(() => {
     setStep('choose');
   }, []);
-  return { signIn, step, method, handleMethod: setMethod, handleNext, handleBack };
+  return {
+    canGoBack: signIn && !reconnect,
+    step,
+    method,
+    handleMethod: setMethod,
+    handleNext,
+    handleBack,
+  };
 };
 
 const Actions = ({
@@ -200,7 +126,7 @@ const Actions = ({
   }
   return (
     <>
-      {steps.signIn ? (
+      {steps.canGoBack ? (
         <Button variant="ghost" size="sm" onClick={steps.handleBack}>
           Back
         </Button>
@@ -249,14 +175,16 @@ const Body = ({
 /** Connects a provider by its plan or an API key. Mounted only while open. */
 export const ConnectDialog = ({
   provider,
+  reconnect,
   onClose,
 }: {
   provider: Provider;
+  reconnect: boolean;
   onClose: () => void;
 }) => {
   const formId = useId();
   const save = useSaveKey(provider, onClose);
-  const steps = useSteps(provider);
+  const steps = useSteps(provider, reconnect);
   const signIn = useOpencodeGoSignIn(steps.step === 'plan');
   const openChange = useCallback(
     (open: boolean) => {

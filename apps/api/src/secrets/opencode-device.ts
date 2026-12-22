@@ -22,6 +22,8 @@ export const opencodeUnavailable = () =>
     message: 'OpenCode could not be reached. Try again.',
   });
 
+const failing = (status: number) => status >= 500 || status === 429;
+
 /** One call; the response body never reaches an error or a log. */
 const call = async <T extends z.ZodType>(
   path: string,
@@ -42,6 +44,10 @@ const call = async <T extends z.ZodType>(
       redirect: 'error',
       signal: AbortSignal.timeout(timeoutMs),
     });
+    // An error body from a failing or throttling server says nothing about the sign-in.
+    if (failing(response.status)) {
+      throw opencodeUnavailable();
+    }
     json = await response.json();
   } catch {
     throw opencodeUnavailable();

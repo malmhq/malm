@@ -164,7 +164,7 @@ const finish = async (
   });
 };
 
-/** OpenCode has no token yet: wait longer, as it asks, or end the sign-in it refused. */
+/** OpenCode has no token: only its own refusal or expiry ends the sign-in. */
 const unapproved = async (
   signIn: SignIn,
   id: string,
@@ -175,11 +175,15 @@ const unapproved = async (
     await schedulePoll(signIn, id, next);
     return { status: 'pending' as const, interval_seconds: next };
   }
-  await end(signIn, id);
-  return {
-    status: error === 'expired_token' ? ('expired' as const) : ('denied' as const),
-    interval_seconds: interval,
-  };
+  if (error === 'access_denied' || error === 'expired_token') {
+    await end(signIn, id);
+    return {
+      status: error === 'expired_token' ? ('expired' as const) : ('denied' as const),
+      interval_seconds: interval,
+    };
+  }
+  await schedulePoll(signIn, id, interval);
+  throw opencodeUnavailable();
 };
 
 /** Asks OpenCode once, when its interval allows, and saves the login when it was approved. */
