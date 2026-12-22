@@ -111,6 +111,9 @@ export const controllerModelSecret = async ({
 /** When this process first saw each secret disconnected, by the database clock. */
 const disconnectedSince = new Map<string, string>();
 
+/** A reconnected secret keeps its id, so its next disconnect needs a new time. */
+export const forgetDisconnect = (secretId: string) => disconnectedSince.delete(secretId);
+
 /**
  * Whether the provider copy of a model secret must stay: the secret is active, or it was
  * disconnected and a trial claimed before that is still unreleased. A trial claimed later is
@@ -144,6 +147,7 @@ export const modelKeyNeeded = async ({
         and(eq(secrets.org_id, orgId), eq(secrets.id, secretId), eq(secrets.status, 'active')),
       );
     if (active) {
+      forgetDisconnect(secretId);
       return true;
     }
     const since =

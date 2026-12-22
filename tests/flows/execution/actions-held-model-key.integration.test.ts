@@ -45,19 +45,21 @@ describe.skipIf(!dbUrl)('a disconnected model key at the sandbox provider', () =
     await suite.admin.execute(sql`INSERT INTO malm.secrets
       (id,org_id,name,"use",kind,auth,destinations,encrypted_token,key_id)
       VALUES (${secretId}::uuid,${org}::uuid,'anthropic','model','static','{"type":"static"}','[]','x','k')`);
-    await ensureProviderModelSecret({
-      config,
-      orgId: org,
-      sandbox: { provider: 'e2b', secret: 'e2b' },
-      secret: { id: secretId, revision: 1, name: 'anthropic', provider: 'anthropic', value: 'v' },
-      providerCredentials: { E2B_API_KEY: 'fake' },
-      run: (request) =>
-        Promise.resolve(
-          'value' in request
-            ? { action: 'write', secret_id: 's', version: 1 }
-            : { action: 'get', found: false },
-        ),
-    });
+    const push = () =>
+      ensureProviderModelSecret({
+        config,
+        orgId: org,
+        sandbox: { provider: 'e2b', secret: 'e2b' },
+        secret: { id: secretId, revision: 1, name: 'anthropic', provider: 'anthropic', value: 'v' },
+        providerCredentials: { E2B_API_KEY: 'fake' },
+        run: (request) =>
+          Promise.resolve(
+            'value' in request
+              ? { action: 'write', secret_id: 's', version: 1 }
+              : { action: 'get', found: false },
+          ),
+      });
+    await push();
 
     const start = async (offset: number) => {
       const execution = id(number + offset);
@@ -94,7 +96,20 @@ describe.skipIf(!dbUrl)('a disconnected model key at the sandbox provider', () =
       suite.admin.execute(
         sql`UPDATE malm.secrets SET status='disabled' WHERE id=${secretId}::uuid`,
       );
-    return { start, end, pass, disconnect, close: () => rm(directory, { recursive: true }) };
+    const reconnect = async () => {
+      await suite.admin.execute(
+        sql`UPDATE malm.secrets SET status='active' WHERE id=${secretId}::uuid`,
+      );
+      await push();
+    };
+    return {
+      start,
+      end,
+      pass,
+      disconnect,
+      reconnect,
+      close: () => rm(directory, { recursive: true }),
+    };
   };
 
   // A timed-out trial ends as `failed`.
@@ -126,6 +141,21 @@ describe.skipIf(!dbUrl)('a disconnected model key at the sandbox provider', () =
     await key.end(status);
     expect(await key.pass()).toBe(true);
     await endLater('cancelled');
+    await key.close();
+  });
+
+  test('a second disconnect counts the trials started after a reconnect', async () => {
+    const key = await setup(740);
+    await key.disconnect();
+    expect(await key.pass()).toBe(false);
+    // No cleanup pass runs between the reconnect and the second disconnect.
+    await key.reconnect();
+    const endLater = await key.start(2);
+    await key.end('completed');
+    await key.disconnect();
+    expect(await key.pass()).toBe(false);
+    await endLater('completed');
+    expect(await key.pass()).toBe(true);
     await key.close();
   });
 
