@@ -5,7 +5,9 @@ import {
   anthropicLogo,
   chatGptMark,
   deepSeekLogo,
+  openAiButtonMark,
   openAiLogo,
+  openCodeButtonMark,
   openCodeLogo,
 } from '#/features/settings-ai-providers/provider-logos';
 
@@ -16,7 +18,15 @@ export interface Provider {
   logo: ReactNode;
   keyPage: { label: string; href: string };
   /** Its plan can be signed in to here, so Connect first asks which to use. */
-  signIn?: { label: string; title: string; planNote: string; keyNote: string };
+  signIn?: {
+    plan: 'opencode-go-plan' | 'chatgpt-plan';
+    /** Who the person signs in with, and its mark for the link to its page. */
+    service: string;
+    mark: ReactNode;
+    label: string;
+    planNote: string;
+    keyNote: string;
+  };
   /** A login the CLI saves; `secret` is the name of its `plan` secret. */
   plan?: { secret: string; label: string; icon: ReactNode };
 }
@@ -38,6 +48,14 @@ export const providers: Provider[] = [
     name: 'OpenAI',
     logo: openAiLogo,
     keyPage: { label: 'platform.openai.com', href: 'https://platform.openai.com' },
+    signIn: {
+      plan: 'chatgpt-plan',
+      service: 'ChatGPT',
+      mark: openAiButtonMark,
+      label: 'ChatGPT',
+      planNote: 'Plus or Pro. No API bill.',
+      keyNote: 'Billed by usage.',
+    },
     plan: { secret: 'chatgpt-plan', label: 'ChatGPT', icon: chatGptMark },
   },
   {
@@ -52,8 +70,10 @@ export const providers: Provider[] = [
     logo: openCodeLogo,
     keyPage: { label: 'opencode.ai', href: 'https://opencode.ai' },
     signIn: {
+      plan: 'opencode-go-plan',
+      service: 'OpenCode',
+      mark: openCodeButtonMark,
       label: 'OpenCode Go',
-      title: 'Sign in with OpenCode',
       planNote: 'Sign in. No API bill.',
       keyNote: 'Uses your Go plan.',
     },

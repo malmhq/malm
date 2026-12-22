@@ -4,7 +4,6 @@ import { requirePlanShape, requirePlanValue } from './plan-secret.ts';
 import type { Transaction } from '../database/connection.ts';
 import {
   ApiError,
-  secretMetadataSchema,
   canonicalJson,
   newId,
   readSandboxSecretText,
@@ -17,32 +16,8 @@ import { secrets } from '../evals/database/tables/secrets.ts';
 import { readCredentialsPayload } from './encryption.ts';
 import type { SecretCipher } from './encryption.ts';
 import { secretNotFound } from './oauth-errors.ts';
+import { secretMetadata } from './metadata.ts';
 
-/** The public API names check statuses with underscores; the table stores them kebab-cased. */
-const publicCheckStatus: Record<
-  string,
-  'not_checked' | 'authorized' | 'reconnect_required' | 'unavailable'
-> = {
-  'not-checked': 'not_checked',
-  authorized: 'authorized',
-  'reconnect-required': 'reconnect_required',
-  unavailable: 'unavailable',
-};
-
-export const secretMetadata = (row: typeof secrets.$inferSelect) =>
-  secretMetadataSchema.parse({
-    id: row.id,
-    org_id: row.org_id,
-    name: row.name,
-    use: row.use,
-    auth: row.auth,
-    destinations: row.destinations,
-    revision: row.revision,
-    status: row.status === 'active' ? 'active' : 'disabled',
-    check_status: publicCheckStatus[row.check_status] ?? 'not_checked',
-    checked_at: row.checked_at?.toISOString() ?? null,
-    updated_at: row.updated_at.toISOString(),
-  });
 const conflict = () =>
   new ApiError({
     status: 409,
@@ -60,6 +35,19 @@ export const readSecret = async (db: Transaction, orgId: string, id: string) => 
   }
   return row;
 };
+export const listSecrets = async (db: Transaction, orgId: string) => ({
+  items: (
+    await db
+      .select()
+      .from(secrets)
+      .where(eq(secrets.org_id, orgId))
+      // Active secrets fill the page first, so a disabled row can never hide one.
+      .orderBy(sql`(case when ${secrets.status} = 'active' then 0 else 1 end)`, secrets.name)
+      .limit(64)
+  ).map(secretMetadata),
+  // Every active secret fits the page (the cap is 64); disabled rows follow and may be cut off.
+  next_cursor: null,
+});
 const requireSpace = async (db: Transaction, orgId: string) => {
   const [count] = await db
     .select({ total: sql<number>`count(*)::int` })
@@ -275,6 +263,7 @@ export const changeSecret = async (db: Transaction, change: SecretChange) => {
       checked_at: null,
       // A new value's expiry is unknown; a sign-in records its own after this.
       expires_at: null,
+      plan_type: null,
       // A disabled row's time is the disconnect, compared with trial claims on the database clock.
       updated_at: sql`clock_timestamp()`,
     })

@@ -5,7 +5,7 @@ import { useRouteContext } from '@tanstack/react-router';
 import { useSyncExternalStore } from 'react';
 
 import { HeaderChip } from '#/components/page-header';
-import { openCodeButtonMark } from '#/features/settings-ai-providers/provider-logos';
+import type { Provider } from '#/features/settings-ai-providers/providers';
 import { createFetchApiClient } from '#/lib/api-client';
 import { shortErrorMessage } from '#/lib/error-message';
 
@@ -18,16 +18,21 @@ const once = {
   refetchOnWindowFocus: false,
 } as const;
 
-const useStart = (enabled: boolean) => {
+type Service = NonNullable<Provider['signIn']>;
+
+const useStart = (plan: Service['plan'] | undefined) => {
   const { apiAddress, organizationId } = useRouteContext({ from: '/_authenticated/settings' });
   return useQuery({
     ...once,
-    queryKey: ['opencode-go-sign-in', organizationId],
-    enabled,
+    queryKey: ['plan-sign-in', organizationId, plan],
+    enabled: plan !== undefined,
     queryFn: async () => {
       const { data, error } = await createFetchApiClient(apiAddress).POST(
-        '/v1/orgs/{orgId}/opencode-go-sign-ins',
-        { params: { path: { orgId: organizationId } } },
+        '/v1/orgs/{orgId}/plan-sign-ins',
+        {
+          params: { path: { orgId: organizationId } },
+          body: { plan: plan ?? 'opencode-go-plan' },
+        },
       );
       if (data === undefined) {
         throw new Error(shortErrorMessage(error));
@@ -37,7 +42,7 @@ const useStart = (enabled: boolean) => {
   });
 };
 
-/** Asks the API, as often as it allows, until OpenCode has answered. */
+/** Asks the API, as often as it allows, until the provider has answered. */
 const useCheck = (enabled: boolean, signIn: ReturnType<typeof useStart>['data']) => {
   const { api, apiAddress, organizationId } = useRouteContext({
     from: '/_authenticated/settings',
@@ -45,7 +50,7 @@ const useCheck = (enabled: boolean, signIn: ReturnType<typeof useStart>['data'])
   const queryClient = useQueryClient();
   return useQuery({
     ...once,
-    queryKey: ['opencode-go-sign-in-check', signIn?.id],
+    queryKey: ['plan-sign-in-check', signIn?.id],
     enabled: enabled && signIn !== undefined,
     // The person is on OpenCode's page meanwhile, so this tab is in the background.
     refetchIntervalInBackground: true,
@@ -55,7 +60,7 @@ const useCheck = (enabled: boolean, signIn: ReturnType<typeof useStart>['data'])
         : (state.data?.interval_seconds ?? signIn?.interval_seconds ?? 5) * 1000,
     queryFn: async () => {
       const { data, error, response } = await createFetchApiClient(apiAddress).POST(
-        '/v1/orgs/{orgId}/opencode-go-sign-ins/{signInId}/check',
+        '/v1/orgs/{orgId}/plan-sign-ins/{signInId}/check',
         { params: { path: { orgId: organizationId, signInId: signIn?.id ?? '' } } },
       );
       // The sign-in is over: finished or replaced elsewhere, so there is nothing left to ask.
@@ -75,10 +80,10 @@ const useCheck = (enabled: boolean, signIn: ReturnType<typeof useStart>['data'])
   });
 };
 
-/** Starts an OpenCode Go sign-in while `enabled`, then waits for OpenCode's answer. */
-export const useOpencodeGoSignIn = (enabled: boolean) => {
-  const start = useStart(enabled);
-  const check = useCheck(enabled, start.data);
+/** Starts a sign-in to `plan` while one is given, then waits for the provider's answer. */
+export const usePlanSignIn = (plan: Service['plan'] | undefined) => {
+  const start = useStart(plan);
+  const check = useCheck(plan !== undefined, start.data);
   return {
     signIn: start.data,
     status: check.data?.status,
@@ -107,19 +112,21 @@ const Failure = ({ children }: { children: string }) => (
   </p>
 );
 
-type SignIn = ReturnType<typeof useOpencodeGoSignIn>;
+type SignIn = ReturnType<typeof usePlanSignIn>;
 
 const Code = ({
   signIn,
   status,
+  service,
 }: {
   signIn: NonNullable<SignIn['signIn']>;
   status: SignIn['status'];
+  service: Service;
 }) => {
   const left = useSecondsLeft(signIn.expires_at);
   const { host, pathname } = new URL(signIn.verification_uri);
   if (status === 'denied') {
-    return <Failure>OpenCode refused the sign-in.</Failure>;
+    return <Failure>{`${service.service} refused the sign-in.`}</Failure>;
   }
   if (status === 'expired' || (status !== 'approved' && left === 0)) {
     return <Failure>The code expired.</Failure>;
@@ -134,7 +141,7 @@ const Code = ({
       </div>
       <Button asChild variant="surface" size="sm" className="self-start">
         <a href={signIn.verification_uri} target="_blank" rel="noreferrer">
-          {openCodeButtonMark}
+          {service.mark}
           Open {host}
           {pathname}
           <ArrowSquareOutIcon aria-hidden />
@@ -149,10 +156,10 @@ const Code = ({
   );
 };
 
-/** The code, the link to OpenCode's own page and how long the code lasts. */
-export const PlanSignIn = ({ signIn, status, error }: SignIn) => (
+/** The code, the link to the provider's own page and how long the code lasts. */
+export const PlanSignIn = ({ signIn, status, error, service }: SignIn & { service: Service }) => (
   <div className="flex flex-col gap-4">
-    {signIn === undefined ? null : <Code signIn={signIn} status={status} />}
+    {signIn === undefined ? null : <Code signIn={signIn} status={status} service={service} />}
     {signIn === undefined && error === undefined ? (
       <p className="text-sm text-muted-foreground">Starting sign-in…</p>
     ) : null}

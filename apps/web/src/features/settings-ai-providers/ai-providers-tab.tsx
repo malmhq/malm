@@ -34,10 +34,23 @@ const credentialsOf = ({ id, plan }: Provider, secrets: Secret[]) => {
 const shortDate = (iso: string) =>
   new Date(iso).toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
 
+// The plans a ChatGPT login can name that read well after "ChatGPT"; any other shows none.
+const planTypes = new Map(
+  ['Free', 'Go', 'Plus', 'Pro', 'Team', 'Business', 'Enterprise', 'Edu'].map((name) => [
+    name.toLowerCase(),
+    name,
+  ]),
+);
+
+const planName = (label: string, { plan_type: type }: Secret) => {
+  const name = planTypes.get(type ?? '');
+  return name === undefined ? label : `${label} ${name}`;
+};
+
 const MethodChip = ({ provider, secret }: { provider: Provider; secret: Secret }) =>
   secret.use === 'plan' && provider.plan !== undefined ? (
     <HeaderChip className="bg-background" icon={provider.plan.icon}>
-      {provider.plan.label}
+      {planName(provider.plan.label, secret)}
     </HeaderChip>
   ) : (
     <HeaderChip className="bg-background" icon={<KeyIcon aria-hidden />}>
@@ -242,7 +255,7 @@ export const AiProvidersTab = () => {
   });
   const list = useQuery(
     api.queryOptions('get', '/v1/orgs/{orgId}/secrets', {
-      params: { path: { orgId: organizationId }, query: { include: 'expires_at' } },
+      params: { path: { orgId: organizationId } },
     }),
   );
   const [connecting, setConnecting] = useState<{ provider: Provider; reconnect: boolean }>();

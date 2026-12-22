@@ -1,9 +1,5 @@
 import { chromium, type Browser, type Page } from 'playwright';
 import { afterAll, beforeAll, expect, test, vi } from 'vitest';
-import {
-  secretListSchema,
-  secretMetadataSchema,
-} from '../../packages/contracts/src/secrets.schema.ts';
 import { secretCipher } from '../../apps/api/src/secrets/encryption.ts';
 import { dbUrl } from '../support/disposable-postgres.fixture.ts';
 import {
@@ -18,11 +14,52 @@ import {
   secretRowsSchema,
   startedSchema,
   storedSecretSchema,
-} from './opencode-go-sign-in.schema.ts';
+} from './plan-sign-in.schema.ts';
 
 const deviceCode = 'device-code-sentinel';
 const refreshToken = 'refresh-token-sentinel';
 const accessToken = 'access-token-sentinel';
+
+const idSentinel = 'id-signature-sentinel';
+const jwt = (claims: object, signature: string) =>
+  `e30.${Buffer.from(JSON.stringify(claims)).toString('base64url')}.${signature}`;
+const expiry = Math.floor(Date.now() / 1000) + 10 * 86_400;
+const chatgptAccess = jwt({ exp: expiry }, 'chatgpt-access-sentinel');
+
+/** What the fake OpenAI answers to the next poll, and what it was sent. */
+const openai: { status: number; planType: string | undefined; agents: string[] } = {
+  status: 403,
+  planType: 'plus',
+  agents: [],
+};
+
+const openaiAnswers: Record<string, () => Response> = {
+  '/api/accounts/deviceauth/usercode': () =>
+    Response.json({
+      device_auth_id: deviceCode,
+      user_code: 'GPT4-CODE',
+      interval: '1',
+      expires_at: new Date(Date.now() + 900_000).toISOString(),
+    }),
+  '/api/accounts/deviceauth/token': () =>
+    openai.status === 200
+      ? Response.json({ authorization_code: 'auth-code', code_verifier: 'verifier' })
+      : Response.json({ error: { code: 'whatever' } }, { status: openai.status }),
+  '/oauth/token': () =>
+    Response.json({
+      id_token: jwt(
+        {
+          'https://api.openai.com/auth': {
+            chatgpt_account_id: 'account_1',
+            chatgpt_plan_type: openai.planType,
+          },
+        },
+        idSentinel,
+      ),
+      access_token: chatgptAccess,
+      refresh_token: refreshToken,
+    }),
+};
 
 /** What the fake OpenCode answers to the next token request, and every request it got. */
 const opencode: {
@@ -68,14 +105,35 @@ const answers: Record<string, () => Response> = {
 };
 
 const realFetch = globalThis.fetch;
+/** Each provider's host, its fake answers and what the test notes about a request. */
+const hosts: Record<
+  string,
+  { answers: Record<string, () => Response>; note: (path: string, init?: RequestInit) => void }
+> = {
+  'auth.openai.com': {
+    answers: openaiAnswers,
+    note: (_path, init) => {
+      openai.agents.push(new Headers(init?.headers).get('user-agent') ?? '');
+    },
+  },
+  'opencode.ai': {
+    answers,
+    note: (path) => {
+      opencode.requests.push(path);
+    },
+  },
+};
 const fakeFetch: typeof fetch = (input, init) => {
   const url = new URL(input instanceof Request ? input.url : input);
-  if (url.hostname !== 'opencode.ai') {
+  const host = hosts[url.hostname];
+  if (host === undefined) {
     return realFetch(input, init);
   }
   expect(url.protocol).toBe('https:');
-  opencode.requests.push(url.pathname);
-  return Promise.resolve(answers[url.pathname]?.() ?? new Response('Not found', { status: 404 }));
+  host.note(url.pathname, init);
+  return Promise.resolve(
+    host.answers[url.pathname]?.() ?? new Response('Not found', { status: 404 }),
+  );
 };
 
 /** An asymmetric matcher, typed so it can sit in a compared object. */
@@ -137,10 +195,10 @@ const api = async (
   return { status: result.status, body: parsed };
 };
 
-const signInsPath = (organizationId: string) => `/v1/orgs/${organizationId}/opencode-go-sign-ins`;
+const signInsPath = (organizationId: string) => `/v1/orgs/${organizationId}/plan-sign-ins`;
 
-const start = async (page: Page, organizationId: string) => {
-  const started = await api(page, signInsPath(organizationId));
+const start = async (page: Page, organizationId: string, plan = 'opencode-go-plan') => {
+  const started = await api(page, signInsPath(organizationId), { body: { plan } });
   expect(started.status).toBe(201);
   const { id } = startedSchema.parse(started.body);
   return { id, check: `${signInsPath(organizationId)}/${id}/check`, body: started.body };
@@ -149,18 +207,11 @@ const start = async (page: Page, organizationId: string) => {
 /** Past the fake's one-second polling interval. */
 const nextPoll = () => new Promise((done) => setTimeout(done, 1100));
 
-/** The list as CLI 0.5.3 parses it: strictly, and with no `expires_at`. */
-const releasedListSchema = secretListSchema.extend({
-  items: secretMetadataSchema.omit({ expires_at: true }).array(),
-});
-
-const plans = async (page: Page, organizationId: string) => {
-  const list = await api(page, `/v1/orgs/${organizationId}/secrets?include=expires_at`, {
-    method: 'GET',
-  });
+const plans = async (page: Page, organizationId: string, name = 'opencode-go-plan') => {
+  const list = await api(page, `/v1/orgs/${organizationId}/secrets`, { method: 'GET' });
   return secretRowsSchema
     .parse(list.body)
-    .items.filter((item) => item['name'] === 'opencode-go-plan' && item['status'] === 'active');
+    .items.filter((item) => item['name'] === name && item['status'] === 'active');
 };
 
 const owner = async () => {
@@ -171,10 +222,10 @@ const owner = async () => {
 };
 
 /** The value the controller would stage, read back from the encrypted row. */
-const storedValue = (rows: string[]) => {
+const storedValue = (rows: string[], name = 'opencode-go-plan') => {
   const row = rows
     .map((text) => rowSchema.parse(JSON.parse(text)))
-    .find((value) => value['name'] === 'opencode-go-plan' && value['status'] === 'active');
+    .find((value) => value['name'] === name && value['status'] === 'active');
   expect.assert(row);
   const stored = storedSecretSchema.parse(row);
   const cipher = secretCipher({ active: 'test', keys: { test: 'ab'.repeat(32) } });
@@ -237,11 +288,6 @@ test.skipIf(!dbUrl)(
     expect(plan).toMatchObject({ revision: 2, expires_at: isoTime });
     const days = (Date.parse(String(plan?.['expires_at'])) - Date.now()) / 86_400_000;
     expect(Math.round(days)).toBe(30);
-    const secretsPath = `/v1/orgs/${organizationId}/secrets`;
-    const released = await api(page, secretsPath, { method: 'GET' });
-    expect(releasedListSchema.safeParse(released.body).error).toBeUndefined();
-    const one = await api(page, `${secretsPath}/${String(plan?.['id'])}`, { method: 'GET' });
-    expect(one.body).not.toHaveProperty('expires_at');
 
     const rows = await stack.storedCredentials();
     expect(storedValue(rows)).toContain(`{"value":"${accessToken}\\nwrk_a"`);
@@ -325,7 +371,8 @@ test.skipIf(!dbUrl)("nobody else can start or finish someone's sign-in", async (
 
   const member = await stack.signedInPage(browser, await stack.addMember(first.organizationId));
   expect((await api(member, signIn.check)).status).toBe(403);
-  expect((await api(member, signInsPath(first.organizationId))).status).toBe(403);
+  const plan = { body: { plan: 'opencode-go-plan' } };
+  expect((await api(member, signInsPath(first.organizationId), plan)).status).toBe(403);
 
   const created = await api(first.page, `/v1/orgs/${first.organizationId}/api-keys`, {
     body: { name: 'ci' },
@@ -335,7 +382,8 @@ test.skipIf(!dbUrl)("nobody else can start or finish someone's sign-in", async (
   for (const path of [signInsPath(first.organizationId), signIn.check]) {
     const response = await realFetch(`${stack.apiAddress}${path}`, {
       method: 'POST',
-      headers: { authorization: `Bearer ${secret}` },
+      headers: { authorization: `Bearer ${secret}`, 'content-type': 'application/json' },
+      body: JSON.stringify({ plan: 'opencode-go-plan' }),
     });
     expect(response.status).toBe(403);
   }
@@ -416,5 +464,73 @@ test.skipIf(!dbUrl)('an admin signs in to the plan in the app', async () => {
   const asked = checks;
   await new Promise((done) => setTimeout(done, 2500));
   expect(checks).toBe(asked);
+  await page.context().close();
+});
+
+test.skipIf(!dbUrl)('a ChatGPT sign-in saves only what a trial reads', async () => {
+  expect.assert(stack);
+  const { page, organizationId } = await owner();
+  const signIn = await start(page, organizationId, 'chatgpt-plan');
+  expect(signIn.body).toStrictEqual({
+    id: signIn.id,
+    user_code: 'GPT4-CODE',
+    verification_uri: 'https://auth.openai.com/codex/device',
+    expires_at: isoTime,
+    interval_seconds: 1,
+  });
+  // Neither "not yet" nor a failing server ends it.
+  for (const status of [403, 404]) {
+    await nextPoll();
+    openai.status = status;
+    expect((await api(page, signIn.check)).body).toMatchObject({ status: 'pending' });
+  }
+  for (const status of [400, 429, 503]) {
+    await nextPoll();
+    openai.status = status;
+    expect((await api(page, signIn.check)).body).toMatchObject({
+      error: { code: 'OPENAI_UNAVAILABLE' },
+    });
+  }
+  await nextPoll();
+  openai.status = 200;
+  expect((await api(page, signIn.check)).body).toMatchObject({ status: 'approved' });
+
+  const [plan] = await plans(page, organizationId, 'chatgpt-plan');
+  expect(plan).toMatchObject({
+    plan_type: 'plus',
+    expires_at: new Date(expiry * 1000).toISOString(),
+  });
+  const rows = await stack.storedCredentials();
+  const value = storedValue(rows, 'chatgpt-plan');
+  expect(value).toContain(chatgptAccess);
+  expect(value).toContain(JSON.stringify('"refresh_token":""').slice(1, -1));
+  const everything = [...rows, ...logs, ...seen].join('\n');
+  for (const sentinel of [deviceCode, refreshToken, idSentinel, chatgptAccess]) {
+    expect(everything).not.toContain(sentinel);
+  }
+  expect(value).not.toContain(idSentinel);
+  expect(new Set(openai.agents)).toStrictEqual(new Set(['malm']));
+  await page.context().close();
+});
+
+test.skipIf(!dbUrl)('an admin signs in to ChatGPT in the app', async () => {
+  Object.assign(openai, { status: 403, planType: undefined });
+  const { page } = await owner();
+  await page.goto(`${appOrigin}/settings/ai-providers`);
+  await page.getByRole('button', { name: 'Connect', exact: true }).nth(1).click();
+  const choose = page.getByRole('dialog', { name: 'Connect OpenAI' });
+  await choose.getByText('Plus or Pro. No API bill.').waitFor();
+  await choose.getByText('Billed by usage.').waitFor();
+  await choose.getByRole('button', { name: 'Continue' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Sign in with ChatGPT' });
+  await dialog.getByText('GPT4-CODE').waitFor();
+  await dialog.getByRole('link', { name: 'Open auth.openai.com/codex/device' }).waitFor();
+  openai.status = 200;
+  const done = dialog.getByRole('button', { name: 'Done' });
+  await expect.poll(() => done.isDisabled(), { timeout: 15_000 }).toBe(false);
+  await done.click();
+  await page.getByText(/^Login expires [A-Z][a-z]{2} \d+$/u).waitFor();
+  // The token named no plan, so the chip names none.
+  await page.getByText('ChatGPT', { exact: true }).waitFor();
   await page.context().close();
 });
