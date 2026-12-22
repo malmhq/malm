@@ -40,7 +40,7 @@ const emailInvitation = async (
 };
 
 export const invite = async (
-  { instance, baseUrl, mail }: CommandContext,
+  { instance, appUrl, mail }: CommandContext,
   { org: reference, email: typed, role }: Extract<AdminCommand, { command: 'invite' }>,
 ) => {
   // Better Auth lowercases the email, so a re-invite from the members page finds this one.
@@ -86,7 +86,7 @@ export const invite = async (
   // A re-invite replaces the pending invitation, so an id that leaked stops working.
   await instance.cancelSupersededInvitations(organization.id, email);
 
-  const acceptUrl = invitationLink(baseUrl, invitation.id);
+  const acceptUrl = invitationLink(appUrl, invitation.id);
   const sent = await emailInvitation(mail, context, {
     to: email,
     organization: organization.name,

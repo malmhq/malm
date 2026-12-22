@@ -135,6 +135,7 @@ export const runAuthAdmin = async (
         {
           instance,
           baseUrl: config.BETTER_AUTH_URL,
+          appUrl: config.WEB_APP_ORIGIN ?? config.BETTER_AUTH_URL,
           mail: operatorMail(config),
           takeResetToken: () => {
             const token = resetToken;

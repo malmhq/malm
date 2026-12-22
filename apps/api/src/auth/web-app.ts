@@ -1,7 +1,7 @@
 import type { FastifyInstance } from 'fastify';
 import { ApiError } from '@malm/contracts';
 
-/** The only origin besides the API's own that may use the browser session on `/v1`. */
+/** `origin` is where the web app runs: the API's own origin when the API serves it. */
 export type WebApp = { origin: string; apiOrigin: string };
 
 const corsPath = /^\/(?:v1|api\/auth)\//u;
@@ -35,13 +35,18 @@ export const webAppCors = (publicApi: FastifyInstance, webApp: WebApp) => {
   });
 };
 
-/** A session request that changes data must come from the web app or the API's own pages. */
+/**
+ * A session request that changes data must come from the web app. When the app has its own
+ * origin every session request must, reads too: the API's origin no longer uses the cookie here.
+ * A same-origin read carries no Origin header, so a missing one is refused there as well.
+ */
 export const requireTrustedOrigin = (
   method: string,
   origin: string | undefined,
   webApp: WebApp,
 ) => {
-  if (!safeMethods.has(method) && origin !== webApp.origin && origin !== webApp.apiOrigin) {
+  const checked = webApp.origin !== webApp.apiOrigin || !safeMethods.has(method);
+  if (checked && origin !== webApp.origin) {
     throw new ApiError({
       status: 403,
       code: 'ORIGIN_NOT_ALLOWED',

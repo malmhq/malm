@@ -42,6 +42,8 @@ export const builtInAuthRoutes = (
     /** Set only when Google or GitHub sign-in is configured. */
     social?: PageSocial;
   },
+  /** Set when the web app has its own origin: the API pages' links to it point there. */
+  appOrigin = '',
 ) => {
   const handler = builtInAuth.handler;
   publicApi.route({
@@ -69,11 +71,11 @@ export const builtInAuthRoutes = (
   publicApi.get(
     '/reset-password',
     { exposeHeadRoute: false, config: { access: 'html_page' } },
-    (_request, reply) => sendResetPasswordPage(reply),
+    (_request, reply) => sendResetPasswordPage(reply, appOrigin),
   );
   publicApi.get(
     '/members',
     { exposeHeadRoute: false, config: { access: 'html_page' } },
-    (_request, reply) => sendMembersPage(reply, builtInAuth.social),
+    (_request, reply) => sendMembersPage(reply, appOrigin, builtInAuth.social),
   );
 };

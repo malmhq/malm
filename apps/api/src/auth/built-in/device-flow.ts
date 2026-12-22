@@ -7,8 +7,10 @@ import { CLI_CLIENT_ID } from './cli-token.ts';
 // RFC 8628 code creation and polling. The 5 s interval, 30 minute code
 // lifetime and single client id match the CLI contract; approval and issuance
 // live in `cliPlugin`, which replaces the plugin's session-token endpoints.
-export const deviceFlow = (): BetterAuthPlugin =>
+export const deviceFlow = (webAppOrigin?: string): BetterAuthPlugin =>
   deviceAuthorization({
+    // Unset is `/device` on the API's own origin.
+    ...(webAppOrigin ? { verificationUri: new URL('/device', webAppOrigin).href } : {}),
     interval: '5s',
     expiresIn: '30m',
     validateClient: (clientId: string) => clientId === CLI_CLIENT_ID,

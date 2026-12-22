@@ -248,7 +248,7 @@ export const builtInAuthConfig = ({
   const social = socialAuthOptions(database, options.social);
   const joinOrganization = joinDomainOrganization({ database, linkOrganization });
   const hasProviders = socialProviderNames(options.social).length > 0;
-  const invitations = invitationMail(options.mail, options.baseUrl);
+  const invitations = invitationMail(options.mail, options.webAppOrigin ?? options.baseUrl);
   return {
     appName: 'Malm',
     baseURL: options.baseUrl,
@@ -312,7 +312,7 @@ export const builtInAuthConfig = ({
       invitations.plugin,
       pendingInvitations({ database }),
       bearer(),
-      deviceFlow(),
+      deviceFlow(options.webAppOrigin),
       cliPlugin({ database, tokens: cliTokens }),
       organizationApiKeys(),
       invitationRegisterPlugin({ database }),

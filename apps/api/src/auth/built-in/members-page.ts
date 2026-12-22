@@ -12,7 +12,7 @@ import { type PageSocial, withOrganizationForm } from './social-page.ts';
  * (emailing them when the server has mail) and Cancel on pending invitations; members see the same list read-only. The page never
  * decides authority alone: every action still runs the plugin's permission check.
  */
-const membersPage: HtmlPage = {
+const membersPage = (appOrigin: string): HtmlPage => ({
   title: 'Organization members',
   body: `      <h1>Organization members</h1>
       <p class="lede">See who belongs to your organization and manage its members.</p>
@@ -25,7 +25,7 @@ const membersPage: HtmlPage = {
       <section id="signed-out-section" aria-labelledby="signed-out-heading" hidden>
         <h2 id="signed-out-heading" tabindex="-1">Sign in to continue</h2>
         <p>Sign in with your Malm account.</p>
-        <p><a href="/sign-in">Go to sign in</a></p>
+        <p><a href="${appOrigin}/sign-in">Go to sign in</a></p>
       </section>
 
       <section id="no-organization-section" aria-labelledby="no-organization-heading" hidden>
@@ -77,7 +77,7 @@ const membersPage: HtmlPage = {
         <button type="button" id="sign-out-button" class="secondary">Sign out</button>
       </section>`,
   script: [membersScript, inviteScript, rolesScript].join('\n'),
-};
+});
 
 /** Shown once, after a person creates their organization on an open server. */
 const nextSteps = `
@@ -104,5 +104,10 @@ const withNextSteps = (page: HtmlPage, social: PageSocial | undefined): HtmlPage
     : page;
 
 /** Sends the page with its per-response nonce and headers. */
-export const sendMembersPage = (reply: FastifyReply, social?: PageSocial) =>
-  sendPage(reply, withOrganizationForm(withNextSteps(membersPage, social), social));
+export const sendMembersPage = (reply: FastifyReply, appOrigin: string, social?: PageSocial) => {
+  const page = withOrganizationForm(withNextSteps(membersPage(appOrigin), social), social);
+  return sendPage(reply, {
+    ...page,
+    script: `        var appOrigin = ${JSON.stringify(appOrigin)};\n${page.script}`,
+  });
+};

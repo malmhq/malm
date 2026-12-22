@@ -241,7 +241,7 @@ describe.skipIf(!dbUrl)('reading a finished run', () => {
     const [trialId] = run.trialIds;
     expect.assert(trialId);
     const stored = await storedDocuments(run);
-    const cookie = { cookie: sessionCookie };
+    const cookie = { cookie: sessionCookie, origin: 'https://app.example.test' };
 
     const results = await get(resultsPath(run), cookie);
     expect(results.statusCode, results.body).toBe(200);
@@ -274,6 +274,11 @@ describe.skipIf(!dbUrl)('reading a finished run', () => {
       expectNotFound(await get(resultsPath(run), { cookie }), 'EXECUTION_RESULTS_NOT_FOUND');
       expectNotFound(await get(tracePath(run, trialId), { cookie }), 'EXECUTION_TRACE_NOT_FOUND');
     }
+    // Without the web app's Origin even a member's cookie is not used: the read stays public.
+    expectNotFound(
+      await get(resultsPath(run), { cookie: sessionCookie }),
+      'EXECUTION_RESULTS_NOT_FOUND',
+    );
 
     // The outsider cannot switch it, through their own organization or the owner's.
     expectNotFound(
