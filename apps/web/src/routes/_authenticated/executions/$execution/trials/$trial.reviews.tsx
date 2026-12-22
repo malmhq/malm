@@ -11,7 +11,9 @@ const Reviews = () => {
   const { results } = useTrialData(api, { orgId, executionId });
   const trial = results.execution.trials.find((item) => item.trial_id === trialId);
   // The parent layout already shows "Trial not found".
-  return trial === undefined ? null : <TrialReviews reviews={trial.reviews} />;
+  return trial === undefined ? null : (
+    <TrialReviews judging={trial.judging?.status} reviews={trial.reviews} />
+  );
 };
 
 export const Route = createFileRoute('/_authenticated/executions/$execution/trials/$trial/reviews')(

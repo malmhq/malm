@@ -109,7 +109,7 @@ const ExecutionBody = ({
 
   return (
     <PageContainer>
-      <div className="flex flex-col gap-4 md:flex-row md:items-start md:justify-between">
+      <div className="flex flex-col items-start gap-6 md:flex-row md:justify-between">
         <PageHeader
           backLabel="Executions"
           backTo="/executions"

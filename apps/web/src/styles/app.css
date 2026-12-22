@@ -1,6 +1,39 @@
-@import 'tailwindcss';
-@import '@fontsource-variable/geist-mono';
+@layer theme, base, components, utilities;
+@import 'tailwindcss/theme.css' layer(theme);
+@import 'tailwindcss/preflight.css' layer(base);
 @import '@malmhq/design-system/styles.css';
+@import 'tailwindcss/utilities.css' layer(utilities);
+@import '@fontsource-variable/geist-mono';
+
+@theme {
+  --font-mono: 'Geist Mono Variable', 'Geist Mono', ui-monospace, monospace;
+}
+
+/* Figma's tinted status chips: the status token at 16% over the page, in the token's own colour. */
+@utility chip-success {
+  background-color: color-mix(in oklab, var(--status-success-icon) 16%, transparent);
+  color: var(--status-success-icon);
+}
+@utility chip-failure {
+  background-color: color-mix(in oklab, var(--status-failure) 16%, transparent);
+  color: var(--status-failure);
+}
+@utility chip-warning {
+  background-color: color-mix(in oklab, var(--status-warning) 16%, transparent);
+  color: var(--status-warning);
+}
+
+@custom-variant dark (&:is(.dark *));
+
+@theme {
+  --text-logo: 26.37px;
+  --leading-logo: 1.213;
+}
+
+/* Figma values the Tailwind scale lacks, named after their role. */
+@theme {
+  --radius-value-pill: 3px;
+}
 
 @theme {
   --text-code: 32px;

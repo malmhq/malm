@@ -4,11 +4,11 @@ import { AgentIcons } from '#/components/agent-icons';
 import { CopyAgentPrompt } from '#/components/copy-agent-prompt';
 import { EmptyIllustration } from '#/features/evaluations-list/empty-illustration';
 
-const setupAgents = ['claude', 'codex', 'opencode'];
+const setupAgents = ['claude', 'codex', 'cursor'];
 
 /** First run: no evaluations yet. Copies the same onboarding prompt as the sign-in page. */
 export const EmptyState = () => (
-  <div className="flex items-center justify-center px-4 py-12 md:min-h-dvh md:px-8">
+  <div className="flex items-center justify-center px-4 pt-2 pb-6 md:min-h-dvh md:py-12 md:pr-48.5 md:pl-8">
     <div className="flex w-full max-w-125 flex-col gap-6 py-6">
       <EmptyIllustration />
       <div className="flex flex-col gap-3">
