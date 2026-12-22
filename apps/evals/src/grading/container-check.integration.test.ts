@@ -324,6 +324,8 @@ test(
                     verdict: 'fail',
                     observation: cliObservation,
                     explanation: 'Expected exit 0; recorded 1.',
+                    assertions: [{ verdict: 'fail', explanation: 'Expected exit 0; recorded 1.' }],
+                    trace_call_id: null,
                   },
                 ],
                 observed_commands: [],
@@ -341,6 +343,13 @@ test(
                     verdict: 'pass',
                     observation: cliObservation,
                     explanation: 'Expected output to contain "REPORT_NOT_WRITTEN".',
+                    assertions: [
+                      {
+                        verdict: 'pass',
+                        explanation: 'Expected output to contain "REPORT_NOT_WRITTEN".',
+                      },
+                    ],
+                    trace_call_id: null,
                   },
                 ],
                 observed_commands: [],
@@ -365,6 +374,13 @@ test(
                       output: null,
                     },
                     explanation: 'Tool success/error status was not captured.',
+                    assertions: [
+                      {
+                        verdict: 'ungradable',
+                        explanation: 'Tool success/error status was not captured.',
+                      },
+                    ],
+                    trace_call_id: 'lookup-1',
                   },
                 ],
                 observed_calls: [],
@@ -384,6 +400,10 @@ test(
                 exists: true,
                 bytes: reportBytes.length,
                 sha256: reportSha256,
+                assertions: [
+                  { verdict: 'pass', explanation: 'File exists: expected true, recorded true.' },
+                  { verdict: 'pass', explanation: 'File nonempty: expected true, recorded true.' },
+                ],
               },
               explanation:
                 'File exists: expected true, recorded true. File nonempty: expected true, recorded true.',
