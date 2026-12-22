@@ -5,6 +5,7 @@ import { useMemo } from 'react';
 import { agentName, AgentIcons } from '#/components/agent-icons';
 import { resultMarks } from '#/components/executions/execution-status';
 import { HeaderChip, PageHeader } from '#/components/page-header';
+import { agentKey } from '#/features/execution-detail/grid';
 import type { ExecutionConfig, ResultTrial } from '#/features/trial-detail/trial-data';
 import { trialDuration } from '#/features/trial-detail/trial-data';
 import { evaluationTitle, sourceVersion } from '#/lib/format';
@@ -44,6 +45,10 @@ export const TrialHeader = ({
   trials: ResultTrial[];
 }) => {
   const kinds = useMemo(() => [trial.coding_agent], [trial.coding_agent]);
+  // The repetitions of this trial: same scenario, same agent.
+  const repetitions = trials.filter(
+    (other) => other.scenario_id === trial.scenario_id && agentKey(other) === agentKey(trial),
+  );
   return (
     <PageHeader
       backTo="/executions/$execution"
@@ -55,7 +60,7 @@ export const TrialHeader = ({
         <Badge variant="secondary">
           {trial.grade_status === 'pending'
             ? 'Review pending'
-            : `${String(trials.filter(({ result }) => result === 'passed').length)}/${String(trials.length)} trials passed`}
+            : `${String(repetitions.filter(({ result }) => result === 'passed').length)}/${String(repetitions.length)} trials passed`}
         </Badge>
       }
     >
