@@ -58,7 +58,7 @@ export const SettingsItemRow = ({
   children,
 }: {
   lead?: ReactNode;
-  title: string;
+  title: ReactNode;
   description?: ReactNode;
   children?: ReactNode;
 }) => (
@@ -74,4 +74,9 @@ export const SettingsItemRow = ({
     </div>
     {children}
   </div>
+);
+
+/** Fills a button that sits on a card with the page colour: the design system has no such button. */
+export const OnCardFill = ({ children }: { children: ReactNode }) => (
+  <span className="rounded-control shrink-0 bg-background">{children}</span>
 );

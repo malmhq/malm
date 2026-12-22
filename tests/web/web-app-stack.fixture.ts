@@ -232,6 +232,15 @@ export const startWebAppStack = async ({ mail = true }: { mail?: boolean } = {})
     };
   };
 
+  /** A user with the `member` role in an existing organization. */
+  const addMember = async (organizationId: string) => {
+    const { user } = await createUser();
+    await builtInAuth.auth.api.addMember({
+      body: { userId: user.id, organizationId, role: 'member' },
+    });
+    return user.email;
+  };
+
   const signInCookie = async (email: string) => {
     const { headers } = await builtInAuth.auth.api.signInEmail({
       body: { email, password },
@@ -286,6 +295,7 @@ export const startWebAppStack = async ({ mail = true }: { mail?: boolean } = {})
       `--host-resolver-rules=MAP app.${parent} 127.0.0.1:${String(edgePort)}, MAP api.${parent} 127.0.0.1:${String(edgePort)}`,
     ],
     createMember,
+    addMember,
     signedInPage,
     /**
      * A finished run with its stored trace, made by the real report step. `state: 'done'` also

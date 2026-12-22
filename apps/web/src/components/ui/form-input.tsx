@@ -5,6 +5,6 @@ export const FormInput = (props: ComponentProps<'input'>) => (
   // eslint-disable-next-line eslint-js/no-restricted-syntax -- design system 0.4.0 has no input in Figma's form style; remove with 0.5.0.
   <input
     {...props}
-    className="h-9 w-full rounded-md border border-border bg-background px-3 py-1 text-base text-foreground placeholder:text-muted-foreground"
+    className="h-9 w-full rounded-md border border-border bg-background px-3 py-1 text-base text-foreground placeholder:text-muted-foreground aria-invalid:border-destructive"
   />
 );
