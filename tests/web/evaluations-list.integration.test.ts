@@ -84,6 +84,12 @@ test.skipIf(!dbUrl)('a fresh organization sees the empty state', async () => {
   await expect
     .poll(() => page.getByText('Hill climbing your product experience for agents').count())
     .toBe(1);
+  // The empty state fills the inset card without a scrollbar.
+  expect(
+    await page.evaluate(
+      "document.querySelector('main').scrollHeight - document.querySelector('main').clientHeight",
+    ),
+  ).toBe(0);
   await page.context().close();
 });
 
