@@ -1,12 +1,13 @@
 import { evaluations } from '../../database/tables/evaluations.ts';
-import { and, eq, sql } from 'drizzle-orm';
+import { and, eq, sql, type SQL } from 'drizzle-orm';
 import type { Transaction } from '../../../database/connection.ts';
 import type { z } from 'zod';
 import { parseJson, ApiError } from '@malm/contracts';
 import { executionListItemSchema, executionCursorSchema } from '@malm/eval-contracts';
 import type { executionListQuerySchema } from '@malm/eval-contracts';
 import { readExecutionRow } from '../records.ts';
-import { readExecutionStatus } from './execution-status.ts';
+import { readExecutionStatus, settled } from './execution-status.ts';
+import { latestSavedGrade, trialVerdictSql } from './verdicts.ts';
 
 const executionKeySchema = executionListItemSchema.pick({
   id: true,
@@ -46,6 +47,19 @@ export const readListedStatus = async (
   return { execution, ...status };
 };
 
+/** The latest attempt of each trial of one execution, as `a`. */
+const latestAttempts = (org: SQL, execution: SQL) =>
+  sql`(SELECT DISTINCT ON (trial_id) * FROM malm.attempts
+    WHERE org_id=${org} AND execution_id=${execution} ORDER BY trial_id,attempt DESC) a`;
+
+/** Median of the trial durations saved with each trial's facts; null when none is known. */
+const readP50Duration = async (client: Transaction, org: string, execution: string) =>
+  (
+    await client.execute(sql`SELECT percentile_cont(0.5) WITHIN GROUP
+      (ORDER BY (a.facts->>'duration_ms')::float8) AS p50
+      FROM ${latestAttempts(sql`${org}`, sql`${execution}`)}`)
+  ).rows[0]?.['p50'];
+
 /** One brief row: the status object's stage and verdict come from the same builder as a full read. */
 const listItem = async (client: Transaction, org: string, row: unknown) => {
   const { id, evaluation_id, created_at } = executionKeySchema.parse(row);
@@ -72,6 +86,7 @@ const listItem = async (client: Transaction, org: string, row: unknown) => {
     trials_passed: verdict === null ? null : verdicts.passed,
     duration_ms:
       started_at && released_at ? Date.parse(released_at) - Date.parse(started_at) : null,
+    p50_duration_ms: await readP50Duration(client, org, id),
   });
 };
 
@@ -83,9 +98,25 @@ const decodeCursor = (cursor: string | undefined) =>
 const encodeCursor = (last: { created_at: string; id: string }) =>
   Buffer.from(JSON.stringify({ created_at: last.created_at, id: last.id })).toString('base64url');
 
+/**
+ * Passed out of all selected trials, compared in SQL so the filter applies before the page limit.
+ * An execution that has not settled has no final verdict and never matches.
+ */
+const passRateFilter = (passRate: string) => {
+  // The query schema already limits the value to an operator and a number.
+  const [, operator = '', rate = ''] = /^([<>]=?)(.+)$/u.exec(passRate) ?? [];
+  return sql` AND e.status IN ${[...settled]} AND (
+    SELECT count(*) FILTER (WHERE ${trialVerdictSql}='passed')::numeric / NULLIF(GREATEST(
+      COALESCE((e.selection->'manifest'->>'count')::bigint,jsonb_array_length(e.selection->'trials')),
+      count(*)),0)
+    FROM ${latestAttempts(sql`e.org_id`, sql`e.id`)}
+    ${latestSavedGrade(sql`(r.request->>'action_revision')::integer`)}
+  )${sql.raw(operator)}${rate}::numeric`;
+};
+
 const filters = (query: z.infer<typeof executionListQuerySchema>) => {
-  const { status, agent, scenario, created_after, created_before } = query;
-  return sql`${status ? sql` AND e.status=${status}` : sql``}
+  const { status, agent, scenario, passRate, created_after, created_before } = query;
+  return sql`${passRate ? passRateFilter(passRate) : sql``}${status ? sql` AND e.status=${status}` : sql``}
        ${agent ? sql` AND e.config->'agents'->'trials' @> jsonb_build_array(jsonb_build_object('kind',${agent}::text))` : sql``}
        ${scenario ? sql` AND e.config->'scenarios' @> jsonb_build_array(jsonb_build_object('id',${scenario}::text))` : sql``}
        ${created_after ? sql` AND e.created_at>=${created_after}::timestamptz` : sql``}
@@ -116,14 +147,6 @@ export const listExecutions = async (
   org: string,
   query: z.infer<typeof executionListQuerySchema>,
 ) => {
-  // Contract only so far: refuse the filter rather than answer with unfiltered runs.
-  if (query.passRate) {
-    throw new ApiError({
-      status: 400,
-      code: 'INVALID_REQUEST',
-      message: 'The passRate filter is not available yet. Remove it and list again.',
-    });
-  }
   if (query.evaluation_id) {
     await requireEvaluation(client, org, query.evaluation_id);
   }

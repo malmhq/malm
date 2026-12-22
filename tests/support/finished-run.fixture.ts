@@ -259,7 +259,7 @@ export const createFinishedExecution = async ({
     };
     await admin.execute(sql`INSERT INTO malm.attempts
         (org_id,execution_id,trial_id,attempt,request_id,request_sha256,scenario_index,agent_index,
-         repetition,status,may_have_started,controller_id,retention_state,checkpoint,capture,sandbox,released_at)
+         repetition,status,may_have_started,controller_id,retention_state,checkpoint,capture,sandbox,released_at,facts)
         VALUES (${orgId}::uuid,${executionId}::uuid,${trial_id},1,${requestId}::uuid,${work.request_hash},
           0,${coding_agent_index},${repetition},${redactionChecked ? 'completed' : 'failed'},true,${controllerId}::uuid,${redactionChecked ? 'released' : 'lost'},
           ${redactionChecked ? JSON.stringify(verified) : null}::jsonb,
@@ -277,7 +277,18 @@ export const createFinishedExecution = async ({
             verified,
             release_receipt_pending: false,
           })}::jsonb,
-          ${JSON.stringify({ kind: 'fixture', id: trial_id, labels: {}, detail: null })}::jsonb,now())`);
+          ${JSON.stringify({ kind: 'fixture', id: trial_id, labels: {}, detail: null })}::jsonb,now(),
+          ${JSON.stringify({
+            input_tokens: null,
+            cached_tokens: null,
+            cache_write_tokens: null,
+            output_tokens: null,
+            turns: null,
+            actions: null,
+            duration_ms: 114_000,
+            cost_usd: null,
+            price: null,
+          })}::jsonb)`);
   }
 
   const trialIds = trials.map((trial) => trial.trial_id);

@@ -17,7 +17,7 @@ const pageSize = 25;
 type Query = NonNullable<paths['/v1/orgs/{orgId}/executions']['get']['parameters']['query']>;
 export type ExecutionFilters = Pick<
   Query,
-  'status' | 'agent' | 'scenario' | 'created_after' | 'created_before'
+  'status' | 'agent' | 'scenario' | 'passRate' | 'created_after' | 'created_before'
 >;
 interface Props {
   organizationId: string;
@@ -70,11 +70,12 @@ const groupByDate = (items: Item[], grouped: boolean) => {
 };
 
 const NoResults = ({ filters }: { filters: ExecutionFilters }) => {
-  const { status, agent, scenario } = filters;
+  const { status, agent, scenario, passRate } = filters;
   const query = [
     status === undefined ? '' : `status:${status}`,
     agent === undefined ? '' : `agent:${agent}`,
     scenario === undefined ? '' : `scenario:${scenario}`,
+    passRate === undefined ? '' : `passRate:${passRate}`,
   ]
     .filter((term) => term !== '')
     .join(' ');
