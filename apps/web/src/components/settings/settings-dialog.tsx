@@ -12,7 +12,7 @@ import { useCallback } from 'react';
 interface SettingsDialogProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
-  title: string;
+  title: ReactNode;
 }
 
 const footerClass = 'flex-row justify-end';
