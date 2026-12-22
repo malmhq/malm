@@ -1,4 +1,4 @@
-import { Button, Card, CardContent, CardHeader } from '@malmhq/design-system';
+import { Button } from '@malmhq/design-system';
 import { WarningCircleIcon } from '@phosphor-icons/react';
 import type { SubmitEvent } from 'react';
 import { useCallback, useState } from 'react';
@@ -53,19 +53,15 @@ const useCodeStep = ({ onCode, onResend }: Pick<CodeStepProps, 'onCode' | 'onRes
 };
 
 const ExpiredCard = ({ onResend, resending }: { onResend: () => void; resending: boolean }) => (
-  <Card className="w-full max-w-100">
-    <CardHeader>
-      <div className="flex items-center gap-2">
-        <WarningCircleIcon className="text-status-warning size-5 shrink-0" />
-        <h1 className="text-2xl font-medium">{CODE_EXPIRED}</h1>
-      </div>
-    </CardHeader>
-    <CardContent>
-      <Button className="w-full" disabled={resending} onClick={onResend} size="lg" type="button">
-        Send a new code
-      </Button>
-    </CardContent>
-  </Card>
+  <AuthCard
+    icon={<WarningCircleIcon aria-hidden className="text-status-warning size-5 shrink-0" />}
+    roomy
+    title={CODE_EXPIRED}
+  >
+    <Button className="w-full" disabled={resending} onClick={onResend} size="lg" type="button">
+      Send a new code
+    </Button>
+  </AuthCard>
 );
 
 const CodeField = ({
