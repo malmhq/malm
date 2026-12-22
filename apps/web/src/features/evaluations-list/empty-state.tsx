@@ -9,7 +9,7 @@ const setupAgents = ['claude', 'codex', 'cursor'];
 /** First run: no evaluations yet. Copies the same onboarding prompt as the sign-in page. */
 export const EmptyState = () => (
   <div className="flex items-center justify-center px-4 pt-2 pb-6 md:min-h-full md:p-12">
-    <div className="flex w-full max-w-125 flex-col gap-6 py-6 md:pb-18">
+    <div className="flex w-full max-w-empty-state flex-col gap-6 py-6 md:pb-18">
       <EmptyIllustration />
       <div className="flex flex-col gap-3">
         <h1 className="flex items-center gap-3 text-2xl font-medium">

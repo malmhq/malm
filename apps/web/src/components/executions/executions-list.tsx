@@ -151,6 +151,27 @@ const useExecutionsPage = ({
   );
 };
 
+/** A failed next page is asked for again when the user scrolls back to the end. */
+const PageError = ({
+  message,
+  refetch,
+  isNextPage,
+}: {
+  message: string;
+  refetch: () => Promise<object>;
+  isNextPage: boolean;
+}) => {
+  const retry = useCallback(() => {
+    void refetch();
+  }, [refetch]);
+  return (
+    <>
+      <p role="alert">{message}</p>
+      {isNextPage ? <LoadOnScroll onReach={retry} retry /> : null}
+    </>
+  );
+};
+
 /** One page of rows. Scrolling to the end mounts the next page below, so the first request has no cursor. */
 const ExecutionsPage = ({
   organizationId,
@@ -170,7 +191,13 @@ const ExecutionsPage = ({
     return <PageLoading />;
   }
   if (query.isError) {
-    return <p role="alert">{errorMessage(query.error)}</p>;
+    return (
+      <PageError
+        message={errorMessage(query.error)}
+        refetch={query.refetch}
+        isNextPage={cursor !== undefined}
+      />
+    );
   }
   const { items, next_cursor: next } = query.data;
   if (items.length === 0 && cursor === undefined) {

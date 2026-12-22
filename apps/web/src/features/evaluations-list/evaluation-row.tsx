@@ -42,7 +42,7 @@ export const EvaluationRow = ({ evaluation }: { evaluation: Evaluation }) => {
   return (
     <li>
       <Link
-        className="flex items-center gap-3 rounded-md px-2 py-3 hover:bg-muted-subtle md:h-16 md:gap-0 md:py-0"
+        className="flex items-center gap-3 rounded-md px-2 py-3 hover:bg-muted-subtle md:h-16 md:scroll-mt-15 md:gap-0 md:py-0"
         params={evaluationParams(evaluation.id)}
         to="/evaluations/$evaluation"
       >

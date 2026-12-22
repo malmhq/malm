@@ -31,7 +31,7 @@ const AuthenticatedLayout = () => {
         userEmail={userEmail}
         onSignOut={signOut}
       />
-      <main className="min-w-0 flex-1 bg-background md:m-2 md:ml-0 md:overflow-y-auto md:rounded-xl">
+      <main className="relative min-w-0 flex-1 bg-background md:m-2 md:ml-0 md:overflow-y-auto md:rounded-xl">
         {signOutError === undefined ? null : <p role="alert">{signOutError}</p>}
         <Outlet />
       </main>

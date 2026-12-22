@@ -50,7 +50,8 @@ export const EvaluationHeader = ({
     </HeaderChip>
     <HeaderChip icon={<TerminalIcon />}>{interfaceLabel(evaluation)}</HeaderChip>
     <HeaderChip icon={<TreeStructureIcon />}>
-      {evaluation.config.scenarios.length} scenarios
+      {evaluation.config.scenarios.length}{' '}
+      {evaluation.config.scenarios.length === 1 ? 'scenario' : 'scenarios'}
     </HeaderChip>
     {lastExecution === null ? null : (
       <HeaderChip icon={<ClockIcon />}>

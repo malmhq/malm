@@ -67,7 +67,7 @@ export const EvaluationsList = ({
 
   return (
     <PageContainer>
-      <EvaluationsPageHeader>
+      <EvaluationsPageHeader sticky>
         <SearchForm query={query} />
       </EvaluationsPageHeader>
       {evaluations.isError ? <p role="alert">{errorMessage(evaluations.error)}</p> : null}
@@ -81,8 +81,8 @@ export const EvaluationsList = ({
           ))}
         </ul>
       )}
-      {evaluations.hasNextPage && !evaluations.isFetchingNextPage && !evaluations.isError ? (
-        <LoadOnScroll onReach={loadMore} />
+      {evaluations.hasNextPage && !evaluations.isFetchingNextPage ? (
+        <LoadOnScroll onReach={loadMore} retry={evaluations.isFetchNextPageError} />
       ) : null}
     </PageContainer>
   );
