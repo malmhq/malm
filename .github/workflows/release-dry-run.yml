@@ -5,6 +5,7 @@ name: Release dry run
 # release packet; the protected `Release CLI` workflow still owns publication.
 on:
   pull_request:
+    branches: [main]
     paths:
       - apps/cli/**
       - packages/**
