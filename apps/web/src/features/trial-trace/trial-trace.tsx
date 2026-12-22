@@ -13,8 +13,6 @@ import { Steps, TraceError } from '#/features/trial-trace/trace-steps';
 type Trace = components['schemas']['executionTraceResponse'];
 type Step = Trace['steps'][number];
 type Text = NonNullable<Step['message']>;
-type CodingAgent =
-  components['schemas']['executionResultsResponse']['execution']['trials'][number]['coding_agent'];
 
 const sourceLabels: Record<string, string> = {
   user: 'User prompt',
@@ -36,7 +34,7 @@ const toolResponse = (call: Step['tool_calls'][number]): Text | undefined => {
   );
 };
 
-const entriesOf = (steps: Step[], kinds: CodingAgent[]): Entry[] =>
+const entriesOf = (steps: Step[], kinds: string[]): Entry[] =>
   steps.flatMap((step) => {
     const time = step.timestamp === undefined ? undefined : clock(step.timestamp);
     const message: Entry[] =
@@ -75,12 +73,12 @@ export const TrialTrace = ({
   organizationId,
   executionId,
   trialId,
-  codingAgent,
+  agent,
 }: {
   organizationId: string;
   executionId: string;
   trialId: string;
-  codingAgent: CodingAgent;
+  agent: string;
 }) => {
   const { api } = useRouteContext({ from: '/_authenticated' });
   const trace = useQuery(
@@ -95,7 +93,7 @@ export const TrialTrace = ({
   }, [refetch]);
 
   const steps = trace.data?.steps;
-  const entries = useMemo(() => entriesOf(steps ?? [], [codingAgent]), [steps, codingAgent]);
+  const entries = useMemo(() => entriesOf(steps ?? [], [agent]), [steps, agent]);
 
   if (trace.isPending) {
     return <PageLoading />;
