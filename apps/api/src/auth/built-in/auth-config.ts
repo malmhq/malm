@@ -13,6 +13,7 @@ import {
   accountFields,
   invitationFields,
   memberFields,
+  organizationAdditionalFields,
   organizationFields,
   sessionFields,
   userFields,
@@ -107,7 +108,10 @@ const organizationPlugin = (
     cancelPendingInvitationsOnReInvite: true,
     sendInvitationEmail,
     schema: {
-      organization: { fields: organizationFields },
+      organization: {
+        fields: organizationFields,
+        additionalFields: organizationAdditionalFields,
+      },
       member: { fields: memberFields },
       invitation: { fields: invitationFields },
       session: { fields: { activeOrganizationId: 'active_organization_id' } },
@@ -127,15 +131,20 @@ const organizationPlugin = (
         assertOrganizationName(draft.name ?? '');
         return Promise.resolve();
       },
-      // Better Auth 1.7.29 takes any string for slug, logo and metadata here, so only the name may change.
+      // Better Auth 1.7.29 takes any string for slug, logo and metadata here, so only these may change.
       beforeUpdateOrganization: ({
         organization: changes,
       }: {
         organization: Record<string, unknown>;
       }) => {
-        if (Object.keys(changes).some((field) => field !== 'name')) {
+        // A field the plugin does not take arrives as no change at all.
+        const fields = Object.keys(changes);
+        if (
+          fields.length === 0 ||
+          fields.some((field) => field !== 'name' && field !== 'domainJoin')
+        ) {
           throw new APIError('BAD_REQUEST', {
-            message: 'Only the organization name can be changed.',
+            message: 'Only the organization name and company email joining can be changed.',
           });
         }
         if (typeof changes['name'] === 'string') {

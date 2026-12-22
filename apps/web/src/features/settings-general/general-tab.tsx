@@ -1,4 +1,4 @@
-import { Button, Input } from '@malmhq/design-system';
+import { Button, Input, Switch } from '@malmhq/design-system';
 import { CopyIcon } from '@phosphor-icons/react';
 import { useMutation } from '@tanstack/react-query';
 import { getRouteApi, useRouter } from '@tanstack/react-router';
@@ -11,6 +11,7 @@ import {
   SettingsCard,
   SettingsFieldRow,
   SettingsGroup,
+  SettingsItemRow,
   ViewOnlyChip,
 } from '#/components/settings/settings-group';
 import { LogoRow } from '#/features/settings-general/logo-row';
@@ -72,16 +73,35 @@ const NameInputRow = ({
   );
 };
 
-/** The name and the form that saves it, for whoever manages the organization. */
-const ManageOrganization = ({ logo }: { logo: ReactNode }) => {
-  const { organizationId, organizationName, authClient } = routeApi.useRouteContext();
+/** Whether a new sign-up with the organization's email domain joins it. */
+const DomainJoinRow = ({ domain, children }: { domain: string; children: ReactNode }) => (
+  <SettingsItemRow title="Join by company email" description={`@${domain}`}>
+    {children}
+  </SettingsItemRow>
+);
+
+const SaveButton = ({ disabled, error }: { disabled: boolean; error: Error | null }) => (
+  <div className="flex flex-col items-end gap-1.5">
+    <Button type="submit" size="sm" disabled={disabled}>
+      Save changes
+    </Button>
+    {error === null ? null : (
+      <p role="alert" className="text-xs text-status-failure">
+        {error.message}
+      </p>
+    )}
+  </div>
+);
+
+/** Saves what the form holds, then reloads what the app shows of the organization. */
+const useSaveOrganization = ({ name, domainJoin }: { name: string; domainJoin: boolean }) => {
+  const { organizationId, authClient } = routeApi.useRouteContext();
   const router = useRouter();
-  const [name, setName] = useState(organizationName);
   const save = useMutation({
     mutationFn: async () => {
       const { error } = await authClient.organization.update({
         organizationId,
-        data: { name: name.trim() },
+        data: { name: name.trim(), domainJoin },
       });
       if (error !== null) {
         throw new Error(error.message ?? 'Could not save.');
@@ -96,6 +116,16 @@ const ManageOrganization = ({ logo }: { logo: ReactNode }) => {
     },
     [save],
   );
+  return { save, submit };
+};
+
+/** The name and the form that saves it, for whoever manages the organization. */
+const ManageOrganization = ({ logo }: { logo: ReactNode }) => {
+  const { organizationId, organizationName, organizationDomain, organizationDomainJoin } =
+    routeApi.useRouteContext();
+  const [name, setName] = useState(organizationName);
+  const [domainJoin, setDomainJoin] = useState(organizationDomainJoin);
+  const { save, submit } = useSaveOrganization({ name, domainJoin });
   return (
     <form className="flex flex-col gap-6" onSubmit={submit}>
       <SettingsGroup title="Organization">
@@ -103,26 +133,33 @@ const ManageOrganization = ({ logo }: { logo: ReactNode }) => {
           {logo}
           <NameInputRow name={name} handleName={setName} />
           <IdRow organizationId={organizationId} />
+          {organizationDomain === undefined ? null : (
+            <DomainJoinRow domain={organizationDomain}>
+              <Switch
+                aria-label="Join by company email"
+                checked={domainJoin}
+                onCheckedChange={setDomainJoin}
+              />
+            </DomainJoinRow>
+          )}
         </SettingsCard>
       </SettingsGroup>
-      <div className="flex flex-col items-end gap-1.5">
-        <Button type="submit" size="sm" disabled={name.trim() === '' || save.isPending}>
-          Save changes
-        </Button>
-        {save.error === null ? null : (
-          <p role="alert" className="text-xs text-status-failure">
-            {save.error.message}
-          </p>
-        )}
-      </div>
+      <SaveButton disabled={name.trim() === '' || save.isPending} error={save.error} />
     </form>
   );
 };
 
 /** The general tab of Settings: the organization's logo, name and id. */
 export const GeneralTab = () => {
-  const { organizationId, organizationName, organizationLogo, apiAddress, canManage } =
-    routeApi.useRouteContext();
+  const {
+    organizationId,
+    organizationName,
+    organizationLogo,
+    organizationDomain,
+    organizationDomainJoin,
+    apiAddress,
+    canManage,
+  } = routeApi.useRouteContext();
   const logo = (
     <LogoRow
       uploadUrl={canManage ? `${apiAddress}/v1/orgs/${organizationId}/logo` : undefined}
@@ -142,6 +179,11 @@ export const GeneralTab = () => {
           </span>
         </div>
         <IdRow organizationId={organizationId} />
+        {organizationDomain === undefined ? null : (
+          <DomainJoinRow domain={organizationDomain}>
+            <span className="text-sm text-foreground">{organizationDomainJoin ? 'On' : 'Off'}</span>
+          </DomainJoinRow>
+        )}
       </SettingsCard>
     </SettingsGroup>
   );

@@ -117,6 +117,38 @@ test.skipIf(!dbUrl)('General renames and takes a logo; a member only reads it', 
   await member.context().close();
 });
 
+test.skipIf(!dbUrl)(
+  'General turns joining by company email off; a member only reads it',
+  async () => {
+    expect.assert(stack);
+    expect.assert(browser);
+    const owner = await stack.createMember();
+    const domain = `${owner.organizationId}.test`;
+    await stack.setDomain(owner.organizationId, domain);
+    const page = await stack.signedInPage(browser, owner.email);
+    await page.goto(`${appOrigin}/settings`);
+    const toggle = page.getByRole('switch', { name: 'Join by company email' });
+    expect(await toggle.isChecked()).toBe(true);
+    await toggle.click();
+    const saved = page.waitForResponse((response) =>
+      response.url().endsWith('/organization/update'),
+    );
+    await page.getByRole('button', { name: 'Save changes' }).click();
+    expect((await saved).status()).toBe(200);
+    await page.reload();
+    await expect.poll(() => toggle.isChecked()).toBe(false);
+    await page.context().close();
+    const member = await stack.signedInPage(browser, await stack.addMember(owner.organizationId));
+    await member.goto(`${appOrigin}/settings`);
+    await expect.poll(() => member.getByText(`@${domain}`, { exact: true }).count()).toBe(1);
+    expect({
+      off: await member.getByText('Off', { exact: true }).count(),
+      switches: await member.getByRole('switch').count(),
+    }).toStrictEqual({ off: 1, switches: 0 });
+    await member.context().close();
+  },
+);
+
 test.skipIf(!dbUrl)('a member on Cloud sees this month’s trials and the plans', async () => {
   expect.assert(stack);
   expect.assert(browser);
