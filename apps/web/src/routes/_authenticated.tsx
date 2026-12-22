@@ -2,13 +2,22 @@ import { createFileRoute, getRouteApi, Outlet, redirect } from '@tanstack/react-
 import { useCallback, useState } from 'react';
 
 import { AppNavigation } from '#/components/app-navigation';
+import { organizationLogoUrl } from '#/components/settings/organization-logo';
 import { resolveActiveOrganization } from '#/lib/active-organization';
 
 const routeApi = getRouteApi('/_authenticated');
 
 const AuthenticatedLayout = () => {
-  const { authClient, queryClient, organizationName, userName, userEmail } =
-    routeApi.useRouteContext();
+  const {
+    authClient,
+    queryClient,
+    apiAddress,
+    organizationId,
+    organizationName,
+    organizationLogo,
+    userName,
+    userEmail,
+  } = routeApi.useRouteContext();
   const navigate = routeApi.useNavigate();
   const [signOutError, setSignOutError] = useState<string>();
   const runSignOut = useCallback(async () => {
@@ -27,6 +36,7 @@ const AuthenticatedLayout = () => {
     <div className="flex min-h-screen flex-col bg-muted-subtle md:h-screen md:flex-row dark:bg-muted">
       <AppNavigation
         organizationName={organizationName}
+        logoUrl={organizationLogoUrl(apiAddress, organizationId, organizationLogo)}
         userName={userName}
         userEmail={userEmail}
         onSignOut={signOut}
@@ -57,6 +67,8 @@ export const Route = createFileRoute('/_authenticated')({
     return {
       organizationId: organization.id,
       organizationName: organization.name,
+      // The server's object key: only its presence and changes matter here.
+      organizationLogo: organization.logo ?? undefined,
       userName: session.user.name,
       userEmail: session.user.email,
     };
