@@ -22,6 +22,10 @@ export const formatDate = (iso: string) =>
     minute: '2-digit',
   });
 
+/** A day without its year or time: "Dec 19". */
+export const formatDay = (day: Date) =>
+  day.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+
 export const formatDuration = (ms: number | null) => {
   if (ms === null) {
     return null;
