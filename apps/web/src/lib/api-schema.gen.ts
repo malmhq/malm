@@ -2912,6 +2912,8 @@ export interface components {
             /** @enum {string} */
             check_status: "not_checked" | "authorized" | "reconnect_required" | "unavailable";
             checked_at: string | null;
+            /** Format: date-time */
+            updated_at: string;
         };
         secretCreateInput: {
             destinations: string[];
@@ -6449,6 +6451,8 @@ export interface components {
             /** @enum {string} */
             check_status: "not_checked" | "authorized" | "reconnect_required" | "unavailable";
             checked_at: string | null;
+            /** Format: date-time */
+            updated_at: string;
         };
         secretCreate: {
             destinations: string[];
