@@ -8,6 +8,9 @@ import {
 import { controllerSavedKey } from '../../../apps/api/src/evals/results/controller-saved.ts';
 import { readControllerReviewSource } from '../../../apps/api/src/evals/executions/judging/controller.ts';
 import type * as Results from '../../../apps/api/src/evals/results/controller.ts';
+import { copiesAtOnce } from '../../../apps/api/src/evals/executions/controller/capture/transfers.ts';
+import { claimControllerSavedAction } from '../../../apps/api/src/evals/executions/controller/actions/saved.ts';
+import { grantControllerSavedTransfer } from '../../../apps/api/src/evals/executions/controller/actions/saved-grade.ts';
 import { dbUrl } from '../../support/disposable-postgres.fixture.ts';
 import {
   controller,
@@ -118,6 +121,37 @@ describe.skipIf(!dbUrl)('saved execution actions through HTTP and PostgreSQL', (
       expected_revision: 1,
       baseline_sha256: baseline,
       trials: [{ trial_id: trial.trial_id, attempt: 1 }],
+    });
+
+    test('grants a saved grade one transfer for a whole group of copied files', async () => {
+      const execution = id(30),
+        request = id(131);
+      const report = await insertExecution({
+        execution,
+        request: id(230),
+        status: 'completed',
+        report: true,
+        state: 'finished',
+      });
+      expect.assert(report);
+      const path = `/v1/orgs/${org}/executions/${execution}/grade`;
+      expect((await post(path, gradeBody(report.ref.sha256, request))).statusCode).toBe(202);
+      const scope = {
+        org_id: org,
+        evaluation_id: evaluation,
+        execution_id: execution,
+        request_id: request,
+        controller_id: controller,
+        action_revision: 2,
+      };
+      const pool = suite.controllerDb;
+      expect(
+        await claimControllerSavedAction(pool, scope, { artifact: 'c'.repeat(64) }),
+      ).not.toBeNull();
+
+      await expect(
+        grantControllerSavedTransfer(pool, { scope }, { bytes: 20, operations: copiesAtOnce }),
+      ).resolves.toBeUndefined();
     });
 
     test('rejects a different body under an accepted saved request id', async () => {

@@ -94,7 +94,8 @@ const writePending = async (
   }
 };
 
-const stageFile = async (request: Request, file: CheckpointFile) => {
+/** Whether a file still needs its copy; an earlier attempt's copy is verified instead. */
+const needsCopy = async (request: Request, file: CheckpointFile) => {
   request.signal.throwIfAborted();
   const target = join(request.directory, file.path);
   await mkdir(dirname(target), { mode: 0o700, recursive: true });
@@ -106,11 +107,41 @@ const stageFile = async (request: Request, file: CheckpointFile) => {
   });
   if (existing) {
     await verifyStagedFile(request.directory, file);
-    return;
   }
-  await request.transfer.grant(file.bytes, 1);
+  return !existing;
+};
+
+const copyFile = async (request: Request, file: CheckpointFile) => {
+  const target = join(request.directory, file.path);
   const pending = join(dirname(target), '.saved-input-' + randomUUID() + '.pending');
   await writePending({ ...request, file }, pending, target);
+};
+
+export const copiesAtOnce = 4;
+
+/**
+ * Copy one group at once under a single grant, so transfers still use one database connection.
+ * Every started copy settles before the first failure is thrown.
+ */
+const stageGroup = async (request: Request, group: CheckpointFile[]) => {
+  const missing: CheckpointFile[] = [];
+  for (const file of group) {
+    if (await needsCopy(request, file)) {
+      missing.push(file);
+    }
+  }
+  if (!missing.length) {
+    return;
+  }
+  await request.transfer.grant(
+    missing.reduce((bytes, file) => bytes + file.bytes, 0),
+    missing.length,
+  );
+  const copies = await Promise.allSettled(missing.map((file) => copyFile(request, file)));
+  const failed = copies.find((copy) => copy.status === 'rejected');
+  if (failed) {
+    throw failed.reason;
+  }
 };
 
 export const stageCapturedFiles = async (request: Request & { files: CheckpointFile[] }) => {
@@ -119,8 +150,8 @@ export const stageCapturedFiles = async (request: Request & { files: CheckpointF
   // back before creating anything inside it; callers seal it again before a child
   // runs.
   await reclaimTreeFromRuntime(request.directory);
-  for (const file of request.files) {
-    await stageFile(request, file);
+  for (let start = 0; start < request.files.length; start += copiesAtOnce) {
+    await stageGroup(request, request.files.slice(start, start + copiesAtOnce));
   }
 };
 
