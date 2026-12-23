@@ -146,19 +146,22 @@ class Environment(E2BEnvironment):
             **shared.MALM_METADATA,
             'malm_sandbox_provider': KIND,
         }
-        try:
-            self._sandbox = await AsyncSandbox.create(
-                template=self._template_name,
-                metadata=metadata,
-                envs=self._startup_env(),
-                timeout=self._sandbox_timeout_sec,
-                allow_internet_access=(
-                    self.network_policy.network_mode != NetworkMode.NO_NETWORK
-                ),
-                network=self._sandbox_create_network_options(),
-            )
-        except Exception as error:
-            raise typed_errors(error) from error
+        async def create():
+            try:
+                return await AsyncSandbox.create(
+                    template=self._template_name,
+                    metadata=metadata,
+                    envs=self._startup_env(),
+                    timeout=self._sandbox_timeout_sec,
+                    allow_internet_access=(
+                        self.network_policy.network_mode != NetworkMode.NO_NETWORK
+                    ),
+                    network=self._sandbox_create_network_options(),
+                )
+            except Exception as error:
+                raise typed_errors(error) from error
+
+        self._sandbox = await shared.RoomWait()(create)
 
     async def _does_template_exist(self):
         """An alias whose build errored is no template: remove it so this run rebuilds it."""

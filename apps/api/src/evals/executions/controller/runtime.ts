@@ -2,7 +2,11 @@ import { join } from 'node:path';
 import type { Database } from '../../../database/connection.ts';
 import { InvariantError, parseJson } from '@malm/contracts';
 import type { ObjectStore } from '@malm/object-storage';
-import { controllerAgentActivitySchema, evalAgentPlans } from '@malm/eval-contracts';
+import {
+  controllerAgentActivitySchema,
+  evalAgentPlans,
+  sandboxRoomWaitSeconds,
+} from '@malm/eval-contracts';
 import type { ControllerScope } from '@malm/eval-contracts';
 import type { ExecutionControllerConfig } from './config.schema.ts';
 import { removePlanLogin } from './plan-login.ts';
@@ -196,7 +200,7 @@ export const runControllerTrials = async ({
       const child = await withProviderStartDeadline(
         session,
         runRuntimeChild(session, { unit, runtime }),
-        config.CONTROLLER_PROVIDER_START_TIMEOUT_SEC,
+        config.CONTROLLER_PROVIDER_START_TIMEOUT_SEC + sandboxRoomWaitSeconds,
       );
       session.abort();
       await Promise.allSettled(session.handlers);

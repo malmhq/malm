@@ -69,6 +69,12 @@ export const harborExitDetail = (
   return 'runtime job exited ' + String(code ?? 'unknown') + (tail ? ': ' + tail : '');
 };
 
+/** The launcher's line for a trial that got no sandbox; Harbor itself still exits zero. */
+export const sandboxLaunchFailure = (stderr: string, secrets: readonly string[] = []) =>
+  redactSecrets(stderr, secrets)
+    .split('\n')
+    .findLast((line) => line.startsWith('sandbox launch failed: '));
+
 /** The provider modules the registry names; the registry is their one list. */
 const providerFiles = async (): Promise<[string, string][]> => {
   const registry = await readFile(
@@ -208,6 +214,10 @@ const requireExitSuccess = (
   secrets: readonly string[] = [],
 ) => {
   if (code === 0) {
+    const failure = sandboxLaunchFailure(stderr, secrets);
+    if (failure) {
+      process.stderr.write(failure + '\n');
+    }
     return;
   }
   const detail = harborExitDetail(code, stderr, secrets);

@@ -34,6 +34,14 @@ class TrialSetupFailureTest(unittest.TestCase):
             {'code': 'TRIAL_SETUP_FAILED', 'log': 'No install log was returned.'},
         )
 
+    def test_a_trial_with_no_sandbox_names_the_provider_code_and_message(self):
+        line = module.sandbox_launch_failure(SimpleNamespace(
+            exception_type='ProviderQuotaExceeded', exception_message='No VM left;\ndelete one.'
+        ))
+        self.assertEqual(
+            line, 'sandbox launch failed: SANDBOX_PROVIDER_QUOTA_EXCEEDED: No VM left; delete one.'
+        )
+
 
 if __name__ == '__main__':
     unittest.main()

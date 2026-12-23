@@ -201,6 +201,14 @@ def trial_setup_failure(errors):
     return None
 
 
+def sandbox_launch_failure(error):
+    """One line naming why a trial got no sandbox; the runtime forwards it to the controller."""
+    base = settings_module.ProviderError
+    codes = {kind.__name__: kind.code for kind in (base, *base.__subclasses__())}
+    message = ' '.join(str(error.exception_message).split())[:300]
+    return f'sandbox launch failed: {codes.get(error.exception_type, error.exception_type)}: {message}'
+
+
 def load_handoff():
     """The handoff module is copied next to the launcher in the job directory."""
     spec = importlib.util.spec_from_file_location('malm_task_handoff', Path(__file__).with_name('harbor-task-handoff.py'))
@@ -304,8 +312,11 @@ async def main():
     # Harbor emits its start hook before it creates a sandbox, so a provider's
     # identity arrives here after creation and the controller grants it then.
     trial_scopes = {}
+    reported_sessions = set()
+    launch_failures = []
 
     async def report_sandbox(report, session_id):
+        reported_sessions.add(session_id)
         scope = trial_scopes.get(session_id)
         if scope is None:
             raise RuntimeError('A provider sandbox was reported before its trial started.')
@@ -351,6 +362,9 @@ async def main():
             # Task exceptions affect execution; a failed debrief alone does not.
             errors = [event.result.exception_info] + [step.exception_info for step in event.result.step_results or [] if step.step_name == 'task']
             message.update(event='trial_finished', execution_failed=bool(any(errors)))
+            failed = next(filter(None, errors), None)
+            if provider and failed and f'{event.config.trial_name}__env' not in reported_sessions:
+                launch_failures.append(sandbox_launch_failure(failed))
             setup_failure = trial_setup_failure(errors)
             if setup_failure is not None:
                 message['setup_failure'] = setup_failure
@@ -372,6 +386,9 @@ async def main():
         (Path(config.jobs_dir) / "harbor-result.json").write_text(result.model_dump_json(indent=2) + "\n")
     finally:
         await bridge.close()
+    # Printed last so later Harbor logging cannot push it out of the kept stderr tail.
+    for line in launch_failures:
+        print(line, file=sys.stderr)
 
 
 if __name__ == '__main__':

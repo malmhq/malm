@@ -12,6 +12,7 @@ import os
 import subprocess
 import sys
 import tempfile
+import time
 import unittest
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from importlib.util import module_from_spec, spec_from_file_location
@@ -55,6 +56,8 @@ class Fake(ThreadingHTTPServer):
         self.transfers = []
         self.jobs = []
         self.full = False
+        self.full_times = 0  # refuse this many creates, then have room
+        self.creates = 0
         self.snapshots = {}  # name -> the states successive reads report; the last one stays
         self.capture_code = None
         self.captures = []  # the body of each snapshot create
@@ -146,7 +149,8 @@ class Handler(BaseHTTPRequestHandler):
     def svms(self, parts, query, body):
         server = self.server
         if len(parts) == 1 and self.command == 'POST':
-            if server.full:
+            server.creates += 1
+            if server.full or server.creates <= server.full_times:
                 return self.reply(409, {'code': 'svm_limit', 'limit': 5})
             request = json.loads(body)
             server.created.append(request)
@@ -378,19 +382,14 @@ class SlashInfraTest(unittest.IsolatedAsyncioTestCase):
         self.assertNotIn('nodotsecret', str(raised.exception))
         self.assertEqual(self.fake.token_requests, [])
 
-    async def test_rejected_key_and_full_account_raise_typed_errors(self):
-        with patch.dict(os.environ, {'SI_API_KEY': 'si_other.wrong'}):
-            with self.assertRaises(settings.ProviderKeyRejected) as raised:
-                await module.kill_by_id('vm1')
-        self.assertNotIn('wrong', str(raised.exception))
-        self.fake.full = True
-        environment = self.environment()
-        with self.assertRaisesRegex(settings.ProviderQuotaExceeded, 'allows 5 VMs'):
-            await environment._create_vm(snapshot=None, labels={}, ttl_sec=60, egress=None, injections=[])
+    def short_room_wait(self, limit=0.05):
+        for name, value in [('ROOM_WAIT_LIMIT_SEC', limit), ('ROOM_WAIT_FIRST_PAUSE_SEC', 0.01),
+                            ('ROOM_WAIT_MAX_PAUSE_SEC', 0.02)]:
+            patcher = patch.object(settings, name, value)
+            patcher.start()
+            self.addCleanup(patcher.stop)
 
-    def test_a_refused_review_sandbox_answers_with_its_code_and_reason(self):
-        self.fake.full = True
-        self.fake.snapshots = {}
+    def review_request(self):
         snapshot = self.tmp / 'snapshot'
         snapshot.mkdir()
         (snapshot / 'manifest.json').write_text('{"sources": []}')
@@ -400,7 +399,7 @@ class SlashInfraTest(unittest.IsolatedAsyncioTestCase):
         ))
         scratch = self.tmp / 'scratch'
         scratch.mkdir()
-        request = {
+        return {
             'sandbox_provider': 'slashinfra',
             'provider': {'sandbox_timeout_sec': 60, 'labels': {}, 'model_secret': None},
             'key_file': str(key),
@@ -413,9 +412,137 @@ class SlashInfraTest(unittest.IsolatedAsyncioTestCase):
             'request': {},
             'model_environment': {},
         }
+
+    def review_command(self, limit):
+        """The review helper as the controller runs it, with a test-sized room wait."""
         helper = Path(__file__).parents[2] / 'review/provider/execute.py'
+        wrapper = (
+            'import runpy, sys\n'
+            'from importlib.util import module_from_spec, spec_from_file_location\n'
+            f'spec = spec_from_file_location("malm_providers", {str(Path(__file__).parent.parent / "harbor-providers.py")!r})\n'
+            'registry = module_from_spec(spec); spec.loader.exec_module(registry)\n'
+            'settings = registry.load_settings()\n'
+            f'settings.ROOM_WAIT_LIMIT_SEC = {limit}\n'
+            'settings.ROOM_WAIT_FIRST_PAUSE_SEC = settings.ROOM_WAIT_MAX_PAUSE_SEC = 0.05\n'
+            f'runpy.run_path({str(helper)!r}, run_name="__main__")\n'
+        )
+        return [sys.executable, '-c', wrapper]
+
+    async def test_a_trial_waits_for_room_and_then_creates_one_vm(self):
+        self.short_room_wait(limit=10)
+        self.fake.full_times = 3
+        reports = []
+
+        async def report(record, session_id):
+            reports.append(record['id'])
+
+        environment = self.environment(module.Environment)
+        with patch.object(settings, 'SANDBOX_REPORTER', report), \
+                patch.object(environment, '_ensure_snapshot', return_value='snap'), \
+                patch.object(environment, '_run_ok', return_value=''):
+            await environment.start(force_build=False)
+        self.assertEqual((self.fake.creates, len(self.fake.created), reports), (4, 1, ['vm1']))
+
+    async def test_a_provider_that_stays_full_ends_the_wait_with_its_quota_message(self):
+        self.short_room_wait()
+        self.fake.full = True
+        environment = self.environment()
+        environment._api = module._Api()
+        with self.assertRaisesRegex(settings.ProviderQuotaExceeded, 'allows 5 VMs and all are in use'):
+            await environment._create_vm(snapshot=None, labels={}, ttl_sec=60, egress=None, injections=[])
+        self.assertGreater(self.fake.creates, 2)
+        self.assertEqual(self.fake.created, [])
+
+    async def test_cancel_ends_the_wait_at_once(self):
+        self.short_room_wait(limit=60)
+        self.fake.full = True
+        environment = self.environment()
+        environment._api = module._Api()
+        with patch.object(settings, 'ROOM_WAIT_FIRST_PAUSE_SEC', 30), \
+                patch.object(settings, 'ROOM_WAIT_MAX_PAUSE_SEC', 30):
+            task = asyncio.create_task(
+                environment._create_vm(snapshot=None, labels={}, ttl_sec=60, egress=None, injections=[])
+            )
+            while not self.fake.creates:
+                await asyncio.sleep(0.01)
+            task.cancel()
+            with self.assertRaises(asyncio.CancelledError):
+                await asyncio.wait_for(task, 5)
+        self.assertEqual(self.fake.creates, 1)
+
+    async def test_a_create_with_an_uncertain_answer_is_not_repeated(self):
+        self.short_room_wait(limit=10)
+        for status, expected in [(503, settings.ProviderError), (500, settings.ProviderError), (None, module.httpx.TransportError)]:
+            self.fake.failures = [('POST', '/svms', status)]
+            self.fake.requests.clear()
+            environment = self.environment()
+            environment._api = module._Api()
+            with self.assertRaises(expected):
+                await environment._create_vm(snapshot=None, labels={}, ttl_sec=60, egress=None, injections=[])
+            self.assertEqual([path for _, path, _ in self.fake.requests], ['/svms'])
+
+    async def test_a_review_waits_for_room_and_then_uses_one_vm(self):
+        """The analysis runs through this same helper."""
+        self.short_room_wait(limit=10)
+        self.fake.full_times = 2
+        helper_spec = spec_from_file_location('provider_review', Path(__file__).parents[2] / 'review/provider/execute.py')
+        helper = module_from_spec(helper_spec)
+        helper_spec.loader.exec_module(helper)
+        provider = registry.load_provider('slashinfra')
+
+        async def run(environment, command, **kwargs):
+            return 0, '{"status":"completed"}' if 'review-adapter.py' in command else '', ''
+
+        async def transfer(*args):
+            return None
+
+        with patch.dict(os.environ, {'SI_API_KEY': 'si_id.pw'}), \
+                patch.object(helper, 'load_environment_module', return_value=(provider, settings)), \
+                patch.object(provider.Environment, '_ensure_snapshot', return_value='snap'), \
+                patch.object(provider.Environment, '_run', run), \
+                patch.object(provider.Environment, 'upload_file', transfer), \
+                patch.object(provider.Environment, 'upload_dir', transfer), \
+                patch.object(provider.Environment, 'download_dir', transfer), \
+                patch.object(provider.Environment, 'download_file', transfer):
+            await helper.run(self.review_request())
+        self.assertEqual((self.fake.creates, len(self.fake.created), self.fake.vms), (3, 1, {}))
+
+    def test_a_cancelled_review_stops_waiting_for_room(self):
+        self.fake.full = True
+        process = subprocess.Popen(
+            self.review_command(limit=600), stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE
+        )
+        self.addCleanup(process.kill)
+        process.stdin.write(json.dumps(self.review_request()).encode())
+        process.stdin.close()
+        deadline = time.monotonic() + 60
+        while not self.fake.creates:
+            self.assertLess(time.monotonic(), deadline)
+            time.sleep(0.05)
+        process.terminate()
+        self.assertEqual(process.wait(timeout=10), 130)
+        process.stdout.close()
+        process.stderr.close()
+        self.assertEqual(self.fake.created, [])
+
+    async def test_rejected_key_and_full_account_raise_typed_errors(self):
+        with patch.dict(os.environ, {'SI_API_KEY': 'si_other.wrong'}):
+            with self.assertRaises(settings.ProviderKeyRejected) as raised:
+                await module.kill_by_id('vm1')
+        self.assertNotIn('wrong', str(raised.exception))
+        self.fake.full = True
+        self.short_room_wait()
+        environment = self.environment()
+        environment._api = module._Api()
+        with self.assertRaisesRegex(settings.ProviderQuotaExceeded, 'allows 5 VMs'):
+            await environment._create_vm(snapshot=None, labels={}, ttl_sec=60, egress=None, injections=[])
+
+    def test_a_refused_review_sandbox_answers_with_its_code_and_reason(self):
+        self.fake.full = True
+        self.fake.snapshots = {}
         result = subprocess.run(
-            [sys.executable, str(helper)], input=json.dumps(request), capture_output=True, text=True, timeout=60
+            self.review_command(limit=0.1), input=json.dumps(self.review_request()),
+            capture_output=True, text=True, timeout=60,
         )
         self.assertEqual(result.returncode, 1, result.stderr)
         self.assertEqual(json.loads(result.stderr.splitlines()[-1]), {

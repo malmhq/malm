@@ -162,3 +162,31 @@ test('a killed runtime job names the signal instead of "unknown"', async () => {
     }),
   ).rejects.toThrow('(runtime job exited SIGKILL).');
 });
+
+test('a successful runtime job still forwards why a trial got no sandbox, redacted', async () => {
+  const python = join(root, 'malm-home', 'runtime', 'harbor-0.22.0', '.venv', 'bin', 'python');
+  await mkdir(join(python, '..'), { recursive: true });
+  await writeFile(
+    python,
+    '#!/bin/sh\nprintf \'noise\\nsandbox launch failed: CODE: %s\\n\' "$MALM_FAKE_FAILURE" >&2\n',
+    { mode: 0o755 },
+  );
+  process.env['MALM_TEST_RUNTIME_FILE'] = python;
+  const workspace = join(root, 'workspace');
+  const directory = join(workspace, 'execution');
+  await mkdir(directory, { recursive: true });
+  const stderr = vi.spyOn(process.stderr, 'write').mockImplementation(() => true);
+
+  await expect(
+    launchHarbor({
+      directory,
+      workspaceDirectory: workspace,
+      environment: { MALM_FAKE_FAILURE: 'trial-secret-sentinel' },
+      redactValues: ['trial-secret-sentinel'],
+      handleRequest: () => Promise.resolve({}),
+      cancelRequests: () => undefined,
+    }),
+  ).resolves.toBe('completed');
+
+  expect(stderr.mock.calls).toStrictEqual([['sandbox launch failed: CODE: [redacted]\n']]);
+});

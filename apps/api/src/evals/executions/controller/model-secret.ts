@@ -1,7 +1,7 @@
 import { sql, and, eq } from 'drizzle-orm';
 import type { z } from 'zod';
 import { ApiError } from '@malm/contracts';
-import { modelKeyVariable, modelRouteForAgent } from '@malm/eval-contracts';
+import { modelKeyVariable, modelRouteForAgent, sandboxRoomWaitSeconds } from '@malm/eval-contracts';
 import type { EvalAgent, modelProviderSchema } from '@malm/eval-contracts';
 import type { Database } from '../../../database/connection.ts';
 import { loadSecretCipher, readCredentialsPayload } from '../../../secrets/encryption.ts';
@@ -137,7 +137,9 @@ export const modelKeyNeeded = async ({
   secretId: string;
 }) => {
   const limit =
-    config.CONTROLLER_PROVIDER_START_TIMEOUT_SEC + config.CONTROLLER_SANDBOX_TIMEOUT_SEC;
+    config.CONTROLLER_PROVIDER_START_TIMEOUT_SEC +
+    sandboxRoomWaitSeconds +
+    config.CONTROLLER_SANDBOX_TIMEOUT_SEC;
   return pool.transaction(async (client) => {
     await client.execute(sql`SELECT set_config('malm.org_id', ${orgId}, true)`);
     const [active] = await client

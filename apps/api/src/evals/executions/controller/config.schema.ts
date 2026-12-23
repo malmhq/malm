@@ -32,7 +32,7 @@ export const executionControllerConfigSchema = z
     CONTROLLER_PYTHON: absolute,
     /** The provider sandbox lifetime: a stop backstop, never the primary stop. */
     CONTROLLER_SANDBOX_TIMEOUT_SEC: z.coerce.number().int().min(60).max(86400).default(3600),
-    /** How long a provider launch may take before the controller stops it and fails. */
+    /** How long a launch may take, beyond the wait for a full provider, before it is stopped. */
     CONTROLLER_PROVIDER_START_TIMEOUT_SEC: z.coerce.number().int().min(30).max(3600).default(300),
     CONTROLLER_REHEARSAL: z.enum(['0', '1']).default('0'),
     CONTROLLER_REHEARSAL_INPUTS: absolute.optional(),
