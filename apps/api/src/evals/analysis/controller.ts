@@ -48,20 +48,18 @@ export const analysisControllerScope = (
 
 type AnalysisWork<T> = (client: Transaction, row: z.infer<typeof analysisRowSchema>) => Promise<T>;
 
-const runAnalysisController = <T>(options: {
-  pool: Database;
-  scope: z.infer<typeof controllerActionClaimSchema>;
-  work: AnalysisWork<T>;
-  exclusiveOrganization: boolean;
-}) => {
-  const { pool, scope, work } = options;
-  return pool.transaction(async (client) => {
+/**
+ * The organization lock is shared: it only orders analysis work against suspension, so trials of
+ * the same organization never block it. The analysis row's lock guards its own counters.
+ */
+export const withAnalysisController = <T>(
+  pool: Database,
+  scope: z.infer<typeof controllerActionClaimSchema>,
+  work: AnalysisWork<T>,
+) =>
+  pool.transaction(async (client) => {
     await scopeControllerSecrets(client, scope.org_id);
-    await client.execute(
-      options.exclusiveOrganization
-        ? sql`SELECT id FROM malm.organizations WHERE id=${scope.org_id} FOR UPDATE`
-        : sql`SELECT id FROM malm.organizations WHERE id=${scope.org_id} FOR SHARE`,
-    );
+    await client.execute(sql`SELECT id FROM malm.organizations WHERE id=${scope.org_id} FOR SHARE`);
     await client.execute(
       sql`SELECT id FROM malm.executions WHERE org_id=${scope.org_id} AND id=${scope.execution_id} FOR SHARE`,
     );
@@ -85,19 +83,6 @@ const runAnalysisController = <T>(options: {
     }
     return work(client, row);
   });
-};
-
-export const withAnalysisController = <T>(
-  pool: Database,
-  scope: z.infer<typeof controllerActionClaimSchema>,
-  work: AnalysisWork<T>,
-) => runAnalysisController({ pool, scope, work, exclusiveOrganization: false });
-
-const withExclusiveAnalysisController = <T>(
-  pool: Database,
-  scope: z.infer<typeof controllerActionClaimSchema>,
-  work: AnalysisWork<T>,
-) => runAnalysisController({ pool, scope, work, exclusiveOrganization: true });
 
 export const pendingAnalyses = async (pool: Database) => {
   const candidates = await pool.execute(sql`SELECT * FROM malm.pending_controller_analyses(8)`);
@@ -205,7 +190,7 @@ export const reserveAnalysisPublication = (
   scope: z.infer<typeof controllerActionClaimSchema>,
   request: { bytes: number; operations: number },
 ) =>
-  withExclusiveAnalysisController(pool, scope, async (client, row) => {
+  withAnalysisController(pool, scope, async (client, row) => {
     if (row.status !== 'preparing' || row.cancel_requested_at) {
       throw new InvariantError('Analysis publication must be reserved before model launch.');
     }
@@ -229,7 +214,7 @@ export const grantAnalysisTransfer = (
   scope: z.infer<typeof controllerActionClaimSchema>,
   transfer: { bytes: number; operations: number; publication?: boolean },
 ) =>
-  withExclusiveAnalysisController(pool, scope, async (client, row) => {
+  withAnalysisController(pool, scope, async (client, row) => {
     const reserved = remainingReservation(row, {
       ...transfer,
       publication: !!transfer.publication,

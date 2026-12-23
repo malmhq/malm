@@ -52,13 +52,18 @@ const explainedControllerHints: Readonly<Record<string, string>> = {
   SANDBOX_PROVIDER_KEY_REJECTED: sandboxProviderKeyRejectedCause.next,
 };
 
-export const analysisPreparationMessage = (error: unknown) =>
+const unexplainedFailureMessage = (analystLaunched: boolean) =>
+  analystLaunched
+    ? 'Analysis failed while saving its result, after the analyst was launched. Inspect the retained controller diagnostics.'
+    : 'Analysis preparation failed; no model was launched. Inspect the retained controller diagnostics.';
+
+export const analysisFailureMessage = (error: unknown, analystLaunched = false) =>
   error instanceof ApiError && knownPreparationFailureCodes.has(error.code)
     ? `${error.code}: ${error.message}`
     : error instanceof ControllerOperationError &&
         Object.hasOwn(explainedControllerHints, error.code)
       ? `${error.code}: ${error.message} ${error.hint ?? explainedControllerHints[error.code] ?? ''}`.trim()
-      : 'Analysis preparation failed; no model was launched. Inspect the retained controller diagnostics.';
+      : unexplainedFailureMessage(analystLaunched);
 
 export const analysisInventoryDigest = (
   trials: readonly AnalysisSelectedTrial[],

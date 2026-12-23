@@ -55,6 +55,8 @@ export const openAnalysisJob = async (request: AnalysisRequest) => {
     /** The provider the analyst runs in; null when its sandbox has no header proxy. */
     sandboxProvider: sandboxRoute.provider,
     sandboxHeaderProxy: sandboxRoute.headerProxy,
+    /** Set just before the analyst child starts, so a later failure never claims no model ran. */
+    analyst: { launched: false },
     lifetime,
     heartbeatLifetime,
     heartbeatSignal: AbortSignal.any([signal, heartbeatLifetime.signal]),

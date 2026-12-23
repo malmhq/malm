@@ -3,7 +3,7 @@ import { join } from 'node:path';
 import type { z } from 'zod';
 import { analysisCheckpointSchema, savedAnalysisSchema } from '@malm/eval-contracts';
 import { finishAnalysis, grantAnalysisTransfer } from '../controller.ts';
-import { analysisPreparationMessage } from '../selection.ts';
+import { analysisFailureMessage } from '../selection.ts';
 import { analysisPrefix } from '../artifacts.ts';
 import { publishAnalysisOutput } from './output.ts';
 import type { AnalystResult } from './launch.ts';
@@ -92,6 +92,6 @@ export const settleAnalysisFailure = async (job: AnalysisJob, error: unknown) =>
   const observed = await currentAnalysis(job);
   await settleUnstartedAnalysis(job, {
     status: observed.cancel_requested_at ? 'cancelled' : 'error',
-    message: analysisPreparationMessage(error),
+    message: analysisFailureMessage(error, job.analyst.launched),
   });
 };
