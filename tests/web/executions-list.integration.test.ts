@@ -43,6 +43,10 @@ test.skipIf(!dbUrl)("/executions lists the organization's executions", async () 
   await page.clock.setFixedTime('2026-11-03T12:00:00Z');
   await page.reload();
   await page.getByRole('heading', { name: 'Earlier this week' }).waitFor();
+  // At 900px beside the sidebar the name keeps its width.
+  await page.setViewportSize({ width: 900, height: 800 });
+  const name = row.getByText('Inventory MCP');
+  await expect.poll(async () => (await name.boundingBox())?.width ?? 0).toBeGreaterThan(200);
   await row.click();
   await page.waitForURL(`${appOrigin}/executions/${run.executionId}`);
   await expect.poll(() => item.getAttribute('aria-current')).toBe('page');

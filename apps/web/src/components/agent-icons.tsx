@@ -104,7 +104,8 @@ export const AgentIcons = ({
   /** True when the names are printed next to the icons. */
   decorative?: boolean;
 }) => (
-  <span className="flex items-center gap-1">
+  // Preflight's max-width lets the images collapse, so the wrapper must not shrink.
+  <span className="flex shrink-0 items-center gap-1">
     {[...new Set(kinds)].map((kind) => {
       const agent = agents[kind];
       return agent === undefined ? (

@@ -47,14 +47,14 @@ const DurationChip = ({ time }: { time: string }) => (
   </TooltipProvider>
 );
 
-/** Desktop row (Figma: 64px, cells 40, flex, 96, 104, 132, 168 wide). */
+/** Desktop row (Figma: 64px, cells 40, flex, 96, 104, 132, 168 wide), once the list is 768px wide. */
 export const DesktopRow = ({ item }: { item: Item }) => {
   const time = durationOf(item);
   return (
     <Link
       to="/executions/$execution"
       params={executionParams(item.id)}
-      className="hidden h-16 items-center rounded-md px-2 text-sm hover:bg-muted-subtle focus-visible:bg-muted-subtle md:flex"
+      className="hidden h-16 items-center rounded-md px-2 text-sm hover:bg-muted-subtle focus-visible:bg-muted-subtle @3xl:flex"
     >
       <span className="w-10 px-2">
         <StatusChip kind={item.mark} />
@@ -70,14 +70,14 @@ export const DesktopRow = ({ item }: { item: Item }) => {
   );
 };
 
-/** Mobile row: status chip, bold name and a wrapping meta line. */
+/** Narrow row: status chip, bold name and a wrapping meta line. */
 export const MobileRow = ({ item }: { item: Item }) => {
   const time = durationOf(item);
   return (
     <Link
       to="/executions/$execution"
       params={executionParams(item.id)}
-      className="flex items-center gap-3 rounded-md px-2 py-3 md:hidden"
+      className="flex items-center gap-3 rounded-md px-2 py-3 @3xl:hidden"
     >
       <StatusChip kind={item.mark} />
       <div className="flex min-w-0 flex-1 flex-col gap-1">

@@ -174,6 +174,15 @@ test.skipIf(!dbUrl)(
     expect(name.x + name.width).toBeLessThanOrEqual(cell.x);
     expect(await cells.first().getByRole('img', { name: 'No verdict' }).count()).toBe(1);
     expect(await cells.last().getByRole('img', { name: 'Failed' }).count()).toBe(1);
+    // The agent marks keep 16px beside a long model name, in the header and on phone rows.
+    const marks = () =>
+      page.evaluate(
+        `[...document.querySelectorAll('img[src^="data:image/svg"]')].filter((mark) => mark.closest('main') && mark.getClientRects().length > 0).map((mark) => mark.clientWidth + 'x' + mark.clientHeight)`,
+      );
+    await expect.poll(marks).toStrictEqual(['16x16', '16x16']);
+    await page.setViewportSize({ width: 390, height: 800 });
+    await expect.poll(marks).toStrictEqual(['16x16', '16x16']);
+    await page.setViewportSize({ width: 900, height: 800 });
 
     // Over a cell only the cell is shaded; over the name the row is.
     const background = () =>
