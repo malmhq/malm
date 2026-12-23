@@ -4,12 +4,12 @@ import { useNavigate } from '@tanstack/react-router';
 import type { SubmitEvent } from 'react';
 import { useCallback } from 'react';
 
+import { ErrorScreen } from '#/components/error-screen';
 import { EvaluationsPageHeader } from '#/components/evaluations-page-header';
 import { PageContainer, PageLoading } from '#/components/page-container';
 import { EmptyState } from '#/features/evaluations-list/empty-state';
 import { EvaluationRow } from '#/features/evaluations-list/evaluation-row';
 import { useEvaluations } from '#/features/evaluations-list/use-evaluations';
-import { errorMessage } from '#/lib/error-message';
 import { formText } from '#/lib/format';
 
 const SearchForm = ({ query }: { query: string }) => {
@@ -63,12 +63,19 @@ export const EvaluationsList = ({
     return <EmptyState />;
   }
 
+  if (evaluations.isError && evaluations.data === undefined) {
+    return (
+      <PageContainer>
+        <ErrorScreen error={evaluations.error} retry={evaluations.refetch} />
+      </PageContainer>
+    );
+  }
+
   return (
     <PageContainer>
       <EvaluationsPageHeader sticky>
         <SearchForm query={query} />
       </EvaluationsPageHeader>
-      {evaluations.isError ? <p role="alert">{errorMessage(evaluations.error)}</p> : null}
       {evaluations.isPending ? <PageLoading /> : null}
       {evaluations.data?.length === 0 ? (
         <NoMatches query={query} />
@@ -79,8 +86,11 @@ export const EvaluationsList = ({
           ))}
         </ul>
       )}
-      {evaluations.hasNextPage && !evaluations.isFetchingNextPage ? (
-        <LoadOnScroll onReach={loadMore} retry={evaluations.isFetchNextPageError} />
+      {evaluations.isError ? (
+        <ErrorScreen error={evaluations.error} retry={fetchNextPage} part="Evaluations" />
+      ) : null}
+      {evaluations.hasNextPage && !evaluations.isFetchingNextPage && !evaluations.isError ? (
+        <LoadOnScroll onReach={loadMore} />
       ) : null}
     </PageContainer>
   );

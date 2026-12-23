@@ -47,7 +47,7 @@ test.skipIf(!dbUrl)('an admin adds provider keys and switches, never seeing a ke
   await useButtons(page).nth(1).click();
   await dialog.getByLabel('API key').fill('not-a-slashinfra-key');
   await dialog.getByRole('button', { name: 'Use SlashInfra' }).click();
-  await dialog.getByRole('alert').filter({ hasText: 'SANDBOX_SECRET' }).waitFor();
+  await dialog.getByRole('alert').filter({ hasText: 'lacks SI_API_KEY' }).waitFor();
   await dialog.getByLabel('API key').fill('si_key_client.hidden-value');
   await dialog.getByRole('button', { name: 'Use SlashInfra' }).click();
   await dialog.waitFor({ state: 'detached' });

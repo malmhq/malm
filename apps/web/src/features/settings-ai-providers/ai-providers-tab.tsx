@@ -12,7 +12,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useRouteContext } from '@tanstack/react-router';
 import { useCallback, useState } from 'react';
 
-import { LoadFailure } from '#/components/settings/settings-errors';
+import { ErrorScreen } from '#/components/error-screen';
 import { PageLoading } from '#/components/page-container';
 import { ViewOnlyChip } from '#/components/settings/settings-group';
 import { ConnectDialog } from '#/features/settings-ai-providers/connect-dialog';
@@ -21,7 +21,7 @@ import { providers } from '#/features/settings-ai-providers/providers';
 import type { Provider } from '#/features/settings-ai-providers/providers';
 import { aiProvidersQuery, createFetchApiClient } from '#/lib/api-client';
 import type { components } from '#/lib/api-schema.gen';
-import { shortErrorMessage } from '#/lib/error-message';
+import { errorMessage } from '#/lib/error-message';
 
 type State = components['schemas']['aiProvider'];
 type Connection = Extract<State, { method: string }>;
@@ -183,7 +183,7 @@ const useDisconnect = (onSettled: () => void) => {
         { params: { path: { orgId: organizationId, providerId: id } } },
       );
       if (!response.ok) {
-        throw new Error(shortErrorMessage(error ?? {}));
+        throw new Error(errorMessage(error ?? {}));
       }
     },
     onSettled: async () => {
@@ -245,7 +245,11 @@ export const AiProvidersTab = () => {
     return <PageLoading />;
   }
   if (states === undefined) {
-    return <LoadFailure>AI providers could not be loaded.</LoadFailure>;
+    return (
+      <Section title="AI providers">
+        <ErrorScreen error={list.error} retry={list.refetch} part="AI providers" />
+      </Section>
+    );
   }
   return (
     <Section title="AI providers" action={canManage ? undefined : <ViewOnlyChip />}>

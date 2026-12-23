@@ -4,7 +4,7 @@ import { useMutation } from '@tanstack/react-query';
 import { getRouteApi } from '@tanstack/react-router';
 import { useCallback, useState } from 'react';
 
-import { LoadFailure } from '#/components/settings/settings-errors';
+import { ErrorScreen } from '#/components/error-screen';
 import { PageLoading } from '#/components/page-container';
 import { ViewOnlyChip } from '#/components/settings/settings-group';
 import { InviteDialog } from '#/features/settings-members/invite-dialog';
@@ -237,9 +237,13 @@ const MembersGroups = ({
 /** The members tab of Settings. */
 export const MembersTab = () => {
   const { authClient, organizationId } = routeApi.useRouteContext();
-  const { data, isError } = useMembers(authClient, organizationId);
+  const { data, error, isError, refetch } = useMembers(authClient, organizationId);
   if (isError) {
-    return <LoadFailure>Members could not be loaded.</LoadFailure>;
+    return (
+      <Section title="Members">
+        <ErrorScreen error={error} retry={refetch} part="Members" />
+      </Section>
+    );
   }
   return data === undefined ? <PageLoading /> : <MembersGroups {...data} />;
 };

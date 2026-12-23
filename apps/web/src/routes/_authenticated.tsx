@@ -23,7 +23,8 @@ const AuthenticatedLayout = () => {
   const runSignOut = useCallback(async () => {
     const { error } = await authClient.signOut();
     if (error !== null) {
-      setSignOutError(error.message ?? 'Could not sign out.');
+      console.error(error);
+      setSignOutError('Could not sign out.');
       return;
     }
     queryClient.clear();

@@ -1,18 +1,24 @@
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { MutationCache, QueryCache, QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import type { MutationCacheNotifyEvent, QueryCacheNotifyEvent } from '@tanstack/react-query';
 import { createRouter, RouterProvider } from '@tanstack/react-router';
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 
+import { RouteError } from '#/components/error-screen';
 import { PageLoading } from '#/components/page-container';
 import { forgetSessionContext, hasSessionContext } from '#/lib/active-organization';
 import { createApiClient, loadApiAddress } from '#/lib/api-client';
-import { shouldRetry } from '#/lib/error-message';
+import { shouldRetry, logError } from '#/lib/error-message';
 import { createAuthClient } from '#/lib/auth-client';
 import { routeTree } from '#/routeTree.gen';
 import '#/styles/app.css';
 
-const queryClient = new QueryClient({ defaultOptions: { queries: { retry: shouldRetry } } });
+const queryClient = new QueryClient({
+  defaultOptions: { queries: { retry: shouldRetry } },
+  // The server's text, code and request id go to the console and never on screen.
+  queryCache: new QueryCache({ onError: logError }),
+  mutationCache: new MutationCache({ onError: logError }),
+});
 const apiAddress = await loadApiAddress();
 const authClient = createAuthClient(apiAddress);
 const router = createRouter({
@@ -23,6 +29,7 @@ const router = createRouter({
     api: createApiClient(apiAddress),
     authClient,
   },
+  defaultErrorComponent: RouteError,
   defaultPendingComponent: PageLoading,
   defaultPreload: 'intent',
 });

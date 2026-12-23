@@ -1,10 +1,12 @@
 import { emailOTPClient, organizationClient } from 'better-auth/client/plugins';
 import { createAuthClient as createBetterAuthClient } from 'better-auth/react';
 
+import { loadError, loadFetch } from '#/lib/error-message';
+
 export const createAuthClient = (apiAddress: string) =>
   createBetterAuthClient({
     baseURL: apiAddress,
-    fetchOptions: { credentials: 'include' },
+    fetchOptions: { credentials: 'include', customFetchImpl: loadFetch },
     plugins: [
       organizationClient({
         schema: {
@@ -24,7 +26,7 @@ export const createAuthClient = (apiAddress: string) =>
 export const readSession = async (authClient: ReturnType<typeof createAuthClient>) => {
   const { data, error } = await authClient.getSession();
   if (error !== null) {
-    throw new Error(error.message ?? 'Could not check the session.');
+    throw loadError(error);
   }
   return data;
 };

@@ -1,12 +1,13 @@
-import { Card, CardContent } from '@malmhq/design-system';
-import { ClockIcon } from '@phosphor-icons/react';
+import { CopyButton, ErrorState } from '@malmhq/design-system';
+import { ClockIcon, CopyIcon } from '@phosphor-icons/react';
+import { useCallback } from 'react';
 
+import { ErrorScreen } from '#/components/error-screen';
 import { StatusChip } from '#/components/executions/execution-status';
 import { PageContainer, PageLoading } from '#/components/page-container';
 import { PageHeader } from '#/components/page-header';
 
 import { DownloadResults } from '#/features/execution-detail/download-results';
-import { errorMessage } from '#/lib/error-message';
 import { ExecutionGrid } from '#/features/execution-detail/execution-grid';
 import { finishedGrid, runningGrid } from '#/features/execution-detail/grid';
 import { useExecutionDetail } from '#/lib/execution-queries';
@@ -31,11 +32,31 @@ const summaryOf = ({
   return null;
 };
 
-const FailureCard = ({ failure }: { failure: { message: string } }) => (
-  <Card>
-    <CardContent role="alert">{failure.message}</CardContent>
-  </Card>
-);
+const ExecutionFailed = ({ failure }: { failure: { code: string; message: string } }) => {
+  const details = `${failure.code}: ${failure.message}`;
+  const log = useCallback(
+    (node: HTMLDivElement | null) => {
+      if (node !== null) {
+        console.error(details);
+      }
+    },
+    [details],
+  );
+  return (
+    <div ref={log}>
+      <ErrorState
+        title="Run failed"
+        line="The trials did not finish."
+        action={
+          <CopyButton size="sm" value={details} variant="secondary">
+            <CopyIcon aria-hidden />
+            Copy error details
+          </CopyButton>
+        }
+      />
+    </div>
+  );
+};
 
 const HeaderMeta = ({
   summary,
@@ -130,8 +151,10 @@ const ExecutionBody = ({
       </PageHeader>
       {/* Figma gives the phone its own row for the button, under the header. */}
       {download ? <div className="md:hidden">{download}</div> : null}
-      {failure && !grid ? <FailureCard failure={failure} /> : null}
-      {results.isError ? <p role="alert">{errorMessage(results.error)}</p> : null}
+      {failure && !grid ? <ExecutionFailed failure={failure} /> : null}
+      {results.isError && !failure ? (
+        <ErrorScreen error={results.error} retry={results.refetch} part="Results" />
+      ) : null}
       {grid ? <ExecutionGrid executionId={executionId} grid={grid} /> : null}
     </PageContainer>
   );
@@ -161,7 +184,7 @@ export const ExecutionDetail = ({
   if (execution.isError) {
     return (
       <PageContainer>
-        <p role="alert">{errorMessage(execution.error)}</p>
+        <ErrorScreen error={execution.error} retry={execution.refetch} />
       </PageContainer>
     );
   }

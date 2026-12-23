@@ -1,5 +1,5 @@
 import { Button, MarkdownRenderer } from '@malmhq/design-system';
-import { ArrowClockwiseIcon, CaretDownIcon, WarningCircleIcon } from '@phosphor-icons/react';
+import { CaretDownIcon } from '@phosphor-icons/react';
 import type { ReactNode } from 'react';
 import { useCallback, useState } from 'react';
 
@@ -273,25 +273,3 @@ export const Steps = ({
     </div>
   );
 };
-
-export const TraceError = ({
-  trialNumber,
-  onRetry,
-}: {
-  trialNumber: number;
-  onRetry: () => void;
-}) => (
-  <div className="flex flex-col items-center gap-3 py-8 text-center">
-    <WarningCircleIcon aria-hidden className="size-6" />
-    <div className="flex flex-col gap-2 text-sm">
-      <p className="font-medium">Trace didn&apos;t load</p>
-      <p className="text-muted-foreground">
-        The trace for trial {trialNumber} is saved but couldn&apos;t be shown.
-      </p>
-    </div>
-    <Button variant="secondary" size="sm" onClick={onRetry}>
-      <ArrowClockwiseIcon aria-hidden />
-      Try again
-    </Button>
-  </div>
-);

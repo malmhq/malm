@@ -15,7 +15,7 @@ import { DotsThreeIcon, LockKeyIcon, PlusIcon } from '@phosphor-icons/react';
 import { useRouteContext } from '@tanstack/react-router';
 import { useCallback, useMemo, useState } from 'react';
 
-import { LoadFailure } from '#/components/settings/settings-errors';
+import { ErrorScreen } from '#/components/error-screen';
 import { PageLoading } from '#/components/page-container';
 import { ViewOnlyChip } from '#/components/settings/settings-group';
 import {
@@ -123,7 +123,13 @@ const SecretsBody = ({
   if (secrets !== undefined) {
     return <SecretList canManage={canManage} onOpen={onOpen} secrets={secrets} />;
   }
-  return query.isError ? <LoadFailure>Secrets could not be loaded.</LoadFailure> : <PageLoading />;
+  return query.isError ? (
+    <Section title="Secrets">
+      <ErrorScreen error={query.error} retry={query.refetch} part="Secrets" />
+    </Section>
+  ) : (
+    <PageLoading />
+  );
 };
 
 const SecretDialog = ({

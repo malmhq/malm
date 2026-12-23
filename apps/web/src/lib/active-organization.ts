@@ -3,6 +3,7 @@ import type { QueryClient } from '@tanstack/react-query';
 
 import { readSession } from '#/lib/auth-client';
 import type { createAuthClient } from '#/lib/auth-client';
+import { loadError } from '#/lib/error-message';
 
 /**
  * The session's active organization, or the user's first one made active, as the members page
@@ -14,7 +15,7 @@ export const resolveActiveOrganization = async (
 ) => {
   const { data: organizations, error } = await authClient.organization.list();
   if (error !== null) {
-    throw new Error(error.message ?? 'Could not read your organizations.');
+    throw loadError(error);
   }
   const organization =
     organizations.find(({ id }) => id === activeOrganizationId) ?? organizations[0];
