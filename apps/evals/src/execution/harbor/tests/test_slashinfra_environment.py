@@ -607,7 +607,7 @@ class SlashInfraTest(unittest.IsolatedAsyncioTestCase):
         environment._steps = []
         name = await environment._ensure_snapshot(False)
         self.assertEqual(self.fake.snapshots, {name: ['ready']})
-        self.assertEqual(self.fake.captures, [{'name': name, 'ttl_s': 86400}])
+        self.assertEqual(self.fake.captures, [{'name': name, 'ttl_s': 604800}])
         self.assertEqual(
             self.fake.created[0]['labels'],
             {
