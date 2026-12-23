@@ -91,7 +91,7 @@ export const seedAnalysis = async ({
           findings: [
             {
               id: 'finding-1',
-              title: 'Agents guess the flag name',
+              title: 'Agents guess the `--name` flag',
               observation: 'Both agents invented a flag instead of reading the help.',
               significance: 'The command fails.',
               support: 'interaction',
@@ -105,7 +105,7 @@ export const seedAnalysis = async ({
           recommendations: [
             {
               id: 'recommendation-1',
-              title: 'Name the flag in the error',
+              title: 'Name `--name` in the error',
               finding_ids: ['finding-1'],
               kind: 'product_experiment',
               proposed_change: 'Say which flag is missing.',

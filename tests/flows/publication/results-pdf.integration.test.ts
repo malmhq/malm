@@ -81,7 +81,9 @@ describe.skipIf(!dbUrl)('the results of a run as a file', () => {
       expect(text).toContain(scenario.id);
     }
     expect(text).toContain('What we found');
-    expect(text).toContain('Agents guess the flag name');
+    // Inline code in a title is drawn as code, without its backticks.
+    expect(text).toContain('Agents guess the --name flag');
+    expect(text).toContain('Name --name in the error');
     expect(text).toContain('Say which flag is missing.');
     expect(text).not.toContain('From an earlier result');
     expect(text).toContain('Names the flag');

@@ -18,11 +18,11 @@ type Finding = ReportData['findings'][number];
 
 const finding = ({ title, observation, recommendations }: Finding) => (
   <>
-    <Text style={styles.title}>{title}</Text>
+    <Text style={styles.title}>{rich(title)}</Text>
     <Text style={styles.observation}>{rich(observation)}</Text>
     {recommendations.map((recommendation, at) => (
       <View key={at} style={styles.recommendation}>
-        <Text style={styles.recommendationTitle}>{recommendation.title}</Text>
+        <Text style={styles.recommendationTitle}>{rich(recommendation.title)}</Text>
         <Text style={styles.change}>{rich(recommendation.change)}</Text>
       </View>
     ))}
