@@ -54,7 +54,7 @@ const latestAttempts = (org: SQL, execution: SQL) =>
     WHERE org_id=${org} AND execution_id=${execution} ORDER BY trial_id,attempt DESC) a`;
 
 /** Median of the trial durations saved with each trial's facts; null when none is known. */
-const readP50Duration = async (client: Transaction, org: string, execution: string) => {
+export const readP50Duration = async (client: Transaction, org: string, execution: string) => {
   const { rows } = await client.execute(sql`SELECT (a.facts->>'duration_ms')::float8 AS duration_ms
       FROM ${latestAttempts(sql`${org}`, sql`${execution}`)}`);
   return median(rows.map((row) => trialDurationRowSchema.parse(row).duration_ms));

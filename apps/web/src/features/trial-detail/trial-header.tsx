@@ -92,6 +92,7 @@ const Metric = ({
   value,
   delta,
   format,
+  formatDelta = format,
   unknown = 'unknown',
 }: {
   icon: ReactNode;
@@ -99,9 +100,10 @@ const Metric = ({
   value: number | null;
   delta: number | null;
   format: (value: number) => string;
+  formatDelta?: (value: number) => string;
   unknown?: string;
 }) => {
-  const chip = value === null || delta === null ? null : signedDelta(delta, format);
+  const chip = value === null || delta === null ? null : signedDelta(delta, formatDelta);
   return (
     <div className="flex flex-col gap-2 rounded-md bg-muted-subtle px-4 py-3">
       <span className="flex items-center gap-1 text-xs font-medium text-muted-foreground">
@@ -112,7 +114,9 @@ const Metric = ({
         {value === null ? unknown : format(value)}
         {/* Badge owns its colours and takes no tint. */}
         {chip === null ? null : (
-          <span className={`rounded-full px-2 py-0.5 text-xs font-medium ${deltaTint(chip)}`}>
+          <span
+            className={`shrink-0 rounded-full px-2 py-0.5 text-xs font-medium ${deltaTint(chip)}`}
+          >
             {chip}
           </span>
         )}
@@ -167,6 +171,7 @@ export const TrialMetrics = ({ trial }: { trial: ResultTrial }) => {
             value={facts.actions}
             delta={deltas?.actions ?? null}
             format={actionCount}
+            formatDelta={String}
           />
         </>
       ) : null}

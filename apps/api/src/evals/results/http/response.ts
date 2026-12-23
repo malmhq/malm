@@ -72,9 +72,12 @@ const responseTrials = (trials: Trial[], facts: ReadonlyMap<string, TrialFacts>)
 /** The stored results document plus everything the server works out from it. */
 export const toResultsResponse = (
   document: EvaluationResultsArtifact,
-  facts: ReadonlyMap<string, TrialFacts>,
+  {
+    facts,
+    p50_duration_ms,
+  }: { facts: ReadonlyMap<string, TrialFacts>; p50_duration_ms?: number | null },
 ) => {
-  const { execution, generated_at } = document;
+  const { execution } = document;
   const cells = [...Map.groupBy(execution.trials, cellKey).values()].flatMap((trials) => {
     const [first] = trials;
     if (!first) {
@@ -94,10 +97,7 @@ export const toResultsResponse = (
           .status,
       })),
       cells,
-      duration_ms: Math.max(
-        0,
-        Date.parse(execution.finished_at ?? generated_at) - Date.parse(execution.created_at),
-      ),
+      ...(p50_duration_ms === undefined ? {} : { p50_duration_ms }),
     },
   });
 };

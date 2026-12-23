@@ -5,6 +5,7 @@ import { sql } from 'drizzle-orm';
 import { apiErrorResponseSchema, objectChunkSchema, parseJson } from '@malm/contracts';
 import {
   evaluationResultsArtifactSchema,
+  executionListSchema,
   executionResultsResponseSchema,
   type TrialFacts,
   evaluationTraceArtifactSchema,
@@ -251,10 +252,16 @@ describe.skipIf(!dbUrl)('reading a finished run', () => {
     const run = await finishedExecution();
     const [known, old] = (await readTrials(run)).trials;
     expect.assert(known && old);
-    await saveFacts(run, known.trial_id, factsOf(1, 2));
+    await saveFacts(run, known.trial_id, { ...factsOf(1, 2), duration_ms: 60_000 });
     await saveFacts(run, old.trial_id, null);
 
     const read = await readTrials(run);
+    // The run's p50 is the list's: one known duration here.
+    const listed = await get(`/v1/orgs/${orgId}/executions`, asKey(memberKey));
+    const item = executionListSchema
+      .parse(listed.json())
+      .items.find(({ id }) => id === run.executionId);
+    expect([read.p50_duration_ms, item?.p50_duration_ms]).toStrictEqual([60_000, 60_000]);
     expect(read.trials[0]?.medians).toStrictEqual({
       cost_usd: null,
       turns: null,
