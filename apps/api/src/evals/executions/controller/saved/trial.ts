@@ -11,6 +11,7 @@ import { readControllerSavedWork } from '../actions/saved.ts';
 import { launchQueuedTrial, planSavedLaunch, readSavedInputs, type SavedInputs } from './launch.ts';
 import { removePlanLogin } from '../plan-login.ts';
 import { publishSavedGrade } from './publish.ts';
+import { measureControllerExecution } from '../telemetry.ts';
 
 const openTrial = async (
   run: SavedActionContext,
@@ -45,8 +46,7 @@ const launchSavedTrial = async (site: SavedTrialSite, inputs: SavedInputs) => {
   }
 };
 
-/** Grade (or review) one queued trial from the start; a restart reruns it, never resumes it. */
-export const runSavedTrial = async (run: SavedActionContext, trial: SavedTrialRow) => {
+const gradeSavedTrial = async (run: SavedActionContext, trial: SavedTrialRow) => {
   run.signal.throwIfAborted();
   const site = await openTrial(run, trial, run.trialUnit(trial.trial_id));
   if (!(await admitQueuedTrial(site))) {
@@ -56,4 +56,19 @@ export const runSavedTrial = async (run: SavedActionContext, trial: SavedTrialRo
   if (await launchSavedTrial(site, inputs)) {
     await publishSavedGrade(site, inputs);
   }
+};
+
+/**
+ * Grade (or review) one queued trial from the start; a restart reruns it, never resumes it.
+ * Only a review is measured, one per trial, so manual and automatic reviews count the same.
+ */
+export const runSavedTrial = async (run: SavedActionContext, trial: SavedTrialRow) => {
+  if (!run.reviewing) {
+    await gradeSavedTrial(run, trial);
+    return;
+  }
+  await measureControllerExecution('review', async () => {
+    await gradeSavedTrial(run, trial);
+    return run.failedTrials.has(trial.trial_id);
+  });
 };
