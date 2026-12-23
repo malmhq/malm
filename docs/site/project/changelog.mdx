@@ -9,6 +9,34 @@ breaks an existing setup. See [Versioning and stability](/project/versioning).
 
 New releases are added here automatically.
 
+## [0.6.0](https://github.com/malmhq/malm/compare/v0.5.5...v0.6.0) (2026-12-23)
+
+
+### ⚠ BREAKING CHANGES
+
+* **api:** rename evaluation_version to product_version in the runs list ([#849](https://github.com/malmhq/malm/issues/849))
+
+### Features
+
+* **api:** add Claude plan sign-in, off until it is configured ([#848](https://github.com/malmhq/malm/issues/848)) ([6944c8d](https://github.com/malmhq/malm/commit/6944c8dc7afba289c3b1515e900793d284c667df))
+* **api:** add the trend of an evaluation's latest runs ([#855](https://github.com/malmhq/malm/issues/855)) ([6b8b446](https://github.com/malmhq/malm/commit/6b8b446f71648cee3f383a80fe544279fd0ffa7e))
+* **api:** download a run's results as JSON or PDF ([#850](https://github.com/malmhq/malm/issues/850)) ([60f6d90](https://github.com/malmhq/malm/commit/60f6d908c00a47baad287f4256d19c6bcc23e224))
+* download a run's PDF report from the CLI and the web app ([#854](https://github.com/malmhq/malm/issues/854)) ([6279c5e](https://github.com/malmhq/malm/commit/6279c5e8762663205d62dfb0bf029460088841f5))
+* **web:** one screen for each way a page can fail ([#856](https://github.com/malmhq/malm/issues/856)) ([01f1fcd](https://github.com/malmhq/malm/commit/01f1fcde2c4e0220549264f5a823ca6e4df6685f))
+
+
+### Bug Fixes
+
+* **api:** make the report with the current runtime after a deploy ([#847](https://github.com/malmhq/malm/issues/847)) ([81a70dc](https://github.com/malmhq/malm/commit/81a70dc9aca8eed77fbbe4a4a7a5fe0842e2a286))
+* load the execution list and downloads faster, and renew the token mid-download ([#853](https://github.com/malmhq/malm/issues/853)) ([30b5459](https://github.com/malmhq/malm/commit/30b54595ff088d82bb9d760abe5e9b5bd7690d0b))
+* **web:** keep long names, filters and scenario lists in their place ([#846](https://github.com/malmhq/malm/issues/846)) ([1a21d08](https://github.com/malmhq/malm/commit/1a21d08bcd86d85f9180ecbedc26e66cf4ef0880))
+* **web:** keep the screen and the address in step when navigating ([#851](https://github.com/malmhq/malm/issues/851)) ([fd064e8](https://github.com/malmhq/malm/commit/fd064e862f7921f3490c0889b02de18c223f0d4d))
+
+
+### Code Refactoring
+
+* **api:** rename evaluation_version to product_version in the runs list ([#849](https://github.com/malmhq/malm/issues/849)) ([bb3dd6b](https://github.com/malmhq/malm/commit/bb3dd6b5ce0495d024596b6a85ea342e5fd96a76))
+
 ## [0.5.5](https://github.com/malmhq/malm/compare/v0.5.4...v0.5.5) (2026-12-23)
 
 
