@@ -23,7 +23,7 @@ import {
 import { currentApiKey, hasKeyRefresh, refreshSpentKey } from './key-refresh.ts';
 
 export { apiClientError, cliVersionHeaders, credentialHeaders } from './api-request.ts';
-export { currentApiKey, registerKeyRefresh } from './key-refresh.ts';
+export { registerKeyRefresh } from './key-refresh.ts';
 
 const isBareOrigin = (url: URL) =>
   !url.username && !url.password && url.pathname === '/' && !url.search && !url.hash;
@@ -249,6 +249,23 @@ const sendOnce = async <T extends z.ZodType>(
 const isSpentCliToken = (error: unknown) =>
   error instanceof ApiHttpError && error.status === 401 && error.code === 'ORG_CLI_TOKEN_INVALID';
 
+/** Send with the current access token; when a device sign-in's token is spent, renew it and send again. */
+export const withFreshKey = async <T>(
+  key: string,
+  send: (active: string) => Promise<T>,
+  signal?: AbortSignal,
+) => {
+  const active = currentApiKey(key);
+  try {
+    return await send(active);
+  } catch (error) {
+    if (!hasKeyRefresh(key) || !isSpentCliToken(error)) {
+      throw error;
+    }
+    return send(await refreshSpentKey(key, active, signal));
+  }
+};
+
 export const requestApiJson = async <T extends z.ZodType>(
   { origin, key, path }: ApiTarget,
   schema: T,
@@ -259,28 +276,19 @@ export const requestApiJson = async <T extends z.ZodType>(
   }
   const url = apiRequestUrl(origin, path);
   const request: PreparedRequest = { origin, path, url, body: encodeRequestBody(options), options };
-  let active = currentApiKey(key);
-  const read = async () => {
+  const read = async (active: string) => {
     try {
       return await sendOnce(request, active, schema);
     } finally {
       options.stream?.destroy();
     }
   };
-  const send = () =>
-    (options.method ?? 'GET') === 'GET' ? retryApiRead(read, options.signal) : read();
-  if (!hasKeyRefresh(key) || options.stream) {
-    return send();
-  }
-  try {
-    return await send();
-  } catch (error) {
-    if (!isSpentCliToken(error)) {
-      throw error;
-    }
-    active = await refreshSpentKey(key, active, options.signal);
-    return send();
-  }
+  const send = (active: string) =>
+    (options.method ?? 'GET') === 'GET'
+      ? retryApiRead(() => read(active), options.signal)
+      : read(active);
+  // A streamed body is consumed by the first send, so it cannot be sent again.
+  return options.stream ? send(currentApiKey(key)) : withFreshKey(key, send, options.signal);
 };
 
 export const readIdentity = async (

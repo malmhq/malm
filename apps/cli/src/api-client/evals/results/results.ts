@@ -5,7 +5,12 @@ import type { z } from 'zod';
 import type { accountOptionsSchema } from '../../account.schema.ts';
 import { ApiHttpError, apiClientError, requestApiJson } from '../../client.ts';
 import { writeLocalFile, writeLocalJson } from '../../files/local.ts';
-import { createDownloadOutputDirectory, writeArtifact, resultError } from './transfer.ts';
+import {
+  createDownloadOutputDirectory,
+  writeArtifact,
+  resultError,
+  downloadEach,
+} from './transfer.ts';
 import { loadEvidence, unchanged } from './context.ts';
 import { loadAttemptEvidence, unchangedAttemptEvidence } from '../history/evidence.ts';
 import {
@@ -166,14 +171,14 @@ const downloadedBytes = (
 ) => sumBytes(manifest.files) + (stats?.bytes ?? 0) + (interactive?.file?.bytes ?? 0);
 
 const writeCheckpointFiles = async (step: Omit<DownloadReports, 'reportTrials' | 'analysis'>) => {
-  for (const [index, file] of step.manifest.files.entries()) {
-    await writeArtifact(step.context.account, {
+  await downloadEach(step.manifest.files.entries(), ([index, file]) =>
+    writeArtifact(step.context.account, {
       route: `${step.context.root}/artifacts/${String(index)}`,
       root: step.output,
       descriptor: file,
       signal: step.deadline,
-    });
-  }
+    }),
+  );
 };
 
 /** Bound a result read by its optional timeout and the caller's signal. */
