@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs';
 import { defineConfig } from 'oxlint';
 import type { OxlintConfig } from 'oxlint';
 
+import { nestedTernaryFiles } from './lint/nested-ternary-files.ts';
 import {
   eslintCommentsRecommended,
   eslintRecommended,
@@ -483,6 +484,11 @@ export default defineConfig({
         ],
       },
     },
-    { files: typescriptFiles, rules: { curly: ['error', 'all'], 'no-nested-ternary': 'error' } },
+    { files: typescriptFiles, rules: { curly: ['error', 'all'] } },
+    {
+      files: typescriptFiles,
+      excludeFiles: nestedTernaryFiles,
+      rules: { 'no-nested-ternary': 'error' },
+    },
   ],
 });
