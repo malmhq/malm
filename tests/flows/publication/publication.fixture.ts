@@ -188,9 +188,10 @@ export const usePublicationServer = () => {
   return { newExecution, publish, publishHeld, publications };
 };
 
-/** A member's results response as anyone else reads it: no check lists, facts or medians. */
+/** A member's results response as anyone else reads it: no check lists, facts, medians or p50. */
 export const withoutChecks = (value: unknown) => {
   const document = executionResultsResponseSchema.parse(value);
+  delete document.execution.p50_duration_ms;
   for (const trial of document.execution.trials) {
     delete trial.checks;
     delete trial.facts;
@@ -210,7 +211,7 @@ export const storedView = (value: unknown) => {
   return evaluationResultsArtifactSchema.parse({
     ...document,
     execution: {
-      ...without(document.execution, ['cells', 'duration_ms']),
+      ...without(document.execution, ['cells']),
       trials: trials.map((trial) => without(trial, ['duration_ms'])),
       scenarios: scenarios.map((scenario) => without(scenario, ['status'])),
     },

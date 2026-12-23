@@ -35,8 +35,8 @@ export const executionResultsResponseSchema = evaluationResultsArtifactSchema.ex
       storedExecution.shape.scenarios.element.extend({ status: trialCountsSchema.shape.status }),
     ),
     cells: z.array(trialCellSchema),
-    /** From the run's creation to its finish, else to when the results were written. */
-    duration_ms: z.number().int().nonnegative(),
+    /** A member's read only. As in the executions list; null when no trial duration is known. */
+    p50_duration_ms: z.number().nonnegative().nullable().optional(),
   }),
 });
 

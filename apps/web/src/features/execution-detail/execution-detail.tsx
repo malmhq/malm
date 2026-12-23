@@ -84,13 +84,14 @@ const viewOf = (
   return { grid: finished ?? live, summary };
 };
 
-/** The stored run's duration, else the elapsed time as of the last poll while it runs. */
+/** A finished run's p50 trial time, as in the executions list; else the elapsed time as of the last poll while it runs. */
 const durationFor = (
   execution: NonNullable<Detail['execution']['data']>,
   results: Detail['results']['data'],
 ) => {
   if (results) {
-    return formatDuration(results.execution.duration_ms);
+    const { p50_duration_ms: p50 } = results.execution;
+    return p50 === null || p50 === undefined ? null : formatDuration(p50);
   }
   return execution.status !== 'queued' && execution.live
     ? formatDuration(execution.live.elapsed_ms)

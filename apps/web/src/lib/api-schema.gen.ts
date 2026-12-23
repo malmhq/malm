@@ -5595,7 +5595,7 @@ export interface components {
                     /** @enum {string} */
                     status: "passed" | "partial" | "failed" | "pending";
                 }[];
-                duration_ms: number;
+                p50_duration_ms?: number | null;
             };
             /** @constant */
             report: "report.html";
@@ -8244,7 +8244,7 @@ export interface components {
                     /** @enum {string} */
                     status: "passed" | "partial" | "failed" | "pending";
                 }[];
-                duration_ms: number;
+                p50_duration_ms?: number | null;
             };
             /** @constant */
             report: "report.html";
