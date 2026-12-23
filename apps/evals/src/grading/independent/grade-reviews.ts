@@ -73,14 +73,18 @@ const attemptMatchesExpectation = (
   attempt.expectation_sha256 === evidenceDigest(expectation.text) &&
   attempt.evidence_sha256 === snapshotSha256;
 
+const readAttempt = async (directory: string, path: string) => {
+  const bytes = await readFile(await resolveEvidencePath(directory, path));
+  return { bytes, attempt: reviewAttemptSchema.parse(parseJson(bytes.toString('utf8'))) };
+};
+
 const gradeSelectedReview = async (
   context: GradingContext,
   selected: SelectedReview,
   checked: { expectation: Expectation; frozen: FrozenEvidence },
 ): Promise<Review> => {
   const { expectation, frozen } = checked;
-  const bytes = await readFile(await resolveEvidencePath(context.directory, selected.path));
-  const attempt = reviewAttemptSchema.parse(parseJson(bytes.toString('utf8')));
+  const { bytes, attempt } = await readAttempt(context.directory, selected.path);
   if (
     attempt.status !== 'completed' ||
     !attemptBelongsToTrial(context, attempt, selected) ||
@@ -114,18 +118,44 @@ const reviewIsFinal = (context: GradingContext, status: string | undefined): boo
   context.terminal ||
   (status !== undefined && ['completed', 'error', 'timed_out', 'cancelled'].includes(status));
 
-const unresolvedReview = (
+/** The attempt's saved error, already redacted when it was written. */
+const failureCause = async (
   context: GradingContext,
   expectation: Expectation,
-  status: string | undefined,
-): Review => {
+  selected: ReviewState['reviews'][number] | undefined,
+) => {
+  if (!selected?.path) {
+    return undefined;
+  }
+  try {
+    const { attempt } = await readAttempt(context.directory, selected.path);
+    return 'error' in attempt &&
+      attempt.expectation_id === expectation.id &&
+      attemptBelongsToTrial(context, attempt, {
+        path: selected.path,
+        attempt_id: selected.attempt_id,
+      })
+      ? attempt.error.message
+      : undefined;
+  } catch {
+    return undefined;
+  }
+};
+
+const unresolvedReview = async (
+  context: GradingContext,
+  expectation: Expectation,
+  selected: ReviewState['reviews'][number] | undefined,
+): Promise<Review> => {
+  const status = selected?.status;
   const error = reviewIsFinal(context, status);
+  const cause = error ? await failureCause(context, expectation, selected) : undefined;
   return {
     ...reviewBase(expectation),
     grade: error ? 'error' : 'pending',
     judgment: null,
     explanation: error
-      ? 'No valid independent review is available for this execution. Self-review was not substituted.'
+      ? `No valid independent review is available for this execution. Self-review was not substituted.${cause ? ` Cause: ${cause}` : ''}`
       : 'The independent review has not completed.',
   };
 };
@@ -147,5 +177,5 @@ export const gradeExpectation = async (
       context.limitations.push(`Independent review ${expectation.id} could not be validated.`);
     }
   }
-  return unresolvedReview(context, expectation, selected?.status);
+  return unresolvedReview(context, expectation, selected);
 };
