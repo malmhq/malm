@@ -1,0 +1,53 @@
+name: Deploy web
+
+# Tells the deployment repository that the web app changed, waits for it, and links the preview on the pull request.
+# How and where the app is hosted is that repository's business. Off unless the DEPLOY_REPOSITORY variable is set.
+on:
+  push:
+    branches: [main]
+    paths: [apps/web/**]
+  pull_request:
+    branches: [main]
+    types: [opened, synchronize, reopened, closed]
+    paths: [apps/web/**]
+
+permissions: {}
+
+concurrency:
+  group: deploy-web-${{ github.event.pull_request.number || 'main' }}
+  cancel-in-progress: true
+
+jobs:
+  deploy:
+    # Forks and Dependabot get no secrets, and a preview acts with its visitor's sign-in, so neither gets one.
+    if: >-
+      vars.DEPLOY_REPOSITORY != '' && (github.event_name == 'push' ||
+      (github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.user.login != 'dependabot[bot]'))
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    permissions:
+      contents: read
+      pull-requests: write
+    env:
+      PR: ${{ github.event.pull_request.number }}
+      DEPLOY_REPOSITORY: ${{ vars.DEPLOY_REPOSITORY }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout: .github/scripts
+      - name: Start the deployment and wait for it
+        id: deploy
+        env:
+          GH_TOKEN: ${{ secrets.DEPLOY_DISPATCH_TOKEN }}
+        run: .github/scripts/deploy-web.sh "$PR" >> "$GITHUB_OUTPUT"
+      - name: Link the preview
+        if: steps.deploy.outputs.address != '' && github.event_name == 'pull_request'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          ADDRESS: ${{ steps.deploy.outputs.address }}
+          COMMIT: ${{ github.event.pull_request.head.sha }}
+        run: |
+          gh pr comment "$PR" --edit-last --create-if-none \
+            --body "**Web preview:** $ADDRESS (commit ${COMMIT:0:7}). It uses the production API and your real account."

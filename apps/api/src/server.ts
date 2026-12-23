@@ -198,6 +198,7 @@ const publicAuthentication = (
             session: {
               origin: webApp.origin ?? webApp.apiOrigin,
               apiOrigin: webApp.apiOrigin,
+              previewDomain: webApp.previewDomain,
               verify: webApp.verifySession,
             },
           }

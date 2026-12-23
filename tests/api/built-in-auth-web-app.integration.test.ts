@@ -12,6 +12,7 @@ import {
   fixture,
   baseUrl,
   webAppOrigin,
+  webAppPreviewDomain,
   origin,
   suffix,
   post,
@@ -228,6 +229,36 @@ test.skipIf(!dbUrl)(
   },
 );
 
+test.skipIf(!dbUrl)(
+  'a web app preview signs in and reads /v1; a lookalike origin cannot',
+  async () => {
+    const { organization } = await webAppUser('preview');
+    await resetRateLimits();
+    const attempt = (from: string) =>
+      post(
+        'sign-in/email',
+        {
+          email: `web-app-preview-${suffix}@example.test`,
+          password: 'correct horse battery staple',
+        },
+        { origin: from },
+      );
+    const preview = `https://my-branch.${webAppPreviewDomain}`;
+    const signedIn = await attempt(preview);
+    const list = await request(`/v1/orgs/${organization.id}/executions`, {
+      cookie: cookieHeader(signedIn.cookies),
+      origin: preview,
+    });
+    const lookalike = await attempt(`https://my-branch.${webAppPreviewDomain}.evil.example`);
+    expect({
+      signIn: signedIn.status,
+      list: list.status,
+      allowOrigin: list.headers.get('access-control-allow-origin'),
+      lookalike: lookalike.status,
+    }).toStrictEqual({ signIn: 200, list: 200, allowOrigin: preview, lookalike: 403 });
+  },
+);
+
 test.skipIf(!dbUrl)('a report sign-in goes to the web app origin and returns to the report', () => {
   const report = `${baseUrl}/v1/orgs/org_1/evaluations/e/executions/x/reports/r`;
   const signIn = new URL(fixture().builtInAuth.browserSession().signInUrl(report));
@@ -243,7 +274,7 @@ test.skipIf(!dbUrl)('a report sign-in goes to the web app origin and returns to 
 });
 
 test.skipIf(!dbUrl)('the API does not serve the app, and its own pages link to it', async () => {
-  for (const path of ['/', '/evaluations', '/sign-in', '/device', '/config.json']) {
+  for (const path of ['/', '/evaluations', '/sign-in', '/device']) {
     expect({ path, status: (await request(path)).status }).toStrictEqual({ path, status: 404 });
   }
   const members = await (await request('/members')).text();

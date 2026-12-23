@@ -31,17 +31,20 @@ type CellTrial = {
 export const cellKey = ({ scenario_id, coding_agent, model, auth_method }: CellTrial): string =>
   JSON.stringify([scenario_id, coding_agent, model, auth_method]);
 
+const trialsStatus = (passed: number, total: number, pending: boolean) => {
+  if (total > 0 && passed === total) {
+    return 'passed';
+  }
+  if (pending) {
+    return 'pending';
+  }
+  return passed === 0 ? 'failed' : 'partial';
+};
+
 /** The counts and status of one set of trials, such as one scenario and agent cell. */
 export const trialCounts = (trials: readonly { result: string; grade_status: string }[]) => {
   const passed = trials.filter(({ result }) => result === 'passed').length;
   const pending = trials.some((trial) => trial.grade_status === 'pending');
-  const status =
-    trials.length > 0 && passed === trials.length
-      ? ('passed' as const)
-      : pending
-        ? ('pending' as const)
-        : passed === 0
-          ? ('failed' as const)
-          : ('partial' as const);
+  const status = trialsStatus(passed, trials.length, pending);
   return { trials_passed: passed, trials_total: trials.length, status };
 };

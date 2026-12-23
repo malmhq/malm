@@ -140,7 +140,7 @@ test('overview uses a truthful interface segment, compact tooltips and linked at
   const output = await render();
   expect(output).toMatch(/aria-pressed="true">CLI</u);
   expect(output).toMatch(/disabled aria-pressed="false">MCP</u);
-  expect(output).toMatch(/href="https:\/\/malmhq.com\/" class="credit"/u);
+  expect(output).toContain('href="https://malmhq.com/" class="credit"');
   expect(output).toMatch(/role="tooltip" id="evaluation-status"/u);
   expect(output).not.toMatch(/Evaluation diagnostics|Installed agents:|Pass rate is passed/u);
   expect(output).toMatch(/id="close-detail"[^>]*aria-label="Close case details"/u);

@@ -183,7 +183,9 @@ const plans = async (page: Page, organizationId: string, name = 'opencode-go-pla
 /** Stands in for the provider's page and notes what each new tab sent and could reach. */
 const watchTabs = async (page: Page) => {
   const tabs: { url: string; referrer: string | undefined }[] = [];
-  await page.context().route(/^https:\/\/(opencode\.ai|auth\.openai\.com)\//u, (route) => {
+  const isProvider = ({ origin }: URL) =>
+    origin === 'https://opencode.ai' || origin === 'https://auth.openai.com';
+  await page.context().route(isProvider, (route) => {
     const request = route.request();
     tabs.push({ url: request.url(), referrer: request.headers()['referer'] });
     return route.fulfill({ contentType: 'text/html', body: 'provider page' });
@@ -435,7 +437,7 @@ test.skipIf(!dbUrl)('an admin signs in to the plan in the app', async () => {
   reset();
   const renewed = page.waitForEvent('popup');
   await page.getByRole('button', { name: 'Reconnect' }).click();
-  await (await renewed).waitForURL(/^https:\/\/opencode\.ai\//u);
+  await (await renewed).waitForURL(({ origin }) => origin === 'https://opencode.ai');
   await dialog.getByText('WDJB-MJHT').waitFor();
   expect(await dialog.getByRole('button', { name: 'Back' }).count()).toBe(0);
 
