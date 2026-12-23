@@ -105,6 +105,8 @@ export interface FinishedExecutionInput {
     grade: 'passed' | 'failed' | 'ungradable' | 'pending' | 'error';
     explanation: string;
   }[];
+  /** Changes a stored result trial, for states the controller cannot be driven into here. */
+  adjustTrial?: (trial: Record<string, unknown>, index: number) => Record<string, unknown>;
 }
 
 const stageWith = (
@@ -127,6 +129,27 @@ const evidenceCounts = (
   lostUntil: selected - neverStarted,
 });
 
+/** The rendered trials as they are stored: with the asked reviews and changes. */
+const storedTrials = (
+  trials: object[],
+  reviews: NonNullable<FinishedExecutionInput['reviews']>,
+  adjust: NonNullable<FinishedExecutionInput['adjustTrial']> = (trial) => trial,
+) =>
+  trials.map((trial, index) =>
+    adjust(
+      {
+        ...trial,
+        reviews: reviews.map((review) => ({
+          ...review,
+          supporting_interaction: null,
+          attribution: 'independent_judge',
+          judgment: null,
+        })),
+      },
+      index,
+    ),
+  );
+
 /**
  * Creates one execution with its trials, then drives it through the real report step:
  * the controller claims the report, publishes the result pages, and commits a manifest built
@@ -145,6 +168,7 @@ export const createFinishedExecution = async ({
   reviews = [],
   settings,
   stage,
+  adjustTrial,
   ...rest
 }: FinishedExecutionInput) => {
   const evaluationId = randomUUID();
@@ -417,15 +441,7 @@ export const createFinishedExecution = async ({
           ...rendered.results,
           execution: {
             ...rendered.results.execution,
-            trials: rendered.results.execution.trials.map((trial) => ({
-              ...trial,
-              reviews: reviews.map((review) => ({
-                ...review,
-                supporting_interaction: null,
-                attribution: 'independent_judge',
-                judgment: null,
-              })),
-            })),
+            trials: storedTrials(rendered.results.execution.trials, reviews, adjustTrial),
           },
         });
         traces = await Promise.all(rendered.traces.map(({ path, trace }) => put(path, trace)));

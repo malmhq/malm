@@ -30685,18 +30685,20 @@
     },
     "/v1/orgs/{orgId}/executions/{executionId}/results": {
       "get": {
-        "summary": "Read the run's results. A member of the organization reads the stored file; anyone else reads the public copy.",
-        "security": [
-          {
-            "bearer": []
-          },
-          {
-            "sessionCookie": []
-          },
-          {}
-        ],
-        "x-malm-access": "public_run",
+        "summary": "Read the run's results. A member of the organization reads the stored file; anyone else reads the public copy. `format=json` sends them as a file to save; `format=pdf` sends a PDF report, to members only.",
         "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "json",
+                "pdf"
+              ]
+            },
+            "in": "query",
+            "name": "format",
+            "required": false
+          },
           {
             "schema": {
               "type": "string"
@@ -30714,6 +30716,16 @@
             "required": true
           }
         ],
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "sessionCookie": []
+          },
+          {}
+        ],
+        "x-malm-access": "public_run",
         "responses": {
           "200": {
             "description": "Default Response",

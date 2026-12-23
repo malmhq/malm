@@ -61,6 +61,7 @@
     "npm-check-updates": "23.1.1",
     "oxlint": "1.98.0",
     "oxlint-tsgolint": "7.1.2000",
+    "pdfjs-dist": "6.5.438",
     "playwright": "1.66.1",
     "prettier": "3.10.1",
     "smtp-server": "3.22.0",

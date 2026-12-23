@@ -40,6 +40,11 @@ export const executionResultsResponseSchema = evaluationResultsArtifactSchema.ex
   }),
 });
 
+/** `?format=` of the results route: the same results as a file to save. */
+export const executionResultsQuerySchema = z.object({
+  format: z.enum(['json', 'pdf']).optional(),
+});
+
 /** `GET /v1/orgs/{org}/executions/{execution}/traces/{trial}`: one trial's trace. */
 export const executionTraceResponseSchema = evaluationTraceArtifactSchema;
 
