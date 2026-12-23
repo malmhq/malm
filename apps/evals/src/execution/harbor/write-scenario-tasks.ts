@@ -2,6 +2,7 @@ import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { join, posix } from 'node:path';
 
 import {
+  sandboxRoomWaitSeconds,
   trialEnvCarrier,
   type EvalConfig,
   type EvalScenario,
@@ -66,7 +67,9 @@ const taskToml = ({
       ? `\n[[environment.mcp_servers]]\nname = ${quote(candidate.name)}\ntransport = "streamable-http"\nurl = ${quote(candidate.url)}\n`
       : '';
   const providerEnvironment = providerEnvironmentToml(provider, environmentNames);
-  return `[task]\nname = "malm/eval"\n\n[environment]\n${provider ? providerEnvironment : `docker_image = ${quote(runtime)}\n`}workdir = ${quote(workingDirectory)}\n${mcp}${httpMcp}\n[[steps]]\nname = "task"\nartifacts = ${JSON.stringify(artifacts)}\n\n[[steps]]\nname = "debrief"\n`;
+  // Harbor's 600 s environment start limit must not cut a wait for a full provider short.
+  const startLimit = `build_timeout_sec = ${String(600 + sandboxRoomWaitSeconds)}\n`;
+  return `[task]\nname = "malm/eval"\n\n[environment]\n${provider ? startLimit + providerEnvironment : `docker_image = ${quote(runtime)}\n`}workdir = ${quote(workingDirectory)}\n${mcp}${httpMcp}\n[[steps]]\nname = "task"\nartifacts = ${JSON.stringify(artifacts)}\n\n[[steps]]\nname = "debrief"\n`;
 };
 
 export const writeScenarioTasks = async (input: {

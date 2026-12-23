@@ -4,6 +4,7 @@ import { dirname, join } from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
 import { sql } from 'drizzle-orm';
 import { describe, expect, test } from 'vitest';
+import { sandboxRoomWaitSeconds } from '@malm/eval-contracts';
 import { controllerConfig } from '../../../apps/api/src/evals/executions/controller/config.fixture.ts';
 import type { ExecutionControllerConfig } from '../../../apps/api/src/evals/executions/controller/config.schema.ts';
 import {
@@ -160,13 +161,16 @@ describe.skipIf(!dbUrl)('a disconnected model key at the sandbox provider', () =
   });
 
   test('a stuck trial keeps it no longer than the sandbox timeouts', async () => {
+    // The hold limit is start + room wait + lifetime; this start timeout leaves 2 s in all.
     const key = await setup(730, {
-      CONTROLLER_PROVIDER_START_TIMEOUT_SEC: 0,
+      CONTROLLER_PROVIDER_START_TIMEOUT_SEC: -sandboxRoomWaitSeconds,
       CONTROLLER_SANDBOX_TIMEOUT_SEC: 2,
     });
     await key.disconnect();
     expect(await key.pass()).toBe(false);
-    await delay(2100);
+    await delay(1000);
+    expect(await key.pass()).toBe(false);
+    await delay(1100);
     expect(await key.pass()).toBe(true);
     await key.close();
   });

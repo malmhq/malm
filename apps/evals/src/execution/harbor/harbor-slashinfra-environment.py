@@ -256,6 +256,7 @@ class SlashInfraEnvironment(BaseEnvironment):
         self._api = None
         self._vm = None
         self._staging_ready = False
+        self._wait_for_room = settings.RoomWait(self.session_id)
 
     def _validate_definition(self):
         if not (self.environment_dir / 'Dockerfile').is_file():
@@ -303,7 +304,7 @@ class SlashInfraEnvironment(BaseEnvironment):
             body['egress'] = egress
         if injections:
             body['secret_injections'] = injections
-        response = await self._api.request('POST', '/svms', json=body)
+        response = await self._wait_for_room(lambda: self._api.request('POST', '/svms', json=body))
         created = response.json()
         origin = urlsplit(created['url'])
         return {'id': created['id'], 'origin': f'{origin.scheme}://{origin.netloc}'}

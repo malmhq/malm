@@ -131,3 +131,9 @@ export const providerSandboxReportSchema = z
   })
   .strict();
 export type ProviderSandboxReport = z.infer<typeof providerSandboxReportSchema>;
+
+/**
+ * How long one sandbox start waits for a full provider before it fails; the Python side is
+ * `ROOM_WAIT_LIMIT_SEC`. Start time limits add it, so the wait never spends them.
+ */
+export const sandboxRoomWaitSeconds = 900;

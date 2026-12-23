@@ -118,6 +118,16 @@ const settleMember = async (
   await settleGrantedMember(session, member, outcome);
 };
 
+/** The runtime's line naming why nothing launched; `stderr` arrives redacted. */
+export const harborFailureLine = ({ code, stderr }: Pick<ChildExit, 'code' | 'stderr'>) => {
+  // A sandbox that could not be created is a trial error to Harbor, which still exits zero.
+  const prefix = code === 0 ? 'sandbox launch failed: ' : 'runtime job exited ';
+  return stderr
+    .split(/\r?\n/u)
+    .map((line) => controlStrippedText(line))
+    .findLast((line) => line.startsWith(prefix));
+};
+
 /**
  * A claimed attempt that returns from the runtime without ever requesting a launch has no
  * recorded cause; recovery would otherwise release it as an unexplained abandonment. A denied
@@ -125,7 +135,11 @@ const settleMember = async (
  * own outcome and must not become a launch failure. Name only the never-requested attempts of a
  * runtime where no member reported an intentional denial.
  */
-const assertLaunchRequested = (members: RuntimeMember[], { code, stderr }: ChildExit) => {
+const assertLaunchRequested = (
+  members: RuntimeMember[],
+  { code, stderr }: ChildExit,
+  redact: (output: string) => string,
+) => {
   const intentionalDenial = members.some((member) => member.denied);
   const skipped = intentionalDenial
     ? []
@@ -133,13 +147,7 @@ const assertLaunchRequested = (members: RuntimeMember[], { code, stderr }: Child
   if (skipped.length === 0) {
     return;
   }
-  const harborFailure =
-    code === 0
-      ? undefined
-      : stderr
-          .split(/\r?\n/u)
-          .map((line) => controlStrippedText(line))
-          .findLast((line) => line.startsWith('runtime job exited '));
+  const harborFailure = harborFailureLine({ code, stderr: redact(stderr) });
   throw new ControllerLaunchSkippedError(
     skipped.map((member) => member.scope),
     'The runtime finished without launching ' +
@@ -174,5 +182,5 @@ export const settleRuntime = async (session: RuntimeSession, child: ChildExit) =
   if (session.controlFailure) {
     throw session.controlFailure;
   }
-  assertLaunchRequested(members, child);
+  assertLaunchRequested(members, child, redact);
 };

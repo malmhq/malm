@@ -33,6 +33,8 @@ export const trialFinishedSchema = z
     event: z.literal('trial_finished'),
     execution_failed: z.boolean(),
     observed_coding_agent_version: z.string().min(1).optional(),
+    /** Time spent waiting for a full sandbox provider; the trial's duration leaves it out. */
+    room_wait_ms: z.number().int().nonnegative().optional(),
     /** The sandbox could not install the interface; this is a setup failure, not a grade. */
     setup_failure: z
       .object({

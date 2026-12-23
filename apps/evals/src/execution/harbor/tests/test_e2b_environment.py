@@ -127,6 +127,19 @@ class ModelKeyRuleTest(unittest.IsolatedAsyncioTestCase):
             },
         )
 
+    async def test_a_rate_limited_create_waits_and_an_uncertain_one_is_not_waited_on(self):
+        class RateLimit(Exception):
+            pass
+
+        sandbox = SimpleNamespace(sandbox_id='e2b-sandbox-3')
+        create = AsyncMock(side_effect=[RateLimit(), RateLimit(), sandbox])
+        environment = synthetic_environment()
+        with patch.object(module, 'RateLimitException', RateLimit), \
+                patch.object(shared, 'ROOM_WAIT_FIRST_PAUSE_SEC', 0), \
+                patch.dict(sys.modules, {'e2b': SimpleNamespace(AsyncSandbox=SimpleNamespace(create=create))}):
+            await environment._create_sandbox()
+        self.assertEqual((environment._sandbox, create.await_count), (sandbox, 3))
+
     async def test_malm_labels_cannot_be_overwritten_and_the_lifetime_is_short(self):
         create = AsyncMock(return_value=SimpleNamespace(sandbox_id='e2b-sandbox-2'))
         environment = synthetic_environment(
