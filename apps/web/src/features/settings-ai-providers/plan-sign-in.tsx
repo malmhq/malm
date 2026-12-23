@@ -4,9 +4,10 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useRouteContext } from '@tanstack/react-router';
 import { useSyncExternalStore } from 'react';
 
+import { ErrorLine } from '#/components/settings/settings-errors';
 import { HeaderChip } from '#/components/page-header';
 import type { Provider } from '#/features/settings-ai-providers/providers';
-import { createFetchApiClient } from '#/lib/api-client';
+import { createFetchApiClient, secretsQuery } from '#/lib/api-client';
 import { shortErrorMessage } from '#/lib/error-message';
 
 // Nothing is kept: each sign-in asks for its own code.
@@ -112,9 +113,7 @@ const useCheck = (enabled: boolean, signIn: ReturnType<typeof useStart>['data'])
       }
       if (gone || data?.status === 'approved') {
         await queryClient.invalidateQueries({
-          queryKey: api.queryOptions('get', '/v1/orgs/{orgId}/secrets', {
-            params: { path: { orgId: organizationId } },
-          }).queryKey,
+          queryKey: secretsQuery(api, organizationId).queryKey,
         });
       }
       return data ?? { status: 'expired' as const, interval_seconds: 1 };
@@ -148,12 +147,6 @@ const useSecondsLeft = (iso: string) =>
     Math.floor(Date.parse(iso) / 1000) - useSyncExternalStore(everySecond, currentSecond),
   );
 
-const Failure = ({ children }: { children: string }) => (
-  <p className="text-sm text-destructive" role="alert">
-    {children}
-  </p>
-);
-
 type SignIn = ReturnType<typeof usePlanSignIn>;
 
 const Code = ({
@@ -168,10 +161,10 @@ const Code = ({
   const left = useSecondsLeft(signIn.expires_at);
   const { host, pathname } = new URL(signIn.verification_uri);
   if (status === 'denied') {
-    return <Failure>{`${service.service} refused the sign-in.`}</Failure>;
+    return <ErrorLine>{`${service.service} refused the sign-in.`}</ErrorLine>;
   }
   if (status === 'expired' || (status !== 'approved' && left === 0)) {
-    return <Failure>The code expired.</Failure>;
+    return <ErrorLine>The code expired.</ErrorLine>;
   }
   return (
     <>
@@ -205,6 +198,6 @@ export const PlanSignIn = ({ signIn, status, error, service }: SignIn & { servic
     {signIn === undefined && error === undefined ? (
       <p className="text-sm text-muted-foreground">Starting sign-in…</p>
     ) : null}
-    {error === undefined ? null : <Failure>{error}</Failure>}
+    {error === undefined ? null : <ErrorLine>{error}</ErrorLine>}
   </div>
 );

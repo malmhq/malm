@@ -8,7 +8,7 @@ import { HeaderChip } from '#/components/page-header';
 import { SettingsDialog } from '#/components/settings/settings-dialog';
 import { SettingsField } from '#/components/settings/settings-field';
 import type { useApiKeys } from '#/features/settings-api-keys/api-keys';
-import { errorMessage } from '#/lib/error-message';
+import { assertOk } from '#/lib/error-message';
 import { formText } from '#/lib/format';
 
 const formId = 'create-api-key';
@@ -24,14 +24,12 @@ const useCreateKey = ({
   // `gcTime: 0`: the secret leaves memory with the dialog.
   const create = useMutation({
     mutationFn: async (name: string) => {
-      const { data, error } = await client.POST('/v1/orgs/{orgId}/api-keys', {
+      const response = await client.POST('/v1/orgs/{orgId}/api-keys', {
         params: { path: { orgId: organizationId } },
         body: { name },
       });
-      if (data === undefined) {
-        throw new Error(errorMessage(error));
-      }
-      return data;
+      assertOk(response);
+      return response.data;
     },
     gcTime: 0,
     onSuccess: reload,

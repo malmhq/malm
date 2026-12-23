@@ -3,10 +3,12 @@ import { ArrowsClockwiseIcon, LockKeyIcon } from '@phosphor-icons/react';
 import type { ChangeEvent, SubmitEvent } from 'react';
 import { useCallback, useId, useState } from 'react';
 
+import { ErrorLine } from '#/components/settings/settings-errors';
 import { HeaderChip } from '#/components/page-header';
 import { ConfirmDialog, SettingsDialog } from '#/components/settings/settings-dialog';
 import { SettingsField } from '#/components/settings/settings-field';
-import type { Secret, useSecrets } from '#/features/settings-secrets/use-secrets';
+import type { useSecrets } from '#/features/settings-secrets/use-secrets';
+import type { Secret } from '#/lib/api-client';
 import { formText } from '#/lib/format';
 
 type Secrets = ReturnType<typeof useSecrets>;
@@ -20,11 +22,7 @@ const typed = { required: true, spellCheck: false };
 
 /** What the server said when a save failed. */
 const SaveError = ({ error }: { error: Error | null }) =>
-  error === null ? null : (
-    <p className="text-xs text-status-failure" role="alert">
-      {error.message}
-    </p>
-  );
+  error === null ? null : <ErrorLine>{error.message}</ErrorLine>;
 
 /** Sends the form as a new trial secret, sent only to the addresses typed. */
 const useAddSecret = ({ store, onClose }: DialogProps, name: string) => {

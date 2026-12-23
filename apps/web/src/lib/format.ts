@@ -8,6 +8,24 @@ const leadingV = /^v/u;
 export const sourceVersion = ({ source }: Config) =>
   source !== undefined && 'version' in source ? source.version.replace(leadingV, '') : undefined;
 
+/** The CLI command, MCP server or plugin's product under test, with its pinned version. */
+export const interfaceLabel = (config: Config) => {
+  const {
+    interface: surface,
+    company: {
+      product: { name: productName },
+    },
+  } = config;
+  let name = productName;
+  if (surface.kind === 'cli') {
+    name = surface.command;
+  } else if (surface.kind !== 'plugin') {
+    name = surface.server_name;
+  }
+  const version = sourceVersion(config);
+  return version === undefined ? name : `${name} v${version}`;
+};
+
 /** The evaluation's name followed by the tested version, as the titles show it. */
 export const evaluationTitle = (config: Config) => {
   const version = sourceVersion(config);

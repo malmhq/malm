@@ -2,6 +2,7 @@ import { useQuery } from '@tanstack/react-query';
 import { getRouteApi } from '@tanstack/react-router';
 import { useCallback, useState } from 'react';
 
+import { ErrorLine, LoadFailure } from '#/components/settings/settings-errors';
 import { PageLoading } from '#/components/page-container';
 import { SettingsCard, SettingsGroup, ViewOnlyChip } from '#/components/settings/settings-group';
 import { KeyDialog } from '#/features/settings-sandboxes/key-dialog';
@@ -57,7 +58,7 @@ export const SandboxesTab = () => {
     return <PageLoading />;
   }
   if (settings.isError) {
-    return <p className="text-sm text-muted-foreground">Sandboxes could not be loaded.</p>;
+    return <LoadFailure>Sandboxes could not be loaded.</LoadFailure>;
   }
   const { selection, providers: offered, rejected } = settings.data;
   const rejectedProvider = rejected ? selection.provider : undefined;
@@ -80,11 +81,7 @@ export const SandboxesTab = () => {
           );
         })}
       </SettingsCard>
-      {choose.error === null ? null : (
-        <p className="text-xs text-status-failure" role="alert">
-          {choose.error.message}
-        </p>
-      )}
+      {choose.error === null ? null : <ErrorLine>{choose.error.message}</ErrorLine>}
       {asking === undefined ? null : (
         <KeyDialog
           info={asking.info}

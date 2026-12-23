@@ -4,6 +4,7 @@ import { useMutation } from '@tanstack/react-query';
 import { getRouteApi } from '@tanstack/react-router';
 import { useCallback, useState } from 'react';
 
+import { ErrorLine, LoadFailure } from '#/components/settings/settings-errors';
 import { PageLoading } from '#/components/page-container';
 import { ConfirmDialog } from '#/components/settings/settings-dialog';
 import { SettingsCard, SettingsGroup, ViewOnlyChip } from '#/components/settings/settings-group';
@@ -216,11 +217,7 @@ const MembersGroups = ({
             />
           ))}
         </SettingsCard>
-        {actions.error === null ? null : (
-          <p role="alert" className="text-sm text-status-failure">
-            {actions.error.message}
-          </p>
-        )}
+        {actions.error === null ? null : <ErrorLine>{actions.error.message}</ErrorLine>}
         <Notices notices={dialog.notices} />
       </SettingsGroup>
       <PendingInvites pending={pending} onCancel={actions.handleCancel} />
@@ -243,7 +240,7 @@ export const MembersTab = () => {
   const { authClient, organizationId } = routeApi.useRouteContext();
   const { data, isError } = useMembers(authClient, organizationId);
   if (isError) {
-    return <p className="text-sm text-muted-foreground">Members could not be loaded.</p>;
+    return <LoadFailure>Members could not be loaded.</LoadFailure>;
   }
   return data === undefined ? <PageLoading /> : <MembersGroups {...data} />;
 };

@@ -7,8 +7,8 @@ import type { SubmitEvent } from 'react';
 import { HeaderChip } from '#/components/page-header';
 import { SettingsField } from '#/components/settings/settings-field';
 import type { Provider } from '#/features/settings-ai-providers/providers';
-import { createFetchApiClient } from '#/lib/api-client';
-import { errorMessage } from '#/lib/error-message';
+import { createFetchApiClient, secretsQuery } from '#/lib/api-client';
+import { assertOk } from '#/lib/error-message';
 import { formText } from '#/lib/format';
 
 const KeyChips = ({ provider }: { provider: Provider }) => (
@@ -30,7 +30,7 @@ export const useSaveKey = (provider: Provider, onSaved: () => void) => {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: async (value: string) => {
-      const { error } = await createFetchApiClient(apiAddress).POST('/v1/orgs/{orgId}/secrets', {
+      const response = await createFetchApiClient(apiAddress).POST('/v1/orgs/{orgId}/secrets', {
         params: { path: { orgId: organizationId } },
         body: {
           name: provider.id,
@@ -40,15 +40,11 @@ export const useSaveKey = (provider: Provider, onSaved: () => void) => {
           value,
         },
       });
-      if (error !== undefined) {
-        throw new Error(errorMessage(error));
-      }
+      assertOk(response);
     },
     onSuccess: async () => {
       await queryClient.invalidateQueries({
-        queryKey: api.queryOptions('get', '/v1/orgs/{orgId}/secrets', {
-          params: { path: { orgId: organizationId } },
-        }).queryKey,
+        queryKey: secretsQuery(api, organizationId).queryKey,
       });
       onSaved();
     },

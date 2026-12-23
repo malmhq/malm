@@ -1,20 +1,12 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useRouteContext } from '@tanstack/react-router';
 
-import { createFetchApiClient } from '#/lib/api-client';
-import { errorMessage } from '#/lib/error-message';
-import type { components } from '#/lib/api-schema.gen';
-
-export type Secret = components['schemas']['secretMetadata'];
+import { createFetchApiClient, removeSecret, secretsQuery } from '#/lib/api-client';
+import type { Secret } from '#/lib/api-client';
+import { assertOk } from '#/lib/error-message';
 
 const list = '/v1/orgs/{orgId}/secrets';
 const one = '/v1/orgs/{orgId}/secrets/{secretId}';
-
-const saved = ({ error }: { error?: object }) => {
-  if (error !== undefined) {
-    throw new Error(errorMessage(error));
-  }
-};
 
 type Client = ReturnType<typeof createFetchApiClient>;
 
@@ -22,7 +14,7 @@ const changes = (client: Client, orgId: string) => {
   const at = (secretId: string) => ({ path: { orgId, secretId } });
   return {
     create: async (input: { name: string; value: string; destinations: string[] }) => {
-      saved(
+      assertOk(
         await client.POST(list, {
           params: { path: { orgId } },
           body: { ...input, use: 'trial', auth: { type: 'static' } },
@@ -30,7 +22,7 @@ const changes = (client: Client, orgId: string) => {
       );
     },
     replace: async ({ secret, value }: { secret: Secret; value: string }) => {
-      saved(
+      assertOk(
         await client.PUT(one, {
           params: at(secret.id),
           body: { expected_revision: secret.revision, value },
@@ -38,12 +30,7 @@ const changes = (client: Client, orgId: string) => {
       );
     },
     remove: async (secret: Secret) => {
-      saved(
-        await client.DELETE(one, {
-          params: at(secret.id),
-          body: { expected_revision: secret.revision },
-        }),
-      );
+      await removeSecret(client, orgId, secret);
     },
   };
 };
@@ -55,7 +42,7 @@ export const useSecrets = () => {
   });
   const queryClient = useQueryClient();
   const change = changes(createFetchApiClient(apiAddress), organizationId);
-  const options = api.queryOptions('get', list, { params: { path: { orgId: organizationId } } });
+  const options = secretsQuery(api, organizationId);
   // Also after a failure: a stale revision or a taken name means the list on screen is old.
   const onSettled = async () => {
     await queryClient.invalidateQueries({ queryKey: options.queryKey });

@@ -5,28 +5,7 @@ import { StatusChip } from '#/components/executions/execution-status';
 import type { ExecutionListItem } from '#/components/executions/execution-status';
 import { HeaderChip, PageHeader } from '#/components/page-header';
 import type { Evaluation } from '#/features/evaluation-detail/evaluation-data';
-import { formatDate } from '#/lib/format';
-
-const leadingV = /^v/u;
-
-const interfaceLabel = ({ config }: Evaluation) => {
-  const {
-    interface: surface,
-    source,
-    company: {
-      product: { name: productName },
-    },
-  } = config;
-  let name = productName;
-  if (surface.kind === 'cli') {
-    name = surface.command;
-  } else if (surface.kind !== 'plugin') {
-    name = surface.server_name;
-  }
-  return source !== undefined && 'version' in source
-    ? `${name} v${source.version.replace(leadingV, '')}`
-    : name;
-};
+import { formatDate, interfaceLabel } from '#/lib/format';
 
 const agentKinds = ({ config }: Evaluation) => [
   ...new Set(config.agents.trials.map(({ kind }) => kind)),
@@ -48,7 +27,7 @@ export const EvaluationHeader = ({
     <HeaderChip icon={<AgentIcons decorative kinds={agentKinds(evaluation)} />}>
       {agentKinds(evaluation).map(agentName).join(', ')}
     </HeaderChip>
-    <HeaderChip icon={<TerminalIcon />}>{interfaceLabel(evaluation)}</HeaderChip>
+    <HeaderChip icon={<TerminalIcon />}>{interfaceLabel(evaluation.config)}</HeaderChip>
     <HeaderChip icon={<TreeStructureIcon />}>
       {evaluation.config.scenarios.length}{' '}
       {evaluation.config.scenarios.length === 1 ? 'scenario' : 'scenarios'}

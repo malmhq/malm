@@ -13,6 +13,7 @@ import type { ChangeEvent } from 'react';
 import { useCallback, useRef } from 'react';
 import { z } from 'zod';
 
+import { ErrorLine } from '#/components/settings/settings-errors';
 import { OrganizationLogo } from '#/components/settings/organization-logo';
 import { SettingsItemRow } from '#/components/settings/settings-group';
 import { errorMessage } from '#/lib/error-message';
@@ -117,9 +118,7 @@ export const LogoRow = ({
         )}
       </SettingsItemRow>
       {upload.error === null ? null : (
-        <p role="alert" className="bg-muted px-5 pb-4 text-xs text-status-failure">
-          {upload.error.message}
-        </p>
+        <ErrorLine className="bg-muted px-5 pb-4">{upload.error.message}</ErrorLine>
       )}
     </>
   );
