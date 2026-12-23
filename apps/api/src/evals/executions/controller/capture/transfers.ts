@@ -117,7 +117,7 @@ const copyFile = async (request: Request, file: CheckpointFile) => {
   await writePending({ ...request, file }, pending, target);
 };
 
-const copiesAtOnce = 4;
+export const copiesAtOnce = 4;
 
 /**
  * Copy one group at once under a single grant, so transfers still use one database connection.

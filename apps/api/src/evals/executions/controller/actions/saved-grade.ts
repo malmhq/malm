@@ -14,6 +14,7 @@ import {
   type SavedActionTarget,
   type SavedReviewTarget,
 } from './automatic-judge.ts';
+import { copiesAtOnce } from '../capture/transfers.ts';
 import { staleSavedAction as stale } from './saved.ts';
 
 type Scope = z.infer<typeof controllerActionClaimSchema>;
@@ -26,7 +27,8 @@ const chargeInRange = ({ bytes, operations }: Charge) =>
   bytes >= 0 &&
   Number.isSafeInteger(operations) &&
   operations >= 1 &&
-  operations <= 3;
+  // One grant covers a group of copied files, or one file's upload (3).
+  operations <= Math.max(copiesAtOnce, 3);
 
 /** Every source read and output attempt is charged before leaving the organization lock. */
 const requireTransferShape = (action: Action, charge: Charge) => {
