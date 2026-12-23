@@ -89,6 +89,8 @@ export const openDatabase = (connectionString: string, options: DatabaseOptions 
     {
       connectionString,
       max: options.poolSize ?? 8,
+      // Reads started together on one connection share a round trip instead of waiting in turn.
+      pipeline: true,
       connectionTimeoutMillis: 3000,
       idleTimeoutMillis: 30000,
       statement_timeout: options.statementTimeout ?? 5000,

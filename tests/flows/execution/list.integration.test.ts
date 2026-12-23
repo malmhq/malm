@@ -1,9 +1,14 @@
 import { describe, expect, test, vi } from 'vitest';
 import { sql } from 'drizzle-orm';
 import { jsonObjectSchema } from '@malm/contracts';
-import { executionListSchema, executionSchema } from '@malm/eval-contracts';
+import {
+  executionListQuerySchema,
+  executionListSchema,
+  executionSchema,
+} from '@malm/eval-contracts';
 import { dbUrl } from '../../support/disposable-postgres.fixture.ts';
 import { printError } from '../../../apps/cli/src/presentation.ts';
+import { listExecutions } from '../../../apps/api/src/evals/executions/history/list.ts';
 import { createCli } from '../../../apps/cli/src/cli.ts';
 import { apiKey, config, id, org, other, otherKey, useActionsSuite } from './actions.fixture.ts';
 
@@ -64,6 +69,29 @@ describe.skipIf(!dbUrl)('execution list through HTTP and PostgreSQL', () => {
       trials_passed: null,
       p50_duration_ms: null,
     });
+  });
+
+  // One query at a time costs a database round trip per query per row; a page must not wait in turn.
+  test('a page reads its rows together over one connection', async () => {
+    expect(suite.admin.$client.options).toMatchObject({ pipeline: true });
+    let inFlight = 0;
+    let most = 0;
+    await suite.admin.transaction((client) => {
+      const run = client.execute.bind(client);
+      Object.defineProperty(client, 'execute', {
+        value: async (query: Parameters<typeof run>[0]) => {
+          most = Math.max(most, ++inFlight);
+          try {
+            return await run(query);
+          } finally {
+            inFlight--;
+          }
+        },
+      });
+      return listExecutions(client, org, executionListQuerySchema.parse({}));
+    });
+    // Three rows, each with its status and duration reads.
+    expect(most).toBeGreaterThanOrEqual(12);
   });
 
   let origin: string | undefined;

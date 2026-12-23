@@ -116,19 +116,17 @@ export const listEvals = async (
     )
     .orderBy(sql`${executedAt} DESC NULLS LAST`, desc(evaluations.created_at), desc(evaluations.id))
     .limit(limit + 1);
-  const items = [];
-  for (const row of rows.slice(0, limit)) {
-    const { last_execution_id, ...summary } = row;
-    items.push(
+  const items = await Promise.all(
+    rows.slice(0, limit).map(async ({ last_execution_id, ...summary }) =>
       databaseEvaluationSummarySchema.parse({
         ...summary,
         ...(await readLastOutcome(client, orgId, {
-          evaluation_id: row.id,
+          evaluation_id: summary.id,
           id: last_execution_id,
         })),
       }),
-    );
-  }
+    ),
+  );
   const last = items.at(-1);
   return {
     items,
