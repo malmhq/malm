@@ -33,7 +33,13 @@ import {
   watchExecution,
 } from './support/runs.ts';
 import type { Eval } from './support/runs.ts';
-import { downloadSchema, serverDownSchema, serverStatusSchema } from './support/shapes.schema.ts';
+import {
+  cancelledShowSchema,
+  downloadSchema,
+  serverDownSchema,
+  serverStatusSchema,
+  trialTimesSchema,
+} from './support/shapes.schema.ts';
 import { addPlaceholderModelSecret, startStack } from './support/stack.ts';
 import type { Stack } from './support/stack.ts';
 
@@ -166,6 +172,7 @@ describe('keyless end-to-end run', () => {
       listsTrial: true,
       passed: true,
     });
+    dataOf(trialTimesSchema, await malm(stack.account, ['execution', 'trials', passing.execution]));
   });
 
   test('1.8 a download into a directory holding a changed file is refused, not called complete', async () => {
@@ -215,6 +222,8 @@ describe('keyless end-to-end run', () => {
     const cancel = await cancelExecution(stack.account, execution);
     const watch = await watchExecution(stack.account, execution);
     expect({ cancel: cancel.code, watch: watch.code }).toStrictEqual({ cancel: 0, watch: 3 });
+    const shown = await malm(stack.account, ['execution', 'show', execution]);
+    dataOf(cancelledShowSchema, shown);
   });
 
   test('1.10 a controller crash mid-trial still ends in one finished passing trial', async () => {
