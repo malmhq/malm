@@ -352,8 +352,8 @@ importers:
         specifier: 5.3.2
         version: 5.3.2
       '@malmhq/design-system':
-        specifier: 0.6.0
-        version: 0.6.0(@types/react-dom@19.3.0(@types/react@19.3.4))(@types/react@19.3.4)(embla-carousel@8.6.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(supports-color@10.2.2)
+        specifier: 0.7.0
+        version: 0.7.0(@types/react-dom@19.3.0(@types/react@19.3.4))(@types/react@19.3.4)(embla-carousel@8.6.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(supports-color@10.2.2)
       '@phosphor-icons/react':
         specifier: 2.1.10
         version: 2.1.10(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
@@ -1672,8 +1672,8 @@ packages:
     resolution: {integrity: sha512-9I2Zn6+NJLfaGoz9jN3lpwDgAYvfGeNYdbAIjJOqzs4Tpc+VU3Jqq4IofSUBKajiDS8k9fZIg18/z13mpk1bsA==}
     engines: {node: '>=8'}
 
-  '@malmhq/design-system@0.6.0':
-    resolution: {integrity: sha512-v9kWiX01SR6ef5QChhbwYA+QONtvN+3Du5HNfoz6kiO+J28Y/e5juHZdTzqiVXt/2q97yVr4SkJX5Clct1UIyg==}
+  '@malmhq/design-system@0.7.0':
+    resolution: {integrity: sha512-qyVAtYohAaAibXSmvg9v5xdrxheSwH75fWQ5O4+QKPa9PVPGv1B8L/a0w80K/dN8M6vjikrOGj4XwN4aZWDSlA==}
     peerDependencies:
       react: ^19.2.4
       react-dom: ^19.2.4
@@ -9009,7 +9009,7 @@ snapshots:
 
   '@lukeed/ms@2.0.2': {}
 
-  '@malmhq/design-system@0.6.0(@types/react-dom@19.3.0(@types/react@19.3.4))(@types/react@19.3.4)(embla-carousel@8.6.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(supports-color@10.2.2)':
+  '@malmhq/design-system@0.7.0(@types/react-dom@19.3.0(@types/react@19.3.4))(@types/react@19.3.4)(embla-carousel@8.6.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(supports-color@10.2.2)':
     dependencies:
       '@base-ui/react': 1.7.0(@types/react@19.3.4)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       '@phosphor-icons/react': 2.1.10(react-dom@19.3.1(react@19.3.1))(react@19.3.1)

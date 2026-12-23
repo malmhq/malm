@@ -5,6 +5,7 @@ import { z } from 'zod';
 
 import { reloadSessionContext } from '#/lib/active-organization';
 import type { createAuthClient } from '#/lib/auth-client';
+import { loadError } from '#/lib/error-message';
 
 type AuthClient = ReturnType<typeof createAuthClient>;
 
@@ -35,7 +36,7 @@ const fetchMembers = async (authClient: AuthClient, organizationId: string) => {
   ]);
   const error = members.error ?? pending.error;
   if (error !== null || members.data === null) {
-    throw new Error(error?.message);
+    throw loadError(error);
   }
   return { members: members.data.members, pending: pendingSchema.parse(pending.data) };
 };

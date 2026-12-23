@@ -3,10 +3,10 @@ import createQueryClient from 'openapi-react-query';
 import { z } from 'zod';
 
 import type { components, paths } from '#/lib/api-schema.gen';
-import { assertOk } from '#/lib/error-message';
+import { assertOk, loadFetch } from '#/lib/error-message';
 
 export const createFetchApiClient = (apiAddress: string) =>
-  createFetchClient<paths>({ baseUrl: apiAddress, credentials: 'include' });
+  createFetchClient<paths>({ baseUrl: apiAddress, credentials: 'include', fetch: loadFetch });
 
 export const createApiClient = (apiAddress: string) =>
   createQueryClient(createFetchApiClient(apiAddress));

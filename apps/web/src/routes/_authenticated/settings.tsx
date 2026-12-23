@@ -3,6 +3,7 @@ import { createFileRoute, getRouteApi, Outlet } from '@tanstack/react-router';
 import { organizationLogoUrl } from '#/components/settings/organization-logo';
 import { SettingsShell } from '#/components/settings/settings-shell';
 import { authOptionsQuery } from '#/lib/auth-options-query';
+import { loadError } from '#/lib/error-message';
 
 const routeApi = getRouteApi('/_authenticated/settings');
 
@@ -26,7 +27,7 @@ export const Route = createFileRoute('/_authenticated/settings')({
   beforeLoad: async ({ context }) => {
     const { data, error } = await context.authClient.organization.getActiveMemberRole();
     if (error !== null) {
-      throw new Error(error.message);
+      throw loadError(error);
     }
     const { billing } = await context.queryClient.query({
       ...authOptionsQuery(context.api),
@@ -34,8 +35,5 @@ export const Route = createFileRoute('/_authenticated/settings')({
     });
     return { canManage: data.role !== 'member', billingTab: billing };
   },
-  errorComponent: () => (
-    <div className="p-8 text-sm text-muted-foreground">Settings could not be loaded.</div>
-  ),
   component: SettingsLayout,
 });

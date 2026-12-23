@@ -15,6 +15,7 @@ import { Route as DeviceRouteImport } from './routes/device'
 import { Route as ResetPasswordRouteImport } from './routes/reset-password'
 import { Route as SignInRouteImport } from './routes/sign-in'
 import { Route as AuthenticatedIndexRouteImport } from './routes/_authenticated/index'
+import { Route as AuthenticatedSplatRouteImport } from './routes/_authenticated/$'
 import { Route as AuthenticatedSettingsRouteImport } from './routes/_authenticated/settings'
 import { Route as AuthenticatedEvaluationsIndexRouteImport } from './routes/_authenticated/evaluations/index'
 import { Route as AuthenticatedEvaluationsEvaluationRouteImport } from './routes/_authenticated/evaluations/$evaluation'
@@ -61,6 +62,11 @@ const SignInRoute = SignInRouteImport.update({
 const AuthenticatedIndexRoute = AuthenticatedIndexRouteImport.update({
   id: '/',
   path: '/',
+  getParentRoute: () => AuthenticatedRoute,
+} as any)
+const AuthenticatedSplatRoute = AuthenticatedSplatRouteImport.update({
+  id: '/$',
+  path: '/$',
   getParentRoute: () => AuthenticatedRoute,
 } as any)
 const AuthenticatedSettingsRoute = AuthenticatedSettingsRouteImport.update({
@@ -177,6 +183,7 @@ export interface FileRoutesByFullPath {
   '/device': typeof DeviceRoute
   '/reset-password': typeof ResetPasswordRoute
   '/sign-in': typeof SignInRoute
+  '/$': typeof AuthenticatedSplatRoute
   '/settings': typeof AuthenticatedSettingsRouteWithChildren
   '/evaluations/$evaluation': typeof AuthenticatedEvaluationsEvaluationRouteWithChildren
   '/settings/ai-providers': typeof AuthenticatedSettingsAiProvidersRoute
@@ -201,6 +208,7 @@ export interface FileRoutesByTo {
   '/device': typeof DeviceRoute
   '/reset-password': typeof ResetPasswordRoute
   '/sign-in': typeof SignInRoute
+  '/$': typeof AuthenticatedSplatRoute
   '/': typeof AuthenticatedIndexRoute
   '/settings/ai-providers': typeof AuthenticatedSettingsAiProvidersRoute
   '/settings/api-keys': typeof AuthenticatedSettingsApiKeysRoute
@@ -225,6 +233,7 @@ export interface FileRoutesById {
   '/device': typeof DeviceRoute
   '/reset-password': typeof ResetPasswordRoute
   '/sign-in': typeof SignInRoute
+  '/_authenticated/$': typeof AuthenticatedSplatRoute
   '/_authenticated/settings': typeof AuthenticatedSettingsRouteWithChildren
   '/_authenticated/': typeof AuthenticatedIndexRoute
   '/_authenticated/evaluations/$evaluation': typeof AuthenticatedEvaluationsEvaluationRouteWithChildren
@@ -253,6 +262,7 @@ export interface FileRouteTypes {
     | '/device'
     | '/reset-password'
     | '/sign-in'
+    | '/$'
     | '/settings'
     | '/evaluations/$evaluation'
     | '/settings/ai-providers'
@@ -277,6 +287,7 @@ export interface FileRouteTypes {
     | '/device'
     | '/reset-password'
     | '/sign-in'
+    | '/$'
     | '/'
     | '/settings/ai-providers'
     | '/settings/api-keys'
@@ -300,6 +311,7 @@ export interface FileRouteTypes {
     | '/device'
     | '/reset-password'
     | '/sign-in'
+    | '/_authenticated/$'
     | '/_authenticated/settings'
     | '/_authenticated/'
     | '/_authenticated/evaluations/$evaluation'
@@ -371,6 +383,13 @@ declare module '@tanstack/react-router' {
       path: '/'
       fullPath: '/'
       preLoaderRoute: typeof AuthenticatedIndexRouteImport
+      parentRoute: typeof AuthenticatedRoute
+    }
+    '/_authenticated/$': {
+      id: '/_authenticated/$'
+      path: '/$'
+      fullPath: '/$'
+      preLoaderRoute: typeof AuthenticatedSplatRouteImport
       parentRoute: typeof AuthenticatedRoute
     }
     '/_authenticated/settings': {
@@ -567,6 +586,7 @@ const AuthenticatedExecutionsExecutionTrialsTrialRouteWithChildren =
   )
 
 interface AuthenticatedRouteChildren {
+  AuthenticatedSplatRoute: typeof AuthenticatedSplatRoute
   AuthenticatedSettingsRoute: typeof AuthenticatedSettingsRouteWithChildren
   AuthenticatedIndexRoute: typeof AuthenticatedIndexRoute
   AuthenticatedEvaluationsEvaluationRoute: typeof AuthenticatedEvaluationsEvaluationRouteWithChildren
@@ -577,6 +597,7 @@ interface AuthenticatedRouteChildren {
 }
 
 const AuthenticatedRouteChildren: AuthenticatedRouteChildren = {
+  AuthenticatedSplatRoute: AuthenticatedSplatRoute,
   AuthenticatedSettingsRoute: AuthenticatedSettingsRouteWithChildren,
   AuthenticatedIndexRoute: AuthenticatedIndexRoute,
   AuthenticatedEvaluationsEvaluationRoute:

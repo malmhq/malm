@@ -10,7 +10,7 @@ const Reviews = () => {
   const { api, organizationId: orgId } = routeApi.useRouteContext();
   const { results } = useTrialData(api, { orgId, executionId });
   const trial = results.execution.trials.find((item) => item.trial_id === trialId);
-  // The parent layout already shows "Trial not found".
+  // The parent layout already shows "Page not found".
   return trial === undefined ? null : (
     <TrialReviews status={trial.judging?.status} reviews={trial.reviews} />
   );

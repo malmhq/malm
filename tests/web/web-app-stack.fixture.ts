@@ -86,6 +86,39 @@ const proxy = (port: number, from: IncomingMessage, to: ServerResponse) => {
 
 type FinishedExecution = Awaited<ReturnType<typeof createFinishedExecution>>;
 
+type ExecutionState =
+  'done' | 'queued' | 'running' | 'settled' | 'failed' | 'cancelled' | 'analysisFailed';
+
+/** Why the `failed` state says the run failed: words no screen may show. */
+export const runFailure = {
+  code: 'PREPARATION_FAILED',
+  message: 'setup.sh exited 1: npm install --secret-prompt',
+  next: 'Fix the setup script and run again.',
+};
+
+/** Over without results; only a failed one says why. */
+const endWithoutResults = async (
+  admin: Parameters<typeof createFinishedExecution>[0]['admin'],
+  id: ReturnType<typeof sql>,
+  state: ExecutionState | undefined,
+) => {
+  if (state !== 'failed' && state !== 'cancelled' && state !== 'analysisFailed') {
+    return;
+  }
+  // `analysisFailed`: the trials are not to blame; the report's analysis is.
+  const status = state === 'failed' ? 'failed' : 'cancelled';
+  const analysis = state === 'analysisFailed' ? 'error' : 'cancelled';
+  await admin.execute(sql`UPDATE malm.executions SET status=${status} WHERE id=${id}`);
+  await admin.execute(sql`UPDATE malm.attempts SET status=${status} WHERE execution_id=${id}`);
+  await admin.execute(sql`UPDATE malm.analyses SET status=${analysis} WHERE execution_id=${id}`);
+  const action =
+    state === 'failed'
+      ? JSON.stringify({ failure: 'preparation_failed', failure_cause: runFailure })
+      : null;
+  await admin.execute(sql`UPDATE malm.execution_states SET result_head=NULL,action=${action}::jsonb
+    WHERE execution_id=${id}`);
+};
+
 /** Moves a finished run into the state and the verdicts a test asks for. */
 const shapeExecution = async (
   admin: Parameters<typeof createFinishedExecution>[0]['admin'],
@@ -97,7 +130,7 @@ const shapeExecution = async (
   }: {
     orgId: string;
     run: FinishedExecution;
-    state: 'done' | 'queued' | 'running' | 'settled' | undefined;
+    state: ExecutionState | undefined;
     passed: number | undefined;
   },
 ) => {
@@ -123,6 +156,7 @@ const shapeExecution = async (
         WHERE execution_id=${id} AND trial_id=${trialId}`);
     }
   }
+  await endWithoutResults(admin, id, state);
   if (state === 'settled') {
     await admin.execute(sql`UPDATE malm.executions SET status='running' WHERE id=${id}`);
     await admin.execute(
@@ -357,7 +391,7 @@ export const startWebAppStack = async ({
         'reviews' | 'settings' | 'neverStarted' | 'evidenceLost'
       > & {
         /** `settled`: still running, with every trial over and no results yet. */
-        state?: 'done' | 'queued' | 'running' | 'settled';
+        state?: ExecutionState;
         /** Verdicts for the trials: this many passed, the rest failed. */
         passed?: number;
         /** Saved facts per trial, in `trialIds` order, over the fixture's own. */

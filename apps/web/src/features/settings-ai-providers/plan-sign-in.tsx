@@ -6,7 +6,7 @@ import { useSyncExternalStore } from 'react';
 
 import type { Provider } from '#/features/settings-ai-providers/providers';
 import { createFetchApiClient, aiProvidersQuery } from '#/lib/api-client';
-import { shortErrorMessage } from '#/lib/error-message';
+import { errorMessage } from '#/lib/error-message';
 
 // Nothing is kept: each sign-in asks for its own code.
 const once = {
@@ -76,7 +76,7 @@ const useStart = (plan: Service['plan'] | undefined) => {
           },
         );
         if (data === undefined) {
-          throw new Error(shortErrorMessage(error));
+          throw new Error(errorMessage(error));
         }
         return data;
       }),
@@ -107,7 +107,7 @@ const useCheck = (enabled: boolean, signIn: ReturnType<typeof useStart>['data'])
       // The sign-in is over: finished or replaced elsewhere, so there is nothing left to ask.
       const gone = response.status === 404;
       if (data === undefined && !gone) {
-        throw new Error(shortErrorMessage(error));
+        throw new Error(errorMessage(error));
       }
       if (gone || data?.status === 'approved') {
         await queryClient.invalidateQueries({

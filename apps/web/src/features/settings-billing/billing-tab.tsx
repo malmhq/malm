@@ -11,10 +11,9 @@ import { useQuery } from '@tanstack/react-query';
 import { getRouteApi } from '@tanstack/react-router';
 import type { ReactNode } from 'react';
 
-import { LoadFailure } from '#/components/settings/settings-errors';
+import { ErrorScreen } from '#/components/error-screen';
 import { PageLoading } from '#/components/page-container';
 import { ViewOnlyChip } from '#/components/settings/settings-group';
-import { errorMessage } from '#/lib/error-message';
 
 const routeApi = getRouteApi('/_authenticated/settings/billing');
 
@@ -26,7 +25,7 @@ const TrialsThisMonth = () => {
     }),
   );
   if (usage.isError) {
-    return <LoadFailure>{errorMessage(usage.error)}</LoadFailure>;
+    return <ErrorScreen error={usage.error} retry={usage.refetch} part="Usage" />;
   }
   if (usage.isPending) {
     return <PageLoading />;
