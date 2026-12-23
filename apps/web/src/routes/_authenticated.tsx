@@ -3,7 +3,7 @@ import { useCallback, useState } from 'react';
 
 import { AppNavigation } from '#/components/app-navigation';
 import { organizationLogoUrl } from '#/components/settings/organization-logo';
-import { resolveActiveOrganization } from '#/lib/active-organization';
+import { sessionContextQuery, signedOut } from '#/lib/active-organization';
 
 const routeApi = getRouteApi('/_authenticated');
 
@@ -52,14 +52,23 @@ const AuthenticatedLayout = () => {
 export const Route = createFileRoute('/_authenticated')({
   // The context every signed-in screen reads: the active organization and the user.
   beforeLoad: async ({ context, location }) => {
-    const { data: session } = await context.authClient.getSession();
-    if (session === null) {
-      throw redirect({ to: '/sign-in', search: { redirect: location.href } });
+    // Read once, then refreshed behind the screen: a tab click does not wait for it. The API
+    // checks the session on every call, so this is only what the screens show.
+    const options = sessionContextQuery(context.authClient);
+    const cached = context.queryClient.getQueryData(options.queryKey);
+    if (cached !== undefined) {
+      void context.queryClient.refetchQueries({ queryKey: options.queryKey });
     }
-    const organization = await resolveActiveOrganization(
-      context.authClient,
-      session.session.activeOrganizationId,
-    );
+    let read = cached;
+    try {
+      read ??= await context.queryClient.query(options);
+    } catch (error) {
+      if (error === signedOut) {
+        throw redirect({ to: '/sign-in', search: { redirect: location.href } });
+      }
+      throw error;
+    }
+    const { user, organization } = read;
     if (organization === null) {
       // The API's members page has the create-organization form; a full page load, not a route.
       throw redirect({ href: `${context.apiAddress}/members` });
@@ -71,8 +80,8 @@ export const Route = createFileRoute('/_authenticated')({
       organizationLogo: organization.logo ?? undefined,
       organizationDomain: organization.domain ?? undefined,
       organizationDomainJoin: organization.domainJoin === true,
-      userName: session.user.name,
-      userEmail: session.user.email,
+      userName: user.name,
+      userEmail: user.email,
     };
   },
   component: AuthenticatedLayout,

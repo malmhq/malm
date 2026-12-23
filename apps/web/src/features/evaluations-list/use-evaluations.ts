@@ -2,7 +2,6 @@ import { useInfiniteQuery } from '@tanstack/react-query';
 import { useRouteContext } from '@tanstack/react-router';
 
 import { createFetchApiClient } from '#/lib/api-client';
-import { errorMessage } from '#/lib/error-message';
 import type { components } from '#/lib/api-schema.gen';
 
 type Page = components['schemas']['evaluationList'];
@@ -34,7 +33,9 @@ export const useEvaluations = (organizationId: string, query: string) => {
         },
       });
       if (data === undefined) {
-        throw new Error(errorMessage(error));
+        // The body itself, so the retry rule can read what the server said.
+        // eslint-disable-next-line typescript/only-throw-error
+        throw error;
       }
       return data;
     },

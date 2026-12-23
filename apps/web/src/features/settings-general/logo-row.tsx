@@ -15,6 +15,7 @@ import type { ChangeEvent } from 'react';
 import { useCallback, useRef } from 'react';
 import { z } from 'zod';
 
+import { reloadSessionContext } from '#/lib/active-organization';
 import { OrganizationLogo } from '#/components/settings/organization-logo';
 import { errorMessage } from '#/lib/error-message';
 
@@ -100,7 +101,7 @@ export const LogoRow = ({
       if (!response.ok) {
         throw new Error(errorMessage(z.looseObject({}).parse(await response.json())));
       }
-      await router.invalidate();
+      await reloadSessionContext(router);
     },
   });
   return (

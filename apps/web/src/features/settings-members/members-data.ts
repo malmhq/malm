@@ -3,6 +3,7 @@ import { useRouter } from '@tanstack/react-router';
 import { useCallback } from 'react';
 import { z } from 'zod';
 
+import { reloadSessionContext } from '#/lib/active-organization';
 import type { createAuthClient } from '#/lib/auth-client';
 
 type AuthClient = ReturnType<typeof createAuthClient>;
@@ -58,7 +59,7 @@ export const useRefreshMembers = (organizationId: string) => {
   const queryClient = useQueryClient();
   const router = useRouter();
   return useCallback(async () => {
-    await router.invalidate();
+    await reloadSessionContext(router);
     await queryClient.invalidateQueries({ queryKey: membersKey(organizationId) });
   }, [queryClient, router, organizationId]);
 };

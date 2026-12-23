@@ -14,6 +14,7 @@ import { getRouteApi, useRouter } from '@tanstack/react-router';
 import type { ChangeEvent, ReactNode, SubmitEvent } from 'react';
 import { useCallback, useId, useState } from 'react';
 
+import { reloadSessionContext } from '#/lib/active-organization';
 import { organizationLogoUrl } from '#/components/settings/organization-logo';
 import {
   ReadOnlyValue,
@@ -99,7 +100,7 @@ const useSaveOrganization = ({ name, domainJoin }: { name: string; domainJoin: b
       if (error !== null) {
         throw new Error(error.message ?? 'Could not save.');
       }
-      await router.invalidate();
+      await reloadSessionContext(router);
     },
   });
   const submit = useCallback(
