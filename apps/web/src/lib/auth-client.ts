@@ -19,3 +19,12 @@ export const createAuthClient = (apiAddress: string) =>
       emailOTPClient(),
     ],
   });
+
+/** The session, or null when signed out. A check that failed throws: it does not mean signed out. */
+export const readSession = async (authClient: ReturnType<typeof createAuthClient>) => {
+  const { data, error } = await authClient.getSession();
+  if (error !== null) {
+    throw new Error(error.message ?? 'Could not check the session.');
+  }
+  return data;
+};

@@ -3,9 +3,9 @@ import { join } from 'node:path';
 import {
   cliVersionHeaders,
   credentialHeaders,
-  currentApiKey,
   rejectedApiResponse,
   retryApiRead,
+  withFreshKey,
 } from '../../client.ts';
 import { writeLocalFile } from '../../files/local.ts';
 import type { loadAccount } from '../../account.ts';
@@ -13,13 +13,16 @@ import type { loadAccount } from '../../account.ts';
 type Read = { root: string; signal: AbortSignal };
 
 /** The server draws the run's report; a refusal keeps its code, message and hint. */
-const readPdfReport = (account: Awaited<ReturnType<typeof loadAccount>>, { root, signal }: Read) =>
-  retryApiRead(async () => {
+const readPdfReport = (
+  account: Awaited<ReturnType<typeof loadAccount>>,
+  { root, signal }: Read,
+) => {
+  const fetchOnce = async (active: string) => {
     const response = await createHttpClient(account.origin)(`${root}/results?format=pdf`, {
       timeoutMs: null,
       signal,
       headers: {
-        ...credentialHeaders(currentApiKey(account.key)),
+        ...credentialHeaders(active),
         ...cliVersionHeaders(),
         Accept: 'application/pdf',
       },
@@ -34,7 +37,13 @@ const readPdfReport = (account: Awaited<ReturnType<typeof loadAccount>>, { root,
       );
     }
     return await readHttpBody(response.body, 64 * 1024 * 1024);
-  }, signal);
+  };
+  return withFreshKey(
+    account.key,
+    (active) => retryApiRead(() => fetchOnce(active), signal),
+    signal,
+  );
+};
 
 const fileName = 'report.pdf';
 

@@ -1,3 +1,4 @@
+import { readSession } from '#/lib/auth-client';
 import { z } from 'zod';
 
 import type { createAuthClient } from '#/lib/auth-client';
@@ -41,7 +42,7 @@ export const loadInvitation = async (
   if (invitationId === undefined || !invitationIdPattern.test(invitationId)) {
     return { kind: 'invalid' };
   }
-  const { data: session } = await authClient.getSession();
+  const session = await readSession(authClient);
   if (session === null) {
     return { kind: 'signed-out', invitationId };
   }

@@ -264,11 +264,14 @@ export const readExecutionStatus = async (
   client: Transaction,
   scope: { org: string; evaluation: string; execution: Execution },
 ) => {
-  const detail = await readStatusDetail(client, scope);
-  const analyses = await readAnalyses(client, scope.org, scope.execution.id);
+  const [detail, analyses, analysis] = await Promise.all([
+    readStatusDetail(client, scope),
+    readAnalyses(client, scope.org, scope.execution.id),
+    buildAnalysis(client, scope.org, scope.execution.id),
+  ]);
   return {
     status_detail: detail,
-    analysis: await buildAnalysis(client, scope.org, scope.execution.id),
+    analysis,
     ...buildExecutionStatus(scope.execution, detail, analyses),
   };
 };

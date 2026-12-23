@@ -1,7 +1,12 @@
 import { z } from 'zod';
 
 const apiErrorSchema = z.object({
-  error: z.object({ code: z.string(), message: z.string(), hint: z.string().optional() }),
+  error: z.object({
+    code: z.string(),
+    message: z.string(),
+    hint: z.string().optional(),
+    retryable: z.boolean().optional(),
+  }),
 });
 
 /** An API error body carries a code, a message and a hint; anything else (a network failure) gets a plain line. */
@@ -33,3 +38,7 @@ export const assertOk: <Result extends { error?: object; response: Response }>(
 /** The server's own sentence alone, where there is room for one short line. */
 export const shortErrorMessage = (error: object) =>
   apiErrorSchema.safeParse(error).data?.error.message ?? errorMessage(error);
+
+/** Two more tries, unless the server says the request would fail again. */
+export const shouldRetry = (failures: number, error: Error) =>
+  failures < 2 && apiErrorSchema.safeParse(error).data?.error.retryable !== false;

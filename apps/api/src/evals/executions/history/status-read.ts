@@ -85,15 +85,17 @@ const readStatusMetadata = async (client: Transaction, scope: StatusScope) => {
 };
 
 export const readStatusDetail = async (client: Transaction, scope: StatusScope) => {
-  const attemptRows = await readAttemptRows(client, scope);
+  const [attemptRows, reviews, metadata] = await Promise.all([
+    readAttemptRows(client, scope),
+    readReviews(client, scope),
+    readStatusMetadata(client, scope),
+  ]);
   const attempts = attemptRows
     .filter((row) => row['trial_id'] !== null)
     .map((row) => executionAttemptStatusRowSchema.parse(row));
   const unmaterialized = unmaterializedDispositionSchema.parse(
     attemptRows[0]?.['unmaterialized_disposition'] ?? null,
   );
-  const reviews = await readReviews(client, scope);
-  const metadata = await readStatusMetadata(client, scope);
   return buildStatusDetail({
     execution: scope.execution,
     attempts,

@@ -12,7 +12,7 @@ import { apiClientError, readApiJson } from '../../client.ts';
 import type { loadAccount } from '../../account.ts';
 import { writeLocalJson } from '../../files/local.ts';
 import { jsonHash } from '../setup/definition.ts';
-import { writeArtifact } from './transfer.ts';
+import { downloadEach, writeArtifact } from './transfer.ts';
 
 type Account = Awaited<ReturnType<typeof loadAccount>>;
 /** What reading an analysis needs from the account. */
@@ -156,14 +156,14 @@ export const writeAnalysisReport = async (
     return;
   }
   const { manifest, status } = report;
-  for (const [index, file] of manifest.files.entries()) {
-    await writeArtifact(account, {
+  await downloadEach(manifest.files.entries(), ([index, file]) =>
+    writeArtifact(account, {
       route: `${analysisPath(account, status.id)}/artifacts/${String(index)}`,
       root: output,
       descriptor: { ...file, path: `${analysisDirectory}/${file.path}` },
       signal,
-    });
-  }
+    }),
+  );
   await writeLocalJson(
     join(output, analysisDirectory, 'analysis-checkpoint.json'),
     toJsonValue(manifest),

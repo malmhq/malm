@@ -57,9 +57,12 @@ export const finishedGrid = (results: Results): Grid => ({
       const cell = results.cells.find(
         (own) => own.scenario_id === id && agentKey(own) === agentKey(agent),
       );
+      // The server calls a cell failed when nothing passed, also when no trial got a verdict.
+      const noVerdict =
+        cell?.status === 'failed' && !trials.some((trial) => trial.result === 'failed');
       return {
         trialId,
-        status: cell ? countKinds[cell.status] : 'unavailable',
+        status: cell && !noVerdict ? countKinds[cell.status] : 'unavailable',
         text: `${String(cell?.trials_passed ?? 0)}/${String(cell?.trials_total ?? 0)}`,
       };
     }),

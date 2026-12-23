@@ -76,7 +76,7 @@ malm execution download EXECUTION_ID --output ./report --pdf
 
 On a run's page in the web app, **Download results** offers **PDF** and **JSON**. If the server cannot make the file, the command and the page show its message.
 
-Both use the API, which you can also call yourself:
+The API sends a run's results as a file to save:
 
 ```text
 GET /v1/orgs/ORG_ID/executions/EXECUTION_ID/results?format=pdf

@@ -1,3 +1,7 @@
+import { queryOptions } from '@tanstack/react-query';
+import type { QueryClient } from '@tanstack/react-query';
+
+import { readSession } from '#/lib/auth-client';
 import type { createAuthClient } from '#/lib/auth-client';
 
 /**
@@ -8,9 +12,12 @@ export const resolveActiveOrganization = async (
   authClient: ReturnType<typeof createAuthClient>,
   activeOrganizationId: string | null | undefined,
 ) => {
-  const { data: organizations } = await authClient.organization.list();
+  const { data: organizations, error } = await authClient.organization.list();
+  if (error !== null) {
+    throw new Error(error.message ?? 'Could not read your organizations.');
+  }
   const organization =
-    organizations?.find(({ id }) => id === activeOrganizationId) ?? organizations?.[0];
+    organizations.find(({ id }) => id === activeOrganizationId) ?? organizations[0];
   if (organization === undefined) {
     return null;
   }
@@ -18,4 +25,44 @@ export const resolveActiveOrganization = async (
     await authClient.organization.setActive({ organizationId: organization.id });
   }
   return organization;
+};
+
+const sessionContextKey = ['session-context'];
+
+/** What the signed-in screens' query throws when nobody is signed in, so that is never cached. */
+export const signedOut = new Error('Signed out.');
+
+/** The user and the active organization, read once and then refreshed behind the screen. */
+export const sessionContextQuery = (authClient: ReturnType<typeof createAuthClient>) =>
+  queryOptions({
+    queryKey: sessionContextKey,
+    retry: false,
+    queryFn: async () => {
+      const session = await readSession(authClient);
+      if (session === null) {
+        throw signedOut;
+      }
+      const organization = await resolveActiveOrganization(
+        authClient,
+        session.session.activeOrganizationId,
+      );
+      return { user: session.user, organization };
+    },
+  });
+
+export const hasSessionContext = (queryClient: QueryClient) =>
+  queryClient.getQueryData(sessionContextKey) !== undefined;
+
+/** After signing in as someone, or leaving: the next screen reads the session again. */
+export const forgetSessionContext = (queryClient: QueryClient) => {
+  queryClient.removeQueries({ queryKey: sessionContextKey });
+};
+
+/** After a change to the organization: waits for the new one before the screen shows again. */
+export const reloadSessionContext = async (router: {
+  options: { context: { queryClient: QueryClient } };
+  invalidate: () => Promise<void>;
+}) => {
+  forgetSessionContext(router.options.context.queryClient);
+  await router.invalidate();
 };
