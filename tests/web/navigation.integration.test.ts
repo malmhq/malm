@@ -76,49 +76,60 @@ test.skipIf(!dbUrl)('a refusal the server calls final shows at once', async () =
   await page.context().close();
 });
 
-test.skipIf(!dbUrl)(
-  'a tab click does not wait for the session, and a session that ended leads to sign-in',
-  async () => {
-    expect.assert(stack && browser);
-    const member = await stack.createMember();
-    const page = await stack.signedInPage(browser, member.email);
-    await page.goto(`${appOrigin}/settings`);
-    await page.getByRole('heading', { name: 'Organization', exact: true }).waitFor();
+test.skipIf(!dbUrl)('a tab click does not wait for the session', async () => {
+  expect.assert(stack && browser);
+  const member = await stack.createMember();
+  const page = await stack.signedInPage(browser, member.email);
+  await page.goto(`${appOrigin}/settings`);
+  await page.getByRole('heading', { name: 'Organization', exact: true }).waitFor();
 
-    // The session check never answers, and the next tab still shows.
-    const held: (() => Promise<void>)[] = [];
-    await page.route('**/api/auth/get-session', async (route) => {
-      await new Promise<void>((done) => {
-        held.push(async () => {
-          await route.continue();
-          done();
-        });
+  // The session check never answers, and the next tab still shows.
+  const held: (() => Promise<void>)[] = [];
+  await page.route('**/api/auth/get-session', async (route) => {
+    await new Promise<void>((done) => {
+      held.push(async () => {
+        await route.continue();
+        done();
       });
     });
-    await page.getByRole('tab', { name: 'Secrets' }).click();
-    await page.getByRole('heading', { name: 'Secrets', exact: true }).waitFor({ timeout: 5000 });
-    await Promise.all(
-      held.map(async (release) => {
-        await release();
-      }),
-    );
-    await page.unroute('**/api/auth/get-session');
+  });
+  await page.getByRole('tab', { name: 'Secrets' }).click();
+  await page.getByRole('heading', { name: 'Secrets', exact: true }).waitFor({ timeout: 5000 });
+  await Promise.all(
+    held.map(async (release) => {
+      await release();
+    }),
+  );
+  await page.context().close();
+});
 
-    const signedOut = await page.evaluate(async (api) => {
-      const response = await fetch(`${api}/api/auth/sign-out`, {
-        method: 'POST',
-        credentials: 'include',
-        headers: { 'content-type': 'application/json' },
-        body: '{}',
-      });
-      return response.status;
-    }, apiOrigin);
-    expect(signedOut).toBe(200);
-    await page.getByRole('tab', { name: 'API keys' }).click();
-    await page.waitForURL(`${appOrigin}/sign-in?redirect=%2Fsettings%2Fapi-keys`);
-    await page.context().close();
-  },
-);
+// A real click hovers first, and the hover's preload can leave before the click lands. So each
+// way is tried alone: the click is sent without a pointer.
+test.skipIf(!dbUrl).each([
+  { by: 'hover', back: '%2Fsettings' },
+  { by: 'click', back: '%2Fsettings%2Fapi-keys' },
+] as const)('a session that ended leads to sign-in by $by', async ({ by, back }) => {
+  expect.assert(stack && browser);
+  const member = await stack.createMember();
+  const page = await stack.signedInPage(browser, member.email);
+  await page.goto(`${appOrigin}/settings`);
+  await page.getByRole('heading', { name: 'Organization', exact: true }).waitFor();
+
+  const signedOut = await page.evaluate(async (api) => {
+    const response = await fetch(`${api}/api/auth/sign-out`, {
+      method: 'POST',
+      credentials: 'include',
+      headers: { 'content-type': 'application/json' },
+      body: '{}',
+    });
+    return response.status;
+  }, apiOrigin);
+  expect(signedOut).toBe(200);
+  const tab = page.getByRole('tab', { name: 'API keys' });
+  await (by === 'hover' ? tab.hover() : tab.dispatchEvent('click'));
+  await page.waitForURL(`${appOrigin}/sign-in?redirect=${back}`);
+  await page.context().close();
+});
 
 test.skipIf(!dbUrl)('a failed session check does not send anyone to sign-in', async () => {
   expect.assert(stack && browser);
