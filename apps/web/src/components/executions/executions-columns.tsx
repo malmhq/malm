@@ -4,7 +4,7 @@ import { Link } from '@tanstack/react-router';
 
 import { AgentIcons } from '#/components/agent-icons';
 import type { ExecutionListItem } from '#/components/executions/execution-status';
-import { ExecutionStatus } from '#/components/executions/execution-status';
+import { StatusChip } from '#/components/executions/execution-status';
 import { formatDate, formatDuration } from '#/lib/format';
 
 type Item = ExecutionListItem;
@@ -57,7 +57,7 @@ export const DesktopRow = ({ item }: { item: Item }) => {
       className="hidden h-16 items-center rounded-md px-2 text-sm hover:bg-muted-subtle focus-visible:bg-muted-subtle md:flex"
     >
       <span className="w-10 px-2">
-        <ExecutionStatus {...item} />
+        <StatusChip kind={item.mark} />
       </span>
       <span className="min-w-0 flex-1 truncate p-2">{nameOf(item)}</span>
       <span className="w-24 p-2">{result(item)}</span>
@@ -79,7 +79,7 @@ export const MobileRow = ({ item }: { item: Item }) => {
       params={executionParams(item.id)}
       className="flex items-center gap-3 rounded-md px-2 py-3 md:hidden"
     >
-      <ExecutionStatus {...item} />
+      <StatusChip kind={item.mark} />
       <div className="flex min-w-0 flex-1 flex-col gap-1">
         <div className="min-w-0 truncate text-sm font-medium">{nameOf(item)}</div>
         <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground">

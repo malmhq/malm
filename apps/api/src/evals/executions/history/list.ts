@@ -63,7 +63,7 @@ const readP50Duration = async (client: Transaction, org: string, execution: stri
 /** One brief row: the status object's stage and verdict come from the same builder as a full read. */
 const listItem = async (client: Transaction, org: string, row: unknown) => {
   const { id, evaluation_id, created_at } = executionKeySchema.parse(row);
-  const { execution, stage, verdict, status_detail } = await readListedStatus(client, org, {
+  const { execution, stage, verdict, mark, status_detail } = await readListedStatus(client, org, {
     evaluation_id,
     id,
   });
@@ -77,6 +77,7 @@ const listItem = async (client: Transaction, org: string, row: unknown) => {
     visibility: execution.visibility,
     stage,
     verdict,
+    mark,
     created_at,
     evaluation_name: execution.config_snapshot.name,
     evaluation_version: source && 'version' in source ? source.version : null,

@@ -6,12 +6,13 @@ export type ModelPrice = NonNullable<TrialFacts['price']>[number];
 /**
  * Public list prices in USD per million tokens, standard tier, keyed `provider/model`.
  * Add a model only from its maker's public pricing page. Leave it out when unsure:
- * its cost then stays unknown. DeepSeek is left out because its price depends on the
- * time of day and on Chinese public holidays.
+ * its cost then stays unknown. DeepSeek is always priced at its peak rate, although
+ * off-peak hours cost half of it.
  */
 const anthropicPage = 'https://platform.claude.com/docs/en/about-claude/pricing';
 const openaiPage = 'https://developers.openai.com/api/docs/pricing';
 const zaiPage = 'https://docs.z.ai/guides/overview/pricing';
+const deepseekPage = 'https://api-docs.deepseek.com/quick_start/pricing';
 const checkedOn = '2026-12-23';
 
 type Rates = [
@@ -58,6 +59,12 @@ const openai = (model: string, base: Rates, long?: Rates) =>
 const zai = (model: string, [input, cached, output]: [number, number, number]) =>
   price(zaiPage, `opencode-go/${model}`, { base: [input, cached, null, null, output] });
 
+/** Peak rates: cache miss, cache hit and output; DeepSeek lists no cache-write price. */
+const deepseek = (model: string, [input, cached, output]: [number, number, number]) =>
+  price(deepseekPage, model, { base: [input, cached, null, null, output] });
+const deepseekFlash: [number, number, number] = [0.3, 0.006, 1.2];
+const deepseekPro: [number, number, number] = [1.32, 0.044, 3.96];
+
 export const modelPrices: ReadonlyMap<string, ModelPrice> = new Map([
   claude('claude-fable-5-2', [8, 0.2, 10, 16, 40]),
   claude('claude-opus-5-6', [4, 0.2, 5, 8, 20]),
@@ -67,6 +74,8 @@ export const modelPrices: ReadonlyMap<string, ModelPrice> = new Map([
   claude('claude-sonnet-5-5', [2, 0.1, 2.5, 4, 10]),
   claude('claude-sonnet-5', [2, 0.2, 2.5, 4, 10]),
   claude('claude-sonnet-4-6', [3, 0.3, 3.75, 6, 15]),
+  claude('claude-sonnet-4-5', [3, 0.3, 3.75, 6, 15]),
+  claude('claude-sonnet-4', [3, 0.3, 3.75, 6, 15]),
   claude('claude-haiku-5-5', [0.1, 0.01, 0.125, 0.2, 0.5], {
     above: 100_000,
     rates: [0.5, 0.05, 0.625, 1, 2.5],
@@ -88,8 +97,19 @@ export const modelPrices: ReadonlyMap<string, ModelPrice> = new Map([
   openai('gpt-5.4', [2.5, 0.25, 2.5, null, 15], [5, 0.5, 5, null, 22.5]),
   openai('gpt-5.4-mini', [0.75, 0.075, 0.75, null, 4.5]),
   openai('gpt-5.3-codex', [1.75, 0.175, 1.75, null, 14]),
+  zai('glm-5.4', [1.4, 0.26, 4.4]),
   zai('glm-5.3', [1.4, 0.26, 4.4]),
   zai('glm-5.2', [1.4, 0.26, 4.4]),
   zai('glm-5.1', [1.4, 0.26, 4.4]),
   zai('glm-5', [1, 0.2, 3.2]),
+  deepseek('deepseek/deepseek-flash', deepseekFlash),
+  // Retired names the API still serves and bills as Flash.
+  deepseek('deepseek/deepseek-v4-flash', deepseekFlash),
+  deepseek('deepseek/deepseek-v4-flash-vision-exp', deepseekFlash),
+  deepseek('deepseek/deepseek-v4-pro', deepseekPro),
+  deepseek('opencode-go/deepseek-flash', deepseekFlash),
+  deepseek('opencode-go/deepseek-v4.1-flash', deepseekFlash),
+  deepseek('opencode-go/deepseek-v4-flash', deepseekFlash),
+  deepseek('opencode-go/deepseek-v4-flash-vision-exp', deepseekFlash),
+  deepseek('opencode-go/deepseek-v4-pro', deepseekPro),
 ]);

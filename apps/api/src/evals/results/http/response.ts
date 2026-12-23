@@ -96,7 +96,6 @@ export const toResultsResponse = (
           .status,
       })),
       cells,
-      cells_passed: cells.filter((cell) => cell.status === 'passed').length,
       duration_ms: durationBetween(execution.created_at, execution.finished_at ?? generated_at),
     },
   });

@@ -54,6 +54,7 @@ describe.skipIf(!dbUrl)('execution list through HTTP and PostgreSQL', () => {
       visibility: 'private',
       stage: 'trials',
       verdict: null,
+      mark: 'queued',
       created_at: day(1),
       evaluation_name: config.name,
       evaluation_version: null,
@@ -170,7 +171,7 @@ describe.skipIf(!dbUrl)('execution list through HTTP and PostgreSQL', () => {
   test('the detail response matches the execution schema', async () => {
     const response = await suite.get(`/v1/orgs/${org}/executions/${queued}`);
     expect(response.statusCode, response.body).toBe(200);
-    expect(executionSchema.parse(response.json()).id).toBe(queued);
+    expect(executionSchema.parse(response.json())).toMatchObject({ id: queued, mark: 'queued' });
   });
 
   /** A completed execution with one trial per verdict, each with its duration in seconds. */

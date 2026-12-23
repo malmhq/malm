@@ -73,8 +73,13 @@ const entriesOf = (steps: Step[], kinds: string[]): Entry[] =>
     return [...message, ...calls];
   });
 
+const checkKey = (kind: Check['kind'], id: string) => `check-${kind}-${id}`;
+
+const expectationKey = (id: string | undefined) =>
+  id === undefined ? undefined : checkKey('expectation', id);
+
 const checkEntry = ({ id, kind, explanation }: Check, time?: string): Entry => ({
-  key: `check-${kind}-${id}`,
+  key: checkKey(kind, id),
   time,
   failed: true,
   icon: <XIcon aria-hidden className="size-4 text-status-failure" />,
@@ -110,6 +115,9 @@ const withFailedChecks = (entries: Entry[], checks: Check[]) => {
   return result;
 };
 
+const useEntries = (steps: Step[] | undefined, agent: string, checks: Check[]) =>
+  useMemo(() => withFailedChecks(entriesOf(steps ?? [], [agent]), checks), [steps, agent, checks]);
+
 export const TrialTrace = ({
   organizationId,
   executionId,
@@ -118,6 +126,7 @@ export const TrialTrace = ({
   trialNumber,
   checks,
   selectedStep,
+  selectedCheck,
 }: {
   organizationId: string;
   executionId: string;
@@ -126,6 +135,7 @@ export const TrialTrace = ({
   trialNumber: number;
   checks: Check[];
   selectedStep: number | undefined;
+  selectedCheck: string | undefined;
 }) => {
   const { api } = useRouteContext({ from: '/_authenticated' });
   const trace = useQuery(
@@ -139,11 +149,7 @@ export const TrialTrace = ({
     void refetch();
   }, [refetch]);
 
-  const steps = trace.data?.steps;
-  const entries = useMemo(
-    () => withFailedChecks(entriesOf(steps ?? [], [agent]), checks),
-    [steps, agent, checks],
-  );
+  const entries = useEntries(trace.data?.steps, agent, checks);
 
   if (trace.isPending) {
     return <PageLoading />;
@@ -153,9 +159,10 @@ export const TrialTrace = ({
   }
   return (
     <Steps
-      key={`${trialId}-${String(selectedStep)}`}
+      key={`${trialId}-${String(selectedStep)}-${String(selectedCheck)}`}
       entries={entries}
       selectedStep={selectedStep}
+      selectedKey={expectationKey(selectedCheck)}
     />
   );
 };

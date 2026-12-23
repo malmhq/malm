@@ -1,7 +1,7 @@
 import { ClockIcon, TerminalIcon, TreeStructureIcon } from '@phosphor-icons/react';
 
 import { agentName, AgentIcons } from '#/components/agent-icons';
-import { ExecutionStatus } from '#/components/executions/execution-status';
+import { StatusChip } from '#/components/executions/execution-status';
 import type { ExecutionListItem } from '#/components/executions/execution-status';
 import { HeaderChip, PageHeader } from '#/components/page-header';
 import type { Evaluation } from '#/features/evaluation-detail/evaluation-data';
@@ -42,7 +42,7 @@ export const EvaluationHeader = ({
   <PageHeader
     backTo="/evaluations"
     backLabel="Evaluations"
-    status={lastExecution === null ? null : <ExecutionStatus {...lastExecution} />}
+    status={lastExecution === null ? null : <StatusChip kind={lastExecution.mark} />}
     title={evaluation.name}
   >
     <HeaderChip icon={<AgentIcons decorative kinds={agentKinds(evaluation)} />}>

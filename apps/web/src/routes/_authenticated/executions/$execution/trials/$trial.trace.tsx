@@ -13,7 +13,7 @@ const routeApi = getRouteApi('/_authenticated/executions/$execution/trials/$tria
 const TraceRoute = () => {
   const { execution, trial } = routeApi.useParams();
   const { api, organizationId } = routeApi.useRouteContext();
-  const { step } = routeApi.useSearch();
+  const { step, check } = routeApi.useSearch();
   const { results } = useTrialData(api, {
     orgId: organizationId,
     executionId: execution,
@@ -31,12 +31,16 @@ const TraceRoute = () => {
       trialNumber={current.repetition}
       checks={current.checks ?? noChecks}
       selectedStep={step}
+      selectedCheck={check}
     />
   );
 };
 
 export const Route = createFileRoute('/_authenticated/executions/$execution/trials/$trial/trace')({
   // The step "View in trace" opens. A bad bookmark drops it instead of failing the page.
-  validateSearch: z.object({ step: z.number().int().optional().catch(dropValue) }),
+  validateSearch: z.object({
+    step: z.number().int().optional().catch(dropValue),
+    check: z.string().optional().catch(dropValue),
+  }),
   component: TraceRoute,
 });

@@ -146,14 +146,15 @@ test.skipIf(!dbUrl)(
         item.agents,
         item.last_execution_status,
         item.last_execution_verdict,
+        item.last_execution_mark,
         item.last_executed_at,
       ]),
     ).toStrictEqual([
-      ['Inventory billing', 1, agents, 'completed', 'incomplete', at(13)],
-      ['Billing MCP', 2, agents, 'running', null, at(12)],
-      ['billing cli', 1, agents, 'failed', 'incomplete', at(11)],
-      ['Orders', 1, agents, null, null, null],
-      ['Search', 3, agents, null, null, null],
+      ['Inventory billing', 1, agents, 'completed', 'incomplete', 'failed', at(13)],
+      ['Billing MCP', 2, agents, 'running', null, 'running', at(12)],
+      ['billing cli', 1, agents, 'failed', 'incomplete', 'failed', at(11)],
+      ['Orders', 1, agents, null, null, null, null],
+      ['Search', 3, agents, null, null, null, null],
     ]);
     expect(all.next_cursor).toBeNull();
 
