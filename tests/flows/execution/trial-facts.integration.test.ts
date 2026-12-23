@@ -1,4 +1,6 @@
 import { randomUUID } from 'node:crypto';
+import { createServer } from 'node:http';
+import { once } from 'node:events';
 import { Readable } from 'node:stream';
 import { sql } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, test } from 'vitest';
@@ -6,6 +8,7 @@ import { canonicalJson, sha256, toJsonValue } from '@malm/contracts';
 import { controllerTrialCheckpointSchema, trialSelectionSchema } from '@malm/eval-contracts';
 import { trialCaptureStateSchema } from '../../../apps/api/src/evals/executions/controller/capture/trial-capture.schema.ts';
 import { readTrialFacts } from '../../../apps/api/src/evals/executions/controller/capture/facts.ts';
+import { livePriceSource } from '../../../apps/api/src/evals/facts/live-prices.ts';
 import { applyTrialCapture } from '../../../apps/api/src/evals/executions/controller/capture/plans-apply.ts';
 import {
   trialCaptureKey,
@@ -65,17 +68,40 @@ const noUsage = {
   price: null,
 };
 
+/** A local stand-in for the live price list. */
+const startPriceServer = async () => {
+  const served = { status: 200, body: '{}', requests: 0 };
+  const server = createServer((_request, response) => {
+    served.requests += 1;
+    response.writeHead(served.status).end(served.body);
+  }).listen(0, '127.0.0.1');
+  await once(server, 'listening');
+  const address = server.address();
+  const port = typeof address === 'object' && address ? address.port : 0;
+  return {
+    served,
+    source: () => livePriceSource(`http://127.0.0.1:${String(port)}/api.json`),
+    close: () => server.close(),
+  };
+};
+
+const listed = (cost: object) =>
+  JSON.stringify({ anthropic: { models: { 'claude-sonnet-5-5': { cost } } } });
+
 describe.skipIf(!dbUrl)('trial facts are saved when the capture is applied', () => {
   let database: Awaited<ReturnType<typeof openDisposablePostgres>>;
   let controller: Awaited<ReturnType<typeof database.connect>>;
   let s3: Awaited<ReturnType<typeof startFakeS3>>;
+  let list: Awaited<ReturnType<typeof startPriceServer>>;
 
   beforeAll(async () => {
+    list = await startPriceServer();
     database = await openDisposablePostgres('trial-facts');
     controller = await database.connect('malm_controller');
     s3 = await startFakeS3(bucket);
   }, 60_000);
   afterAll(async () => {
+    list.close();
     await s3.close();
     await database.close();
   });
@@ -198,8 +224,8 @@ describe.skipIf(!dbUrl)('trial facts are saved when the capture is applied', () 
       request_id: run.requestId,
       controller_id: String(stored.rows[0]?.['controller_id']),
     };
-    const apply = async () => {
-      const facts = await readTrialFacts({ store: s3.store, bucket, manifest, signal });
+    const apply = async (prices = list.source()) => {
+      const facts = await readTrialFacts({ store: s3.store, bucket, manifest, signal, prices });
       await applyTrialCapture(controller, scope, { hash: sealed.hash, facts });
       const saved = await database.admin.execute(
         sql`SELECT facts FROM malm.attempts WHERE execution_id=${run.executionId}::uuid AND trial_id=${trialId}`,
@@ -235,6 +261,76 @@ describe.skipIf(!dbUrl)('trial facts are saved when the capture is applied', () 
       sql`UPDATE malm.attempts SET facts=jsonb_set(facts,'{cost_usd}','1') WHERE facts IS NOT NULL`,
     );
     expect(await apply()).toStrictEqual({ ...saved, cost_usd: 1 });
+  });
+
+  test('the live price wins over ours and is saved on the trial', async () => {
+    const cost = { input: 2, output: 4, cache_read: 1 };
+    list.served.body = JSON.stringify({ 'opencode-go': { models: { 'glm-5': { cost } } } });
+    const { apply } = await capture({
+      schema_version: 'ATIF-v1.7',
+      agent: { name: 'opencode', model_name: 'opencode-go/glm-5' },
+      steps: [{ source: 'agent', metrics: { prompt_tokens: 1000, completion_tokens: 1000 } }],
+      final_metrics: { total_prompt_tokens: 1000, total_completion_tokens: 1000 },
+    });
+    const facts = await apply();
+    list.served.body = '{}';
+
+    expect(facts).toMatchObject({
+      // 1000*2 + 1000*4, per million; ours would give 0.0042.
+      cost_usd: 0.006,
+      price: [
+        {
+          model: 'opencode-go/glm-5',
+          input_usd_per_mtok: 2,
+          cached_input_usd_per_mtok: 1,
+          cache_write_usd_per_mtok: null,
+          cache_write_1h_usd_per_mtok: null,
+          output_usd_per_mtok: 4,
+          long_context: null,
+          source_url: 'https://models.dev/api.json',
+        },
+      ],
+    });
+  });
+
+  test('one download prices many trials, keeping our one-hour rate', async () => {
+    list.served.body = listed({ input: 2, output: 10, cache_read: 0.1, cache_write: 2.5 });
+    list.served.requests = 0;
+    const prices = list.source();
+    const first = await capture(claude('claude-sonnet-5-5'));
+    const second = await capture(claude('claude-sonnet-5-5'));
+    const saved = {
+      cost_usd: 0.0216,
+      price: [
+        {
+          cache_write_1h_usd_per_mtok: 4,
+          source_url: 'https://models.dev/api.json',
+          checked_on: new Date().toISOString().slice(0, 10),
+        },
+      ],
+    };
+
+    expect(await first.apply(prices)).toMatchObject(saved);
+    expect(await second.apply(prices)).toMatchObject(saved);
+    expect(list.served.requests).toBe(1);
+    list.served.body = '{}';
+  });
+
+  test.each([
+    { name: 'a failed download', status: 503, body: '' },
+    { name: 'a body that is not JSON', status: 200, body: '<html>' },
+    { name: 'a list of another shape', status: 200, body: '[1]' },
+    { name: 'a negative rate', status: 200, body: listed({ input: -1, output: 1 }) },
+  ])('$name falls back to our price', async ({ status, body }) => {
+    Object.assign(list.served, { status, body });
+    const { apply } = await capture(claude('claude-sonnet-5-5'));
+    const facts = await apply();
+    Object.assign(list.served, { status: 200, body: '{}' });
+
+    expect(facts).toMatchObject({
+      cost_usd: 0.0216,
+      price: [{ checked_on: '2026-12-23' }],
+    });
   });
 
   test('an unknown model has tokens but no cost', async () => {

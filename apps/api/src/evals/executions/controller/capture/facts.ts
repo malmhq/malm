@@ -8,6 +8,7 @@ import {
   type controllerTrialCheckpointSchema,
 } from '@malm/eval-contracts';
 import type { ObjectStore } from '@malm/object-storage';
+import { currentPrices } from '../../../facts/live-prices.ts';
 import { trialFacts } from '../../../facts/trial-facts.ts';
 import { trialCapturePrefix } from './verify.ts';
 
@@ -30,11 +31,13 @@ export const readTrialFacts = async ({
   bucket,
   manifest,
   signal,
+  prices = currentPrices,
 }: {
   store: ObjectStore;
   bucket: string;
   manifest: Manifest;
   signal: AbortSignal;
+  prices?: typeof currentPrices;
 }) => {
   // A missing, oversized or malformed file is unknown; only a storage error fails, to be retried.
   const read = async (path: string) => {
@@ -62,5 +65,6 @@ export const readTrialFacts = async ({
   };
   const attempt = manifest.attempts[0];
   const record = attempt ? trialRecordSchema.safeParse(await read(attempt.record)).data : null;
-  return trialFacts(await taskTrajectory(), record ?? {});
+  const trajectory = await taskTrajectory();
+  return trialFacts(trajectory, record ?? {}, trajectory ? await prices() : undefined);
 };
