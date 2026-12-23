@@ -156,7 +156,11 @@ class OpenCodePlanTest(unittest.TestCase):
         return parent.await_args.args[1]
 
     def upload(self, agent, login):
-        environment = type('Environment', (), {'prepared_agent_image': True})()
+        exec_result = type('Result', (), {'return_code': 0})()
+        environment = type('Environment', (), {
+            'prepared_agent_image': True, 'default_user': '1000',
+            'exec': AsyncMock(return_value=exec_result),
+        })()
         with (
             patch.object(agent, 'install', new=AsyncMock()),
             patch.object(agent, 'install_candidate', new=AsyncMock()),
@@ -175,7 +179,11 @@ class OpenCodePlanTest(unittest.TestCase):
             events.append(name)
 
         agent = self.agent()
-        environment = type('Environment', (), {'prepared_agent_image': True})()
+        exec_result = type('Result', (), {'return_code': 0})()
+        environment = type('Environment', (), {
+            'prepared_agent_image': True, 'default_user': '1000',
+            'exec': AsyncMock(return_value=exec_result),
+        })()
         with (
             patch.object(agent, 'install', new=lambda *_: record('agent install')),
             patch.object(agent, 'install_candidate', new=lambda *_: record('candidate install')),
@@ -188,33 +196,26 @@ class OpenCodePlanTest(unittest.TestCase):
             asyncio.run(agent.setup(environment))
         self.assertEqual(events, ['agent install', 'candidate install', 'login upload'])
 
-    def test_the_key_is_read_from_the_file_and_is_in_no_command(self):
+    def options(self, agent):
+        return agent._opencode_config['provider']['opencode-go']['options']
+
+    def test_the_config_names_the_key_file_and_the_command_exports_nothing(self):
         agent = self.agent()
         self.upload(agent, OPENCODE_KEY + '\n')
-        command = self.run_command(agent)
-        self.assertEqual(
-            command,
-            'export OPENCODE_API_KEY="$(sed -n 1p /run/malm-plan/opencode-go/key)"; opencode run',
-        )
-        self.assertNotIn(OPENCODE_KEY, command)
-        self.assertNotIn('x-opencode-org-id', json.dumps(agent._opencode_config))
+        self.assertEqual(self.run_command(agent), 'opencode run')
+        self.assertEqual(self.options(agent), {'apiKey': '{file:/run/malm-plan/opencode-go/api-key}'})
 
-    def test_a_workspace_on_line_two_is_exported_and_named_in_the_config_not_stored(self):
+    def test_a_workspace_on_line_two_is_named_in_the_config_not_stored(self):
         agent = self.agent()
         self.upload(agent, OPENCODE_KEY + '\n' + OPENCODE_WORKSPACE + '\n')
-        command = self.run_command(agent)
+        self.assertEqual(self.run_command(agent), 'opencode run')
         self.assertEqual(
-            command,
-            'export OPENCODE_API_KEY="$(sed -n 1p /run/malm-plan/opencode-go/key)"; '
-            'export OPENCODE_GO_WORKSPACE="$(sed -n 2p /run/malm-plan/opencode-go/key)"; opencode run',
+            self.options(agent),
+            {
+                'apiKey': '{file:/run/malm-plan/opencode-go/api-key}',
+                'headers': {'x-opencode-org-id': '{file:/run/malm-plan/opencode-go/workspace}'},
+            },
         )
-        self.assertEqual(
-            agent._opencode_config['provider']['opencode-go']['options']['headers'],
-            {'x-opencode-org-id': '{env:OPENCODE_GO_WORKSPACE}'},
-        )
-        for text in (command, json.dumps(agent._opencode_config)):
-            self.assertNotIn(OPENCODE_KEY, text)
-            self.assertNotIn(OPENCODE_WORKSPACE, text)
 
 
 class ShellResult:
@@ -241,7 +242,7 @@ class RealShellEnvironment:
         stub.write_text(
             '#!/bin/sh\n'
             f'if [ "$1" = "--version" ]; then echo {version}; exit 0; fi\n'
-            'echo "$OPENCODE_API_KEY $OPENCODE_GO_WORKSPACE" > "$RECEIVED"\n'
+            'env > "$RECEIVED"\n'
         )
         for name, body in (('chown', 'exit 0\n'), ('stdbuf', 'shift; exec "$@"\n')):
             (self.stubs / name).write_text('#!/bin/sh\n' + body)
@@ -276,7 +277,7 @@ class RealShellEnvironment:
 
 
 class OpenCodeRealShellTest(unittest.TestCase):
-    def test_setup_then_run_deliver_the_login_through_a_real_shell(self):
+    def test_setup_then_run_deliver_the_login_as_files_and_not_env(self):
         with TemporaryDirectory() as directory:
             root = Path(directory)
             login = root / 'login'
@@ -292,14 +293,15 @@ class OpenCodeRealShellTest(unittest.TestCase):
             )
             asyncio.run(agent.setup(environment))
             asyncio.run(agent.run('do the task', environment, AgentContext()))
-            received = environment.received.read_text().split()
+            received = environment.received.read_text()
             config = (root / 'sandbox/.config/opencode/opencode.json').read_text()
-        self.assertEqual(received, [OPENCODE_KEY, OPENCODE_WORKSPACE])
-        self.assertEqual(
-            json.loads(config)['provider']['opencode-go']['options']['headers'],
-            {'x-opencode-org-id': '{env:OPENCODE_GO_WORKSPACE}'},
-        )
-        for text in [config, *environment.commands]:
+            options = json.loads(config)['provider']['opencode-go']['options']
+            read = [
+                Path(value.removeprefix('{file:').removesuffix('}')).read_text().strip()
+                for value in (options['apiKey'], options['headers']['x-opencode-org-id'])
+            ]
+        self.assertEqual(read, [OPENCODE_KEY, OPENCODE_WORKSPACE])
+        for text in [received, config, *environment.commands]:
             self.assertNotIn(OPENCODE_KEY, text)
             self.assertNotIn(OPENCODE_WORKSPACE, text)
 
