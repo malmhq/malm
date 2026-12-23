@@ -132,6 +132,12 @@ services:
       GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET:-}
       GITHUB_CLIENT_ID: ${GITHUB_CLIENT_ID:-}
       GITHUB_CLIENT_SECRET: ${GITHUB_CLIENT_SECRET:-}
+      # Claude plan sign-in stays off until the operator sets all five when running `malm server up`; the API refuses a partial set.
+      CLAUDE_PLAN_CLIENT_ID: ${CLAUDE_PLAN_CLIENT_ID:-}
+      CLAUDE_PLAN_SCOPE: ${CLAUDE_PLAN_SCOPE:-}
+      CLAUDE_PLAN_DEVICE_AUTHORIZATION_URL: ${CLAUDE_PLAN_DEVICE_AUTHORIZATION_URL:-}
+      CLAUDE_PLAN_TOKEN_URL: ${CLAUDE_PLAN_TOKEN_URL:-}
+      CLAUDE_PLAN_VERIFICATION_ORIGIN: ${CLAUDE_PLAN_VERIFICATION_ORIGIN:-}
       # Optional https origin of a web app on a subdomain of the API's parent domain; unset keeps the API CLI-only.
       WEB_APP_ORIGIN: ${WEB_APP_ORIGIN:-}
       # Email stays off until the operator sets all five when running `malm server up`; the API refuses a partial set.

@@ -91,7 +91,7 @@ const MethodChoice = ({
 const useSteps = (provider: Provider, reconnect: boolean) => {
   const signIn = provider.signIn !== undefined;
   const first = signIn ? 'choose' : 'key';
-  const [step, setStep] = useState<'choose' | Method>(reconnect ? 'plan' : first);
+  const [step, setStep] = useState<'choose' | Method>(reconnect && signIn ? 'plan' : first);
   const [method, setMethod] = useState<Method>('plan');
   const handleNext = useCallback(() => {
     if (method === 'plan') {

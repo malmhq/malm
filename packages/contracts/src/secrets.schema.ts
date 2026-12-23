@@ -118,18 +118,16 @@ export const secretMetadataSchema = secretScopeSchema.extend({
   /** The subscription a saved login names, such as `plus`; absent when it names none. */
   plan_type: z.string().max(64).optional(),
 });
-/** The plan to sign in to. */
+/** The plan to sign in to; `claude-plan` fails while the server has no Claude client. */
 export const planSignInStartSchema = z.strictObject({
-  plan: z.enum(['opencode-go-plan', 'chatgpt-plan']),
+  plan: z.enum(['opencode-go-plan', 'chatgpt-plan', 'claude-plan']),
 });
 /** A started plan sign-in: what the person needs to approve it on the provider's own page. */
 export const planSignInSchema = z.strictObject({
   id: resourceIdSchema,
   user_code: z.string().min(1).max(64),
-  verification_uri: z.url({
-    protocol: /^https$/u,
-    hostname: /^(opencode\.ai|auth\.openai\.com)$/u,
-  }),
+  /** Each provider fixes and checks the host on the server. */
+  verification_uri: z.url({ protocol: /^https$/u }),
   expires_at: z.iso.datetime(),
   interval_seconds: z.number().int().positive(),
 });

@@ -1,7 +1,12 @@
+import { parseJson } from '@malm/contracts';
 import type { z } from 'zod';
 
 /** A login the provider approved, ready to save. */
-export type PlanLogin = { value: string; expiresAt: Date; planType?: string | undefined };
+export type PlanLogin = {
+  value: string;
+  expiresAt?: Date | undefined;
+  planType?: string | undefined;
+};
 
 export type PollResult =
   | { status: 'pending'; slowDown: boolean }
@@ -29,6 +34,22 @@ type Request = {
 
 const failing = (status: number) => status >= 500 || status === 429;
 const timeoutMs = 10_000;
+const maxResponseBytes = 1024 * 1024;
+
+/** Reads at most `maxResponseBytes`; the request's time limit covers the body too. */
+const boundedJson = async (response: Response, tooLarge: () => Error): Promise<unknown> => {
+  const chunks: Uint8Array[] = [];
+  let size = 0;
+  const body: AsyncIterable<Uint8Array> | Uint8Array[] = response.body ?? [];
+  for await (const chunk of body) {
+    size += chunk.byteLength;
+    if (size > maxResponseBytes) {
+      throw tooLarge();
+    }
+    chunks.push(chunk);
+  }
+  return parseJson(Buffer.concat(chunks).toString());
+};
 
 const requestInit = ({ body, form, token }: Request): RequestInit => {
   const sent = body ? JSON.stringify(body) : form && new URLSearchParams(form);
@@ -58,7 +79,7 @@ export const providerRequest = async (
     if (failing(response.status)) {
       throw unavailable();
     }
-    const json: unknown = await response.json();
+    const json = await boundedJson(response, unavailable);
     return { status: response.status, json };
   } catch {
     throw unavailable();
