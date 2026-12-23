@@ -229,6 +229,7 @@ const downloadFields = (result: Awaited<ReturnType<typeof downloadEvidence>>) =>
         ] as const,
       ]
     : []),
+  ...('pdf_path' in result ? [['PDF report', result.pdf_path] as const] : []),
   ...('historical_attempt' in result
     ? [
         [
@@ -258,6 +259,7 @@ const registerExecutionDownload = (
       'Download verified evidence into a new private directory; never overwrites or publishes',
     )
     .argument('<execution-id>', 'Execution ID')
+    .option('--pdf', "Also save the whole run's PDF report, drawn by the server, as report.pdf")
     .option('--trial <id>', 'Historical trial ID; requires --attempt')
     .option('--attempt <number>', 'Finalized historical attempt number; requires --trial')
     .requiredOption(
