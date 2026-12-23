@@ -75,20 +75,9 @@ describe.skipIf(!dbUrl)('a disconnected model key at the sandbox provider', () =
           controller_id: controller,
         }),
       );
-      const end = (status: 'completed' | 'failed' | 'cancelled') =>
+      return (status: 'completed' | 'failed' | 'cancelled') =>
         suite.admin.execute(sql`UPDATE malm.attempts SET status=${status},
           released_at=clock_timestamp() WHERE execution_id=${execution}::uuid`);
-      const review = (state: 'queued' | 'requested' | 'verified' | 'failed') =>
-        suite.admin.execute(sql`INSERT INTO malm.trial_actions
-          (execution_id,request_id,trial_id,org_id,attempt,kind,state,grade_id,native_checkpoint)
-          VALUES (${execution}::uuid,${request}::uuid,${trial.trial_id},${org}::uuid,1,'review',
-            ${state},uuidv7(),'{"key":"k","sha256":"x","bytes":1}')
-          ON CONFLICT (execution_id,request_id,trial_id) DO UPDATE SET state=EXCLUDED.state`);
-      const cancel = () =>
-        suite.admin.execute(sql`UPDATE malm.executions SET cancel_requested_at=clock_timestamp(),
-          cancel_requested_by_kind='api-key',cancel_requested_by_id='key_test'
-          WHERE id=${execution}::uuid`);
-      return Object.assign(end, { review, cancel });
     };
     const end = await start(1);
 
@@ -105,8 +94,7 @@ describe.skipIf(!dbUrl)('a disconnected model key at the sandbox provider', () =
     };
     const disconnect = () =>
       suite.admin.execute(
-        sql`UPDATE malm.secrets SET status='disabled', updated_at=clock_timestamp()
-          WHERE id=${secretId}::uuid`,
+        sql`UPDATE malm.secrets SET status='disabled' WHERE id=${secretId}::uuid`,
       );
     const reconnect = async () => {
       await suite.admin.execute(
@@ -156,37 +144,6 @@ describe.skipIf(!dbUrl)('a disconnected model key at the sandbox provider', () =
     await key.close();
   });
 
-  test.each([
-    { state: 'verified' as const, number: 750 },
-    { state: 'failed' as const, number: 760 },
-  ])('stays while the automatic review runs and goes once it is $state', async (done) => {
-    const key = await setup(done.number);
-    const running = await key.start(2);
-    await key.end('completed');
-    await key.disconnect();
-    await running.review('queued');
-    await running('completed');
-    expect(await key.pass()).toBe(false);
-    await running.review('requested');
-    expect(await key.pass()).toBe(false);
-    await running.review(done.state);
-    expect(await key.pass()).toBe(true);
-    await key.close();
-  });
-
-  test('goes once a cancelled execution only has a queued review left', async () => {
-    const key = await setup(770);
-    const running = await key.start(2);
-    await key.end('completed');
-    await key.disconnect();
-    await running.review('queued');
-    await running('completed');
-    expect(await key.pass()).toBe(false);
-    await running.cancel();
-    expect(await key.pass()).toBe(true);
-    await key.close();
-  });
-
   test('a second disconnect counts the trials started after a reconnect', async () => {
     const key = await setup(740);
     await key.disconnect();
@@ -205,7 +162,7 @@ describe.skipIf(!dbUrl)('a disconnected model key at the sandbox provider', () =
   test('a stuck trial keeps it no longer than the sandbox timeouts', async () => {
     const key = await setup(730, {
       CONTROLLER_PROVIDER_START_TIMEOUT_SEC: 0,
-      CONTROLLER_SANDBOX_TIMEOUT_SEC: 1,
+      CONTROLLER_SANDBOX_TIMEOUT_SEC: 2,
     });
     await key.disconnect();
     expect(await key.pass()).toBe(false);

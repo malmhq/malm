@@ -7,7 +7,7 @@ import { evalAgentDelivery, evalAgentPlan } from '@malm/eval-contracts';
 import type { ControllerScope, EvalAgent } from '@malm/eval-contracts';
 import type { ExecutionControllerConfig } from '../config.schema.ts';
 import { ControllerOperationError } from '../diagnostics.ts';
-import { controllerModelSecret, modelProxyRule, type TrialClaim } from '../model-secret.ts';
+import { controllerModelSecret, modelProxyRule } from '../model-secret.ts';
 import { ensureProviderModelSecret } from '../sandbox/model-secret.ts';
 import { readControllerSandboxSelection } from '../sandbox/selection.ts';
 import { readControllerFact, saveControllerFact } from '../state.ts';
@@ -48,7 +48,6 @@ const providerModelRule = async ({
     keysFile: config.SECRET_KEYS_FILE,
     orgId: scope.org_id,
     agent: member.agent,
-    running: { config, trial: scope },
   });
   const name = await ensureProviderModelSecret({
     config,
@@ -71,14 +70,12 @@ export const deliveredModelKey = async ({
   pool,
   scope,
   agent,
-  trial,
   delivery,
 }: {
   config: ExecutionControllerConfig;
   pool: Database;
   scope: Pick<ControllerScope, 'org_id'>;
   agent: EvalAgent;
-  trial?: TrialClaim | undefined;
   delivery: 'proxy' | 'delivered';
 }) => {
   if (delivery !== 'delivered') {
@@ -93,7 +90,6 @@ export const deliveredModelKey = async ({
     keysFile: config.SECRET_KEYS_FILE,
     orgId: scope.org_id,
     agent,
-    running: trial && { config, trial },
   });
   return secret.value;
 };
@@ -177,7 +173,6 @@ export const prepareProviderRuntime = async ({
     pool,
     scope,
     agent: member.agent,
-    trial: scope,
     delivery,
   });
   // Both keys enter the runtime child's environment, so redact them from any exit.

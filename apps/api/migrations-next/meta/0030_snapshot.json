@@ -1,6 +1,6 @@
 {
-  "id": "0a7e068f-97f2-4ae3-bd03-82dc9d1c0a43",
-  "prevId": "9b674131-ceea-4ae6-a9a7-177047e6d85b",
+  "id": "1158ec69-049d-467f-bf4a-c3eba6bae088",
+  "prevId": "0a7e068f-97f2-4ae3-bd03-82dc9d1c0a43",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -1750,7 +1750,7 @@
           "as": "PERMISSIVE",
           "for": "SELECT",
           "to": ["malm_controller"],
-          "using": "\"malm\".\"secrets\".\"org_id\" = current_setting('malm.org_id', true)::uuid AND kind IN ('static', 'oauth2') AND (status = 'active' OR (\n          status = 'disabled' AND \"use\" IN ('model', 'plan') AND clock_timestamp() < updated_at + interval '50 hours'\n          AND EXISTS (SELECT 1 FROM malm.attempts a\n            WHERE a.org_id = \"malm\".\"secrets\".\"org_id\"\n              AND concat_ws('/', a.execution_id, a.request_id, a.trial_id, a.attempt) = current_setting('malm.trial_claim', true)\n              AND a.claimed_at < \"malm\".\"secrets\".\"updated_at\"\n              AND \"malm\".\"secrets\".\"created_at\" < a.claimed_at\n              AND (a.released_at IS NULL OR a.capture->>'release_receipt_pending' = 'true'\n                OR EXISTS (SELECT 1 FROM malm.trial_actions t\n                  JOIN malm.executions e ON e.org_id = t.org_id AND e.id = t.execution_id\n                  JOIN malm.execution_requests r ON r.org_id = e.org_id AND r.id = e.current_request_id\n                  WHERE t.org_id = a.org_id AND t.execution_id = a.execution_id AND t.trial_id = a.trial_id\n                    AND t.attempt = a.attempt AND t.request_id = a.request_id AND r.id = a.request_id\n                    AND e.cancel_requested_at IS NULL AND r.kind IN ('submit', 'rerun') AND t.kind = 'review' AND t.state IN ('queued', 'requested'))))))"
+          "using": "\"malm\".\"secrets\".\"org_id\" = current_setting('malm.org_id', true)::uuid AND kind IN ('static', 'oauth2') AND status = 'active'"
         },
         "secrets_controller_refresh": {
           "name": "secrets_controller_refresh",
@@ -3056,6 +3056,12 @@
         },
         "checkpoint": {
           "name": "checkpoint",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "facts": {
+          "name": "facts",
           "type": "jsonb",
           "primaryKey": false,
           "notNull": false

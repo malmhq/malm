@@ -1,14 +1,35 @@
+import { mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { sql } from 'drizzle-orm';
-import { describe, expect, test } from 'vitest';
+import { ApiError, InvariantError } from '@malm/contracts';
+import { describe, expect, test, vi } from 'vitest';
+import { evaluationRuntimeNode } from '@malm/eval-contracts';
+import { readControllerSavedWork } from '../../../apps/api/src/evals/executions/controller/actions/saved.ts';
 import { enqueueAutomaticTrialAction } from '../../../apps/api/src/evals/executions/controller/capture/receipts.ts';
+import { controllerConfig } from '../../../apps/api/src/evals/executions/controller/config.fixture.ts';
 import { scopeControllerSecrets } from '../../../apps/api/src/evals/executions/controller/credential-gates.ts';
+import type { ControllerLoop } from '../../../apps/api/src/evals/executions/controller/loop-state.ts';
+import { claimNewParentAction } from '../../../apps/api/src/evals/executions/controller/parent-claims.ts';
+import { launchParentAction } from '../../../apps/api/src/evals/executions/controller/parent-jobs.ts';
+import type * as Saved from '../../../apps/api/src/evals/executions/controller/saved/main.ts';
+import { planSavedReviewer } from '../../../apps/api/src/evals/executions/controller/saved/reviewer-plan.ts';
+import { secretCipher } from '../../../apps/api/src/secrets/encryption.ts';
 import { dbUrl } from '../../support/disposable-postgres.fixture.ts';
 import { controller, id, org, trial, useActionsSuite } from './actions.fixture.ts';
+
+// The grading child needs a sealed release and a root-owned state directory; only the reviewer's
+// planning runs here, and the retry and closing code around it is real.
+const saved = vi.hoisted(() => ({ run: vi.fn() }));
+vi.mock('../../../apps/api/src/evals/executions/controller/saved/main.ts', async (original) => ({
+  ...(await original<typeof Saved>()),
+  runControllerSaved: saved.run,
+}));
 
 describe.skipIf(!dbUrl)('automatic review after a rerun', () => {
   const suite = useActionsSuite();
 
-  test('queues the review of a rerun although the cancelled run left a finished report action', async () => {
+  test('queues the review of a rerun after a finished report action, and closes it as failed once its key is disconnected', async () => {
     const execution = id(60),
       cancelledRequest = id(160),
       rerunRequest = id(260);
@@ -22,7 +43,7 @@ describe.skipIf(!dbUrl)('automatic review after a rerun', () => {
     });
     const { admin } = suite;
     await admin.execute(
-      sql`UPDATE malm.executions SET config=jsonb_set(config,'{scenarios,0,expectations}','["It lists the items."]'::jsonb) WHERE id=${execution}::uuid`,
+      sql`UPDATE malm.executions SET config=jsonb_set(config,'{scenarios,0,expectations}','[{"id":"items","text":"It lists the items."}]'::jsonb) WHERE id=${execution}::uuid`,
     );
     await admin.execute(sql`INSERT INTO malm.execution_requests
       (id,execution_id,org_id,kind,request,resources,request_sha256)
@@ -68,5 +89,135 @@ describe.skipIf(!dbUrl)('automatic review after a rerun', () => {
         state: 'queued',
       },
     ]);
+
+    // The provider is disconnected before that review is due.
+    const sealed = secretCipher({ active: 'k', keys: { k: '1'.repeat(64) } }).encrypt(
+      JSON.stringify({ value: 'deepseek-value', history: [] }),
+      { org_id: org, id: id(360), revision: 1 },
+    );
+    await admin.execute(sql`INSERT INTO malm.secrets
+      (id,org_id,name,"use",kind,auth,destinations,encrypted_token,key_id,status)
+      VALUES (${id(360)}::uuid,${org}::uuid,'deepseek','model','static','{"type":"static"}','[]',
+        ${sealed.encrypted_token},${sealed.key_id},'disabled')`);
+    const directory = await mkdtemp(join(tmpdir(), 'malm-review-'));
+    const keysFile = join(directory, 'keys.json');
+    await writeFile(keysFile, JSON.stringify({ active: 'k', keys: { k: '1'.repeat(64) } }), {
+      mode: 0o600,
+    });
+    const config = {
+      ...controllerConfig({ CONTROLLER_ID: controller, CONTROLLER_STATE_DIRECTORY: directory }),
+      SECRET_KEYS_FILE: keysFile,
+      CONTROLLER_REHEARSAL: '0' as const,
+    };
+    const store = suite.store;
+    const shutdown = new AbortController();
+    const errors: unknown[] = [];
+    saved.run.mockImplementation(
+      async (_host, action: Parameters<typeof launchParentAction>[1]) => {
+        const work = await readControllerSavedWork(
+          suite.controllerDb,
+          action.scope,
+          action.automatic_trial_id,
+        );
+        const [reviewed] = work.trials;
+        expect.assert(reviewed);
+        await planSavedReviewer({
+          run: {
+            config,
+            pool: suite.controllerDb,
+            store,
+            action,
+            scope: action.scope,
+            runtime: config,
+            root: directory,
+            reviewing: true,
+            parallel: false,
+            signal: shutdown.signal,
+            workSignal: shutdown.signal,
+            trialUnit: () => 'unit',
+            failedTrials: new Set(),
+            sandboxMode: 'local',
+            sandboxProvider: null,
+            sandboxHeaderProxy: false,
+            confirm: () => {
+              throw new InvariantError('No grading child starts in this test.');
+            },
+          },
+          trial: reviewed,
+          work,
+          directory,
+          target: directory,
+          unit: 'unit',
+        });
+      },
+    );
+    const loop: ControllerLoop = {
+      config,
+      pool: suite.controllerDb,
+      store,
+      shutdown,
+      runtimeManifest: { node: evaluationRuntimeNode, files: {} },
+      retryAfter: new Map(),
+      captureFailures: new Map(),
+      automaticReviewFailures: new Map(),
+      startFailures: new Map(),
+      active: new Map(),
+      control: new Map(),
+      scopes: new Map(),
+      activeTrials: 0,
+      parentActions: new Set(),
+      parentJobs: new Map(),
+      ownAttemptsRequeued: false,
+      recoveryAfter: undefined,
+      replacedReleasesSettled: false,
+      counts: [],
+      analysisOldestWaitingSeconds: 0,
+      observedAt: 0,
+      countRetryAt: 0,
+      countsHealthy: false,
+      countJob: undefined,
+      running: () => false,
+      report: (error) => {
+        errors.push(error);
+        return Promise.resolve();
+      },
+    };
+
+    const states: unknown[] = [];
+    while (states.length < 3) {
+      // A later pass of the loop, past the back-off a failed review leaves.
+      loop.retryAfter.clear();
+      const action = await claimNewParentAction(loop);
+      expect.assert(action?.automatic_trial_id);
+      launchParentAction(loop, action);
+      await Promise.all(loop.parentJobs.values());
+      const [review] = (
+        await admin.execute(
+          sql`SELECT state,automatic_action IS NULL AS unclaimed FROM malm.trial_actions WHERE execution_id=${execution}::uuid`,
+        )
+      ).rows;
+      states.push(review);
+    }
+
+    // Two retries, then closed; a closed review is never claimed again.
+    expect(states).toStrictEqual([
+      { state: 'queued', unclaimed: true },
+      { state: 'queued', unclaimed: true },
+      { state: 'failed', unclaimed: true },
+    ]);
+    expect(
+      errors.map((error) => (error instanceof ApiError ? [error.code, error.message] : error)),
+    ).toStrictEqual(
+      Array.from({ length: 3 }, () => [
+        'SANDBOX_MODEL_SECRET_MISSING',
+        'No active model secret named "deepseek" is available for this evaluation, so no sandbox was started.',
+      ]),
+    );
+    const readable = await suite.controllerDb.transaction(async (client) => {
+      await scopeControllerSecrets(client, org);
+      return client.execute(sql`SELECT 1 FROM malm.secrets WHERE id=${id(360)}::uuid`);
+    });
+    expect(readable.rows).toStrictEqual([]);
+    await rm(directory, { recursive: true });
   });
 });
