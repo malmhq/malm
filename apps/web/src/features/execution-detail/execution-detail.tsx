@@ -130,7 +130,7 @@ const ExecutionBody = ({
       </PageHeader>
       {/* Figma gives the phone its own row for the button, under the header. */}
       {download ? <div className="md:hidden">{download}</div> : null}
-      {failure ? <FailureCard failure={failure} /> : null}
+      {failure && !grid ? <FailureCard failure={failure} /> : null}
       {results.isError ? <p role="alert">{errorMessage(results.error)}</p> : null}
       {grid ? <ExecutionGrid executionId={executionId} grid={grid} /> : null}
     </PageContainer>

@@ -86,3 +86,30 @@ test.skipIf(!dbUrl)('finished trials keep the running mark until results are in'
   expect(await cells.getByRole('img', { name: 'Running' }).count()).toBe(2);
   expect(await page.getByRole('img', { name: 'Passed' }).count()).toBe(0);
 });
+
+test.skipIf(!dbUrl).each([
+  { seed: { neverStarted: 1 }, label: 'Not run' },
+  { seed: { evidenceLost: 1 }, label: 'No verdict' },
+])(
+  'a trial without evidence is an icon in the grid, not a message: $label',
+  async ({ seed, label }) => {
+    expect.assert(stack && browser);
+    const member = await stack.createMember();
+    const run = await stack.createFinishedExecution(member.organizationId, {
+      state: 'done',
+      ...seed,
+    });
+    const page = await stack.signedInPage(browser, member.email);
+
+    await page.goto(`${appOrigin}/executions/${run.executionId}`);
+    await expect.poll(() => page.getByText('0/2 passed').count()).toBe(1);
+    // Only the cell that ran links to a trial and shows a count.
+    const cells = page.locator(`a[href^="/executions/${run.executionId}/trials/"]`);
+    expect(await cells.count()).toBe(1);
+    expect(await cells.innerText()).toContain('0/1');
+    // The header may carry its own mark, so look outside it.
+    expect(await page.locator('section').getByRole('img', { name: label }).count()).toBe(1);
+    expect(await page.getByText('0/1').count()).toBe(1);
+    expect(await page.getByRole('alert').count()).toBe(0);
+  },
+);

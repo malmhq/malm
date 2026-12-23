@@ -92,6 +92,7 @@
     "judge": 1
   },
   "apps/api/src/evals/executions/controller/report/evidence.ts": {
+    "coding-agent": 3,
     "judge": 1
   },
   "apps/api/src/evals/executions/controller/reviews.test.ts": {
@@ -483,6 +484,10 @@
     "coding-agent": 1,
     "judge": 6
   },
+  "apps/evals/src/results/interactive/no-evidence.ts": {
+    "coding-agent": 1,
+    "judge": 1
+  },
   "apps/evals/src/results/interruption/interruption.integration.test.ts": {
     "coding-agent": 1
   },
@@ -729,8 +734,12 @@
   "tests/flows/execution/startup-failure.test.ts": {
     "coding-agent": 3
   },
-  "tests/support/finished-run.fixture.ts": {
+  "tests/flows/publication/no-evidence-trial.integration.test.ts": {
     "coding-agent": 2,
+    "judge": 2
+  },
+  "tests/support/finished-run.fixture.ts": {
+    "coding-agent": 7,
     "judge": 2
   }
 }

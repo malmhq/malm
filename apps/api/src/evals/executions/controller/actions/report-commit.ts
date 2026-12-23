@@ -118,16 +118,20 @@ export const readControllerReportSummary = (pool: Database, scope: Scope) =>
     summaryFor(client, scope, { row, action }),
   );
 
-export const readControllerReportReviewFailures = (pool: Database, scope: Scope) =>
-  withControllerAction(pool, scope, async (client, _row, action) => {
+/** What staging the report's evidence needs beside the checkpoints. */
+export const readControllerReportInputs = (pool: Database, scope: Scope) =>
+  withControllerAction(pool, scope, async (client, row, action) => {
     if (action.phase !== 'report' || action.report?.before_ordinal !== 0) {
       throw conflict();
     }
     const result = await client.execute(sql`SELECT trial_id FROM malm.trial_actions
       WHERE org_id=${scope.org_id}::uuid AND execution_id=${scope.execution_id}::uuid AND request_id=${scope.request_id}::uuid AND state='failed'`);
-    return new Set(
-      result.rows.map((row) => controllerResultEntrySchema.shape.trial_id.parse(row['trial_id'])),
-    );
+    return {
+      config: row.config,
+      failedReviews: new Set(
+        result.rows.map((row) => controllerResultEntrySchema.shape.trial_id.parse(row['trial_id'])),
+      ),
+    };
   });
 
 export const grantControllerReportEvidenceTransfer = (
