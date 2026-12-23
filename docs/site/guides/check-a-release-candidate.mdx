@@ -1,0 +1,154 @@
+---
+title: 'Check a release candidate before you publish'
+description: 'Run your eval against a release candidate in CI and compare it with the previous run.'
+sidebarTitle: 'Check a release candidate'
+---
+
+import { AgentPrompt } from '/snippets/agent-prompt.jsx';
+
+<AgentPrompt
+  page="/guides/check-a-release-candidate"
+  prompt="Add a CI job that runs my Malm eval against a release candidate of my product and compares it with the previous run. Show me the workflow before you save it."
+/>
+
+Run your [eval](/guides/set-up-an-eval) against the version you are about to ship, then compare it
+with the previous run. The comparison is numbers only. Malm does not decide whether they are worse,
+so the job does not block your release.
+
+## Before you start
+
+- Save your eval once with `malm eval setup` and note its eval ID. Commit `eval.json`, but not
+  `.malm/` or `.agents/`.
+- Create an organization API key with `malm api-keys create ci` and store it as the CI secret
+  `MALM_API_KEY`. It is valid for 90 days.
+- A [plan login](/guides/run-an-eval#plan-logins) expires. A ChatGPT login lasts about 10 days and
+  an OpenCode Go login about 30. Trials then end with no verdict until you add it again.
+- The server must be reachable from your CI. The examples use Malm Cloud.
+
+## CLI
+
+Publish the candidate under a tag that is not `latest`:
+
+```bash
+npm version 1.4.0-rc.1 --no-git-tag-version
+npm publish --tag rc
+```
+
+`eval.json` installs it by exact version. A tag such as `rc` is not accepted:
+
+```json
+"source": { "kind": "npm", "package": "your-cli", "version": "1.4.0" },
+"interface": { "kind": "cli", "command": "your-cli" }
+```
+
+Save this as `.github/workflows/check-release-candidate.yml`, set `EVALUATION_ID`, and start it with
+the candidate's version once it is published:
+
+```yaml
+name: Check release candidate
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Published release candidate, for example 1.4.0-rc.1
+        required: true
+
+# One check at a time: every run rewrites the same saved eval.
+concurrency: malm-release-check
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    env:
+      MALM_API_ORIGIN: https://api.malmhq.com
+      MALM_API_KEY: ${{ secrets.MALM_API_KEY }}
+      EVALUATION_ID: your-eval-id
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+      - run: npm install --global @malmhq/malm
+
+      - name: Point the eval at the candidate
+        env:
+          VERSION: ${{ inputs.version }}
+        run: |
+          jq --arg v "$VERSION" '.source.version = $v' eval.json > eval.tmp
+          mv eval.tmp eval.json
+          malm eval setup --config eval.json --evaluation "$EVALUATION_ID"
+
+      - name: Run and wait
+        run: |
+          id="$(malm --json eval execute --evaluation "$EVALUATION_ID" | jq -r .data.execution.execution_id)"
+          echo "EXECUTION_ID=$id" >> "$GITHUB_ENV"
+          code=0
+          malm execution show "$id" --watch --timeout 5400 || code=$?
+          # 0 passed, 2 failed checks, 3 ended without a verdict. Anything else: stop the run.
+          case "$code" in
+            0 | 2 | 3) ;;
+            *) malm execution cancel "$id"; exit "$code" ;;
+          esac
+
+      - name: Cancel the run if the job is cancelled
+        if: cancelled()
+        run: |
+          if [ -n "$EXECUTION_ID" ]; then malm execution cancel "$EXECUTION_ID"; fi
+
+      - name: Compare with the previous run
+        if: always()
+        run: |
+          malm --json eval trend --evaluation "$EVALUATION_ID" --limit 2 | jq -r '
+            .data
+            | "| Run started | Version | Passed | Failed | Total |",
+              "| --- | --- | --- | --- | --- |",
+              (.executions[]
+                | "| \(.created_at) | \(.product_version // "-") | \(.trials_passed) | \(.trials_failed) | \(.trials_total) |")
+          ' >> "$GITHUB_STEP_SUMMARY"
+```
+
+Cancelling a CI job does not cancel the run on the server, which is why the workflow does it.
+
+The last row is the newest run. Trials that are neither passed nor failed have no verdict: they did
+not finish or were not reviewed. Check this before you read a lower passed count as a failure. For
+the numbers per task and agent, run `malm eval trend --evaluation EVAL_ID --limit 2` in a terminal.
+
+The previous run is whatever ran last on this eval, including a cancelled one. Keep the eval for
+release checks only if you want each candidate compared with the one before it.
+
+## Installed MCP server
+
+Use the same workflow. Only the publish step and `eval.json` differ.
+
+From npm, publish with `npm publish --tag rc` as above:
+
+```json
+"source": { "kind": "npm", "package": "your-mcp-server", "version": "1.4.0" },
+"interface": { "kind": "mcp-stdio", "server_name": "your-server", "command": "your-mcp-server" }
+```
+
+From PyPI, a candidate's version is written `1.4.0rc1`. `pip install` skips it unless someone asks
+for it, so you need no tag:
+
+```json
+"source": { "kind": "pypi", "package": "your-mcp-server", "version": "1.4.0" },
+"interface": { "kind": "mcp-stdio", "server_name": "your-server", "command": "your-mcp-server" }
+```
+
+If the server needs a token, see [Secrets](/reference/secrets).
+
+## Remote MCP server
+
+Deploy the candidate to a staging address that stays the same, and put that address in `eval.json`:
+
+```json
+"interface": { "kind": "mcp-http", "server_name": "your-server", "url": "https://staging.example.com/mcp" }
+```
+
+There is no `source` and no version to rewrite. In the workflow above, remove the `version` input
+and the **Point the eval at the candidate** step, and start the job after the staging deploy. The
+runs show `-` as their version.
+
+For a server that needs a token, see [Secrets](/reference/secrets). A secret is sent only to the
+addresses listed on it, which is why the staging address must not change between candidates.
