@@ -18,6 +18,7 @@ import {
   trialSelectionBatch,
 } from '@malm/eval-contracts';
 import type { ObjectStore } from '@malm/object-storage';
+import type { z } from 'zod';
 import type { Database } from '../../apps/api/src/database/connection.ts';
 import { executionResourcesFor } from '../../apps/api/src/evals/executions/admission.ts';
 import {
@@ -51,18 +52,22 @@ const noSignal = new AbortController().signal;
 
 const asBytes = (value: unknown) => Buffer.from(`${JSON.stringify(value, null, 2)}\n`);
 
+type Capture = { capture: unknown; retained: Record<string, Buffer> } | { noEvidence: unknown };
+
 /** Lays the retained files out the way the controller stages them for the report child. */
-const stageEvidence = async (
-  directory: string,
-  captures: { capture: unknown; retained: Record<string, Buffer> }[],
-) => {
-  for (const [ordinal, { capture, retained }] of captures.entries()) {
+const stageEvidence = async (directory: string, captures: Capture[]) => {
+  for (const [ordinal, own] of captures.entries()) {
     const target = join(directory, 'evidence', String(ordinal));
-    for (const [path, bytes] of Object.entries(retained)) {
+    await mkdir(target, { recursive: true });
+    if ('noEvidence' in own) {
+      await writeFile(join(target, 'no-evidence.json'), JSON.stringify(own.noEvidence));
+      continue;
+    }
+    for (const [path, bytes] of Object.entries(own.retained)) {
       await mkdir(dirname(join(target, path)), { recursive: true });
       await writeFile(join(target, path), bytes);
     }
-    await writeFile(join(target, 'checkpoint.json'), JSON.stringify(capture));
+    await writeFile(join(target, 'checkpoint.json'), JSON.stringify(own.capture));
   }
 };
 
@@ -80,6 +85,18 @@ export interface FinishedExecutionInput {
   redactionChecked?: boolean;
   /** Whether the report step stored results and traces; defaults to true. */
   withResults?: boolean;
+  /** This many of the last trials never started: no capture and no evidence. */
+  neverStarted?: number;
+  /** This many trials before those started and then lost their evidence. */
+  evidenceLost?: number;
+  /**
+   * Stages the report child's evidence in place of the fixture's own copy, such as the real
+   * `stageControllerReportEvidence`.
+   */
+  stage?: (input: {
+    summary: z.infer<typeof controllerReportRequestedSchema>['summary'];
+    directory: string;
+  }) => Promise<void>;
   /** Settings over one repetition, which is two trials. */
   settings?: { repetitions: number };
   /** Reviews to put on every trial in the stored results; the trials carry none by default. */
@@ -89,6 +106,26 @@ export interface FinishedExecutionInput {
     explanation: string;
   }[];
 }
+
+const stageWith = (
+  stage: FinishedExecutionInput['stage'],
+  { summary, directory }: Parameters<NonNullable<FinishedExecutionInput['stage']>>[0],
+  captures: Capture[],
+) =>
+  stage
+    ? stage({ summary, directory: join(directory, 'evidence') })
+    : stageEvidence(directory, captures);
+
+type WithoutEvidence = { neverStarted?: number; evidenceLost?: number };
+
+/** The trials that kept evidence come first, then the lost ones, then the never-started. */
+const evidenceCounts = (
+  selected: number,
+  { neverStarted = 0, evidenceLost = 0 }: WithoutEvidence,
+) => ({
+  ran: selected - neverStarted - evidenceLost,
+  lostUntil: selected - neverStarted,
+});
 
 /**
  * Creates one execution with its trials, then drives it through the real report step:
@@ -107,6 +144,8 @@ export const createFinishedExecution = async ({
   withResults = true,
   reviews = [],
   settings,
+  stage,
+  ...rest
 }: FinishedExecutionInput) => {
   const evaluationId = randomUUID();
   const executionId = randomUUID();
@@ -175,8 +214,46 @@ export const createFinishedExecution = async ({
           resources,
         }),
       )}::jsonb)`);
-  const captures: { capture: unknown; retained: Record<string, Buffer> }[] = [];
-  for (const { trial_id, coding_agent_index, repetition } of trials) {
+  const prefix = capturePrefix({ org_id: orgId, evaluation_id: evaluationId, id: executionId });
+  const putAt = async (key: string, bytes: Uint8Array) => {
+    const staging = `${prefix}/staging/report/${requestId}/${sha256(bytes)}`;
+    const verified = { bytes: bytes.length, sha256: sha256(bytes) };
+    await store.writeStaging({ bucket, key: staging, ...verified }, Readable.from([bytes]));
+    await store.seal({ bucket, key, ...verified }, staging);
+  };
+  /** An attempt row without a checkpoint, and what the report step stages for it. */
+  const seedWithoutEvidence = async (
+    {
+      trial_id,
+      coding_agent_index,
+      repetition,
+    }: Pick<(typeof trials)[number], 'trial_id' | 'coding_agent_index' | 'repetition'>,
+    started: boolean,
+  ): Promise<Capture> => {
+    await admin.execute(sql`INSERT INTO malm.attempts
+        (org_id,execution_id,trial_id,attempt,request_id,request_sha256,scenario_index,agent_index,
+         repetition,status,may_have_started,controller_id,retention_state,released_at)
+        VALUES (${orgId}::uuid,${executionId}::uuid,${trial_id},1,${requestId}::uuid,${work.request_hash},
+          0,${coding_agent_index},${repetition},'failed',${started},${controllerId}::uuid,${started ? 'lost' : 'released'},now())`);
+    return {
+      noEvidence: {
+        trial: {
+          trial_id,
+          execution_id: executionId,
+          attempt: 1,
+          scenario_id: config.scenarios[0]?.id,
+          coding_agent_index,
+          repetition,
+          status: started ? 'failed' : 'not_started',
+        },
+        scenario: config.scenarios[0],
+        agent: config.agents.trials[coding_agent_index],
+      },
+    };
+  };
+  const captures: Capture[] = [];
+  const { ran, lostUntil } = evidenceCounts(trials.length, rest);
+  for (const { trial_id, coding_agent_index, repetition } of trials.slice(0, ran)) {
     // The files the trial retained, as the controller captured them: the run record, the
     // trial record and its trace. The report step reads these back when it renders the results.
     const identity = trialSelectionSchema.omit({ attempt: true }).strip();
@@ -257,6 +334,10 @@ export const createFinishedExecution = async ({
       bytes: sealed.bytes.length,
       sha256: sealed.hash,
     };
+    await putAt(verified.key, sealed.bytes);
+    await Promise.all(
+      Object.values(retained).map((bytes) => putAt(`${prefix}/objects/${sha256(bytes)}`, bytes)),
+    );
     await admin.execute(sql`INSERT INTO malm.attempts
         (org_id,execution_id,trial_id,attempt,request_id,request_sha256,scenario_index,agent_index,
          repetition,status,may_have_started,controller_id,retention_state,checkpoint,capture,sandbox,released_at,facts)
@@ -291,8 +372,13 @@ export const createFinishedExecution = async ({
           })}::jsonb)`);
   }
 
+  captures.push(
+    ...(await Promise.all(
+      trials.slice(ran).map((trial, index) => seedWithoutEvidence(trial, ran + index < lostUntil)),
+    )),
+  );
+
   const trialIds = trials.map((trial) => trial.trial_id);
-  const prefix = capturePrefix({ org_id: orgId, evaluation_id: evaluationId, id: executionId });
   const report = async () => {
     // The real report step, up to the point where only rendering is left.
     const action = await claimControllerReport(controller, scope);
@@ -315,19 +401,17 @@ export const createFinishedExecution = async ({
     const put = async <Path extends string>(path: Path, value: unknown) => {
       const bytes = asBytes(value);
       const file = { path, bytes: bytes.length, sha256: sha256(bytes) };
-      const staging = `${prefix}/staging/report/${requestId}/${file.sha256}`;
-      const verified = { bytes: file.bytes, sha256: file.sha256 };
-      await store.writeStaging({ bucket, key: staging, ...verified }, Readable.from([bytes]));
-      await store.seal({ bucket, key: `${prefix}/objects/${file.sha256}`, ...verified }, staging);
+      await putAt(`${prefix}/objects/${file.sha256}`, bytes);
       return file;
     };
     const html = await renderControllerReport(request.summary);
     let results;
     let traces;
-    if (withResults && request.summary.redaction_checked) {
+    // A lost trial leaves the run unchecked, yet the others' results are still stored.
+    if (withResults && (request.summary.redaction_checked || rest.evidenceLost)) {
       const directory = await mkdtemp(join(tmpdir(), 'malm-finished-run-'));
       try {
-        await stageEvidence(directory, captures);
+        await stageWith(stage, { summary: request.summary, directory }, captures);
         const rendered = await renderInteractiveControllerReport(directory, request.summary);
         results = await put('results.json', {
           ...rendered.results,
@@ -386,7 +470,8 @@ export const createFinishedExecution = async ({
      * `result_head` moves and its results differ.
      */
     regrade: async () => {
-      for (const { retained } of captures) {
+      for (const own of captures) {
+        const retained = 'retained' in own ? own.retained : {};
         const path = Object.keys(retained).find((name) => name.endsWith('/trial.json'));
         const record = path && retained[path];
         if (path && record) {

@@ -26,7 +26,7 @@ const CellContent = ({ cell, column }: { cell: Cell; column: Column | undefined 
     </span>
     <span className="flex items-center gap-2">
       <StatusChip kind={cell.status} />
-      <span className="text-sm">{cell.text}</span>
+      {cell.text === '' ? null : <span className="text-sm">{cell.text}</span>}
     </span>
   </>
 );
