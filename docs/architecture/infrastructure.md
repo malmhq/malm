@@ -32,6 +32,9 @@ install pulls the images.
 - `apps/evals/src/preparation/runtime/`: one runtime image, `malm-eval-runtime`,
   that every trial starts from. It carries the three agent CLIs, the language
   toolchains, the call recorder and the MCP readiness check.
+  A released install on local Docker pulls the release's published copy from
+  `ghcr.io/malmhq/malm-runtime`; a source install, changed files or a failed
+  pull build it locally. Reviewer images work the same way.
 
 ## `malm server up`
 

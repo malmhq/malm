@@ -17,6 +17,30 @@ export const imageExists = async (image: string): Promise<boolean> => {
   return result.stdout.trim().length > 0;
 };
 
+// Where `.github/scripts/build-server-images.sh` publishes every release's runtime images.
+const publishedRepository = 'ghcr.io/malmhq/malm-runtime';
+
+/**
+ * Pull and tag the release's published copy of this image. The local tag hashes every file
+ * of the recipe, so a source run or a changed file never matches. False means build it here.
+ */
+export const pullReleasedImage = async (image: string, signal?: AbortSignal): Promise<boolean> => {
+  try {
+    const { images } = await readRuntimeImages();
+    const released = images.find((entry) => entry.reference === image);
+    if (!released) {
+      return false;
+    }
+    const source = `${publishedRepository}@${released.image_id}`;
+    await executePreparationDocker(['pull', '--quiet', source], signal ? { signal } : {});
+    await executePreparationDocker(['tag', source, image]);
+    return true;
+  } catch {
+    // No catalog, no network or no such digest: the local build still works.
+    return false;
+  }
+};
+
 /** Read the catalog sealed into this worker release, never a mutable registry tag. */
 export const readRuntimeImages = async () => {
   const bytes = await readFile(evaluationRuntimeFile('preparation/runtime/runtime-images.json'));

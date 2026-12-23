@@ -16,6 +16,7 @@ import {
 import { executePreparationDocker as execute } from '../../../preparation/docker/runner.ts';
 import { reviewRuntimeSchema } from '../review-runtime.schema.ts';
 import {
+  pullReleasedImage,
   readRuntimeImages,
   requireRuntimeImage,
   selectRuntimeImage,
@@ -180,7 +181,9 @@ const requireLoaded = async (
   if (options.pinned) {
     throw new EvaluationError(reviewFailures.reviewerRuntimeUnavailable);
   }
-  await buildImage(recipe, options.signal);
+  if (!(await pullReleasedImage(options.image, options.signal))) {
+    await buildImage(recipe, options.signal);
+  }
 };
 
 const prepareRuntime = async (reviewer: EvalAgent, options: PrepareOptions) => {
