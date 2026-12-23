@@ -86,6 +86,7 @@ const executeAnalyst = async (
       model_nonce: model.nonce,
       ...(modelKey ? { model_key: modelKey } : {}),
     });
+    job.analyst.launched = true;
     const child = await runBoundedChild(
       job.runtime,
       analystChildInput(job, { invocation }),

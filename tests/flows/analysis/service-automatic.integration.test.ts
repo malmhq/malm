@@ -6,6 +6,13 @@ import {
   cancelExecutionAnalyses,
   queueAutomaticAnalysis,
 } from '../../../apps/api/src/evals/analysis/admission.ts';
+import {
+  analysisControllerScope,
+  claimAnalysis,
+  grantAnalysisTransfer,
+  pendingAnalyses,
+  reserveAnalysisPublication,
+} from '../../../apps/api/src/evals/analysis/controller.ts';
 import { dbUrl } from '../../support/disposable-postgres.fixture.ts';
 import { admin, controller, useAnalysisService } from './service.fixture.ts';
 import { seed, insertAttempt, type Seeded } from './service.seed.fixture.ts';
@@ -33,6 +40,38 @@ const saveEvidence = async (fixture: Seeded) => {
     attempt: entry.attempt,
     checkpoint_sha256: fixture.native.hash,
   });
+};
+
+const claimedAnalysis = async () => {
+  const fixture = await seed();
+  await saveEvidence(fixture);
+  await queue(fixture);
+  const row = (await pendingAnalyses(controller)).find((pending) => pending.org_id === fixture.org);
+  expect.assert(row);
+  const controllerId = randomUUID();
+  await claimAnalysis(controller, row, { controllerId, artifact: 'f'.repeat(64) });
+  return { org: fixture.org, scope: analysisControllerScope(row, controllerId) };
+};
+
+/** Run `work` while two other sessions hold the organization's shared lock, as trials do. */
+const whileOrganizationShared = async (org: string, work: () => Promise<void>) => {
+  const release = Promise.withResolvers<undefined>();
+  const holders = [0, 1].map(() => {
+    const locked = Promise.withResolvers<undefined>();
+    const done = admin.transaction(async (client) => {
+      await client.execute(sql`SELECT id FROM malm.organizations WHERE id=${org} FOR SHARE`);
+      locked.resolve(undefined);
+      await release.promise;
+    });
+    return { locked: locked.promise, done };
+  });
+  try {
+    await Promise.all(holders.map((holder) => holder.locked));
+    await work();
+  } finally {
+    release.resolve(undefined);
+    await Promise.all(holders.map((holder) => holder.done));
+  }
 };
 
 describe.skipIf(!dbUrl)('automatic analysis after the report commit', () => {
@@ -134,5 +173,22 @@ describe.skipIf(!dbUrl)('automatic analysis after the report commit', () => {
     ).rows;
     expect(row).toStrictEqual({ cancel_requested: true });
     expect(await cancel()).toHaveLength(1);
+  });
+
+  test('grants and reserves while other sessions share the organization lock', async () => {
+    const { org, scope } = await claimedAnalysis();
+    await whileOrganizationShared(org, async () => {
+      await grantAnalysisTransfer(controller, scope, { bytes: 10, operations: 1 });
+      await reserveAnalysisPublication(controller, scope, { bytes: 20, operations: 2 });
+    });
+    const rows = (
+      await admin.execute(
+        sql`SELECT bytes::int,operations::int,reserved_bytes::int,reserved_operations::int
+        FROM malm.analyses WHERE id=${scope.request_id}`,
+      )
+    ).rows;
+    expect(rows).toStrictEqual([
+      { bytes: 10, operations: 1, reserved_bytes: 20, reserved_operations: 2 },
+    ]);
   });
 });

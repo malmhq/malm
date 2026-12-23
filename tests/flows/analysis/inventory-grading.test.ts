@@ -10,7 +10,7 @@ import {
   controllerTrialCheckpointSchema,
 } from '@malm/eval-contracts';
 import {
-  analysisPreparationMessage,
+  analysisFailureMessage,
   selectAnalysisInventory,
 } from '../../../apps/api/src/evals/analysis/selection.ts';
 import { capturePrefix } from '../../../apps/api/src/evals/execution-workers/evidence/allocation.ts';
@@ -150,7 +150,7 @@ test('reports no captured attempts instead of a source mismatch', async () => {
 
 test('known preparation failures keep their stable code and message', () => {
   expect(
-    analysisPreparationMessage(
+    analysisFailureMessage(
       new ApiError({
         status: 409,
         code: 'ANALYSIS_SOURCE_STALE',
@@ -159,7 +159,7 @@ test('known preparation failures keep their stable code and message', () => {
     ),
   ).toBe('ANALYSIS_SOURCE_STALE: The selected result changed.');
   expect(
-    analysisPreparationMessage(
+    analysisFailureMessage(
       new ApiError({
         status: 409,
         code: 'ANALYSIS_SELECTION_TOO_LARGE',
@@ -167,7 +167,10 @@ test('known preparation failures keep their stable code and message', () => {
       }),
     ),
   ).toBe('ANALYSIS_SELECTION_TOO_LARGE: Retained input is too large.');
-  expect(analysisPreparationMessage(new Error('internal database password'))).toBe(
+  expect(analysisFailureMessage(new Error('internal database password'))).toBe(
     'Analysis preparation failed; no model was launched. Inspect the retained controller diagnostics.',
+  );
+  expect(analysisFailureMessage(new Error('internal database password'), true)).toBe(
+    'Analysis failed while saving its result, after the analyst was launched. Inspect the retained controller diagnostics.',
   );
 });
