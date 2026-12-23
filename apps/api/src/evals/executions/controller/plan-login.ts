@@ -7,12 +7,7 @@ import type { Database } from '../../../database/connection.ts';
 import { readCredentialsPayload } from '../../../secrets/encryption.ts';
 import { secrets } from '../../database/tables/secrets.ts';
 import { ControllerOperationError } from './diagnostics.ts';
-import {
-  preferredSecretFirst,
-  readableSecrets,
-  requireSecretCipher,
-  type RunningTrial,
-} from './model-secret.ts';
+import { requireSecretCipher } from './model-secret.ts';
 
 /** The file name one plan kind's login is staged under for the sandbox or reviewer. */
 export const planLoginFileName = (plan: PlanAuth): string => planCredentials[plan].stagedFile;
@@ -36,15 +31,10 @@ export type PlanLoginSource = {
   pool: Database;
   keysFile: string | undefined;
   orgId: string;
-  /** Set when a trial or its review reads the login. */
-  running?: RunningTrial | undefined;
 };
 
-/** Read the organization's readable `plan` secret named after the plan, in its own scope. */
-const readPlanLogin = async (
-  plan: PlanAuth,
-  { pool, keysFile, orgId, running }: PlanLoginSource,
-) => {
+/** Read the organization's active `plan` secret named after the plan, in its own scope. */
+const readPlanLogin = async (plan: PlanAuth, { pool, keysFile, orgId }: PlanLoginSource) => {
   const row = await pool.transaction(async (client) => {
     await client.execute(sql`SELECT set_config('malm.org_id', ${orgId}, true)`);
     const [found] = await client
@@ -55,11 +45,9 @@ const readPlanLogin = async (
           eq(secrets.org_id, orgId),
           eq(secrets.name, plan),
           eq(secrets.use, 'plan'),
-          await readableSecrets(client, running),
+          eq(secrets.status, 'active'),
         ),
-      )
-      .orderBy(...preferredSecretFirst)
-      .limit(1);
+      );
     return found;
   });
   if (!row) {

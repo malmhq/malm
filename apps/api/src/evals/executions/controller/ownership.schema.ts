@@ -33,10 +33,3 @@ export const controllerAttemptRowSchema = z.object({
   checkpoint: checkpointReferenceSchema.nullable(),
   safe_failure: z.json().nullable(),
 });
-
-export const trialClaimSchema = z.object({
-  execution_id: z.string(),
-  request_id: z.string(),
-  trial_id: z.string(),
-  attempt: z.number().int(),
-});

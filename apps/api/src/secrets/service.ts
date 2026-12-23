@@ -264,8 +264,7 @@ export const changeSecret = async (db: Transaction, change: SecretChange) => {
       // A new value's expiry is unknown; a sign-in records its own after this.
       expires_at: null,
       plan_type: null,
-      // A disabled row's time is the disconnect, compared with trial claims on the database clock.
-      updated_at: sql`clock_timestamp()`,
+      updated_at: new Date(),
     })
     .where(
       and(eq(secrets.org_id, orgId), eq(secrets.id, id), eq(secrets.revision, current.revision)),
