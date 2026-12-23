@@ -79,7 +79,7 @@ const listItem = async (client: Transaction, org: string, row: unknown) => {
     mark,
     created_at,
     evaluation_name: execution.config_snapshot.name,
-    evaluation_version: source && 'version' in source ? source.version : null,
+    product_version: source && 'version' in source ? source.version : null,
     agents: execution.config_snapshot.agents.trials.map(({ kind, model }) => ({ kind, model })),
     trials_total: total,
     trials_done: trials.completed + trials.failed + trials.cancelled + trials.unknown,

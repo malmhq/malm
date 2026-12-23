@@ -6827,7 +6827,7 @@ export interface components {
                 /** @enum {string} */
                 mark: "passed" | "failed" | "mixed" | "queued" | "running" | "unavailable";
                 evaluation_name: string;
-                evaluation_version: string | null;
+                product_version: string | null;
                 agents: {
                     kind: string;
                     model: string;
@@ -9497,7 +9497,7 @@ export interface components {
                 /** @enum {string} */
                 mark: "passed" | "failed" | "mixed" | "queued" | "running" | "unavailable";
                 evaluation_name: string;
-                evaluation_version: string | null;
+                product_version: string | null;
                 agents: {
                     kind: string;
                     model: string;

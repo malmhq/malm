@@ -57,7 +57,7 @@ describe.skipIf(!dbUrl)('execution list through HTTP and PostgreSQL', () => {
       mark: 'queued',
       created_at: day(1),
       evaluation_name: config.name,
-      evaluation_version: null,
+      product_version: null,
       agents: [{ kind: 'opencode', model: 'deepseek/deepseek-flash' }],
       trials_total: 1,
       trials_done: 0,
