@@ -5,6 +5,7 @@ import { toJsonValue } from '@malm/contracts';
 import { controllerExecutionActionSchema } from '@malm/eval-contracts';
 import type { Transaction } from '../../../database/connection.ts';
 import { withControllerAction } from './actions/ownership.ts';
+import { onlyReportRemains } from './actions/report.ts';
 import { scopeControllerSecrets } from './credential-gates.ts';
 import type { ExecutionControllerConfig } from './config.schema.ts';
 import { isUnrecoverableControllerError } from './diagnostics.ts';
@@ -200,7 +201,7 @@ const currentAction = (loop: ControllerLoop, org: string, execution: string) =>
     return controllerExecutionActionSchema.nullable().parse(rows.rows[0]?.['action'] ?? null);
   });
 
-/** Saved actions count too: a running one was already requeued unpinned, and a finished one hands its old pin to its report. */
+/** Saved actions count too: a running one was already requeued unpinned, and a finished one may still have trials or reviews left. */
 const pinnedToReplacedRelease = async (loop: ControllerLoop, action: Action) =>
   !replacedAction(action) && (await releaseMissing(loop.config, action.artifact_sha256));
 
@@ -217,6 +218,10 @@ const adoptExecution = async (loop: ControllerLoop, org: string, execution: stri
   if (!action || !(await pinnedToReplacedRelease(loop, action))) {
     return false;
   }
+  // The report runs no trial code: claiming it repins it to this release.
+  if (await onlyReportRemains(loop.pool, action.scope)) {
+    return false;
+  }
   // Its old jobs fail fast without their release; end it once they have backed off.
   if (executionBusy(loop, execution)) {
     return true;
@@ -227,8 +232,8 @@ const adoptExecution = async (loop: ControllerLoop, org: string, execution: stri
 
 /**
  * An upgrade replaces the controller image, which keeps only its own release. Executions
- * pinned to the old release can never finish, so end each as failed, after deleting its
- * pods and disks. A clean pass ends the scan: new work always pins this image's release.
+ * pinned to the old release with more than their report left can never finish, so end each as
+ * failed, after deleting its pods and disks. A clean pass ends the scan: new work always pins this image's release.
  */
 export const endReplacedReleaseExecutions = async (loop: ControllerLoop) => {
   if (loop.replacedReleasesSettled) {
