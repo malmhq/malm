@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { PassThrough } from 'node:stream';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
-import { claudeOauthTokenPattern } from './claude-plan.schema.ts';
+import { claudeOauthTokenPattern } from '@malm/eval-contracts';
 import { readClaudeContainerToken } from './container-token.ts';
 
 const token = `sk-ant-oat01-${'a'.repeat(80)}-container-token-sentinel`;

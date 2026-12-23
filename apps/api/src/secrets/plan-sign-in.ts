@@ -4,6 +4,8 @@ import type { Transaction } from '../database/connection.ts';
 import { planSignIns } from '../evals/database/tables/plan-sign-ins.ts';
 import { secrets } from '../evals/database/tables/secrets.ts';
 import type { SecretCipher } from './encryption.ts';
+import type { ClaudeClient } from './claude-client.schema.ts';
+import { claudeProvider } from './claude-device.ts';
 import { chatgptProvider } from './openai-device.ts';
 import { opencodeGoProvider } from './opencode-device.ts';
 import type { PlanLogin, PlanProvider } from './plan-provider.ts';
@@ -11,10 +13,19 @@ import { changeSecret, createSecret } from './service.ts';
 
 /** Runs work in one short organization transaction; no provider call is made inside one. */
 type Write = <T>(work: (db: Transaction, org: { id: string }) => Promise<T>) => Promise<T>;
-type SignIn = { write: Write; cipher: SecretCipher; userId: string };
+type SignIn = {
+  write: Write;
+  cipher: SecretCipher;
+  userId: string;
+  claudeClient?: ClaudeClient | undefined;
+};
 
 /** The plans that can be signed in to; each is saved as the secret of the same name. */
-const providers = { 'opencode-go-plan': opencodeGoProvider, 'chatgpt-plan': chatgptProvider };
+const providers = {
+  'opencode-go-plan': () => opencodeGoProvider,
+  'chatgpt-plan': () => chatgptProvider,
+  'claude-plan': claudeProvider,
+} satisfies Record<string, (claudeClient?: ClaudeClient) => PlanProvider>;
 type Plan = keyof typeof providers;
 const isPlan = (name: string): name is Plan => Object.hasOwn(providers, name);
 
@@ -30,8 +41,8 @@ const signInNotFound = () =>
   new ApiError({ status: 404, code: 'NOT_FOUND', message: 'Resource not found.' });
 
 /** Starts a sign-in, replacing the person's earlier one. */
-export const startSignIn = async ({ write, cipher, userId }: SignIn, plan: Plan) => {
-  const device = await providers[plan].start();
+export const startSignIn = async ({ write, cipher, userId, claudeClient }: SignIn, plan: Plan) => {
+  const device = await providers[plan](claudeClient).start();
   const id = newId();
   await write(async (db, org) => {
     const row = {
@@ -87,7 +98,7 @@ const savePlan = async (
   // No request body can name these, so only a sign-in records them.
   await db
     .update(secrets)
-    .set({ expires_at: login.expiresAt, plan_type: login.planType ?? null })
+    .set({ expires_at: login.expiresAt ?? null, plan_type: login.planType ?? null })
     .where(eq(secrets.id, saved.id));
 };
 
@@ -100,7 +111,7 @@ type Claim = {
  * Takes the next poll of a sign-in: `poll` is set only when the provider may be asked now, so
  * the polling interval holds however often the browser asks.
  */
-const claimPoll = ({ write, cipher, userId }: SignIn, id: string) =>
+const claimPoll = ({ write, cipher, userId, claudeClient }: SignIn, id: string) =>
   write(async (db, org): Promise<Claim | 'expired'> => {
     const [row] = await db
       .select()
@@ -124,7 +135,7 @@ const claimPoll = ({ write, cipher, userId }: SignIn, id: string) =>
     const pending = cipher.decrypt({ ...row, revision: 1 });
     return {
       interval: row.interval_seconds,
-      poll: { provider: providers[row.plan], plan: row.plan, pending },
+      poll: { provider: providers[row.plan](claudeClient), plan: row.plan, pending },
     };
   });
 

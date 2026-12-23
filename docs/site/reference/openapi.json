@@ -501,10 +501,14 @@
             "items": {
               "$ref": "#/components/schemas/aiProviderInput"
             }
+          },
+          "claude_sign_in": {
+            "type": "boolean"
           }
         },
         "required": [
-          "items"
+          "items",
+          "claude_sign_in"
         ],
         "additionalProperties": false
       },
@@ -591,7 +595,8 @@
             "type": "string",
             "enum": [
               "opencode-go-plan",
-              "chatgpt-plan"
+              "chatgpt-plan",
+              "claude-plan"
             ]
           }
         },
@@ -16183,10 +16188,14 @@
             "items": {
               "$ref": "#/components/schemas/aiProvider"
             }
+          },
+          "claude_sign_in": {
+            "type": "boolean"
           }
         },
         "required": [
-          "items"
+          "items",
+          "claude_sign_in"
         ],
         "additionalProperties": false
       },
@@ -16273,7 +16282,8 @@
             "type": "string",
             "enum": [
               "opencode-go-plan",
-              "chatgpt-plan"
+              "chatgpt-plan",
+              "claude-plan"
             ]
           }
         },

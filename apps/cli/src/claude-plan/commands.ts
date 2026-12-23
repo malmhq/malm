@@ -3,7 +3,11 @@ import type { Command } from 'commander';
 import { secretMetadataSchema, toJsonValue } from '@malm/contracts';
 import { CliError } from '../errors.ts';
 import { printResult, type OutputMode } from '../presentation.ts';
-import { planDisplayName, chatgptPlanAuthJson } from '@malm/eval-contracts';
+import {
+  planDisplayName,
+  chatgptPlanAuthJson,
+  claudeOauthTokenPattern,
+} from '@malm/eval-contracts';
 import type { z } from 'zod';
 import { readChatgptLogin } from '../chatgpt-plan/login.ts';
 import { loadAccount } from '../api-client/account.ts';
@@ -11,7 +15,6 @@ import type { accountOptionsSchema } from '../api-client/account.schema.ts';
 import { ApiHttpError, requestApiJson } from '../api-client/client.ts';
 import { listSecrets, secretPath, type SecretAccount } from '../api-client/secrets/client.ts';
 import { needsTerminal, readOpencodeGoPlanValue } from '../opencode-go-plan/commands.ts';
-import { claudeOauthTokenPattern } from './claude-plan.schema.ts';
 import { readClaudeContainerToken } from './container-token.ts';
 import { registerListAndRemove } from './provider-commands.ts';
 import { runClaudeSetupToken, runCodexLogin } from './run-login-cli.ts';

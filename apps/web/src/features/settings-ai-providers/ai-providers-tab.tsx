@@ -16,7 +16,7 @@ import { LoadFailure } from '#/components/settings/settings-errors';
 import { PageLoading } from '#/components/page-container';
 import { ViewOnlyChip } from '#/components/settings/settings-group';
 import { ConnectDialog } from '#/features/settings-ai-providers/connect-dialog';
-import { openSignInTab } from '#/features/settings-ai-providers/plan-sign-in';
+import { closeSignInTab, openSignInTab } from '#/features/settings-ai-providers/plan-sign-in';
 import { providers } from '#/features/settings-ai-providers/providers';
 import type { Provider } from '#/features/settings-ai-providers/providers';
 import { aiProvidersQuery, createFetchApiClient } from '#/lib/api-client';
@@ -138,7 +138,8 @@ const ProviderRow = ({
     onConnect({ provider, reconnect: false });
   }, [onConnect, provider]);
   const reconnect = useCallback(() => {
-    openSignInTab();
+    // With no sign-in on offer, reconnecting opens the key form and needs no tab.
+    (provider.signIn === undefined ? closeSignInTab : openSignInTab)();
     onConnect({ provider, reconnect: true });
   }, [onConnect, provider]);
   const disconnect = useCallback(() => {
@@ -169,6 +170,16 @@ const ProviderRow = ({
     </ItemRow>
   );
 };
+
+const keyOnly = ({ signIn: _, ...provider }: Provider): Provider => provider;
+
+/** A plan the server cannot sign in to is not offered. */
+const offered = (claudeSignIn: boolean) =>
+  claudeSignIn
+    ? providers
+    : providers.map((provider) =>
+        provider.signIn?.plan === 'claude-plan' ? keyOnly(provider) : provider,
+      );
 
 /** The server removes everything the provider has saved, or nothing. */
 const useDisconnect = (onSettled: () => void) => {
@@ -238,23 +249,22 @@ export const AiProvidersTab = () => {
   const closeConnect = useCallback(() => {
     setConnecting(undefined);
   }, []);
-  const states = list.data?.items;
   const disconnect = useDisconnectDialog();
 
   if (list.isPending) {
     return <PageLoading />;
   }
-  if (states === undefined) {
+  if (list.data === undefined) {
     return <LoadFailure>AI providers could not be loaded.</LoadFailure>;
   }
   return (
     <Section title="AI providers" action={canManage ? undefined : <ViewOnlyChip />}>
       <Card variant="list">
-        {providers.map((provider) => (
+        {offered(list.data.claude_sign_in).map((provider) => (
           <ProviderRow
             key={provider.id}
             provider={provider}
-            states={states}
+            states={list.data.items}
             canManage={canManage}
             onConnect={setConnecting}
             onDisconnect={disconnect.handleDisconnect}
