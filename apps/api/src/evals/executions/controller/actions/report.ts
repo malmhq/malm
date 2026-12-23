@@ -117,13 +117,17 @@ export const handleControllerReportFailure = async (
   }
 };
 
-/** One authoritative review/release predicate for report discovery, claim and publication. */
-export const requireReviewObligations = async (client: Transaction, scope: Scope) => {
+const reviewsHeld = async (client: Transaction, scope: Scope) => {
   const held = await client.execute(
     sql`SELECT 1 FROM malm.trial_actions WHERE org_id=${scope.org_id}::uuid AND execution_id=${scope.execution_id}::uuid AND request_id=${scope.request_id}::uuid
       AND (automatic_action IS NOT NULL OR state IN ('queued','requested')) LIMIT 1`,
   );
-  if (held.rows.length) {
+  return held.rows.length > 0;
+};
+
+/** One authoritative review/release predicate for report discovery, claim and publication. */
+export const requireReviewObligations = async (client: Transaction, scope: Scope) => {
+  if (await reviewsHeld(client, scope)) {
     throw conflict();
   }
 };
@@ -171,19 +175,31 @@ const trialsStillActive = (progress: Awaited<ReturnType<typeof readTrialProgress
   progress.finalizing ||
   progress.stopping;
 
-const requireClosedReport = async (client: Transaction, scope: Scope, row: WorkRow) => {
+const reportClosed = async (client: Transaction, scope: Scope, row: WorkRow) => {
   const progress = await readTrialProgress(client, scope);
   if (rowStillOpen(row) || trialsStillActive(progress)) {
-    throw conflict();
+    return false;
   }
   const held = await client.execute(
     sql`SELECT 1 WHERE malm.report_attempts_held(${scope.org_id}::uuid,${scope.execution_id}::uuid)`,
   );
-  if (held.rows.length) {
+  return !held.rows.length && !(await reviewsHeld(client, scope));
+};
+
+const requireClosedReport = async (client: Transaction, scope: Scope, row: WorkRow) => {
+  if (!(await reportClosed(client, scope, row))) {
     throw conflict();
   }
-  await requireReviewObligations(client, scope);
 };
+
+/** True when a finished action has only its report left. */
+export const onlyReportRemains = (pool: Database, scope: Scope) =>
+  withControllerAction(
+    pool,
+    scope,
+    async (client, row, action) =>
+      action.state === 'finished' && (await reportClosed(client, scope, row)),
+  );
 
 /** Only an execution cancelled before preparation or a prepared, materialized rerun has no owner. */
 const unownedReportClaimable = (row: WorkRow) => {
@@ -231,8 +247,11 @@ const adoptFinishedAction = (pool: Database, scope: Scope) =>
         AND NOT malm.controller_lock_held((action->'scope'->>'controller_id')::uuid)`);
   });
 
-/** A terminal selection is frozen while its bounded result index is assembled. */
-export const claimControllerReport = async (pool: Database, scope: Scope) => {
+/**
+ * A terminal selection is frozen while its bounded result index is assembled. The report runs no
+ * trial code, so it is pinned to the runtime that claims it, not the one that ran the trials.
+ */
+export const claimControllerReport = async (pool: Database, scope: Scope, artifact: string) => {
   await adoptFinishedAction(pool, scope);
   return withControllerAction(pool, scope, async (client, row, action) => {
     if (action.phase === 'report') {
@@ -244,7 +263,7 @@ export const claimControllerReport = async (pool: Database, scope: Scope) => {
     await requireClosedReport(client, scope, row);
     const next = controllerExecutionActionSchema.parse({
       ...action,
-      ...reportAction(scope, action.artifact_sha256, row.materialized_count),
+      ...reportAction(scope, artifact, row.materialized_count),
       request_sha256: undefined,
     });
     await client.execute(

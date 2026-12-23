@@ -60,7 +60,7 @@ const claimPendingReport = async (loop: ControllerLoop) => {
     try {
       parent =
         (await claimUnownedControllerReport(pool, pending, config.CONTROLLER_RUNTIME_SHA256)) ??
-        (await claimControllerReport(pool, pending));
+        (await claimControllerReport(pool, pending, config.CONTROLLER_RUNTIME_SHA256));
       break;
     } catch (error) {
       retryAfter.set(key, Date.now() + 10000);

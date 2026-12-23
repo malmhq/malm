@@ -19,6 +19,7 @@ import {
 import { readControllerSavedMetadata } from '../../../results/controller-saved.ts';
 import type { z } from 'zod';
 import { stageCapturedFiles } from '../capture/transfers.ts';
+import { controllerLogger } from '../../../../observability/logger.ts';
 
 export const controllerReportTransfer = (
   pool: Database,
@@ -55,10 +56,15 @@ type ReportCheckpoint =
   | z.infer<typeof controllerTrialCheckpointSchema>
   | z.infer<typeof controllerSavedTrialCheckpointSchema>;
 
-const reportSummaryRefused = (summary: ReportEvidenceInput['summary']) =>
-  summary.status === 'unknown' ||
-  !summary.result_entries ||
-  summary.result_entries !== summary.progress.total;
+/** Why the run's summary alone rules out stored results. */
+const summaryRefusal = (summary: ReportEvidenceInput['summary']) => {
+  if (summary.status === 'unknown') {
+    return 'execution_status_unknown';
+  }
+  return !summary.result_entries || summary.result_entries !== summary.progress.total
+    ? 'trials_missing_from_results'
+    : null;
+};
 
 const readReportPage = async (
   read: ReportEvidenceRead,
@@ -167,10 +173,7 @@ const loadSelected = async (read: ReportEvidenceRead, entry: ReportEntry) => {
   return null;
 };
 
-/**
- * Reads every selected checkpoint in ordinal order. False when one did not pass redaction or the
- * disk is too small.
- */
+/** Reads every selected checkpoint in ordinal order; a string says why none may be staged. */
 const selectReportCheckpoints = async (read: ReportEvidenceRead) => {
   const selected: Selected[] = [];
   let ref = read.summary.result_pages;
@@ -180,14 +183,14 @@ const selectReportCheckpoints = async (read: ReportEvidenceRead) => {
     for (const entry of page.entries) {
       const loaded = await loadSelected(read, entry);
       if (!loaded) {
-        return false;
+        return 'redaction_not_checked';
       }
       bytes += loaded.bytes;
       if (entry.ordinal !== selected.length || selected.length >= read.summary.result_entries) {
         throw new InvariantError('Report evidence differs from its selected ordinals.');
       }
       if (bytes > read.diskBytes) {
-        return false;
+        return 'evidence_over_disk_allowance';
       }
       selected.push({ entry, checkpoint: loaded.checkpoint });
     }
@@ -256,15 +259,25 @@ const writeReportEvidence = async (read: ReportEvidenceRead, selected: Selected[
   }
 };
 
+export const reportResultsSkipped = (execution_id: string, reason: string) => {
+  controllerLogger.warn({ event: 'controller_report_results_skipped', reason, execution_id });
+  return false;
+};
+
 export const stageControllerReportEvidence = async (input: ReportEvidenceInput) => {
-  if (reportSummaryRefused(input.summary)) {
-    return false;
+  const { execution_id } = input.summary;
+  const refusal = summaryRefusal(input.summary);
+  if (refusal) {
+    return reportResultsSkipped(execution_id, refusal);
   }
   const scope = controllerActionClaimSchema.strip().parse(input.summary);
   const read = { ...input, scope, transfer: controllerReportTransfer(input.pool, scope) };
   const selected = await selectReportCheckpoints(read);
-  if (!selected || selected.every(({ checkpoint }) => !checkpoint)) {
-    return false;
+  if (typeof selected === 'string') {
+    return reportResultsSkipped(execution_id, selected);
+  }
+  if (selected.every(({ checkpoint }) => !checkpoint)) {
+    return reportResultsSkipped(execution_id, 'no_trial_evidence');
   }
   await writeReportEvidence(read, selected);
   return true;

@@ -59,7 +59,8 @@ at once when its error code cannot succeed on a retry, it ends `failed` with
 that cause.
 An execution prepared by a sealed release that the controller image no longer
 holds can't finish, so after an upgrade the controller ends it as `failed` with
-`CONTROLLER_RELEASE_REPLACED`.
+`CONTROLLER_RELEASE_REPLACED`. The exception is an execution with only its report
+left: the report runs no trial code, so the new release makes it.
 `one_live_attempt` allows only one live attempt per trial.
 
 ## Sandbox records
