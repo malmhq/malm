@@ -3,8 +3,10 @@ import type { z } from 'zod';
 import type {
   executionActiveStageSchema,
   executionFailureSchema,
+  executionMarkSchema,
   executionStagesSchema,
   executionStatusDetailSchema,
+  executionVerdictSchema,
 } from '@malm/eval-contracts';
 import type { Transaction } from '../../../database/connection.ts';
 import { readStatusDetail } from './status-read.ts';
@@ -25,7 +27,8 @@ type AnalysisRow = z.infer<typeof executionAnalysisRowSchema>;
 
 const stageNames = ['trials', 'review', 'analysis'] as const;
 const ended = new Set(['completed', 'failed', 'cancelled', 'not_run']);
-const settled = new Set(['completed', 'failed', 'cancelled', 'unknown']);
+/** Execution statuses that no longer change, so the verdict is final. */
+export const settled = new Set(['completed', 'failed', 'cancelled', 'unknown']);
 
 /** The latest analysis per reviewer, read with one query. */
 const readAnalyses = async (client: Transaction, org: string, execution: string) =>
@@ -209,7 +212,24 @@ const activeStage = (
   return unfinished ?? 'analysis';
 };
 
-/** The stage, stages, verdict and failure of one execution, from its `status_detail` and analyses. */
+const runMark = (
+  execution: Execution,
+  verdict: z.infer<typeof executionVerdictSchema> | null,
+  { total, verdicts: { passed } }: Detail,
+): z.infer<typeof executionMarkSchema> => {
+  if (verdict === null) {
+    return execution.status === 'queued' ? 'queued' : 'running';
+  }
+  if (total === 0) {
+    return 'unavailable';
+  }
+  if (passed === total) {
+    return 'passed';
+  }
+  return passed * 2 < total ? 'failed' : 'mixed';
+};
+
+/** The stage, stages, verdict, mark and failure of one execution, from its `status_detail` and analyses. */
 export const buildExecutionStatus = (
   execution: Execution,
   detail: Detail,
@@ -223,16 +243,18 @@ export const buildExecutionStatus = (
     stages.analysis.state === 'running',
   );
   const { verdicts } = detail;
+  const verdict = !(ended.has(stages.review.state) || settled.has(execution.status))
+    ? null
+    : verdicts.failed > 0
+      ? ('failed' as const)
+      : verdicts.incomplete > 0
+        ? ('incomplete' as const)
+        : ('passed' as const);
   return {
     stage,
     stages,
-    verdict: !(ended.has(stages.review.state) || settled.has(execution.status))
-      ? null
-      : verdicts.failed > 0
-        ? ('failed' as const)
-        : verdicts.incomplete > 0
-          ? ('incomplete' as const)
-          : ('passed' as const),
+    verdict,
+    mark: runMark(execution, verdict, detail),
     failure: buildFailure(execution, detail, analyses),
   };
 };

@@ -7,10 +7,13 @@ import { join, resolve } from 'node:path';
 import { sql } from 'drizzle-orm';
 import type { Browser } from 'playwright';
 import { v4 as uuid } from 'uuid';
+import { adminResetOutputSchema } from '../api/built-in-auth.schema.ts';
+import { runAuthAdmin } from '../../apps/api/src/auth/built-in/admin.ts';
 import { createBuiltInAuth } from '../../apps/api/src/auth/built-in/index.ts';
 import { createMailer } from '../../apps/api/src/auth/built-in/mail.ts';
 import { openDatabase } from '../../apps/api/src/database/connection.ts';
 import { migrate } from '../../apps/api/src/database/migrate.ts';
+import { secretCipher } from '../../apps/api/src/secrets/encryption.ts';
 import { buildServers } from '../../apps/api/src/server.ts';
 import {
   createSuiteDatabase,
@@ -67,6 +70,12 @@ const proxy = (port: number, from: IncomingMessage, to: ServerResponse) => {
       response.pipe(to);
     },
   );
+  // The API closes early on a body over its limit; the rest of that body then has nowhere to go.
+  upstream.on('error', () => {
+    if (!to.headersSent) {
+      to.destroy();
+    }
+  });
   from.pipe(upstream);
 };
 
@@ -141,7 +150,14 @@ const requireBuildForApi = () => {
 };
 
 /** `mail: false` is a server with no mail settings: no emailed codes, so people use passwords. */
-export const startWebAppStack = async ({ mail = true }: { mail?: boolean } = {}) => {
+export const startWebAppStack = async ({
+  mail = true,
+  ...server
+}: {
+  mail?: boolean;
+  billingTab?: boolean;
+  logger?: Parameters<typeof buildServers>[0]['logger'];
+} = {}) => {
   requireBuildForApi();
   const certDirectory = mkdtempSync(join(tmpdir(), 'malm-web-cert-'));
   const database = await createSuiteDatabase('web');
@@ -183,12 +199,15 @@ export const startWebAppStack = async ({ mail = true }: { mail?: boolean } = {})
     builtInAuth: { handler: builtInAuth.handler, emailCode: mail },
     webApp: { origin: appOrigin, apiOrigin, verifySession: builtInAuth.verifySession },
     storage: { store: s3.store, bucket },
+    secrets: secretCipher({ active: 'test', keys: { test: 'ab'.repeat(32) } }),
+    ...server,
     verifyBuiltInApiKey: builtInAuth.verifyApiKey,
     builtInApiKeys: {
       create: builtInAuth.createOrganizationApiKey,
       list: builtInAuth.listOrganizationApiKeys,
       revoke: builtInAuth.revokeOrganizationApiKey,
     },
+    organizationLogos: builtInAuth.organizationLogos,
     builtInCli: {
       verify: builtInAuth.verifyCliAccessToken,
       userIdentity: builtInAuth.cliIdentity,
@@ -242,6 +261,15 @@ export const startWebAppStack = async ({ mail = true }: { mail?: boolean } = {})
     };
   };
 
+  /** A user with the `member` role, or the one asked for, in an existing organization. */
+  const addMember = async (organizationId: string, role: 'member' | 'admin' = 'member') => {
+    const { user } = await createUser();
+    await builtInAuth.auth.api.addMember({
+      body: { userId: user.id, organizationId, role },
+    });
+    return user.email;
+  };
+
   const signInCookie = async (email: string) => {
     const { headers } = await builtInAuth.auth.api.signInEmail({
       body: { email, password },
@@ -290,12 +318,41 @@ export const startWebAppStack = async ({ mail = true }: { mail?: boolean } = {})
     };
   };
 
+  /** The operator's `reset-link`, run as on the server. */
+  const resetLink = async (email: string) => {
+    const result = await runAuthAdmin(['reset-link', '--email', email], {
+      AUTH_DATABASE_URL: roleUrl('malm_auth'),
+      BETTER_AUTH_SECRET: secret,
+      BETTER_AUTH_URL: apiOrigin,
+      WEB_APP_ORIGIN: appOrigin,
+    });
+    if (!result.ok) {
+      throw new Error(JSON.stringify(result));
+    }
+    return adminResetOutputSchema.parse(result.output).resetUrl;
+  };
+
   return {
+    resetLink,
     /** Chromium flags that send both hosts to the one HTTPS listener. */
     browserArgs: [
       `--host-resolver-rules=MAP app.${parent} 127.0.0.1:${String(edgePort)}, MAP api.${parent} 127.0.0.1:${String(edgePort)}`,
     ],
     createMember,
+    addMember,
+    /** Gives the organization a company domain, as the sign-up rule does. */
+    setDomain: async (orgId: string, domain: string) => {
+      await admin.execute(sql`UPDATE auth.organization SET domain=${domain} WHERE id=${orgId}`);
+    },
+    /** The API without the HTTPS listener, for a caller with a bearer credential. */
+    apiAddress: `http://127.0.0.1:${String(apiPort)}`,
+    /** Every stored secret and pending sign-in row, as the database holds it. */
+    storedCredentials: async () => {
+      const { rows } = await admin.execute(
+        sql`SELECT to_jsonb(s)::text AS row FROM malm.secrets s UNION ALL SELECT to_jsonb(p)::text FROM malm.plan_sign_ins p`,
+      );
+      return rows.map((row) => String(row['row']));
+    },
     signedInPage,
     /**
      * A finished run with its stored trace, made by the real report step. `state: 'done'` also
@@ -309,9 +366,11 @@ export const startWebAppStack = async ({ mail = true }: { mail?: boolean } = {})
         state?: 'done' | 'queued' | 'running' | 'settled';
         /** Verdicts for the trials: this many passed, the rest failed. */
         passed?: number;
+        /** Saved facts per trial, in `trialIds` order, over the fixture's own. */
+        facts?: Partial<Record<'turns' | 'actions' | 'cost_usd' | 'duration_ms', number>>[];
       },
     ) => {
-      const { state, passed, ...seed } = options ?? {};
+      const { state, passed, facts = [], ...seed } = options ?? {};
       const run = await createFinishedExecution({
         admin,
         controller,
@@ -321,9 +380,29 @@ export const startWebAppStack = async ({ mail = true }: { mail?: boolean } = {})
         ...seed,
       });
       await shapeExecution(admin, { orgId, run, state, passed });
+      for (const [index, own] of facts.entries()) {
+        await admin.execute(sql`UPDATE malm.attempts SET facts=facts||${JSON.stringify(own)}::jsonb
+          WHERE execution_id=${run.executionId}::uuid AND trial_id=${run.trialIds[index]}`);
+      }
       return run;
     },
     createInvitation,
+    /** A run that just failed because the sandbox provider rejected the saved key. */
+    rejectKey: async (orgId: string) => {
+      const run = await createFinishedExecution({
+        admin,
+        controller,
+        store: s3.store,
+        bucket,
+        orgId,
+      });
+      const id = sql`${run.executionId}::uuid`;
+      await admin.execute(sql`UPDATE malm.executions SET created_at=now() WHERE id=${id}`);
+      await admin.execute(sql`UPDATE malm.attempts SET sandbox=NULL,
+        failure=${JSON.stringify({ cause: { code: 'SANDBOX_PROVIDER_KEY_REJECTED' } })}::jsonb
+        WHERE execution_id=${id}`);
+    },
+    objectKeys: s3.keys,
     /** A signed-up user with no organization. */
     createUser: async () => (await createUser(true)).user,
     /** Mail the API sent, in order. */

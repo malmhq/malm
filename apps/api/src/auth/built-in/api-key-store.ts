@@ -1,4 +1,4 @@
-import { and, desc, eq, isNull, lt, or } from 'drizzle-orm';
+import { and, desc, eq, inArray, isNull, lt, or } from 'drizzle-orm';
 import { defaultKeyHasher } from '@better-auth/api-key';
 import { APIError } from 'better-auth/api';
 import {
@@ -8,7 +8,13 @@ import {
   apiKeyListSchema,
   type ActorPrincipal,
 } from '@malm/contracts';
-import { apikey, type AuthDatabase, organization as organizationTable } from './database/schema.ts';
+import {
+  apikey,
+  type AuthDatabase,
+  organization as organizationTable,
+  user as userTable,
+} from './database/schema.ts';
+import { apiKeyMetadataColumnSchema } from './api-key.schema.ts';
 import { orgAdminRequired } from '../auth-errors.ts';
 
 /** `last_request` is rewritten at most this often per key, so a busy key never contends on its row. */
@@ -16,7 +22,12 @@ const API_KEY_LAST_USED_INTERVAL_MS = 60_000;
 
 /** The api-key plugin's server-side create endpoint, which its base plugin type hides. */
 export type CreateApiKey = (input: {
-  body: { name?: string; organizationId?: string; userId?: string };
+  body: {
+    name?: string;
+    organizationId?: string;
+    userId?: string;
+    metadata?: { created_by: string };
+  };
 }) => Promise<{
   id: string;
   key: string;
@@ -130,7 +141,9 @@ export const apiKeyCreator =
     }
     let created: Awaited<ReturnType<typeof create>>;
     try {
-      created = await create({ body: { name, organizationId, userId } });
+      created = await create({
+        body: { name, organizationId, userId, metadata: { created_by: userId } },
+      });
     } catch (error) {
       // The route guard checked the caller's role, but a role change between
       // that check and the plugin's own membership check surfaces as the
@@ -170,18 +183,34 @@ export const listOrganizationApiKeys = async (database: AuthDatabase, organizati
       created_at: apikey.created_at,
       expires_at: apikey.expires_at,
       last_request: apikey.last_request,
+      metadata: apikey.metadata,
     })
     .from(apikey)
     .where(eq(apikey.reference_id, organizationId))
     .orderBy(desc(apikey.created_at));
+  const creators = rows.map((row) => apiKeyMetadataColumnSchema.safeParse(row.metadata).data);
+  const names = new Map(
+    (
+      await database
+        .select({ id: userTable.id, name: userTable.name })
+        .from(userTable)
+        .where(
+          inArray(
+            userTable.id,
+            creators.flatMap((creator) => creator?.created_by ?? []),
+          ),
+        )
+    ).map((creator) => [creator.id, creator.name]),
+  );
   return apiKeyListSchema.parse({
-    items: rows.map((row) => ({
+    items: rows.map((row, index) => ({
       id: row.id,
       name: row.name ?? '(unnamed)',
       start: row.start ?? '',
       created_at: row.created_at.toISOString(),
       expires_at: row.expires_at === null ? '' : row.expires_at.toISOString(),
       last_used_at: row.last_request === null ? null : row.last_request.toISOString(),
+      created_by: names.get(creators[index]?.created_by ?? '') ?? null,
     })),
     next_cursor: null,
   });

@@ -115,6 +115,10 @@ To keep the credential away from the agent, use E2B or SlashInfra, set `auth` to
 
 The controller deletes its copy of a login when the run, review or analysis ends.
 
+After you delete a model key or plan login, an AI review that has not started cannot read it and
+fails, including the review of a trial that was already running. Add it again, then run
+`malm execution review`.
+
 ## On a hosted provider
 
 - A hosted provider isolates the sandbox, so local Docker's access to your machine does not
@@ -124,8 +128,10 @@ The controller deletes its copy of a login when the run, review or analysis ends
   provider sandbox. Reviews and analysis run in one too. Malm doesn't list an HTTP MCP server's
   tools until the first trial runs.
 - E2B and SlashInfra store a copy of your model key in the provider's own secret store
-  before the first run. The key never enters the sandbox or evidence. Malm removes the
-  copy when you delete the model secret, or stop the server. If you delete the
+  before the first run. The key never enters the sandbox or evidence. When you delete the model
+  secret, new trials are refused it, and Malm removes the copy once the trials already running
+  end, or after the sandbox start and lifetime timeouts at the latest. Stopping or restarting
+  the server removes it at once. A review or analysis still running does not keep it. If you delete the
   sandbox secret first, the copy stays; restoring a working key under the same name clears it. A provider
   caps a project's secrets, and a full project fails the run with
   `SANDBOX_PROVIDER_SECRET_LIMIT`: delete unused `malm-model-*` secrets there.

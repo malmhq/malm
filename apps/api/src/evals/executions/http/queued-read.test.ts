@@ -78,6 +78,8 @@ test('an execution read returns the status object for a queued execution before 
     .mockResolvedValueOnce(rows([]))
     // No analysis exists yet, so the latest-analysis read finds none.
     .mockResolvedValueOnce(rows([]))
+    .mockResolvedValueOnce(rows([]))
+    // The live cells of a run that is not done.
     .mockResolvedValueOnce(rows([]));
   const api = Fastify()
     .setValidatorCompiler(validatorCompiler)

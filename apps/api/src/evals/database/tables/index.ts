@@ -16,6 +16,7 @@ export const malmSchemaComplete = pgTable(
   (table) => [check('malm_schema_complete_id_check', sql`${table.id}`)],
 );
 
+export * from './plan-sign-ins.ts';
 export * from './auth.ts';
 export * from './auth-schema.ts';
 export * from './organizations.ts';

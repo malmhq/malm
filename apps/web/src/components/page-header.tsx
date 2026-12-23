@@ -1,10 +1,24 @@
+import { cn } from '@malmhq/design-system';
 import { CaretLeftIcon } from '@phosphor-icons/react';
 import { Link } from '@tanstack/react-router';
 import type { LinkProps } from '@tanstack/react-router';
 import type { ReactNode } from 'react';
 
-export const HeaderChip = ({ icon, children }: { icon?: ReactNode; children: ReactNode }) => (
-  <span className="flex items-center gap-1 rounded-full bg-secondary py-0.5 pr-2 pl-1.5 text-xs font-medium text-secondary-foreground [&>svg]:size-3.5">
+export const HeaderChip = ({
+  icon,
+  children,
+  className,
+}: {
+  icon?: ReactNode;
+  children: ReactNode;
+  className?: string;
+}) => (
+  <span
+    className={cn(
+      'flex items-center gap-1 rounded-full bg-secondary py-0.5 pr-2 pl-1.5 text-xs font-medium text-secondary-foreground [&>svg]:size-3.5',
+      className,
+    )}
+  >
     {icon}
     {children}
   </span>

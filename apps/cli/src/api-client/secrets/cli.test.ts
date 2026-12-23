@@ -56,6 +56,7 @@ const secret = (name: string, revision: number) =>
     status: 'active',
     check_status: 'not_checked',
     checked_at: null,
+    updated_at: '2026-01-01T00:00:00.000Z',
   });
 const modelSecret = { ...secret('model-key', 1), use: 'model', destinations: [] };
 const sandboxSecret = { ...secret('e2b-key', 1), use: 'sandbox', destinations: [] };

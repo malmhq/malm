@@ -78,7 +78,8 @@ variable and redaction list as a static value.
 Replacing bumps the revision and re-encrypts. Evaluations pinned to the old
 revision fail with `SECRET_CHANGED` until `malm eval setup` pins again.
 Deleting disables the secret for future trials; it does not revoke access at
-the provider or stop work already running.
+the provider or stop work already running. A review that has not started can no
+longer read it and fails.
 
 ## Configuration
 

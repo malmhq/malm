@@ -10,6 +10,7 @@ import {
 import type { Readable } from 'node:stream';
 import { setTimeout as delay } from 'node:timers/promises';
 import { apiKeySchema } from './account.schema.ts';
+import { responseListSchema, responseObjectSchema } from './client.schema.ts';
 import {
   apiClientError,
   apiRequestUrl,
@@ -157,13 +158,44 @@ export const readApiJson = async <T extends z.ZodType>(
     ...(headers ? { headers } : {}),
   });
 
+const withoutKeys = (value: unknown, path: PropertyKey[], keys: string[]): unknown => {
+  const [step, ...rest] = path;
+  const list = responseListSchema.safeParse(value);
+  if (list.success) {
+    return list.data.map((item, index) => (index === step ? withoutKeys(item, rest, keys) : item));
+  }
+  const entries = Object.entries(responseObjectSchema.parse(value));
+  return Object.fromEntries(
+    step === undefined
+      ? entries.filter(([key]) => !keys.includes(key))
+      : entries.map(([key, item]) => [key, key === step ? withoutKeys(item, rest, keys) : item]),
+  );
+};
+
+/** A newer server may add response fields: drop what the schema does not know, then check the rest. */
+const parseResponse = <T extends z.ZodType>(schema: T, body: unknown): z.infer<T> => {
+  const result = schema.safeParse(body);
+  if (result.success) {
+    return result.data;
+  }
+  const unknown = result.error.issues.filter((issue) => issue.code === 'unrecognized_keys');
+  if (!unknown.length) {
+    throw result.error;
+  }
+  let known = body;
+  for (const { path, keys } of unknown) {
+    known = withoutKeys(known, path, keys);
+  }
+  return parseResponse(schema, known);
+};
+
 const parseApiBody = <T extends z.ZodType>(
   schema: T,
   bytes: Buffer,
   request: PreparedRequest,
 ): z.infer<T> => {
   try {
-    return schema.parse(parseJson(bytes.toString('utf8')));
+    return parseResponse(schema, parseJson(bytes.toString('utf8')));
   } catch (error) {
     if (!(error instanceof SyntaxError || error instanceof ZodError)) {
       throw error;

@@ -8,6 +8,7 @@ import { pluginInspectionSchema } from '../preparation/prepared-eval-candidate.s
 import { independentReviewingSummarySchema } from './automatic-judgment.schema.ts';
 import { gradingPolicySchema } from './grading-policy.schema.ts';
 import { evaluationTakeawaySchema } from './evaluation-analysis.schema.ts';
+import { trialCheckDetailsSchema } from './trial-details.schema.ts';
 
 export const evaluationArtifactSchemaVersion = '0.2.0' as const;
 export const evaluationResultsArtifactSchemaVersion = '0.4.0' as const;
@@ -58,6 +59,8 @@ const findingSchema = z
     requirement_id: text,
     verdict: z.enum(['pass', 'fail', 'ungradable', 'error']),
     explanation: text,
+    /** Raw-evidence excerpts; never part of a public copy. */
+    details: trialCheckDetailsSchema.optional(),
   })
   .strict();
 

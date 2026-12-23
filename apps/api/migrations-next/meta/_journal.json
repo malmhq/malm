@@ -204,6 +204,27 @@
       "when": 1797862846085,
       "tag": "0028_organization_domain",
       "breakpoints": true
+    },
+    {
+      "idx": 29,
+      "version": "7",
+      "when": 1797976643517,
+      "tag": "0029_plan_sign_ins",
+      "breakpoints": true
+    },
+    {
+      "idx": 30,
+      "version": "7",
+      "when": 1797979698787,
+      "tag": "0030_trial_facts",
+      "breakpoints": true
+    },
+    {
+      "idx": 31,
+      "version": "7",
+      "when": 1797980760345,
+      "tag": "0031_organization_domain_join",
+      "breakpoints": true
     }
   ]
 }

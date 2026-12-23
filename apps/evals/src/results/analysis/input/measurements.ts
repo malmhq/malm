@@ -2,6 +2,7 @@ import { EvaluationError } from '../../../execution/errors.ts';
 import { resultsErrors } from '../../errors.ts';
 import {
   analysisMeasurementSchema,
+  median,
   type analysisPatternSchema,
   type AnalystOutput,
 } from '@malm/eval-contracts';
@@ -12,14 +13,6 @@ type Pattern = z.infer<typeof analysisPatternSchema>;
 type Measurement = z.infer<typeof analysisMeasurementSchema>;
 type Step = NonNullable<AnalysisObservation['trace']>['steps'][number];
 type ToolCall = Step['tool_calls'][number];
-
-const median = (values: number[]) => {
-  const sorted = values.toSorted((a, b) => a - b);
-  const middle = Math.floor(sorted.length / 2);
-  return sorted.length
-    ? ((sorted[middle] ?? 0) + (sorted[sorted.length % 2 ? middle : middle - 1] ?? 0)) / 2
-    : null;
-};
 
 const coverage = (trials: AnalysisObservation[]) => {
   const complete = trials.filter((entry) => entry.trace && !entry.trace.truncated).length;

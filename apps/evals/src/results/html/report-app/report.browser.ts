@@ -102,7 +102,7 @@ test('report navigation, repetitions, tooltips, themes and print work in Chrome'
     await page.evaluate(
       'Object.assign(document.querySelector(".scenario-result").style, {position:"fixed", bottom:"4px", left:"400px"})',
     );
-    expect(await page.$eval('.result-value', (node) => node.textContent)).toBe('50%1/2 passed');
+    expect(await page.$eval('.result-value', (node) => node.textContent)).toBe('33%1/3 passed');
     expect(
       await page.$eval('.scenario-result', (node) => {
         const value = node.querySelector('.result-value');

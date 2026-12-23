@@ -45,3 +45,50 @@ test.skipIf(!dbUrl)(
     await page.getByText('Time', { exact: true }).waitFor();
   },
 );
+
+test.skipIf(!dbUrl)(
+  'each metric card shows the trial against the median of its repetitions',
+  async () => {
+    expect.assert(stack && browser);
+    const member = await stack.createMember();
+    // Three repetitions for each of two agents; the first three trials are one agent's.
+    const run = await stack.createFinishedExecution(member.organizationId, {
+      settings: { repetitions: 3 },
+      facts: [
+        { turns: 3, actions: 9, cost_usd: 0.21, duration_ms: 161_000 },
+        { turns: 2, actions: 9, cost_usd: 0.16, duration_ms: 123_000 },
+        { turns: 2, actions: 9, cost_usd: 0.16, duration_ms: 111_000 },
+      ],
+    });
+    const page = await stack.signedInPage(browser, member.email);
+    const [trialId, , fasterId, unknownId] = run.trialIds;
+    expect.assert(trialId && fasterId && unknownId);
+    const cards = async (id: string) => {
+      await page.goto(`${appOrigin}/executions/${run.executionId}/trials/${id}`);
+      await page.getByText('Time', { exact: true }).waitFor();
+      return await page
+        .getByText(/^(?:Time|Cost|Turns|Effort)$/u)
+        .locator('..')
+        .allInnerTexts();
+    };
+    const lines = (texts: string[]) => texts.map((text) => text.split(/\n+/u));
+    expect(lines(await cards(trialId))).toStrictEqual([
+      ['Time', '2m 41s', '+38s'],
+      ['Cost', '$0.21', '+$0.05'],
+      ['Turns', '3', '+1'],
+      ['Effort', '9 actions', '= median'],
+    ]);
+    expect((await cards(fasterId)).map((text) => text.split(/\n+/u))[0]).toStrictEqual([
+      'Time',
+      '1m 51s',
+      '-12s',
+    ]);
+    // Nothing saved for the other agent's trials but their time.
+    expect(lines(await cards(unknownId))).toStrictEqual([
+      ['Time', '1m 54s', '= median'],
+      ['Cost', 'unknown'],
+      ['Turns', 'unknown'],
+      ['Effort', 'unknown'],
+    ]);
+  },
+);

@@ -69,6 +69,8 @@ export const apiConfigShape = z.object({
         : value,
     z.array(z.union([z.ipv4(), z.ipv6(), z.cidrv4(), z.cidrv6()])).default([]),
   ),
+  /** Cloud only: `1` shows the Billing tab in the web app. */
+  BILLING_TAB: z.enum(['0', '1']).default('0'),
   API_HOST: z.string().default('127.0.0.1'),
   API_PORT: z.coerce.number().int().min(1).max(65535).default(3100),
   API_PRIVATE_HOST: z.string().default('127.0.0.1'),

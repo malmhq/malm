@@ -54,6 +54,14 @@ test('equivalent MCP reads satisfy one route check without accepting unrelated t
                   output: {},
                 },
                 explanation: 'Expected tool success true; recorded true.',
+                assertions: [
+                  {
+                    verdict: 'pass',
+                    explanation: 'Expected tool success true; recorded true.',
+                    description: 'tool call succeeds',
+                  },
+                ],
+                trace_call_id: 'call',
               },
             ]
           : [],

@@ -47,6 +47,10 @@ export const organizationApiKeys = (): BetterAuthPlugin =>
       defaultExpiresIn: ORGANIZATION_API_KEY_LIFETIME_SECONDS,
       disableCustomExpiresTime: true,
     },
+    // `apiKeyCreator` records who created the key.
+    enableMetadata: true,
+    // `malm_` plus four characters, to tell keys apart in the list.
+    startingCharactersConfig: { charactersLength: 'malm_'.length + 4 },
     // The product API does not rate-limit by key.
     rateLimit: { enabled: false },
     schema: { apikey: { fields: apiKeyFields } },

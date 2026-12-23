@@ -57,11 +57,9 @@ test('late recovery and long saved schema responses remain searchable with secre
       secrets: [canary],
       complete: true,
     });
-    const artifact = toEvaluationResultsArtifact(
-      results,
-      generatedAt,
-      new Map(traces.map((trace) => [trace.trace.trial_id, trace.path])),
-    );
+    const artifact = toEvaluationResultsArtifact(results, generatedAt, {
+      tracePaths: new Map(traces.map((trace) => [trace.trace.trial_id, trace.path])),
+    });
     const bundle = join(root, 'bundle');
     await mkdir(join(bundle, 'traces'), { recursive: true });
     await writeFile(join(bundle, 'results.json'), JSON.stringify(artifact));

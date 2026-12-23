@@ -1,10 +1,30 @@
 import createFetchClient from 'openapi-fetch';
 import createQueryClient from 'openapi-react-query';
 
-import type { paths } from '#/lib/api-schema.gen';
+import type { components, paths } from '#/lib/api-schema.gen';
+import { assertOk } from '#/lib/error-message';
 
 export const createFetchApiClient = (apiAddress: string) =>
   createFetchClient<paths>({ baseUrl: apiAddress, credentials: 'include' });
 
 export const createApiClient = (apiAddress: string) =>
   createQueryClient(createFetchApiClient(apiAddress));
+
+export type Secret = components['schemas']['secretMetadata'];
+
+/** The organization's secrets, as every tab reads and reloads them. */
+export const secretsQuery = (api: ReturnType<typeof createApiClient>, orgId: string) =>
+  api.queryOptions('get', '/v1/orgs/{orgId}/secrets', { params: { path: { orgId } } });
+
+export const removeSecret = async (
+  client: ReturnType<typeof createFetchApiClient>,
+  orgId: string,
+  { id, revision }: Secret,
+) => {
+  assertOk(
+    await client.DELETE('/v1/orgs/{orgId}/secrets/{secretId}', {
+      params: { path: { orgId, secretId: id } },
+      body: { expected_revision: revision },
+    }),
+  );
+};

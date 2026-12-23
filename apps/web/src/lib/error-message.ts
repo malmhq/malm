@@ -16,3 +16,16 @@ export const errorMessage = (error: object) => {
   const { code, message, hint } = parsed.data.error;
   return [message, hint, `(${code})`].filter(Boolean).join(' ');
 };
+
+/** A refused request throws what the server explained; after the call the result has its data. */
+export const assertOk: <Result extends { error?: object; response: Response }>(
+  result: Result,
+) => asserts result is Extract<Result, { error?: never }> = ({ error, response }) => {
+  if (!response.ok) {
+    throw new Error(errorMessage(error ?? {}));
+  }
+};
+
+/** The server's own sentence alone, where there is room for one short line. */
+export const shortErrorMessage = (error: object) =>
+  apiErrorSchema.safeParse(error).data?.error.message ?? errorMessage(error);

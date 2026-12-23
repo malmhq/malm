@@ -55,6 +55,27 @@ test.each(['{"private":"secret-value"}', 'secret-value invalid JSON'])(
   },
 );
 
+test('response fields this CLI does not know are dropped at any depth', async () => {
+  vi.stubEnv('MALM_TRACEPARENT', undefined);
+  const actor = { kind: 'api-key', id: 'fixture' };
+  const organization = { id: '20000000-0000-4000-8000-000000000001', status: 'active' };
+  await withResponse(
+    JSON.stringify({
+      actor: { ...actor, added: 1 },
+      organization: { ...organization, added: [] },
+      added: 'by a newer server',
+    }),
+    async (origin) => {
+      expect(
+        await requestApiJson(
+          { origin, key: 'fixture-only-key', path: '/v1/me' },
+          accountIdentitySchema,
+        ),
+      ).toStrictEqual({ actor, organization });
+    },
+  );
+});
+
 test('a matching successful response retains its validated contract', async () => {
   vi.stubEnv('MALM_TRACEPARENT', undefined);
   const identity = {

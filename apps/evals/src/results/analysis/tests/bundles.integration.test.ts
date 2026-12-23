@@ -155,7 +155,9 @@ test('comparison namespaces colliding trial IDs, preserves source bytes and orig
     });
     const traces = await prepareTraceArtifacts(results, '2026-10-30T00:00:00Z', { complete: true });
     const paths = new Map(traces.map((item) => [item.trace.trial_id, item.path]));
-    const artifact = toEvaluationResultsArtifact(results, '2026-10-30T00:00:00Z', paths);
+    const artifact = toEvaluationResultsArtifact(results, '2026-10-30T00:00:00Z', {
+      tracePaths: paths,
+    });
     const directories = [];
     const sources = [];
     for (const suffix of ['a', 'b']) {
@@ -320,11 +322,9 @@ test('historical exports preserve unknown attempt numbers and original source ve
       execution_id: fixture.executionId,
     });
     const traces = await prepareTraceArtifacts(results, '2026-10-30T00:00:00Z');
-    const artifact = toEvaluationResultsArtifact(
-      results,
-      '2026-10-30T00:00:00Z',
-      new Map(traces.map((trace) => [trace.trace.trial_id, trace.path])),
-    );
+    const artifact = toEvaluationResultsArtifact(results, '2026-10-30T00:00:00Z', {
+      tracePaths: new Map(traces.map((trace) => [trace.trace.trial_id, trace.path])),
+    });
     const { execution_id, ...execution } = artifact.execution;
     const directory = join(root, 'historical');
     await mkdir(join(directory, 'traces'), { recursive: true });
@@ -381,11 +381,9 @@ test('a failed analyst saves its redacted cause in the analysis message', async 
       execution_id: fixture.executionId,
     });
     const traces = await prepareTraceArtifacts(results, '2026-10-30T00:00:00Z', { complete: true });
-    const artifact = toEvaluationResultsArtifact(
-      results,
-      '2026-10-30T00:00:00Z',
-      new Map(traces.map((item) => [item.trace.trial_id, item.path])),
-    );
+    const artifact = toEvaluationResultsArtifact(results, '2026-10-30T00:00:00Z', {
+      tracePaths: new Map(traces.map((item) => [item.trace.trial_id, item.path])),
+    });
     const directory = join(root, 'source');
     await mkdir(join(directory, 'traces'), { recursive: true });
     await writeFile(
@@ -427,11 +425,9 @@ const failedAnalystMessage = async (error: string, logs: string[]) => {
       execution_id: fixture.executionId,
     });
     const traces = await prepareTraceArtifacts(results, '2026-10-30T00:00:00Z', { complete: true });
-    const artifact = toEvaluationResultsArtifact(
-      results,
-      '2026-10-30T00:00:00Z',
-      new Map(traces.map((item) => [item.trace.trial_id, item.path])),
-    );
+    const artifact = toEvaluationResultsArtifact(results, '2026-10-30T00:00:00Z', {
+      tracePaths: new Map(traces.map((item) => [item.trace.trial_id, item.path])),
+    });
     const directory = join(root, 'source');
     await mkdir(join(directory, 'traces'), { recursive: true });
     await writeFile(

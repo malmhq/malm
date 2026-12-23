@@ -96,6 +96,7 @@ test('a run mid-trials reports review against the full trial total and no verdic
       analysis: { state: 'not_started', done: 0, total: 0, failed: 0 },
     },
     verdict: null,
+    mark: 'running',
     failure: null,
   });
 });
@@ -110,6 +111,26 @@ test('a graded run is not done until its analysis ends, and a failed analysis ke
   const done = execution('completed');
   const withAnalysis = (status: 'running' | 'completed' | 'error', message: string | null = null) =>
     buildExecutionStatus(done, graded, [{ reviewer_index: 1, status, message }]);
+  // A finished run: all trials passed, else failed under half, else mixed.
+  const markOf = (passed: number, total: number) =>
+    buildExecutionStatus(
+      done,
+      detail({
+        total,
+        trials: { completed: total },
+        reviews: { verified: total },
+        verdicts: { passed, failed: total - passed, incomplete: 0 },
+      }),
+      [],
+    ).mark;
+  expect([
+    markOf(6, 6),
+    markOf(3, 6),
+    markOf(4, 6),
+    markOf(2, 6),
+    markOf(1, 3),
+    markOf(0, 6),
+  ]).toStrictEqual(['passed', 'mixed', 'mixed', 'failed', 'failed', 'failed']);
   expect(buildExecutionStatus(done, graded, [])).toMatchObject({
     stage: 'analysis',
     verdict: 'failed',
@@ -132,6 +153,7 @@ test('a graded run is not done until its analysis ends, and a failed analysis ke
       analysis: { state: 'failed', done: 0, total: 1, failed: 1 },
     },
     verdict: 'failed',
+    mark: 'mixed',
     failure: {
       stage: 'analysis',
       code: 'ANALYSIS_FAILED',
@@ -187,6 +209,7 @@ test('a failed preparation is a failed trials stage with the controller cause', 
       analysis: { state: 'not_started', done: 0, total: 0, failed: 0 },
     },
     verdict: 'incomplete',
+    mark: 'failed',
     failure: {
       stage: 'trials',
       code: 'SANDBOX_START_TIMEOUT',

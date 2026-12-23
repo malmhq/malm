@@ -22,19 +22,6 @@ export const escapeHtml = (value: string | number | boolean | null | undefined):
     .replaceAll('"', '&quot;')
     .replaceAll("'", '&#39;');
 
-export const median = (values: number[]): number | null => {
-  if (!values.length) {
-    return null;
-  }
-  const sorted = [...values].sort((a, b) => a - b);
-  const middle = Math.floor(sorted.length / 2);
-  const upper = sorted[middle];
-  if (upper === undefined) {
-    return null;
-  }
-  return sorted.length % 2 ? upper : ((sorted[middle - 1] ?? upper) + upper) / 2;
-};
-
 /** Evidence links are local paths inside this execution, never URLs supplied by agent output. */
 export const evidenceLink = (directory: string, path: string, label = path): string => {
   const withinExecution = relative(directory, resolve(directory, path));

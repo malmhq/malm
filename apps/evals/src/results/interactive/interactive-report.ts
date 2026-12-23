@@ -181,7 +181,6 @@ const collectUsage = (trajectory: unknown, trialId: string, collected: Collected
       input_tokens: metrics.total_prompt_tokens,
       cache_tokens: metrics.total_cached_tokens ?? null,
       output_tokens: metrics.total_completion_tokens,
-      cost_usd: metrics.total_cost_usd ?? null,
     });
   }
 };
@@ -284,10 +283,9 @@ export const renderInteractiveControllerReport = async (directory: string, summa
     retainedTraces: artifacts.map((entry) => entry.trace),
     retainedUsage: collected.usage,
   });
-  const document = toEvaluationResultsArtifact(
-    results,
-    generatedAt,
-    new Map(artifacts.map(({ trace, path }) => [trace.trial_id, path])),
-  );
+  const document = toEvaluationResultsArtifact(results, generatedAt, {
+    tracePaths: new Map(artifacts.map(({ trace, path }) => [trace.trial_id, path])),
+    traces: artifacts.map(({ trace }) => trace),
+  });
   return { html, results: document, traces: artifacts };
 };

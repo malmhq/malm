@@ -207,7 +207,18 @@ test.skipIf(!dbUrl)(
     expect(listed.status).toBe(200);
     expect(ids).toHaveLength(148);
     expect(ids).toStrictEqual([...ids].sort().reverse());
-    expect((await pageRequest(path, { cookie: memberCookie })).status).toBe(403);
+    const asMember = await pageRequest(path, { cookie: memberCookie });
+    expect(asMember.status).toBe(200);
+    expect(asMember.body).toStrictEqual(
+      pagePendingInvitationListSchema.parse(listed.body).map(({ email, role, createdAt }) => ({
+        email,
+        role,
+        createdAt,
+      })),
+    );
+    const outsider = await team('list-outsider');
+    expect((await pageRequest(path, { cookie: outsider.ownerCookie })).status).toBe(403);
+    expect((await pageRequest(path)).status).toBe(401);
     expect(
       (
         await pageRequest('/api/auth/malm/organization/pending-invitations?organizationId=abc', {
@@ -268,3 +279,77 @@ test.skipIf(!dbUrl)('the 51st invitation in a day is refused with 429', async ()
   expect(statuses.slice(0, 50)).toStrictEqual(Array(50).fill(200));
   expect(statuses[50]).toBe(429);
 });
+
+test.skipIf(!dbUrl)(
+  'a member cannot cancel or change roles, and the only owner cannot be removed or demoted',
+  async () => {
+    const { db } = fixture();
+    const { organization, ownerCookie, adminCookie, memberCookie } = await team('guard');
+    await resetRateLimits();
+    const sent = pageInvitationSchema.parse(
+      (
+        await invite(ownerCookie, organization.id, {
+          email: `invite-guard-new-${suffix}@example.test`,
+          role: 'member',
+        })
+      ).body,
+    );
+    const roles = async () =>
+      (
+        await db.execute<{ id: string; role: string }>(
+          sql`SELECT id, role FROM auth.member WHERE organization_id = ${organization.id} ORDER BY role`,
+        )
+      ).rows;
+    const before = await roles();
+    const [admin, member, owner] = before;
+    expect.assert(admin && member && owner);
+    const post = async (path: string, cookie: string, body: Record<string, string>) => {
+      const response = await pageRequest(`/api/auth/organization/${path}`, {
+        method: 'POST',
+        cookie,
+        body: { ...body, organizationId: organization.id },
+      });
+      return { status: response.status, code: errorResponseSchema.parse(response.body).code };
+    };
+
+    expect({
+      cancel: await post('cancel-invitation', memberCookie, { invitationId: sent.id }),
+      promoteSelf: await post('update-member-role', memberCookie, {
+        memberId: member.id,
+        role: 'admin',
+      }),
+      demoteAdmin: await post('update-member-role', memberCookie, {
+        memberId: admin.id,
+        role: 'member',
+      }),
+      adminDemotesOwner: await post('update-member-role', adminCookie, {
+        memberId: owner.id,
+        role: 'member',
+      }),
+      adminRemovesOwner: await post('remove-member', adminCookie, { memberIdOrEmail: owner.id }),
+      ownerDemotesSelf: await post('update-member-role', ownerCookie, {
+        memberId: owner.id,
+        role: 'member',
+      }),
+      ownerRemovesSelf: await post('remove-member', ownerCookie, { memberIdOrEmail: owner.id }),
+    }).toStrictEqual({
+      cancel: { status: 403, code: 'YOU_ARE_NOT_ALLOWED_TO_CANCEL_THIS_INVITATION' },
+      promoteSelf: { status: 403, code: 'YOU_ARE_NOT_ALLOWED_TO_UPDATE_THIS_MEMBER' },
+      demoteAdmin: { status: 403, code: 'YOU_ARE_NOT_ALLOWED_TO_UPDATE_THIS_MEMBER' },
+      adminDemotesOwner: { status: 403, code: 'YOU_ARE_NOT_ALLOWED_TO_UPDATE_THIS_MEMBER' },
+      adminRemovesOwner: {
+        status: 400,
+        code: 'YOU_CANNOT_LEAVE_THE_ORGANIZATION_AS_THE_ONLY_OWNER',
+      },
+      ownerDemotesSelf: { status: 400, code: 'YOU_CANNOT_LEAVE_THE_ORGANIZATION_WITHOUT_AN_OWNER' },
+      ownerRemovesSelf: {
+        status: 400,
+        code: 'YOU_CANNOT_LEAVE_THE_ORGANIZATION_AS_THE_ONLY_OWNER',
+      },
+    });
+
+    expect(await roles()).toStrictEqual(before);
+    const stored = await db.execute(sql`SELECT status FROM auth.invitation WHERE id = ${sent.id}`);
+    expect(stored.rows).toStrictEqual([{ status: 'pending' }]);
+  },
+);

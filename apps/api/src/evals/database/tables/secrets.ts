@@ -50,6 +50,10 @@ export const secrets = malm
         .default('not-checked')
         .notNull(),
       checked_at: timestamp('checked_at', { withTimezone: true, precision: 3 }),
+      // When the saved login stops working, known only for a sign-in the server made itself.
+      expires_at: timestamp('expires_at', { withTimezone: true, precision: 3 }),
+      /** The subscription that login names, when it names one. */
+      plan_type: text('plan_type'),
       created_at: timestamp('created_at', { withTimezone: true, precision: 3 })
         .defaultNow()
         .notNull(),

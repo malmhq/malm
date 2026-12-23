@@ -42,7 +42,7 @@ User-facing steps are in
   exchange that was already running re-checks afterwards that its password or
   login still exists, and gives up the new access if not (`access-recheck.ts`).
   Provider tokens are not stored, and the auth log drops error parameters
-  (`auth-logger.ts`). A new person with no invitation can sign up by a provider or an emailed code; a new user with a proven email joins the organization that owns the exact email domain, or gets one (`domain-organization.ts`, unique `organization.domain`; public domains get none). A person can also create one more organization (`self-serve-organization.ts`, limited by the unique
+  (`auth-logger.ts`). A new person with no invitation can sign up by a provider or an emailed code; a new user with a proven email joins the organization that owns the exact email domain, or gets one (`domain-organization.ts`, unique `organization.domain`; public domains get none, and with `organization.domain_join` off the person gets a private organization instead). A person can also create one more organization (`self-serve-organization.ts`, limited by the unique
   `organization.created_by_user_id`). `/members` adds the create-organization
   form in `social-page.ts`.
 - **Invitations.** Accepting creates the account for the invited email only
@@ -50,16 +50,17 @@ User-facing steps are in
   default.
 - **CLI login.** `malm login` uses the RFC 8628 device grant. The user approves
   the code for one organization on the web app's `/device` screen (`cli.ts`).
-- **Browser pages.** `/reset-password` and `/members` share `page-shell.ts`.
-  `/sign-in`, `/device` and `/accept-invitation` belong to the web app
-  (`apps/web`). Browser reports use the same session (`browser-session.ts`),
+- **Browser pages.** `/members` uses `page-shell.ts`. `/sign-in`, `/device`,
+  `/accept-invitation` and `/reset-password` belong to the web app (`apps/web`);
+  with `WEB_APP_ORIGIN` set, the API redirects `/reset-password` there for old links.
+  Browser reports use the same session (`browser-session.ts`),
   and send a visitor without one to the web app's `/sign-in`.
 
 ## Organization API keys
 
-Owners and admins create, list and revoke keys through `/v1/orgs/:org/api-keys`
-with a CLI login (`malm api-keys`). Members and API keys cannot. The routes are in
-`api-key-routes.ts` and the rules in `api-key.ts`.
+Members list keys, and owners and admins also create and revoke them, through
+`/v1/orgs/:org/api-keys` with a CLI login (`malm api-keys`). API keys cannot
+manage keys. The routes are in `api-key-routes.ts` and the rules in `api-key.ts`.
 
 ## Security rules
 

@@ -2,7 +2,7 @@ import { sql } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, test } from 'vitest';
 import { apiErrorResponseSchema } from '@malm/contracts';
 import {
-  evaluationResultsArtifactSchema,
+  executionResultsResponseSchema,
   evaluationTraceArtifactSchema,
 } from '@malm/eval-contracts';
 import { buildServers } from '../../../apps/api/src/server.ts';
@@ -97,7 +97,7 @@ describe.skipIf(!dbUrl)('reading a private run with a web app session', () => {
 
     const results = await get(`${base}/results`, cookie);
     expect(results.statusCode, results.body).toBe(200);
-    expect(evaluationResultsArtifactSchema.parse(results.json()).execution.execution_id).toBe(
+    expect(executionResultsResponseSchema.parse(results.json()).execution.execution_id).toBe(
       run.executionId,
     );
     const trace = await get(`${base}/traces/${trialId}`, cookie);

@@ -6,7 +6,7 @@ import {
   controllerTrialExecutionFailureSchema,
   controllerTraceMissingCause,
 } from '@malm/eval-contracts';
-import type { ControllerScope } from '@malm/eval-contracts';
+import type { ControllerScope, TrialFacts } from '@malm/eval-contracts';
 import type { z } from 'zod';
 import { withControllerAttempt } from '../ownership.ts';
 import { ensureControllerExecutionState } from '../execution-state.ts';
@@ -84,7 +84,11 @@ const writeSingleTrialResultHead = async (
   }
 };
 
-export const applyTrialCapture = (pool: Database, scope: ControllerScope, hash: string) =>
+export const applyTrialCapture = (
+  pool: Database,
+  scope: ControllerScope,
+  { hash, facts }: { hash: string; facts: TrialFacts },
+) =>
   withControllerAttempt(pool, scope, async (client, row) => {
     if (!row.task_may_have_started) {
       throw conflict();
@@ -110,7 +114,7 @@ export const applyTrialCapture = (pool: Database, scope: ControllerScope, hash: 
     state.state = 'applied';
     await persist(client, scope, state);
     await client.execute(
-      sql`UPDATE malm.attempts SET status=${status},checkpoint=${toJsonValue(state.verified)}::jsonb,retention_state='captured',${failure ? sql`failure=COALESCE(failure,${toJsonValue(failure)}::jsonb),` : sql``}${applying ? sql`checkpoint_applied_at=clock_timestamp(),` : sql``}updated_at=clock_timestamp() WHERE org_id=${scope.org_id}::uuid AND execution_id=${scope.execution_id}::uuid AND trial_id=${scope.trial_id} AND attempt=${scope.attempt}`,
+      sql`UPDATE malm.attempts SET status=${status},checkpoint=${toJsonValue(state.verified)}::jsonb,retention_state='captured',facts=COALESCE(facts,${toJsonValue(facts)}::jsonb),${failure ? sql`failure=COALESCE(failure,${toJsonValue(failure)}::jsonb),` : sql``}${applying ? sql`checkpoint_applied_at=clock_timestamp(),` : sql``}updated_at=clock_timestamp() WHERE org_id=${scope.org_id}::uuid AND execution_id=${scope.execution_id}::uuid AND trial_id=${scope.trial_id} AND attempt=${scope.attempt}`,
     );
     await writeSingleTrialResultHead(client, scope, { state, manifest, hash });
     return state;

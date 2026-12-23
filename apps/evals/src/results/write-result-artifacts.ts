@@ -54,11 +54,11 @@ const renderResultFiles = async (
     secrets: options.secrets,
     retainedTraces: options.retainedTraces,
   });
-  const artifact = toEvaluationResultsArtifact(
-    evaluationResults,
-    generatedAt,
-    new Map(traces.map((trace) => [trace.trace.trial_id, trace.path])),
-  );
+  const artifact = toEvaluationResultsArtifact(evaluationResults, generatedAt, {
+    tracePaths: new Map(traces.map((trace) => [trace.trace.trial_id, trace.path])),
+    secrets: reportRedactionSecrets(options.secrets ?? []),
+    traces: traces.map((trace) => trace.trace),
+  });
   const [renderedHtml, artifactJson] = await Promise.all([
     renderHtmlReport(evaluationResults, generatedAt, {
       ...options,

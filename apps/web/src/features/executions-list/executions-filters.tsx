@@ -17,7 +17,7 @@ const rangeOptions = [
   { value: '30d', label: 'Past 30 days' },
 ];
 const whitespace = /\s+/u;
-const tokenPattern = /^(?<key>status|agent|scenario):(?<value>.{1,120})$/u;
+const tokenPattern = /^(?<key>status|agent|scenario|passRate):(?<value>.{1,120})$/u;
 
 /** `status:failed agent:codex` becomes those params. The API has no free-text filter, so other words are ignored. */
 const parseQuery = (text: string): ExecutionsSearch => {
@@ -35,11 +35,12 @@ const parseQuery = (text: string): ExecutionsSearch => {
   return executionsSearchSchema.parse(found);
 };
 
-const showQuery = ({ status, agent, scenario }: ExecutionsSearch) =>
+const showQuery = ({ status, agent, scenario, passRate }: ExecutionsSearch) =>
   [
     status === undefined ? '' : `status:${status}`,
     agent === undefined ? '' : `agent:${agent}`,
     scenario === undefined ? '' : `scenario:${scenario}`,
+    passRate === undefined ? '' : `passRate:${passRate}`,
   ]
     .filter((term) => term !== '')
     .join(' ');
@@ -74,7 +75,7 @@ const useFilterActions = () => {
   return { search, submit, changeRange };
 };
 
-const hints = ['agent:codex', 'scenario:login'];
+const hints = ['agent:codex', 'scenario:login', 'passRate:<0.8'];
 
 /** Desktop hint after the empty field: ", e.g." and example filter tokens as badges. */
 const Hints = () => (

@@ -1,6 +1,7 @@
 import type { EvalRequirement } from '@malm/eval-contracts';
 import type { GradingObservations } from '../../evidence/observations.schema.ts';
 import { createCheckFinding, type Comparison } from '../shared/create-check-finding.ts';
+import { attemptTrace } from '../shared/attempt-trace.ts';
 import { compareCallJsonFields } from '../shared/compare-json-fields.ts';
 import { compareCommandMatch } from './match-command.ts';
 
@@ -28,34 +29,41 @@ export const commandAttempts = (
 
 const exitCodeComparison = (requirement: CliRequirement, call: CliCall): Comparison => {
   const expected = requirement.expect.exit_code;
+  const description = `exit code ${String(expected)}`;
   if (call.exit_code === null) {
     return {
       verdict: 'ungradable',
       explanation: 'The CLI exit code cannot be attributed to this invocation.',
+      description,
       evidence: call.evidence,
     };
   }
   return {
     verdict: call.exit_code === expected ? 'pass' : 'fail',
     explanation: `Expected exit ${String(expected)}; recorded ${String(call.exit_code)}.`,
+    description,
     evidence: call.evidence,
   };
 };
 
-const outputComparison = (expectedOutput: string[], call: CliCall): Comparison => {
+const outputComparisons = (expectedOutput: string[], call: CliCall): Comparison[] => {
   const textOutput = call.text_output;
   if (!call.output_complete || textOutput === undefined || textOutput === null) {
-    return {
-      verdict: 'ungradable',
-      explanation: 'Complete CLI text output was not retained for this invocation.',
-      evidence: call.evidence,
-    };
+    return [
+      {
+        verdict: 'ungradable',
+        explanation: 'Complete CLI text output was not retained for this invocation.',
+        description: `output contains ${expectedOutput.map((text) => JSON.stringify(text)).join(', ')}`,
+        evidence: call.evidence,
+      },
+    ];
   }
-  return {
-    verdict: expectedOutput.every((text) => textOutput.includes(text)) ? 'pass' : 'fail',
-    explanation: `Expected output to contain ${expectedOutput.map((text) => JSON.stringify(text)).join(', ')}.`,
+  return expectedOutput.map((text) => ({
+    verdict: textOutput.includes(text) ? 'pass' : 'fail',
+    explanation: `Expected output to contain ${JSON.stringify(text)}.`,
+    description: `output contains ${JSON.stringify(text)}`,
     evidence: call.evidence,
-  };
+  }));
 };
 
 const gradeAttempt = (
@@ -71,14 +79,14 @@ const gradeAttempt = (
       evidence: call.evidence,
     });
   }
-  if (requirement.expect.exit_code !== undefined) {
-    comparisons.push(exitCodeComparison(requirement, call));
-  }
+  const exit =
+    requirement.expect.exit_code === undefined ? [] : [exitCodeComparison(requirement, call)];
   const expectedOutput = requirement.expect.output_contains;
-  if (expectedOutput) {
-    comparisons.push(outputComparison(expectedOutput, call));
-  }
-  return createCheckFinding(
+  const output = expectedOutput ? outputComparisons(expectedOutput, call) : [];
+  // Readers see the output assertions first; the graded explanation keeps exit code first.
+  const shown = [...comparisons, ...output, ...exit];
+  comparisons.push(...exit, ...output);
+  const finding = createCheckFinding(
     requirement.id,
     {
       command: call.command,
@@ -91,6 +99,7 @@ const gradeAttempt = (
     },
     comparisons,
   );
+  return { ...finding, ...attemptTrace(shown, call.shell_call_id) };
 };
 
 const isCallEvidenceComplete = (observations: GradingObservations) =>
@@ -145,6 +154,8 @@ export const checkCommandResult = (
         verdict: attempt.verdict,
         observation: attempt.observation,
         explanation: attempt.explanation,
+        assertions: attempt.assertions,
+        trace_call_id: attempt.trace_call_id,
       })),
       observed_commands:
         attempts.length === 0

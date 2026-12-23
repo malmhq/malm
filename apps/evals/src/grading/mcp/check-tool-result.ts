@@ -2,6 +2,7 @@ import type { EvalRequirement } from '@malm/eval-contracts';
 import type { GradingObservations } from '../../evidence/observations.schema.ts';
 import { selectCallObservation } from '../shared/select-call-observation.ts';
 import { createCheckFinding, type Comparison } from '../shared/create-check-finding.ts';
+import { attemptTrace, traceCallId } from '../shared/attempt-trace.ts';
 import { compareCallJsonFields } from '../shared/compare-json-fields.ts';
 
 type ToolRequirement = Extract<EvalRequirement, { kind: 'mcp' | 'tool' }>;
@@ -67,6 +68,8 @@ export const checkToolResult = (
         verdict: attempt.verdict,
         observation: attempt.observation,
         explanation: attempt.explanation,
+        assertions: attempt.assertions,
+        trace_call_id: attempt.trace_call_id,
       })),
       observed_calls: attempts.length ? [] : observedCalls(requirement, observations),
     },
@@ -100,34 +103,41 @@ type SelectedCall = ReturnType<typeof selectCallObservation>['calls'][number];
 type ToolCall = Extract<SelectedCall, { success: boolean | null }>;
 
 const successComparison = (expected: boolean, call: ToolCall): Comparison => {
+  const description = `tool call ${expected ? 'succeeds' : 'fails'}`;
   if (call.success === null) {
     return {
       verdict: 'ungradable',
       explanation: 'Tool success/error status was not captured.',
+      description,
       evidence: call.evidence,
     };
   }
   return {
     verdict: call.success === expected ? 'pass' : 'fail',
     explanation: `Expected tool success ${String(expected)}; recorded ${String(call.success)}.`,
+    description,
     evidence: call.evidence,
   };
 };
 
-const outputComparison = (expectedOutput: string[], call: ToolCall): Comparison => {
+const outputComparisons = (expectedOutput: string[], call: ToolCall): Comparison[] => {
   const textOutput = call.text_output;
   if (!call.output_complete || textOutput === undefined || textOutput === null) {
-    return {
-      verdict: 'ungradable',
-      explanation: 'Complete tool text output was not retained.',
-      evidence: call.evidence,
-    };
+    return [
+      {
+        verdict: 'ungradable',
+        explanation: 'Complete tool text output was not retained.',
+        description: `output contains ${expectedOutput.map((text) => JSON.stringify(text)).join(', ')}`,
+        evidence: call.evidence,
+      },
+    ];
   }
-  return {
-    verdict: expectedOutput.every((text) => textOutput.includes(text)) ? 'pass' : 'fail',
-    explanation: `Expected text output to contain ${expectedOutput.map((text) => JSON.stringify(text)).join(', ')}.`,
+  return expectedOutput.map((text) => ({
+    verdict: textOutput.includes(text) ? 'pass' : 'fail',
+    explanation: `Expected text output to contain ${JSON.stringify(text)}.`,
+    description: `output contains ${JSON.stringify(text)}`,
     evidence: call.evidence,
-  };
+  }));
 };
 
 const gradeToolCall = (
@@ -136,13 +146,16 @@ const gradeToolCall = (
   context: { requirements: EvalRequirement[]; observations: GradingObservations },
 ) => {
   const comparisons: Comparison[] = compareCallJsonFields(requirement, call, context);
-  if (requirement.expect.success !== undefined) {
-    comparisons.push(successComparison(requirement.expect.success, call));
-  }
-  if (requirement.expect.output_contains) {
-    comparisons.push(outputComparison(requirement.expect.output_contains, call));
-  }
-  return createCheckFinding(
+  const success =
+    requirement.expect.success === undefined
+      ? []
+      : [successComparison(requirement.expect.success, call)];
+  const expectedOutput = requirement.expect.output_contains;
+  const output = expectedOutput ? outputComparisons(expectedOutput, call) : [];
+  // Readers see the output assertions first; the graded explanation keeps success first.
+  const shown = [...comparisons, ...output, ...success];
+  comparisons.push(...success, ...output);
+  const finding = createCheckFinding(
     requirement.id,
     {
       call_id: call.id,
@@ -154,4 +167,9 @@ const gradeToolCall = (
     },
     comparisons,
   );
+  const peers =
+    requirement.kind === 'tool'
+      ? (context.observations.native_tools ?? [])
+      : context.observations.mcp;
+  return { ...finding, ...attemptTrace(shown, traceCallId(call.id, peers)) };
 };

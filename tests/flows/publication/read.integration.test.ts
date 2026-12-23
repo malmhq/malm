@@ -1,9 +1,13 @@
+import { storedView, withoutChecks } from './publication.fixture.ts';
 import { afterAll, beforeAll, describe, expect, test } from 'vitest';
 import { randomUUID } from 'node:crypto';
 import { sql } from 'drizzle-orm';
 import { apiErrorResponseSchema, objectChunkSchema, parseJson } from '@malm/contracts';
 import {
   evaluationResultsArtifactSchema,
+  executionListSchema,
+  executionResultsResponseSchema,
+  type TrialFacts,
   evaluationTraceArtifactSchema,
   controllerExecutionCheckpointSchema,
   controllerExecutionResultHeadSchema,
@@ -42,13 +46,14 @@ const principals = new Map([
   [outsiderKey, { actor: { kind: 'api-key' as const, id: 'key_outsider' }, org_id: otherOrgId }],
 ]);
 
-const finishedExecution = async () =>
+const finishedExecution = async (settings?: { repetitions: number }) =>
   createFinishedExecution({
     admin: database.admin,
     controller: await database.connect('malm_controller'),
     store: s3.store,
     bucket: privateBucket,
     orgId,
+    ...(settings ? { settings } : {}),
   });
 type Run = Awaited<ReturnType<typeof finishedExecution>>;
 
@@ -174,7 +179,7 @@ describe.skipIf(!dbUrl)('reading a finished run', () => {
     const results = await get(resultsPath(run), asKey(memberKey));
     expect(results.statusCode, results.body).toBe(200);
     expect(results.headers['cache-control']).toBe('private, no-cache');
-    expect(results.json()).toStrictEqual(stored.results);
+    expect(storedView(results.json())).toStrictEqual(stored.results);
     const etag = results.headers['etag'];
     expect.assert(typeof etag === 'string');
     const again = await get(resultsPath(run), asKey(memberKey, { 'if-none-match': etag }));
@@ -194,6 +199,90 @@ describe.skipIf(!dbUrl)('reading a finished run', () => {
       );
       expect(cached.statusCode).toBe(304);
     }
+  });
+
+  /** Replaces the saved facts of one trial; null leaves it as a run from before facts. */
+  const saveFacts = (run: Run, trialId: string, facts: TrialFacts | null) =>
+    database.admin.execute(
+      sql`UPDATE malm.attempts SET facts=${facts === null ? null : JSON.stringify(facts)}::jsonb
+        WHERE execution_id=${run.executionId}::uuid AND trial_id=${trialId}`,
+    );
+  const factsOf = (cost_usd: number | null, turns: number): TrialFacts => ({
+    input_tokens: null,
+    cached_tokens: null,
+    cache_write_tokens: null,
+    output_tokens: null,
+    turns,
+    actions: null,
+    duration_ms: null,
+    cost_usd,
+    price: null,
+  });
+  const readTrials = async (run: Run) => {
+    const response = await get(resultsPath(run), asKey(memberKey));
+    expect(response.statusCode, response.body).toBe(200);
+    return executionResultsResponseSchema.parse(response.json()).execution;
+  };
+
+  test('medians and deltas use the known values of one scenario and agent', async () => {
+    const run = await finishedExecution({ repetitions: 3 });
+    const { trials } = await readTrials(run);
+    const [first, second, third] = trials.filter((trial) => trial.model === trials[0]?.model);
+    expect.assert(first && second && third);
+    await saveFacts(run, first.trial_id, factsOf(1, 2));
+    await saveFacts(run, second.trial_id, factsOf(4, 3));
+    // Unknown cost: left out of the median, and it has no delta.
+    await saveFacts(run, third.trial_id, factsOf(null, 10));
+
+    const read = await readTrials(run);
+    const own = [first, second, third].map(({ trial_id }) => {
+      const trial = read.trials.find((entry) => entry.trial_id === trial_id);
+      return { medians: trial?.medians, median_deltas: trial?.median_deltas };
+    });
+    const medians = { cost_usd: 2.5, turns: 3, actions: null, duration_ms: null };
+    const none = { actions: null, duration_ms: null };
+    expect(own).toStrictEqual([
+      { medians, median_deltas: { cost_usd: -1.5, turns: -1, ...none } },
+      { medians, median_deltas: { cost_usd: 1.5, turns: 0, ...none } },
+      { medians, median_deltas: { cost_usd: null, turns: 7, ...none } },
+    ]);
+  });
+
+  test('one repetition has no medians, an old run has no facts, and cells count all trials', async () => {
+    const run = await finishedExecution();
+    const [known, old] = (await readTrials(run)).trials;
+    expect.assert(known && old);
+    await saveFacts(run, known.trial_id, { ...factsOf(1, 2), duration_ms: 60_000 });
+    await saveFacts(run, old.trial_id, null);
+
+    const read = await readTrials(run);
+    // The run's p50 is the list's: one known duration here.
+    const listed = await get(`/v1/orgs/${orgId}/executions`, asKey(memberKey));
+    const item = executionListSchema
+      .parse(listed.json())
+      .items.find(({ id }) => id === run.executionId);
+    expect([read.p50_duration_ms, item?.p50_duration_ms]).toStrictEqual([60_000, 60_000]);
+    expect(read.trials[0]?.medians).toStrictEqual({
+      cost_usd: null,
+      turns: null,
+      actions: null,
+      duration_ms: null,
+    });
+    expect(read.trials[1]).not.toHaveProperty('facts');
+    expect(read.trials[1]).not.toHaveProperty('medians');
+    expect(
+      read.cells.map(({ trials_passed, trials_total, status }) => ({
+        trials_passed,
+        trials_total,
+        status,
+      })),
+    ).toStrictEqual(
+      read.trials.map(({ result }) => ({
+        trials_passed: result === 'passed' ? 1 : 0,
+        trials_total: 1,
+        status: result === 'passed' ? 'passed' : 'failed',
+      })),
+    );
   });
 
   test('publishing makes the same addresses answer without sign-in with the same content', async () => {
@@ -225,7 +314,7 @@ describe.skipIf(!dbUrl)('reading a finished run', () => {
     const results = await get(resultsPath(run));
     expect(results.statusCode, results.body).toBe(200);
     expect(results.headers['cache-control']).toBe('private, no-cache');
-    expect(results.json()).toStrictEqual(memberResults);
+    expect(results.json()).toStrictEqual(withoutChecks(memberResults));
     const etag = results.headers['etag'];
     expect.assert(typeof etag === 'string');
     expect((await get(resultsPath(run), { 'if-none-match': etag })).statusCode).toBe(304);
@@ -245,7 +334,7 @@ describe.skipIf(!dbUrl)('reading a finished run', () => {
 
     const results = await get(resultsPath(run), cookie);
     expect(results.statusCode, results.body).toBe(200);
-    expect(results.json()).toStrictEqual(stored.results);
+    expect(storedView(results.json())).toStrictEqual(stored.results);
     const trace = await get(tracePath(run, trialId), cookie);
     expect(trace.statusCode, trace.body).toBe(200);
     expect(trace.json()).toStrictEqual(stored.traces[0]);
