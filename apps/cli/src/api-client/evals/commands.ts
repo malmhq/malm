@@ -4,7 +4,7 @@ import type { z } from 'zod';
 import type { evaluationListQuerySchema } from '@malm/eval-contracts';
 import { loadAccount } from '../account.ts';
 import { listEvaluations } from './list.ts';
-import { readTrend, trendTables } from './trend.ts';
+import { readTrend, trendFields } from './trend.ts';
 import { printResult } from '../../presentation.ts';
 import { readDefinition } from './setup/definition.ts';
 import { executionIdsSchema } from './execution/execution.schema.ts';
@@ -93,7 +93,7 @@ const registerEvaluationTrend = (
       const latest = trend.executions.at(-1);
       printResult(trend, mode(), {
         title: latest ? 'Trend, oldest run first' : 'No ended runs',
-        ...(latest ? { tables: trendTables(trend) } : {}),
+        fields: trendFields(trend),
         next: latest
           ? `Run malm execution results ${latest.id} to read the latest run.`
           : `Run malm eval execute --evaluation ${options.evaluation} to run it.`,

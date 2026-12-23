@@ -4,6 +4,7 @@ import { ApiError, InvariantError } from '@malm/contracts';
 import { executionTrendSchema } from '@malm/eval-contracts';
 import type { Transaction } from '../../../database/connection.ts';
 import { trendExecutionRowSchema, trendTrialRowSchema } from './trend.schema.ts';
+import { settled } from './execution-status.ts';
 import { latestSavedGrade, trialVerdictSql } from './verdicts.ts';
 
 type ExecutionRow = Extract<z.infer<typeof trendExecutionRowSchema>, { id: string }>;
@@ -60,8 +61,9 @@ const buildTrend = (runs: ExecutionRow[], trials: Trial[]) => {
 };
 
 /**
- * The latest runs of one evaluation whose trials have all ended, oldest first. The execution
- * status is not the test: a failed or re-graded run has ended trials under another status.
+ * The latest runs of one evaluation whose trials and first grading have ended, oldest first.
+ * A first grading ends when the status settles. A saved grade, review or render is only admitted
+ * after that, so such a run stays listed while its request is unsettled.
  */
 const readExecutions = async (
   client: Transaction,
@@ -80,6 +82,7 @@ const readExecutions = async (
       FROM malm.executions e
       JOIN malm.execution_requests r ON r.org_id=e.org_id AND r.id=e.current_request_id
       WHERE e.org_id=v.org_id AND e.evaluation_id=v.id AND e.is_materialized
+        AND (e.status IN ${[...settled]} OR r.kind IN ('grade','review','render'))
         AND NOT EXISTS(SELECT 1 FROM malm.attempts a
           WHERE a.org_id=e.org_id AND a.execution_id=e.id
             AND a.status NOT IN ('completed','failed','cancelled','unknown'))

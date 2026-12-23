@@ -1,12 +1,14 @@
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { execFile } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
+import { promisify, stripVTControlCharacters } from 'node:util';
 import { afterAll, beforeAll, describe, expect, test } from 'vitest';
 import { sql } from 'drizzle-orm';
 import { jsonObjectSchema, parseJson } from '@malm/contracts';
 import { executionTrendSchema, hostedEvalConfigSchema } from '@malm/eval-contracts';
 import { config as fixtureConfig } from '../../apps/evals/src/execution/rerun.fixture.ts';
-import { trendTables } from '../../apps/cli/src/api-client/evals/trend.ts';
 import { buildServers } from '../../apps/api/src/server.ts';
 import { unusedBuiltIn } from '../../apps/api/src/auth/built-in/unused.fixture.ts';
 import { dbUrl, openDisposablePostgres, runCli } from '../support/disposable-postgres.fixture.ts';
@@ -42,6 +44,22 @@ const config = hostedEvalConfigSchema.parse({
 
 const trialId = (scenario: number, agent: number, repetition: number) =>
   `s-${String(scenario)}-a-${String(agent)}-r-${String(repetition)}`;
+
+/** Runs the built CLI on a terminal, where it prints for people instead of JSON. */
+const runCliOnTerminal = async (args: string[], env: NodeJS.ProcessEnv) => {
+  const { stdout } = await promisify(execFile)(
+    'python3',
+    [
+      '-c',
+      'import os,pty,sys; sys.exit(os.waitstatus_to_exitcode(pty.spawn(sys.argv[1:])))',
+      process.execPath,
+      fileURLToPath(new URL('../../apps/cli/dist/index.js', import.meta.url)),
+      ...args,
+    ],
+    { env, timeout: 30000 },
+  );
+  return stripVTControlCharacters(stdout);
+};
 
 /** Runs, oldest first. `n` is also the day. */
 const runs: {
@@ -100,6 +118,21 @@ const runs: {
       [1, 1, 1, 1, 'running', null],
     ],
   },
+  // Every attempt ended, but the first grading has not finished.
+  {
+    n: 6,
+    status: 'running',
+    version: '0.3.5',
+    revision: 7,
+    trials: [[0, 0, 1, 1, 'completed', 'passed']],
+  },
+  {
+    n: 7,
+    status: 'finalizing',
+    version: '0.3.6',
+    revision: 8,
+    trials: [[0, 0, 1, 1, 'completed', 'passed']],
+  },
 ];
 
 describe.skipIf(!dbUrl)('the trend of an evaluation', () => {
@@ -124,15 +157,16 @@ describe.skipIf(!dbUrl)('the trend of an evaluation', () => {
     const inputs = revision
       ? JSON.stringify({ key: 'inputs/manifest', sha256: sha, bytes: 1, revision })
       : null;
-    // Run 4 was graded once (revision 2) and is queued for grading again (revision 3).
-    const work = { action_revision: n === 4 ? 3 : 1 };
+    // Run 4 was graded twice (revisions 2 and 3 of its requests) and is queued for grading again.
+    const [kind, work] =
+      n === 4 ? ['grade', { action_revision: 4 }] : ['submit', { action_revision: 1 }];
     await database.admin.execute(sql`INSERT INTO malm.executions
       (id,org_id,evaluation_id,config,inputs,selection,status,current_request_id,created_at,created_by_kind,created_by_id)
       VALUES (${execution},${org},${evaluation},${JSON.stringify(stored)}::jsonb,${inputs}::jsonb,
         '{"trials":[]}'::jsonb,${status},${request},${at(n)},'api-key','test')`);
     await database.admin
       .execute(sql`INSERT INTO malm.execution_requests(id,execution_id,org_id,kind,request,resources,request_sha256)
-      VALUES (${request},${execution},${org},'submit',${JSON.stringify(work)}::jsonb,'{}'::jsonb,${sha})`);
+      VALUES (${request},${execution},${org},${kind},${JSON.stringify(work)}::jsonb,'{}'::jsonb,${sha})`);
     for (const [scenario, agent, repetition, attempt, trialStatus, verdict] of trials) {
       const completed = trialStatus === 'completed';
       await database.admin.execute(sql`INSERT INTO malm.attempts
@@ -142,6 +176,19 @@ describe.skipIf(!dbUrl)('the trend of an evaluation', () => {
           ${completed ? JSON.stringify({ sha256: sha }) : null}::jsonb,
           ${verdict ? JSON.stringify({ outcome: { manifest_sha256: sha, verdict } }) : null}::jsonb)`);
     }
+  };
+
+  /** A verified grade of run 4's trial, by an earlier request of that action revision. */
+  const seedGrade = async (actionRevision: number, verdict: Verdict) => {
+    const request = id(210 + actionRevision);
+    await database.admin
+      .execute(sql`INSERT INTO malm.execution_requests(id,execution_id,org_id,kind,request,resources,request_sha256,superseded_at)
+      VALUES (${request},${id(104)},${org},'grade',${JSON.stringify({ action_revision: actionRevision })}::jsonb,'{}'::jsonb,${sha},now())`);
+    await database.admin.execute(sql`INSERT INTO malm.trial_actions
+      (org_id,execution_id,request_id,trial_id,attempt,kind,state,grade_id,native_checkpoint,checkpoint,outcome)
+      VALUES (${org},${id(104)},${request},${trialId(0, 0, 1)},1,'grade','verified',${id(300 + actionRevision)},'{}'::jsonb,
+        ${JSON.stringify({ sha256: graded })}::jsonb,
+        ${JSON.stringify({ source_sha256: sha, checkpoint: { sha256: graded }, verdict })}::jsonb)`);
   };
 
   beforeAll(async () => {
@@ -154,18 +201,8 @@ describe.skipIf(!dbUrl)('the trend of an evaluation', () => {
     for (const run of runs) {
       await seedExecution(run);
     }
-    await database.admin.execute(sql`INSERT INTO malm.trial_actions
-      (org_id,execution_id,request_id,trial_id,attempt,kind,state,grade_id,native_checkpoint,checkpoint,outcome)
-      VALUES (${org},${id(104)},${id(204)},${trialId(0, 0, 1)},1,'grade','verified',${id(300)},'{}'::jsonb,
-        ${JSON.stringify({ sha256: graded })}::jsonb,
-        ${JSON.stringify({ source_sha256: sha, checkpoint: { sha256: graded }, verdict: 'failed' })}::jsonb)`);
-    // The grade belongs to the request of revision 2, which the queued revision 3 superseded.
-    await database.admin
-      .execute(sql`INSERT INTO malm.execution_requests(id,execution_id,org_id,kind,request,resources,request_sha256,superseded_at)
-      VALUES (${id(214)},${id(104)},${org},'grade','{"action_revision":2}'::jsonb,'{}'::jsonb,${sha},now())`);
-    await database.admin.execute(
-      sql`UPDATE malm.trial_actions SET request_id=${id(214)} WHERE execution_id=${id(104)}`,
-    );
+    await seedGrade(2, 'incomplete');
+    await seedGrade(3, 'failed');
     storage = await startFakeS3('trend');
     servers = await buildServers({
       storage: { store: storage.store, bucket: 'trend' },
@@ -223,7 +260,7 @@ describe.skipIf(!dbUrl)('the trend of an evaluation', () => {
   const first = { scenario_id: 'scenario-0', kind: 'codex', model: 'model-a' };
   const second = { scenario_id: 'scenario-1', kind: 'claude', model: 'model-b' };
 
-  test('returns the ended runs oldest first, with their latest attempts and grades', async () => {
+  test('returns the ended and first-graded runs oldest first, with their latest attempts and grades', async () => {
     const all = await read();
     expect(all).toStrictEqual({
       executions: [
@@ -293,16 +330,43 @@ describe.skipIf(!dbUrl)('the trend of an evaluation', () => {
     const refused = await runCli(origin, ['eval', 'trend', '--evaluation', id(99)], { env });
     expect(refused.code).not.toBe(0);
     expect(refused.stdout).toContain('Evaluation not found.');
-    const [runTable, seriesTable] = trendTables(await read('?limit=2'));
-    expect(runTable?.[1]).toStrictEqual(['1', id(103), at(3), '0.3.2', '5', '1', '0', '2']);
-    expect(seriesTable?.at(-1)).toStrictEqual([
-      'scenario-1',
-      'claude',
-      'model-b',
-      '1',
-      '0',
-      '0',
-      '1',
-    ]);
+    const overLimit = await runCli(
+      origin,
+      ['eval', 'trend', '--evaluation', evaluation, '--limit', '31'],
+      { env },
+    );
+    expect(overLimit.code).toBe(2);
+    expect(parseJson(overLimit.stdout)).toMatchObject({
+      error: {
+        code: 'INVALID_ARGUMENTS',
+        message: 'Use a valid evaluation ID and a --limit from 1 to 30.',
+      },
+    });
+  });
+
+  test('the built CLI prints the runs and each scenario and agent on a terminal', async () => {
+    const printed = await runCliOnTerminal(
+      [
+        '--api-origin',
+        origin,
+        '--allow-loopback-http',
+        'eval',
+        'trend',
+        '--evaluation',
+        evaluation,
+        '--limit',
+        '2',
+      ],
+      { PATH: process.env['PATH'], HOME: home, MALM_HOME: home, MALM_API_KEY: 'malm_key' },
+    );
+    for (const line of [
+      `Run 1          ${id(103)} · ${at(3)} · version 0.3.2 · revision 5 · 1 passed, 0 failed, 2 total`,
+      `Run 2          ${id(104)} · ${at(4)} · version 0.3.3 · revision 5 · 0 passed, 1 failed, 1 total`,
+      'scenario-0     codex model-a · run 1 · 1 passed, 0 failed, 1 total',
+      'scenario-0     codex model-a · run 2 · 0 passed, 1 failed, 1 total',
+      'scenario-1     claude model-b · run 1 · 0 passed, 0 failed, 1 total',
+    ]) {
+      expect(printed.replaceAll(/[\r\n│ ]+/gu, ' ')).toContain(line.replaceAll(/ +/gu, ' '));
+    }
   });
 });

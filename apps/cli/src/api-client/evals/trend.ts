@@ -27,39 +27,35 @@ export const readTrend = async (
   );
 };
 
-// Names come from the user's eval.json; keep control characters off the terminal.
-const printable = (value: string) => value.replaceAll(/\p{Cc}/gu, ' ');
-
-/** The response as two tables: the runs, then each scenario and agent by run number. */
-export const trendTables = ({ executions, series }: z.infer<typeof executionTrendSchema>) => {
+/** The response as label and value rows: each run, then each scenario and agent by run number. */
+export const trendFields = ({
+  executions,
+  series,
+}: z.infer<typeof executionTrendSchema>): [string, string][] => {
   const numbers = new Map(executions.map((run, index) => [run.id, String(index + 1)]));
-  return [
-    [
-      ['Run', 'Execution', 'Created', 'Version', 'Revision', 'Passed', 'Failed', 'Total'],
-      ...executions.map((run) => [
-        numbers.get(run.id) ?? '',
+  const counts = (passed: number, failed: number, total: number) =>
+    `${String(passed)} passed, ${String(failed)} failed, ${String(total)} total`;
+  const rows: [string, string][] = [
+    ...executions.map((run): [string, string] => [
+      `Run ${numbers.get(run.id) ?? ''}`,
+      [
         run.id,
         run.created_at,
-        printable(run.product_version ?? '-'),
-        String(run.evaluation_revision ?? '-'),
-        String(run.trials_passed),
-        String(run.trials_failed),
-        String(run.trials_total),
+        `version ${run.product_version ?? '-'}`,
+        `revision ${String(run.evaluation_revision ?? '-')}`,
+        counts(run.trials_passed, run.trials_failed, run.trials_total),
+      ].join(' · '),
+    ]),
+    ...series.flatMap(({ scenario_id, kind, model, points }) =>
+      points.map((point): [string, string] => [
+        scenario_id,
+        `${kind} ${model} · run ${numbers.get(point.execution_id) ?? ''} · ${counts(point.passed, point.failed, point.total)}`,
       ]),
-    ],
-    [
-      ['Scenario', 'Agent', 'Model', 'Run', 'Passed', 'Failed', 'Total'],
-      ...series.flatMap(({ scenario_id, kind, model, points }) =>
-        points.map((point) => [
-          printable(scenario_id),
-          printable(kind),
-          printable(model),
-          numbers.get(point.execution_id) ?? '',
-          String(point.passed),
-          String(point.failed),
-          String(point.total),
-        ]),
-      ),
-    ],
+    ),
   ];
+  // Names come from the user's eval.json; keep control characters off the terminal.
+  return rows.map(([label, value]) => [
+    label.replaceAll(/\p{Cc}/gu, ' '),
+    value.replaceAll(/\p{Cc}/gu, ' '),
+  ]);
 };
