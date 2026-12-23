@@ -5,7 +5,12 @@ import type { ReactNode } from 'react';
 
 import { SettingsDialog } from '#/components/settings/settings-dialog';
 import { KeyForm, useSaveKey } from '#/features/settings-ai-providers/key-form';
-import { PlanSignIn, usePlanSignIn } from '#/features/settings-ai-providers/plan-sign-in';
+import {
+  closeSignInTab,
+  openSignInTab,
+  PlanSignIn,
+  usePlanSignIn,
+} from '#/features/settings-ai-providers/plan-sign-in';
 import type { Provider } from '#/features/settings-ai-providers/providers';
 
 type Method = 'plan' | 'key';
@@ -89,9 +94,13 @@ const useSteps = (provider: Provider, reconnect: boolean) => {
   const [step, setStep] = useState<'choose' | Method>(reconnect ? 'plan' : first);
   const [method, setMethod] = useState<Method>('plan');
   const handleNext = useCallback(() => {
+    if (method === 'plan') {
+      openSignInTab();
+    }
     setStep(method);
   }, [method]);
   const handleBack = useCallback(() => {
+    closeSignInTab();
     setStep('choose');
   }, []);
   return {
@@ -108,14 +117,10 @@ const Actions = ({
   steps,
   formId,
   saving,
-  approved,
-  onClose,
 }: {
   steps: ReturnType<typeof useSteps>;
   formId: string;
   saving: boolean;
-  approved: boolean;
-  onClose: () => void;
 }) => {
   if (steps.step === 'choose') {
     return (
@@ -135,11 +140,7 @@ const Actions = ({
         <Button key="save" type="submit" form={formId} size="sm" disabled={saving}>
           Save key
         </Button>
-      ) : (
-        <Button key="done" size="sm" disabled={!approved} onClick={onClose}>
-          Done
-        </Button>
-      )}
+      ) : null}
     </>
   );
 };
@@ -192,6 +193,7 @@ export const ConnectDialog = ({
   const openChange = useCallback(
     (open: boolean) => {
       if (!open) {
+        closeSignInTab();
         onClose();
       }
     },
@@ -202,23 +204,17 @@ export const ConnectDialog = ({
       open
       onOpenChange={openChange}
       title={dialogTitle(provider, steps.step)}
-      cancel={steps.step === 'choose'}
+      cancel={steps.step !== 'key'}
       lead={
         <span className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-muted text-foreground">
           {provider.logo}
         </span>
       }
-      action={
-        <Actions
-          steps={steps}
-          formId={formId}
-          saving={save.isPending}
-          approved={signIn.status === 'approved'}
-          onClose={onClose}
-        />
-      }
+      action={<Actions steps={steps} formId={formId} saving={save.isPending} />}
     >
       <Body provider={provider} steps={steps} signIn={signIn} formId={formId} save={save} />
+      {/* The dialog closes itself once the provider approves. */}
+      {signIn.status === 'approved' ? <span hidden ref={onClose} /> : null}
     </SettingsDialog>
   );
 };
