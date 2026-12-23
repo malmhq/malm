@@ -1,6 +1,7 @@
 import { sql } from 'drizzle-orm';
 import {
   cellKey,
+  durationBetween,
   executionResultsResponseSchema,
   median,
   trialCounts,
@@ -53,9 +54,6 @@ const compare = (own: TrialFacts, peers: TrialFacts[]) => {
   return { facts: own, medians, median_deltas };
 };
 
-const durationBetween = (from: string | undefined, to: string | undefined) =>
-  from === undefined || to === undefined ? null : Math.max(0, Date.parse(to) - Date.parse(from));
-
 const responseTrials = (trials: Trial[], facts: ReadonlyMap<string, TrialFacts>) => {
   const groups = Map.groupBy(trials, cellKey);
   return trials.map((trial) => {
@@ -96,7 +94,10 @@ export const toResultsResponse = (
           .status,
       })),
       cells,
-      duration_ms: durationBetween(execution.created_at, execution.finished_at ?? generated_at),
+      duration_ms: Math.max(
+        0,
+        Date.parse(execution.finished_at ?? generated_at) - Date.parse(execution.created_at),
+      ),
     },
   });
 };

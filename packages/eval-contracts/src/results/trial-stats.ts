@@ -1,4 +1,4 @@
-// The one owner of medians, pass rate and passed-trial counts; clients only format them.
+// The one owner of medians, pass rate, passed-trial counts and durations; clients only format them.
 
 /** Median of the known values; null when none is known. */
 export const median = (values: readonly (number | null | undefined)[]): number | null => {
@@ -14,6 +14,12 @@ export const median = (values: readonly (number | null | undefined)[]): number |
 /** Passed out of all trials, never only the graded ones; null when there are no trials. */
 export const passRate = (passed: number, total: number): number | null =>
   total ? passed / total : null;
+
+/** Milliseconds between two timestamps; null when either is missing or the span is negative. */
+export const durationBetween = (from: string | undefined, to: string | undefined) => {
+  const duration = from && to ? Date.parse(to) - Date.parse(from) : -1;
+  return duration >= 0 ? duration : null;
+};
 
 type CellTrial = {
   scenario_id: string;

@@ -1,7 +1,7 @@
 import type { z } from 'zod';
 import { modelPrices } from './prices.ts';
 import { trajectorySchema, type metricsSchema } from './trajectory.schema.ts';
-import type { TrialFacts } from '@malm/eval-contracts';
+import { durationBetween, type TrialFacts } from '@malm/eval-contracts';
 import type { ModelPrice } from './prices.ts';
 
 type Trajectory = z.infer<typeof trajectorySchema>;
@@ -153,12 +153,6 @@ const countsOf = (trajectory: Trajectory) => {
   };
 };
 
-const durationOf = ({ started_at, finished_at }: TrialTimes) => {
-  const duration =
-    started_at && finished_at ? Date.parse(finished_at) - Date.parse(started_at) : -1;
-  return duration >= 0 ? duration : null;
-};
-
 type TrialTimes = { started_at?: string | undefined; finished_at?: string | undefined };
 
 /** `recorded` is the full task trajectory, or undefined when none was retained. */
@@ -170,7 +164,7 @@ export const trialFacts = (recorded: unknown, times: TrialTimes): TrialFacts => 
     output_tokens: null,
     turns: null,
     actions: null,
-    duration_ms: durationOf(times),
+    duration_ms: durationBetween(times.started_at, times.finished_at),
     ...unknownCost,
   };
   const trajectory = trajectorySchema.safeParse(recorded).data;

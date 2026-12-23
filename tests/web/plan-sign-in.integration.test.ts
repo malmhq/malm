@@ -15,10 +15,16 @@ import {
   startedSchema,
   storedSecretSchema,
 } from './plan-sign-in.schema.ts';
-import { chatgptAccess, expiry, idSentinel, openai, openaiAnswers } from './openai-fake.fixture.ts';
+import {
+  chatgptAccess,
+  deviceCode,
+  expiry,
+  idSentinel,
+  openai,
+  openaiAnswers,
+  refreshToken,
+} from './openai-fake.fixture.ts';
 
-const deviceCode = 'device-code-sentinel';
-const refreshToken = 'refresh-token-sentinel';
 const accessToken = 'access-token-sentinel';
 
 /** What the fake OpenCode answers to the next token request, and every request it got. */

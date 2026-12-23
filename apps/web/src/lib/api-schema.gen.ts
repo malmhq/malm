@@ -6719,7 +6719,6 @@ export interface components {
                 trials_total: number;
                 trials_done: number;
                 trials_passed: number | null;
-                duration_ms: number | null;
                 p50_duration_ms?: number | null;
             }[];
             next_cursor: string | null;
@@ -9369,7 +9368,6 @@ export interface components {
                 trials_total: number;
                 trials_done: number;
                 trials_passed: number | null;
-                duration_ms: number | null;
                 p50_duration_ms?: number | null;
             }[];
             next_cursor: string | null;

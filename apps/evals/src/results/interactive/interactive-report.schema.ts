@@ -13,6 +13,5 @@ export const metricsSchema = z.object({
     total_prompt_tokens: z.number().int().nonnegative(),
     total_completion_tokens: z.number().int().nonnegative(),
     total_cached_tokens: z.number().int().nonnegative().nullish(),
-    total_cost_usd: z.number().nonnegative().nullish(),
   }),
 });
