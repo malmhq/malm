@@ -18,9 +18,11 @@
         "src/evals/publication/runtime/main.ts",
         "src/observability/instrument.ts",
         "src/operations/readiness.ts",
-        "src/evals/executions/controller/main.ts"
+        "src/evals/executions/controller/main.ts",
+        "src/evals/results/pdf/worker.ts"
       ],
-      "project": ["**/*.ts"]
+      "project": ["**/*.{ts,tsx}"],
+      "ignoreDependencies": ["@fontsource/.+", "@malmhq/design-system"]
     },
     "apps/cli": {
       "entry": ["src/index.ts", "src/postinstall.ts", "tooling/**/*.ts"],

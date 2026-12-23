@@ -74,6 +74,12 @@ const exceptions = new Map<string, string>([
     `pnpm workspace:@fontsource-variable/${font}`,
     'Owner decision, 22 Dec 2026: OFL-1.1 font, bundled unmodified in the web app.',
   ]),
+  ...['geist-mono@5.3.1', 'inter@5.3.2', 'noto-sans-symbols-2@5.3.1'].flatMap((font) =>
+    ['apps/api/deployment', 'pnpm workspace'].map((source): [string, string] => [
+      `${source}:@fontsource/${font}`,
+      'Owner-approved PDF plan, 23 Dec 2026: OFL-1.1 font, unmodified in the API image and embedded in the PDF report.',
+    ]),
+  ),
 ]);
 
 const isAllowed = (expression: string): boolean => {

@@ -157,6 +157,7 @@ const storageRoutes = (
     store: storage.store,
     bucket: storage.bucket,
     publicationBucket: options.publicationBucket,
+    webOrigin: options.webApp?.origin,
   });
   analysisRoutes(publicApi, {
     withTenant,

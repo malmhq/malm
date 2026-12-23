@@ -64,6 +64,8 @@ const runtimeEntries = [
   'evals/publication/runtime/main',
   'database/migrate',
   'operations/readiness',
+  // The PDF drawing thread.
+  'evals/results/pdf/worker',
 ];
 const bundle = bundleOptions(root);
 await build({

@@ -41,7 +41,8 @@ type Started = {
 };
 
 /** One API with a real database, built-in auth and object storage; the run is made per test. */
-export const usePublicationServer = () => {
+/** `webOrigin` is where the web app would be, for links. */
+export const usePublicationServer = ({ webOrigin }: { webOrigin?: string } = {}) => {
   let started: Started | undefined;
   let suite: SuiteDatabase | undefined;
   let servers: Awaited<ReturnType<typeof buildServers>> | undefined;
@@ -83,6 +84,11 @@ export const usePublicationServer = () => {
       },
       storage: { store: s3.store, bucket: privateBucket },
       publicationBucket: publicBucket,
+      ...(webOrigin
+        ? {
+            webApp: { origin: webOrigin, apiOrigin: baseUrl, verifySession: auth.verifySession },
+          }
+        : {}),
     });
     const origin = await servers.publicApi.listen({ host: '127.0.0.1', port: 0 });
     started = { admin, api, controller, origin, s3, auth };
@@ -105,7 +111,12 @@ export const usePublicationServer = () => {
 
   /** A member of a fresh organization with an API key, and a finished run in it. */
   const newExecution = async (
-    options: { redactionChecked?: boolean; withResults?: boolean } = {},
+    options: Partial<
+      Pick<
+        Parameters<typeof createFinishedExecution>[0],
+        'redactionChecked' | 'withResults' | 'reviews' | 'adjustTrial' | 'neverStarted'
+      >
+    > = {},
   ) => {
     const { auth, admin, controller, s3, origin } = server();
     const context = await auth.auth.$context;
@@ -185,7 +196,7 @@ export const usePublicationServer = () => {
       )
     ).rows;
 
-  return { newExecution, publish, publishHeld, publications };
+  return { server, newExecution, publish, publishHeld, publications };
 };
 
 /** A member's results response as anyone else reads it: no check lists, facts, medians or p50. */

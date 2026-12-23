@@ -2404,10 +2404,12 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Read the run's results. A member of the organization reads the stored file; anyone else reads the public copy. */
+        /** Read the run's results. A member of the organization reads the stored file; anyone else reads the public copy. `format=json` sends them as a file to save; `format=pdf` sends a PDF report, to members only. */
         get: {
             parameters: {
-                query?: never;
+                query?: {
+                    format?: "json" | "pdf";
+                };
                 header?: never;
                 path: {
                     orgId: string;

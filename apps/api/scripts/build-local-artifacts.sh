@@ -121,7 +121,7 @@ while IFS= read -r -d '' path; do
     apps/evals/src/preparation/interfaces/mcp-readiness/package.json) ;;
     apps/evals/src/*.ts|apps/evals/src/*.py|apps/evals/src/*.md|apps/evals/src/*.svg|\
       apps/evals/src/*.css|apps/evals/src/*.html|apps/evals/src/*.sh|apps/evals/src/*Dockerfile) ;;
-    apps/api/src/*.ts|apps/api/src/evals/executions/controller/preparation/registry.py|\
+    apps/api/src/*.ts|apps/api/src/*.tsx|apps/api/src/evals/executions/controller/preparation/registry.py|\
       packages/*/src/*.ts) ;;
     apps/evals/src/*|apps/api/src/*|packages/*/src/*) continue ;;
   esac

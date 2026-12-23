@@ -25,6 +25,7 @@ Not covered yet: advisories for Python packages, unpinned transitive Python depe
 | apps/api/deployment | @aws-sdk/types | 3.975.1 | Apache-2.0 |
 | apps/api/deployment | @aws-sdk/xml-builder | 3.972.43 | Apache-2.0 |
 | apps/api/deployment | @aws/lambda-invoke-store | 0.3.0 | Apache-2.0 |
+| apps/api/deployment | @babel/runtime | 7.29.20 | MIT |
 | apps/api/deployment | @better-auth/api-key | 1.7.29 | MIT |
 | apps/api/deployment | @better-auth/core | 1.7.29 | MIT |
 | apps/api/deployment | @better-auth/drizzle-adapter | 1.7.29 | MIT |
@@ -47,6 +48,9 @@ Not covered yet: advisories for Python packages, unpinned transitive Python depe
 | apps/api/deployment | @fastify/send | 4.2.1 | MIT |
 | apps/api/deployment | @fastify/static | 11.0.0 | MIT |
 | apps/api/deployment | @fastify/swagger | 9.10.0 | MIT |
+| apps/api/deployment | @fontsource/geist-mono | 5.3.1 | OFL-1.1 |
+| apps/api/deployment | @fontsource/inter | 5.3.2 | OFL-1.1 |
+| apps/api/deployment | @fontsource/noto-sans-symbols-2 | 5.3.1 | OFL-1.1 |
 | apps/api/deployment | @grpc/grpc-js | 1.14.7 | Apache-2.0 |
 | apps/api/deployment | @grpc/proto-loader | 0.8.1 | Apache-2.0 |
 | apps/api/deployment | @isaacs/nonrecursive-glob-match | 1.1.0 | BlueOak-1.0.0 |
@@ -93,6 +97,20 @@ Not covered yet: advisories for Python packages, unpinned transitive Python depe
 | apps/api/deployment | @protobufjs/path | 1.1.2 | BSD-3-Clause |
 | apps/api/deployment | @protobufjs/pool | 1.1.0 | BSD-3-Clause |
 | apps/api/deployment | @protobufjs/utf8 | 1.1.2 | BSD-3-Clause |
+| apps/api/deployment | @react-pdf/fns | 3.1.3 | MIT |
+| apps/api/deployment | @react-pdf/font | 4.2.0 | MIT |
+| apps/api/deployment | @react-pdf/hyphenate | 0.1.1 | MIT |
+| apps/api/deployment | @react-pdf/image | 3.1.3 | MIT |
+| apps/api/deployment | @react-pdf/layout | 5.2.2 | MIT |
+| apps/api/deployment | @react-pdf/paginate | 1.0.2 | MIT |
+| apps/api/deployment | @react-pdf/primitives | 4.4.0 | MIT |
+| apps/api/deployment | @react-pdf/reconciler | 2.0.0 | MIT |
+| apps/api/deployment | @react-pdf/render | 4.7.2 | MIT |
+| apps/api/deployment | @react-pdf/renderer | 4.9.2 | MIT |
+| apps/api/deployment | @react-pdf/stylesheet | 6.3.4 | MIT |
+| apps/api/deployment | @react-pdf/svg | 1.1.1 | MIT |
+| apps/api/deployment | @react-pdf/textkit | 7.1.0 | MIT |
+| apps/api/deployment | @react-pdf/types | 2.15.0 | MIT |
 | apps/api/deployment | @smithy/core | 3.41.1 | Apache-2.0 |
 | apps/api/deployment | @smithy/credential-provider-imds | 4.5.2 | Apache-2.0 |
 | apps/api/deployment | @smithy/fetch-http-handler | 5.8.1 | Apache-2.0 |
@@ -100,9 +118,11 @@ Not covered yet: advisories for Python packages, unpinned transitive Python depe
 | apps/api/deployment | @smithy/signature-v4 | 5.7.5 | Apache-2.0 |
 | apps/api/deployment | @smithy/types | 4.20.0 | Apache-2.0 |
 | apps/api/deployment | @standard-schema/spec | 1.1.0 | MIT |
+| apps/api/deployment | @types/fontkit | 2.0.9 | MIT |
 | apps/api/deployment | @types/node | 26.6.12 | MIT |
 | apps/api/deployment | @types/pg | 8.15.6 | MIT |
 | apps/api/deployment | @types/pg-pool | 2.0.7 | MIT |
+| apps/api/deployment | abs-svg-path | 0.1.1 | MIT |
 | apps/api/deployment | abstract-logging | 2.0.1 | MIT |
 | apps/api/deployment | agent-base | 6.0.2 | MIT |
 | apps/api/deployment | ajv | 8.20.0 | MIT |
@@ -117,8 +137,10 @@ Not covered yet: advisories for Python packages, unpinned transitive Python depe
 | apps/api/deployment | base64-js | 1.5.1 | MIT |
 | apps/api/deployment | better-auth | 1.7.29 | MIT |
 | apps/api/deployment | better-call | 1.4.6 | MIT |
+| apps/api/deployment | bidi-js | 1.1.0 | MIT |
 | apps/api/deployment | bowser | 2.15.1 | MIT |
 | apps/api/deployment | brace-expansion | 5.1.5 | MIT |
+| apps/api/deployment | brotli | 2.2.0 | MIT |
 | apps/api/deployment | buffer | 5.6.0 | MIT |
 | apps/api/deployment | call-bind-apply-helpers | 1.0.2 | MIT |
 | apps/api/deployment | canonicalize | 5.1.0 | Apache-2.0 |
@@ -126,6 +148,8 @@ Not covered yet: advisories for Python packages, unpinned transitive Python depe
 | apps/api/deployment | cliui | 8.0.1 | ISC |
 | apps/api/deployment | color-convert | 2.0.1 | MIT |
 | apps/api/deployment | color-name | 1.1.4 | MIT |
+| apps/api/deployment | color-name | 2.1.1 | MIT |
+| apps/api/deployment | color-string | 2.1.4 | MIT |
 | apps/api/deployment | combined-stream | 1.0.8 | MIT |
 | apps/api/deployment | content-disposition | 3.1.0 | MIT |
 | apps/api/deployment | cookie | 2.0.1 | MIT |
@@ -134,10 +158,12 @@ Not covered yet: advisories for Python packages, unpinned transitive Python depe
 | apps/api/deployment | delayed-stream | 1.0.0 | MIT |
 | apps/api/deployment | depd | 2.0.0 | MIT |
 | apps/api/deployment | dequal | 2.0.3 | MIT |
+| apps/api/deployment | dfa | 2.0.0 | MIT |
 | apps/api/deployment | drizzle-orm | 0.45.4 | Apache-2.0 |
 | apps/api/deployment | drizzle-zod | 0.8.3 | Apache-2.0 |
 | apps/api/deployment | dunder-proto | 1.0.1 | MIT |
 | apps/api/deployment | emoji-regex | 8.0.0 | MIT |
+| apps/api/deployment | emoji-regex-xs | 1.0.0 | MIT |
 | apps/api/deployment | es-define-property | 1.0.1 | MIT |
 | apps/api/deployment | es-errors | 1.3.0 | MIT |
 | apps/api/deployment | es-module-lexer | 3.0.6 | MIT |
@@ -157,8 +183,10 @@ Not covered yet: advisories for Python packages, unpinned transitive Python depe
 | apps/api/deployment | fastify-plugin | 6.0.1 | MIT |
 | apps/api/deployment | fastify-type-provider-zod | 7.0.0 | MIT |
 | apps/api/deployment | fastq | 1.20.3 | ISC |
+| apps/api/deployment | fflate | 0.8.4 | MIT |
 | apps/api/deployment | find-my-way | 9.10.0 | MIT |
 | apps/api/deployment | follow-redirects | 1.16.2 | MIT |
+| apps/api/deployment | fontkit | 3.1.1 | MIT |
 | apps/api/deployment | form-data | 4.0.6 | MIT |
 | apps/api/deployment | forwarded-parse | 2.2.0 | MIT |
 | apps/api/deployment | function-bind | 1.1.2 | MIT |
@@ -170,23 +198,32 @@ Not covered yet: advisories for Python packages, unpinned transitive Python depe
 | apps/api/deployment | has-symbols | 1.1.0 | MIT |
 | apps/api/deployment | has-tostringtag | 1.0.2 | MIT |
 | apps/api/deployment | hasown | 2.0.4 | MIT |
+| apps/api/deployment | hsl-to-hex | 1.0.0 | MIT |
+| apps/api/deployment | hsl-to-rgb-for-reals | 1.1.1 | ISC |
 | apps/api/deployment | http-errors | 2.0.1 | MIT |
 | apps/api/deployment | https-proxy-agent | 5.0.1 | MIT |
+| apps/api/deployment | hyphen | 1.6.6 | ISC |
 | apps/api/deployment | ieee754 | 1.2.1 | BSD-3-Clause |
 | apps/api/deployment | import-in-the-middle | 3.7.2 | Apache-2.0 |
 | apps/api/deployment | inherits | 2.0.4 | ISC |
 | apps/api/deployment | ipaddr.js | 2.5.0 | MIT |
 | apps/api/deployment | is-fullwidth-code-point | 3.0.0 | MIT |
+| apps/api/deployment | is-url | 1.2.4 | MIT |
+| apps/api/deployment | jay-peg | 1.1.2 | MIT |
 | apps/api/deployment | jose | 6.2.19 | MIT |
+| apps/api/deployment | js-tokens | 4.0.0 | MIT |
 | apps/api/deployment | json-schema-ref-resolver | 3.0.1 | MIT |
 | apps/api/deployment | json-schema-resolver | 3.0.0 | MIT |
 | apps/api/deployment | json-schema-traverse | 1.0.0 | MIT |
 | apps/api/deployment | kysely | 0.29.9 | MIT |
 | apps/api/deployment | light-my-request | 6.8.0 | BSD-3-Clause |
+| apps/api/deployment | linebreak | 2.2.0 | MIT |
 | apps/api/deployment | lodash.camelcase | 4.3.0 | MIT |
 | apps/api/deployment | long | 5.3.2 | Apache-2.0 |
+| apps/api/deployment | loose-envify | 1.4.0 | MIT |
 | apps/api/deployment | lru-cache | 11.6.4 | BlueOak-1.0.0 |
 | apps/api/deployment | math-intrinsics | 1.1.0 | MIT |
+| apps/api/deployment | media-engine | 2.0.0 | MIT |
 | apps/api/deployment | mime | 3.0.0 | MIT |
 | apps/api/deployment | mime-db | 1.52.0 | MIT |
 | apps/api/deployment | mime-types | 2.1.35 | MIT |
@@ -196,10 +233,14 @@ Not covered yet: advisories for Python packages, unpinned transitive Python depe
 | apps/api/deployment | ms | 2.1.3 | MIT |
 | apps/api/deployment | nanostores | 1.5.5 | MIT |
 | apps/api/deployment | nodemailer | 10.6.7 | MIT-0 |
+| apps/api/deployment | normalize-svg-path | 1.1.0 | MIT |
 | apps/api/deployment | oauth4webapi | 3.8.9 | MIT |
+| apps/api/deployment | object-assign | 4.1.1 | MIT |
 | apps/api/deployment | on-exit-leak-free | 2.1.2 | MIT |
 | apps/api/deployment | openapi-types | 12.1.3 | MIT |
+| apps/api/deployment | parse-svg-path | 0.1.2 | MIT |
 | apps/api/deployment | path-scurry | 3.0.3 | BlueOak-1.0.0 |
+| apps/api/deployment | pdfkit | 0.21.0 | MIT |
 | apps/api/deployment | pg | 8.23.1 | MIT |
 | apps/api/deployment | pg-cloudflare | 1.4.1 | MIT |
 | apps/api/deployment | pg-connection-string | 2.14.1 | MIT |
@@ -211,19 +252,26 @@ Not covered yet: advisories for Python packages, unpinned transitive Python depe
 | apps/api/deployment | pino | 10.4.0 | MIT |
 | apps/api/deployment | pino-abstract-transport | 3.0.0 | MIT |
 | apps/api/deployment | pino-std-serializers | 7.1.0 | MIT |
+| apps/api/deployment | png-js | 3.2.0 | MIT |
+| apps/api/deployment | postcss-value-parser | 4.2.0 | MIT |
 | apps/api/deployment | postgres-array | 2.0.0 | MIT |
 | apps/api/deployment | postgres-bytea | 1.0.1 | MIT |
 | apps/api/deployment | postgres-date | 1.0.7 | MIT |
 | apps/api/deployment | postgres-interval | 1.2.0 | MIT |
 | apps/api/deployment | process-warning | 5.1.1 | MIT |
+| apps/api/deployment | prop-types | 15.8.1 | MIT |
 | apps/api/deployment | protobufjs | 7.6.6 | BSD-3-Clause |
 | apps/api/deployment | proxy-from-env | 2.1.0 | MIT |
+| apps/api/deployment | queue | 6.0.2 | MIT |
 | apps/api/deployment | quick-format-unescaped | 4.0.4 | MIT |
+| apps/api/deployment | react | 19.3.1 | MIT |
+| apps/api/deployment | react-is | 16.13.1 | MIT |
 | apps/api/deployment | readable-stream | 3.6.2 | MIT |
 | apps/api/deployment | real-require | 1.0.0 | MIT |
 | apps/api/deployment | require-directory | 2.1.1 | MIT |
 | apps/api/deployment | require-from-string | 2.0.2 | MIT |
 | apps/api/deployment | require-in-the-middle | 8.0.1 | MIT |
+| apps/api/deployment | restructure | 3.0.2 | MIT |
 | apps/api/deployment | ret | 0.5.1 | MIT |
 | apps/api/deployment | reusify | 1.1.0 | MIT |
 | apps/api/deployment | rfdc | 1.4.1 | MIT |
@@ -231,6 +279,7 @@ Not covered yet: advisories for Python packages, unpinned transitive Python depe
 | apps/api/deployment | safe-buffer | 5.2.1 | MIT |
 | apps/api/deployment | safe-regex2 | 5.1.2 | MIT |
 | apps/api/deployment | safe-stable-stringify | 2.5.0 | MIT |
+| apps/api/deployment | scheduler | 0.25.0-rc-603e6108-20241029 | MIT |
 | apps/api/deployment | secure-json-parse | 4.1.1 | BSD-3-Clause |
 | apps/api/deployment | semver | 7.8.6 | ISC |
 | apps/api/deployment | set-cookie-parser | 3.2.1 | MIT |
@@ -242,11 +291,14 @@ Not covered yet: advisories for Python packages, unpinned transitive Python depe
 | apps/api/deployment | string_decoder | 1.3.0 | MIT |
 | apps/api/deployment | string-width | 4.2.3 | MIT |
 | apps/api/deployment | strip-ansi | 6.0.1 | MIT |
+| apps/api/deployment | svg-arc-to-cubic-bezier | 3.2.0 | ISC |
 | apps/api/deployment | thread-stream | 4.2.0 | MIT |
 | apps/api/deployment | toad-cache | 3.7.4 | MIT |
 | apps/api/deployment | toidentifier | 1.0.1 | MIT |
 | apps/api/deployment | tslib | 2.9.1 | 0BSD |
 | apps/api/deployment | undici-types | 8.9.0 | MIT |
+| apps/api/deployment | unicode-properties | 2.0.2 | MIT |
+| apps/api/deployment | unicode-trie | 3.0.0 | MIT |
 | apps/api/deployment | util-deprecate | 1.0.2 | MIT |
 | apps/api/deployment | uuid | 14.0.3 | MIT |
 | apps/api/deployment | wrap-ansi | 7.0.0 | MIT |
@@ -255,6 +307,7 @@ Not covered yet: advisories for Python packages, unpinned transitive Python depe
 | apps/api/deployment | yaml | 2.9.1 | ISC |
 | apps/api/deployment | yargs | 17.7.3 | MIT |
 | apps/api/deployment | yargs-parser | 21.1.1 | ISC |
+| apps/api/deployment | yoga-layout | 3.2.1 | MIT |
 | apps/api/deployment | zod | 4.6.7 | MIT |
 | apps/evals/deployment | @noble/hashes | 2.4.0 | MIT |
 | apps/evals/deployment | @puppeteer/browsers | 3.3.0 | Apache-2.0 |
@@ -385,6 +438,9 @@ Not covered yet: advisories for Python packages, unpinned transitive Python depe
 | pnpm workspace | @floating-ui/utils | 0.2.13 | MIT |
 | pnpm workspace | @fontsource-variable/geist-mono | 5.3.1 | OFL-1.1 |
 | pnpm workspace | @fontsource-variable/inter | 5.3.2 | OFL-1.1 |
+| pnpm workspace | @fontsource/geist-mono | 5.3.1 | OFL-1.1 |
+| pnpm workspace | @fontsource/inter | 5.3.2 | OFL-1.1 |
+| pnpm workspace | @fontsource/noto-sans-symbols-2 | 5.3.1 | OFL-1.1 |
 | pnpm workspace | @grpc/grpc-js | 1.14.7 | Apache-2.0 |
 | pnpm workspace | @grpc/proto-loader | 0.8.1 | Apache-2.0 |
 | pnpm workspace | @isaacs/nonrecursive-glob-match | 1.1.0 | BlueOak-1.0.0 |
@@ -515,6 +571,20 @@ Not covered yet: advisories for Python packages, unpinned transitive Python depe
 | pnpm workspace | @radix-ui/react-visually-hidden | 1.2.11 | MIT |
 | pnpm workspace | @radix-ui/rect | 1.1.3 | MIT |
 | pnpm workspace | @radix-ui/utils | 0.0.6 | MIT |
+| pnpm workspace | @react-pdf/fns | 3.1.3 | MIT |
+| pnpm workspace | @react-pdf/font | 4.2.0 | MIT |
+| pnpm workspace | @react-pdf/hyphenate | 0.1.1 | MIT |
+| pnpm workspace | @react-pdf/image | 3.1.3 | MIT |
+| pnpm workspace | @react-pdf/layout | 5.2.2 | MIT |
+| pnpm workspace | @react-pdf/paginate | 1.0.2 | MIT |
+| pnpm workspace | @react-pdf/primitives | 4.4.0 | MIT |
+| pnpm workspace | @react-pdf/reconciler | 2.0.0 | MIT |
+| pnpm workspace | @react-pdf/render | 4.7.2 | MIT |
+| pnpm workspace | @react-pdf/renderer | 4.9.2 | MIT |
+| pnpm workspace | @react-pdf/stylesheet | 6.3.4 | MIT |
+| pnpm workspace | @react-pdf/svg | 1.1.1 | MIT |
+| pnpm workspace | @react-pdf/textkit | 7.1.0 | MIT |
+| pnpm workspace | @react-pdf/types | 2.15.0 | MIT |
 | pnpm workspace | @rolldown/pluginutils | 1.1.2 | MIT |
 | pnpm workspace | @smithy/core | 3.41.1 | Apache-2.0 |
 | pnpm workspace | @smithy/credential-provider-imds | 4.5.2 | Apache-2.0 |
@@ -543,6 +613,7 @@ Not covered yet: advisories for Python packages, unpinned transitive Python depe
 | pnpm workspace | @types/deep-eql | 4.0.2 | MIT |
 | pnpm workspace | @types/estree | 1.0.11 | MIT |
 | pnpm workspace | @types/estree-jsx | 1.0.5 | MIT |
+| pnpm workspace | @types/fontkit | 2.0.9 | MIT |
 | pnpm workspace | @types/hast | 3.0.5 | MIT |
 | pnpm workspace | @types/mdast | 4.0.4 | MIT |
 | pnpm workspace | @types/ms | 2.1.0 | MIT |
@@ -563,6 +634,7 @@ Not covered yet: advisories for Python packages, unpinned transitive Python depe
 | pnpm workspace | @vitest/spy | 5.1.2 | MIT |
 | pnpm workspace | @xyflow/react | 12.12.1 | MIT |
 | pnpm workspace | @xyflow/system | 0.0.84 | MIT |
+| pnpm workspace | abs-svg-path | 0.1.1 | MIT |
 | pnpm workspace | abstract-logging | 2.0.1 | MIT |
 | pnpm workspace | agent-base | 6.0.2 | MIT |
 | pnpm workspace | ajv | 8.20.0 | MIT |
@@ -584,8 +656,10 @@ Not covered yet: advisories for Python packages, unpinned transitive Python depe
 | pnpm workspace | base64-js | 1.5.1 | MIT |
 | pnpm workspace | better-auth | 1.7.29 | MIT |
 | pnpm workspace | better-call | 1.4.6 | MIT |
+| pnpm workspace | bidi-js | 1.1.0 | MIT |
 | pnpm workspace | bowser | 2.15.0 | MIT |
 | pnpm workspace | brace-expansion | 5.0.12 | MIT |
+| pnpm workspace | brotli | 2.2.0 | MIT |
 | pnpm workspace | buffer | 5.6.0 | MIT |
 | pnpm workspace | buffer-from | 1.1.2 | MIT |
 | pnpm workspace | call-bind-apply-helpers | 1.0.2 | MIT |
@@ -606,6 +680,8 @@ Not covered yet: advisories for Python packages, unpinned transitive Python depe
 | pnpm workspace | cmdk | 1.1.1 | MIT |
 | pnpm workspace | color-convert | 2.0.1 | MIT |
 | pnpm workspace | color-name | 1.1.4 | MIT |
+| pnpm workspace | color-name | 2.1.1 | MIT |
+| pnpm workspace | color-string | 2.1.4 | MIT |
 | pnpm workspace | combined-stream | 1.0.8 | MIT |
 | pnpm workspace | comma-separated-tokens | 2.0.3 | MIT |
 | pnpm workspace | content-disposition | 3.1.0 | MIT |
@@ -631,6 +707,7 @@ Not covered yet: advisories for Python packages, unpinned transitive Python depe
 | pnpm workspace | detect-node-es | 1.1.0 | MIT |
 | pnpm workspace | devlop | 1.1.0 | MIT |
 | pnpm workspace | devtools-protocol | 0.0.1724436 | BSD-3-Clause |
+| pnpm workspace | dfa | 2.0.0 | MIT |
 | pnpm workspace | drizzle-kit | 0.31.11 | MIT |
 | pnpm workspace | drizzle-orm | 0.45.4 | Apache-2.0 |
 | pnpm workspace | drizzle-zod | 0.8.3 | Apache-2.0 |
@@ -642,6 +719,7 @@ Not covered yet: advisories for Python packages, unpinned transitive Python depe
 | pnpm workspace | embla-carousel-reactive-utils | 8.6.0 | MIT |
 | pnpm workspace | emoji-regex | 10.6.0 | MIT |
 | pnpm workspace | emoji-regex | 8.0.0 | MIT |
+| pnpm workspace | emoji-regex-xs | 1.0.0 | MIT |
 | pnpm workspace | entities | 8.1.0 | BSD-2-Clause |
 | pnpm workspace | entities | 9.0.0 | BSD-2-Clause |
 | pnpm workspace | es-define-property | 1.0.1 | MIT |
@@ -672,8 +750,10 @@ Not covered yet: advisories for Python packages, unpinned transitive Python depe
 | pnpm workspace | fastify-type-provider-zod | 7.0.0 | MIT |
 | pnpm workspace | fastq | 1.20.3 | ISC |
 | pnpm workspace | fdir | 6.5.0 | MIT |
+| pnpm workspace | fflate | 0.8.4 | MIT |
 | pnpm workspace | find-my-way | 9.10.0 | MIT |
 | pnpm workspace | follow-redirects | 1.16.2 | MIT |
+| pnpm workspace | fontkit | 3.1.1 | MIT |
 | pnpm workspace | form-data | 4.0.6 | MIT |
 | pnpm workspace | forwarded-parse | 2.2.0 | MIT |
 | pnpm workspace | function-bind | 1.1.2 | MIT |
@@ -696,10 +776,13 @@ Not covered yet: advisories for Python packages, unpinned transitive Python depe
 | pnpm workspace | hast-util-to-parse5 | 8.0.2 | MIT |
 | pnpm workspace | hast-util-whitespace | 3.0.0 | MIT |
 | pnpm workspace | hastscript | 9.0.3 | MIT |
+| pnpm workspace | hsl-to-hex | 1.0.0 | MIT |
+| pnpm workspace | hsl-to-rgb-for-reals | 1.1.1 | ISC |
 | pnpm workspace | html-url-attributes | 3.0.1 | MIT |
 | pnpm workspace | html-void-elements | 3.0.0 | MIT |
 | pnpm workspace | http-errors | 2.0.1 | MIT |
 | pnpm workspace | https-proxy-agent | 5.0.1 | MIT |
+| pnpm workspace | hyphen | 1.6.6 | ISC |
 | pnpm workspace | ieee754 | 1.2.1 | BSD-3-Clause |
 | pnpm workspace | import-in-the-middle | 3.7.2 | Apache-2.0 |
 | pnpm workspace | inherits | 2.0.4 | ISC |
@@ -712,20 +795,25 @@ Not covered yet: advisories for Python packages, unpinned transitive Python depe
 | pnpm workspace | is-fullwidth-code-point | 3.0.0 | MIT |
 | pnpm workspace | is-hexadecimal | 2.0.1 | MIT |
 | pnpm workspace | is-plain-obj | 4.1.0 | MIT |
+| pnpm workspace | is-url | 1.2.4 | MIT |
 | pnpm workspace | isbot | 5.2.6 | Unlicense |
+| pnpm workspace | jay-peg | 1.1.2 | MIT |
 | pnpm workspace | jiti | 2.7.0 | MIT |
 | pnpm workspace | jose | 6.2.18 | MIT |
 | pnpm workspace | js-tokens | 10.0.1 | MIT |
+| pnpm workspace | js-tokens | 4.0.0 | MIT |
 | pnpm workspace | json-schema-ref-resolver | 3.0.1 | MIT |
 | pnpm workspace | json-schema-resolver | 3.0.0 | MIT |
 | pnpm workspace | json-schema-traverse | 1.0.0 | MIT |
 | pnpm workspace | kysely | 0.29.9 | MIT |
 | pnpm workspace | light-my-request | 6.8.0 | BSD-3-Clause |
 | pnpm workspace | lightningcss | 1.33.0 | MPL-2.0 |
+| pnpm workspace | linebreak | 2.2.0 | MIT |
 | pnpm workspace | linkify-it | 6.1.0 | MIT |
 | pnpm workspace | lodash.camelcase | 4.3.0 | MIT |
 | pnpm workspace | long | 5.3.2 | Apache-2.0 |
 | pnpm workspace | longest-streak | 3.1.0 | MIT |
+| pnpm workspace | loose-envify | 1.4.0 | MIT |
 | pnpm workspace | lru-cache | 11.6.0 | BlueOak-1.0.0 |
 | pnpm workspace | lucide-react | 0.577.0 | ISC |
 | pnpm workspace | magic-string | 1.4.5 | MIT |
@@ -750,6 +838,7 @@ Not covered yet: advisories for Python packages, unpinned transitive Python depe
 | pnpm workspace | mdast-util-to-markdown | 2.2.6 | MIT |
 | pnpm workspace | mdast-util-to-string | 4.0.0 | MIT |
 | pnpm workspace | mdurl | 2.1.0 | MIT |
+| pnpm workspace | media-engine | 2.0.0 | MIT |
 | pnpm workspace | micromark | 4.0.3 | MIT |
 | pnpm workspace | micromark-core-commonmark | 2.0.4 | MIT |
 | pnpm workspace | micromark-extension-gfm | 3.0.0 | MIT |
@@ -794,7 +883,9 @@ Not covered yet: advisories for Python packages, unpinned transitive Python depe
 | pnpm workspace | node-addon-api | 8.9.2 | MIT |
 | pnpm workspace | node-gyp-build | 4.8.4 | MIT |
 | pnpm workspace | nodemailer | 10.6.7 | MIT-0 |
+| pnpm workspace | normalize-svg-path | 1.1.0 | MIT |
 | pnpm workspace | oauth4webapi | 3.8.9 | MIT |
+| pnpm workspace | object-assign | 4.1.1 | MIT |
 | pnpm workspace | obug | 3.0.0 | MIT |
 | pnpm workspace | on-exit-leak-free | 2.1.2 | MIT |
 | pnpm workspace | openapi-fetch | 0.17.0 | MIT |
@@ -802,8 +893,10 @@ Not covered yet: advisories for Python packages, unpinned transitive Python depe
 | pnpm workspace | openapi-types | 12.1.3 | MIT |
 | pnpm workspace | openapi-typescript-helpers | 0.1.0 | MIT |
 | pnpm workspace | parse-entities | 4.0.2 | MIT |
+| pnpm workspace | parse-svg-path | 0.1.2 | MIT |
 | pnpm workspace | parse5 | 8.1.1 | MIT |
 | pnpm workspace | path-scurry | 3.0.3 | BlueOak-1.0.0 |
+| pnpm workspace | pdfkit | 0.21.0 | MIT |
 | pnpm workspace | pg | 8.23.1 | MIT |
 | pnpm workspace | pg-cloudflare | 1.4.1 | MIT |
 | pnpm workspace | pg-connection-string | 2.14.1 | MIT |
@@ -817,21 +910,26 @@ Not covered yet: advisories for Python packages, unpinned transitive Python depe
 | pnpm workspace | pino | 10.4.0 | MIT |
 | pnpm workspace | pino-abstract-transport | 3.0.0 | MIT |
 | pnpm workspace | pino-std-serializers | 7.1.0 | MIT |
+| pnpm workspace | png-js | 3.2.0 | MIT |
 | pnpm workspace | postcss | 8.5.35 | MIT |
+| pnpm workspace | postcss-value-parser | 4.2.0 | MIT |
 | pnpm workspace | postgres-array | 2.0.0 | MIT |
 | pnpm workspace | postgres-bytea | 1.0.1 | MIT |
 | pnpm workspace | postgres-date | 1.0.7 | MIT |
 | pnpm workspace | postgres-interval | 1.2.0 | MIT |
 | pnpm workspace | process-warning | 5.1.1 | MIT |
+| pnpm workspace | prop-types | 15.8.1 | MIT |
 | pnpm workspace | property-information | 7.2.0 | MIT |
 | pnpm workspace | protobufjs | 7.6.6 | BSD-3-Clause |
 | pnpm workspace | proxy-from-env | 2.1.0 | MIT |
 | pnpm workspace | punycode.js | 2.3.1 | MIT |
 | pnpm workspace | puppeteer-core | 25.19.0 | Apache-2.0 |
+| pnpm workspace | queue | 6.0.2 | MIT |
 | pnpm workspace | quick-format-unescaped | 4.0.4 | MIT |
 | pnpm workspace | radix-ui | 1.6.7 | MIT |
 | pnpm workspace | react | 19.3.1 | MIT |
 | pnpm workspace | react-dom | 19.3.1 | MIT |
+| pnpm workspace | react-is | 16.13.1 | MIT |
 | pnpm workspace | react-remove-scroll | 2.7.2 | MIT |
 | pnpm workspace | react-remove-scroll-bar | 2.3.9 | MIT |
 | pnpm workspace | react-style-singleton | 2.2.3 | MIT |
@@ -850,6 +948,7 @@ Not covered yet: advisories for Python packages, unpinned transitive Python depe
 | pnpm workspace | require-in-the-middle | 8.0.1 | MIT |
 | pnpm workspace | reselect | 5.3.0 | MIT |
 | pnpm workspace | resolve-pkg-maps | 1.0.0 | MIT |
+| pnpm workspace | restructure | 3.0.2 | MIT |
 | pnpm workspace | ret | 0.5.1 | MIT |
 | pnpm workspace | reusify | 1.1.0 | MIT |
 | pnpm workspace | rfdc | 1.4.1 | MIT |
@@ -858,6 +957,7 @@ Not covered yet: advisories for Python packages, unpinned transitive Python depe
 | pnpm workspace | safe-buffer | 5.2.1 | MIT |
 | pnpm workspace | safe-regex2 | 5.1.2 | MIT |
 | pnpm workspace | safe-stable-stringify | 2.5.0 | MIT |
+| pnpm workspace | scheduler | 0.25.0-rc-603e6108-20241029 | MIT |
 | pnpm workspace | scheduler | 0.28.0 | MIT |
 | pnpm workspace | secure-json-parse | 4.1.1 | BSD-3-Clause |
 | pnpm workspace | semver | 7.8.5 | ISC |
@@ -885,6 +985,7 @@ Not covered yet: advisories for Python packages, unpinned transitive Python depe
 | pnpm workspace | strip-ansi | 7.2.0 | MIT |
 | pnpm workspace | style-to-object | 2.0.2 | MIT |
 | pnpm workspace | supports-color | 10.2.2 | MIT |
+| pnpm workspace | svg-arc-to-cubic-bezier | 3.2.0 | ISC |
 | pnpm workspace | tailwind-merge | 3.5.0 | MIT |
 | pnpm workspace | tar | 8.0.4 | BlueOak-1.0.0 |
 | pnpm workspace | thread-stream | 4.2.0 | MIT |
@@ -903,6 +1004,8 @@ Not covered yet: advisories for Python packages, unpinned transitive Python depe
 | pnpm workspace | typed-query-selector | 2.12.4 | MIT |
 | pnpm workspace | uc.micro | 3.0.0 | MIT |
 | pnpm workspace | undici-types | 6.21.0 | MIT |
+| pnpm workspace | unicode-properties | 2.0.2 | MIT |
+| pnpm workspace | unicode-trie | 3.0.0 | MIT |
 | pnpm workspace | unified | 11.0.5 | MIT |
 | pnpm workspace | unist-util-is | 6.0.1 | MIT |
 | pnpm workspace | unist-util-position | 5.0.0 | MIT |
@@ -933,6 +1036,7 @@ Not covered yet: advisories for Python packages, unpinned transitive Python depe
 | pnpm workspace | yargs | 18.1.0 | MIT |
 | pnpm workspace | yargs-parser | 21.1.1 | ISC |
 | pnpm workspace | yargs-parser | 22.0.0 | ISC |
+| pnpm workspace | yoga-layout | 3.2.1 | MIT |
 | pnpm workspace | zod | 4.6.7 | MIT |
 | pnpm workspace | zrender | 6.0.0 | BSD-3-Clause |
 | pnpm workspace | zustand | 4.5.7 | MIT |

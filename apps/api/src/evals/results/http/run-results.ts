@@ -8,6 +8,7 @@ import {
   evaluationResultsArtifactSchema,
   evaluationTraceArtifactSchema,
   executionResultsParamsSchema,
+  executionResultsQuerySchema,
   executionResultsResponseSchema,
   executionTraceParamsSchema,
   executionTraceResponseSchema,
@@ -26,6 +27,7 @@ import {
   readControllerExecutionCheckpoint,
   readControllerExecutionResultRow,
 } from '../controller-execution.ts';
+import { sendReport } from '../pdf/serve/send-report.ts';
 
 const executionPath = '/v1/orgs/:orgId/executions/:executionId';
 export const runResultsApiPath = `${executionPath}/results`;
@@ -39,6 +41,8 @@ type ExecutionResultsOptions = {
   bucket: string;
   /** Unset: no public copy can be read, so the public path answers 404. */
   publicationBucket: string | undefined;
+  /** Where the web app is served; unset: a PDF has no links. */
+  webOrigin: string | undefined;
 };
 
 /** What only a member's read has beside the stored file. */
@@ -177,11 +181,14 @@ const route = (
     path,
     summary,
     response,
+    querystring,
     load,
   }: {
     path: string;
     summary: string;
     response: z.ZodType;
+    /** Set on the route that can also answer with a file. */
+    querystring?: typeof executionResultsQuerySchema;
     load: (request: FastifyRequest) => Read['target'];
   },
 ) => {
@@ -190,7 +197,7 @@ const route = (
     {
       exposeHeadRoute: false,
       config: { access: 'public_run' },
-      schema: { summary, response: { 200: response } },
+      schema: { summary, response: { 200: response }, ...(querystring ? { querystring } : {}) },
     },
     async (request, reply) => {
       // Headers go on before any await so an error reply is not cacheable either.
@@ -198,16 +205,25 @@ const route = (
         .header('Cache-Control', 'private, no-cache')
         .header('X-Content-Type-Options', 'nosniff');
       const target = load(request);
+      const format = querystring?.parse(request.query).format;
       const transfer = requestTransferSignal(request, reply);
       try {
         // Only a caller of this very organization is a member here; everyone else, signed in or not, is public.
-        const read =
-          options.principalOrg(request) === target.orgId ? memberDocument : publicDocument;
-        return await sendJson(
-          request,
-          reply,
-          await read({ options, request, signal: transfer.signal, target }),
-        );
+        const member = options.principalOrg(request) === target.orgId;
+        const read = { options, request, signal: transfer.signal, target };
+        if (format === 'pdf') {
+          // Members only: anyone else gets what a private run answers, public or not.
+          if (!member) {
+            throw notFound(target.document);
+          }
+          const results = await (await memberDocument(read)).body();
+          return await sendReport(reply, { ...read, ...target, results });
+        }
+        const document = await (member ? memberDocument : publicDocument)(read);
+        if (format === 'json') {
+          reply.header('Content-Disposition', 'attachment; filename="results.json"');
+        }
+        return await sendJson(request, reply, document);
       } finally {
         transfer.close();
       }
@@ -219,8 +235,9 @@ export const runResultsRoutes = (api: ZodApp, options: ExecutionResultsOptions) 
   route(api, options, {
     path: runResultsApiPath,
     summary:
-      "Read the run's results. A member of the organization reads the stored file; anyone else reads the public copy.",
+      "Read the run's results. A member of the organization reads the stored file; anyone else reads the public copy. `format=json` sends them as a file to save; `format=pdf` sends a PDF report, to members only.",
     response: executionResultsResponseSchema,
+    querystring: executionResultsQuerySchema,
     load: (request) => ({
       ...executionResultsParamsSchema.parse(request.params),
       document: {
