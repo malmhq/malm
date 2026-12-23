@@ -32,7 +32,11 @@ const summaryOf = ({
   return null;
 };
 
-const ExecutionFailed = ({ failure }: { failure: { code: string; message: string } }) => {
+const ExecutionFailed = ({
+  failure,
+}: {
+  failure: { stage: string; code: string; message: string };
+}) => {
   const details = `${failure.code}: ${failure.message}`;
   const log = useCallback(
     (node: HTMLDivElement | null) => {
@@ -46,7 +50,7 @@ const ExecutionFailed = ({ failure }: { failure: { code: string; message: string
     <div ref={log}>
       <ErrorState
         title="Run failed"
-        line="The trials did not finish."
+        line={failure.stage === 'trials' ? 'The trials did not finish.' : undefined}
         action={
           <CopyButton size="sm" value={details} variant="secondary">
             <CopyIcon aria-hidden />

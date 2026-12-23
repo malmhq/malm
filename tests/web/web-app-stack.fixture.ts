@@ -86,7 +86,8 @@ const proxy = (port: number, from: IncomingMessage, to: ServerResponse) => {
 
 type FinishedExecution = Awaited<ReturnType<typeof createFinishedExecution>>;
 
-type ExecutionState = 'done' | 'queued' | 'running' | 'settled' | 'failed' | 'cancelled';
+type ExecutionState =
+  'done' | 'queued' | 'running' | 'settled' | 'failed' | 'cancelled' | 'analysisFailed';
 
 /** Why the `failed` state says the run failed: words no screen may show. */
 export const runFailure = {
@@ -101,12 +102,15 @@ const endWithoutResults = async (
   id: ReturnType<typeof sql>,
   state: ExecutionState | undefined,
 ) => {
-  if (state !== 'failed' && state !== 'cancelled') {
+  if (state !== 'failed' && state !== 'cancelled' && state !== 'analysisFailed') {
     return;
   }
-  await admin.execute(sql`UPDATE malm.executions SET status=${state} WHERE id=${id}`);
-  await admin.execute(sql`UPDATE malm.attempts SET status=${state} WHERE execution_id=${id}`);
-  await admin.execute(sql`UPDATE malm.analyses SET status='cancelled' WHERE execution_id=${id}`);
+  // `analysisFailed`: the trials are not to blame; the report's analysis is.
+  const status = state === 'failed' ? 'failed' : 'cancelled';
+  const analysis = state === 'analysisFailed' ? 'error' : 'cancelled';
+  await admin.execute(sql`UPDATE malm.executions SET status=${status} WHERE id=${id}`);
+  await admin.execute(sql`UPDATE malm.attempts SET status=${status} WHERE execution_id=${id}`);
+  await admin.execute(sql`UPDATE malm.analyses SET status=${analysis} WHERE execution_id=${id}`);
   const action =
     state === 'failed'
       ? JSON.stringify({ failure: 'preparation_failed', failure_cause: runFailure })

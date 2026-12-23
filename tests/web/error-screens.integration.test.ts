@@ -142,6 +142,16 @@ test.skipIf(!dbUrl)('a failed run hides the reason and copies it', async () => {
   await page.context().close();
 });
 
+test.skipIf(!dbUrl)('a failure after the trials does not blame them', async () => {
+  const { stack: own, member, page } = await signedIn();
+  const run = await own.createFinishedExecution(member.organizationId, { state: 'analysisFailed' });
+  await page.goto(`${appOrigin}/executions/${run.executionId}`);
+  await expectScreen(page, 'Run failed');
+  expect(await page.getByText('The trials did not finish.').count()).toBe(0);
+  expect(await page.getByRole('button', { name: 'Copy error details' }).count()).toBe(1);
+  await page.context().close();
+});
+
 test.skipIf(!dbUrl)('a run without results says so', async () => {
   const { stack: own, member, page } = await signedIn();
   const run = await own.createFinishedExecution(member.organizationId, { state: 'cancelled' });
