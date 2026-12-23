@@ -23,6 +23,7 @@ import { expect, test, vi } from 'vitest';
 import type * as Client from '../../../apps/cli/src/api-client/client.ts';
 import type * as Transfer from '../../../apps/cli/src/api-client/evals/results/transfer.ts';
 import { withAnalysis } from '../../../apps/cli/src/api-client/evals/results/analysis-report.ts';
+import { downloadEach } from '../../../apps/cli/src/api-client/evals/results/transfer.ts';
 import { downloadEvidence } from '../../../apps/cli/src/api-client/evals/results/results.ts';
 import { analysisFixture, type AnalysisFixture } from './analysis.fixture.ts';
 
@@ -230,6 +231,25 @@ test.each(['single', 'batch', 'never started', 'interactive batch'] as const)(
     }
   },
 );
+
+test('downloads a few items at a time and starts nothing after a failure', async () => {
+  let inFlight = 0;
+  let most = 0;
+  const started: number[] = [];
+  const work = async ({ n }: { n: number }) => {
+    started.push(n);
+    most = Math.max(most, ++inFlight);
+    await Promise.resolve();
+    inFlight--;
+    if (n === 5) {
+      throw new TypeError('lost');
+    }
+  };
+  const items = Array.from({ length: 20 }, (_, n) => ({ n }));
+  await expect(downloadEach(items, work)).rejects.toThrow('lost');
+  expect(most).toBe(4);
+  expect(started.length).toBeLessThan(10);
+});
 
 test('downloads only the current grade of a reviewed trial (#462)', async () => {
   const directory = await mkdtemp(join(await realpath(tmpdir()), 'malm-report-'));

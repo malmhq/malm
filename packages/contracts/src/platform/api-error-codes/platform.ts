@@ -65,6 +65,19 @@ export const platformErrorCodes = {
     meaning: 'An outbound HTTPS destination is not a permitted public address.',
   },
   PAYLOAD_TOO_LARGE: { status: 413, meaning: 'The request body exceeds the size the API accepts.' },
+  PDF_BUSY: {
+    status: 503,
+    meaning: 'Too many PDF reports are waiting to be drawn.',
+  },
+  PDF_TIMEOUT: {
+    status: 422,
+    meaning: 'The run is too large for a PDF report. Download the JSON instead.',
+  },
+  PLAN_SIGN_IN_UNAVAILABLE: {
+    status: [501, 502],
+    meaning:
+      'This plan cannot be signed in to here yet (501), or its provider did not answer as expected (502).',
+  },
   PUBLICATION_SECRETS_UNAVAILABLE: {
     status: 409,
     meaning: 'Publication secret checks are unavailable.',

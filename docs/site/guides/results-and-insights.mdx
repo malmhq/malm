@@ -66,6 +66,19 @@ Good to know:
 - A rerun, grading again, rendering or any new report starts a new analysis, which uses model tokens, and replaces the old one. That is also how you retry a failed one. A report marked as from an earlier report is not current evidence.
 - `malm execution cancel` also stops an analysis that is still running.
 
+## Get the results as a file
+
+The API sends a run's results as a file to save:
+
+```text
+GET /v1/orgs/ORG_ID/executions/EXECUTION_ID/results?format=pdf
+GET /v1/orgs/ORG_ID/executions/EXECUTION_ID/results?format=json
+```
+
+`json` is the same answer as without `format`, sent as an attachment. `pdf` is a report to read: the summary, what the latest analysis found, the results grid, and each failed check with the reasons. A failure reason longer than about 1,500 characters is cut, and links to its trial when the server has a web app address (`WEB_APP_ORIGIN`). Characters the report's font lacks, such as Chinese, Japanese and emoji, print as `□`.
+
+The PDF is for members of the organization only; anyone else gets `404`, also when the run is public. The server draws one PDF at a time. A `503` with `PDF_BUSY` means: try again in a moment. A `422` with `PDF_TIMEOUT` means the run is too large for a PDF: download the JSON instead.
+
 ## Share a run
 
 A run is private by default: only members of your organization can read it. An organization admin can make a finished run public, so anyone with its address can read it without signing in.

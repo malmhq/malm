@@ -19,7 +19,7 @@ import {
   type ControllerResultEntry,
 } from './controller.ts';
 import { isSupersededFile, readSavedCheckpoint } from './download-saved-grading.ts';
-import { createDownloadDirectory, writeArtifact } from './transfer.ts';
+import { createDownloadDirectory, downloadEach, writeArtifact } from './transfer.ts';
 import { retainedReportPath, type DownloadReportTrial } from './report.ts';
 
 type NativeTrial = {
@@ -242,16 +242,17 @@ export const downloadControllerTrials = async (download: ControllerDownload) => 
       toJsonValue(page),
       true,
     );
+    const trials: NativeTrial[] = [];
     for (const entry of page.entries) {
       assertSelectedEntry(run, entry, ordinal);
       ordinal++;
       const reportTrial = entryReportTrial(context.execution.config_snapshot, entry);
       reportTrials.push(reportTrial);
-      if (!entry.checkpoint) {
-        continue;
+      if (entry.checkpoint) {
+        trials.push({ entry, checkpoint: entry.checkpoint, reportTrial });
       }
-      await downloadTrialEvidence(run, { entry, checkpoint: entry.checkpoint, reportTrial });
     }
+    await downloadEach(trials, (trial) => downloadTrialEvidence(run, trial));
     reference = page.next;
   }
   if (ordinal !== manifest.result_entries) {

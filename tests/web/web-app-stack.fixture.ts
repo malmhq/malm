@@ -178,6 +178,7 @@ export const startWebAppStack = async ({
 }: {
   mail?: boolean;
   billingTab?: boolean;
+  claudeClient?: NonNullable<Parameters<typeof buildServers>[0]['claudeClient']>;
   logger?: Parameters<typeof buildServers>[0]['logger'];
 } = {}) => {
   if (!existsSync(join(dist, 'index.html'))) {

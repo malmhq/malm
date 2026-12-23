@@ -107,12 +107,12 @@ const ExecutionGroups = ({
   groups: { label: string; items: Item[] }[];
   after: string | undefined;
 }) => (
-  <div className="flex flex-col gap-1">
+  <div className="@container flex flex-col gap-1">
     {groups.map(({ label, items: rows }, index) => (
       <section key={label} className="flex flex-col gap-1">
         {label === '' || (index === 0 && label === after) ? null : (
           <h2
-            className={`pt-3 pb-1 pl-2 text-xs text-muted-foreground md:pl-4 md:font-medium ${index === 0 && after === undefined ? 'md:pt-1' : 'md:pt-4'}`}
+            className={`pt-3 pb-1 pl-2 text-xs text-muted-foreground @3xl:pl-4 @3xl:font-medium ${index === 0 && after === undefined ? '@3xl:pt-1' : '@3xl:pt-4'}`}
           >
             {label}
           </h2>

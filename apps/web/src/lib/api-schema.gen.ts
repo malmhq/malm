@@ -2404,10 +2404,12 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Read the run's results. A member of the organization reads the stored file; anyone else reads the public copy. */
+        /** Read the run's results. A member of the organization reads the stored file; anyone else reads the public copy. `format=json` sends them as a file to save; `format=pdf` sends a PDF report, to members only. */
         get: {
             parameters: {
-                query?: never;
+                query?: {
+                    format?: "json" | "pdf";
+                };
                 header?: never;
                 path: {
                     orgId: string;
@@ -3276,6 +3278,7 @@ export interface components {
         };
         aiProviderListInput: {
             items: components["schemas"]["aiProviderInput"][];
+            claude_sign_in: boolean;
         };
         aiProviderInput: {
             /** @enum {string} */
@@ -3297,7 +3300,7 @@ export interface components {
         };
         planSignInStartInput: {
             /** @enum {string} */
-            plan: "opencode-go-plan" | "chatgpt-plan";
+            plan: "opencode-go-plan" | "chatgpt-plan" | "claude-plan";
         };
         planSignInInput: {
             /** Format: uuid */
@@ -6987,6 +6990,7 @@ export interface components {
         };
         aiProviderList: {
             items: components["schemas"]["aiProvider"][];
+            claude_sign_in: boolean;
         };
         aiProvider: {
             /** @enum {string} */
@@ -7008,7 +7012,7 @@ export interface components {
         };
         planSignInStart: {
             /** @enum {string} */
-            plan: "opencode-go-plan" | "chatgpt-plan";
+            plan: "opencode-go-plan" | "chatgpt-plan" | "claude-plan";
         };
         planSignIn: {
             /** Format: uuid */

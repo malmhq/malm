@@ -38,6 +38,7 @@ import { secretRoutes } from './secrets/routes.ts';
 import { sandboxRoutes } from './sandboxes/routes.ts';
 import { secretOAuthPublicRoutes } from './secrets/oauth-public-routes.ts';
 import type { SecretCipher } from './secrets/encryption.ts';
+import type { ClaudeClient } from './secrets/claude-client.schema.ts';
 import type { BrowserReportAccess } from './auth/built-in/browser-session.ts';
 import { browserReportRoutes } from './evals/results/http/browser-report.ts';
 import { runResultsRoutes } from './evals/results/http/run-results.ts';
@@ -52,6 +53,8 @@ type ServerOptions = {
   pool: Database;
   secrets?: SecretCipher;
   secretRedirectUri?: string;
+  /** Absent leaves Claude plan sign-in off. */
+  claudeClient?: ClaudeClient;
   /** Verified organization API key from the built-in identity service. */
   verifyBuiltInApiKey: (secret: string) => Promise<ActorPrincipal>;
   /**
@@ -154,6 +157,7 @@ const storageRoutes = (
     store: storage.store,
     bucket: storage.bucket,
     publicationBucket: options.publicationBucket,
+    webOrigin: options.webApp?.origin,
   });
   analysisRoutes(publicApi, {
     withTenant,
@@ -250,14 +254,13 @@ export const buildServers = async (options: ServerOptions) => {
   secretRoutes(publicApi, withTenant, {
     cipher: options.secrets,
     redirectUri: options.secretRedirectUri,
+    claudeClient: options.claudeClient,
     actor: (request) => {
       const principal = principals.get(request);
       if (!principal?.oauth_role) {
         return undefined;
       }
-      return {
-        id: principal.actor.id,
-      };
+      return { id: principal.actor.id };
     },
   });
   sandboxRoutes(publicApi, withTenant, {

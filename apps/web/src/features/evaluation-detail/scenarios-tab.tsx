@@ -151,7 +151,10 @@ const ScenarioList = ({
   statuses: ScenarioStatuses;
   onSelect: (id: string) => void;
 }) => (
-  <nav aria-label="Scenarios" className="hidden w-60 shrink-0 flex-col gap-1 md:flex">
+  <nav
+    aria-label="Scenarios"
+    className="hidden w-60 shrink-0 flex-col gap-1 *:shrink-0 md:flex md:max-h-156 md:overflow-y-auto"
+  >
     {scenarios.map((scenario) => (
       <ScenarioRow
         id={scenario.id}

@@ -1,6 +1,6 @@
 import {
   credentialHeaders,
-  currentApiKey,
+  withFreshKey,
   apiClientError,
   cliVersionHeaders,
   retryApiRead,
@@ -20,7 +20,7 @@ import { apiKeySchema } from '../../account.schema.ts';
 type ArtifactAccount = Awaited<ReturnType<typeof loadAccount>>;
 type ArtifactDescriptor = z.infer<typeof checkpointFileSchema>;
 
-const artifactUrl = (account: ArtifactAccount, path: string) => {
+const artifactUrl = (account: Pick<ArtifactAccount, 'origin' | 'key'>, path: string) => {
   const url = new URL(path, account.origin);
   if (
     url.origin !== account.origin ||
@@ -78,15 +78,18 @@ export type ArtifactRead = {
   signal: AbortSignal;
 };
 
-export const artifactBytes = async (account: ArtifactAccount, read: ArtifactRead) => {
+export const artifactBytes = async (
+  account: Pick<ArtifactAccount, 'origin' | 'key'>,
+  read: ArtifactRead,
+) => {
   const { path, expected, consume, signal } = read;
   const url = artifactUrl(account, path);
-  await retryApiRead(async () => {
+  const fetchOnce = async (active: string) => {
     const response = await createHttpClient(account.origin)(url.pathname + url.search, {
       timeoutMs: null,
       signal,
       headers: {
-        ...credentialHeaders(currentApiKey(account.key)),
+        ...credentialHeaders(active),
         ...cliVersionHeaders(),
         Accept: 'application/octet-stream',
       },
@@ -106,7 +109,12 @@ export const artifactBytes = async (account: ArtifactAccount, read: ArtifactRead
     } finally {
       response.body.destroy();
     }
-  }, signal);
+  };
+  await withFreshKey(
+    account.key,
+    (active) => retryApiRead(() => fetchOnce(active), signal),
+    signal,
+  );
 };
 
 export const createDownloadDirectory = async (selected: string, paths: string[]) => {
@@ -154,6 +162,30 @@ const createArtifactDirectories = async (root: string, path: string) => {
     parents.add(directory);
   }
   return { directory, parents };
+};
+
+/** Downloads in flight at once: each is one API request, mostly spent waiting on the server. */
+const concurrentDownloads = 4;
+
+/** Run `work` over the items, a few at a time. After a failure nothing new starts, and it throws once the rest end. */
+export const downloadEach = async <T extends object>(
+  items: Iterable<T>,
+  work: (item: T) => Promise<void>,
+) => {
+  const queue = [...items];
+  const worker = async () => {
+    for (let item = queue.shift(); item; item = queue.shift()) {
+      await work(item).catch((error: unknown) => {
+        queue.length = 0;
+        throw error;
+      });
+    }
+  };
+  const settled = await Promise.allSettled(Array.from({ length: concurrentDownloads }, worker));
+  const failed = settled.find((result) => result.status === 'rejected');
+  if (failed) {
+    throw failed.reason;
+  }
 };
 
 export type ArtifactWrite = {

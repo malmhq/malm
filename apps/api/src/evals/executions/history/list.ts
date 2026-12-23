@@ -63,10 +63,10 @@ export const readP50Duration = async (client: Transaction, org: string, executio
 /** One brief row: the status object's stage and verdict come from the same builder as a full read. */
 const listItem = async (client: Transaction, org: string, row: unknown) => {
   const { id, evaluation_id, created_at } = executionKeySchema.parse(row);
-  const { execution, stage, verdict, mark, status_detail } = await readListedStatus(client, org, {
-    evaluation_id,
-    id,
-  });
+  const [{ execution, stage, verdict, mark, status_detail }, p50] = await Promise.all([
+    readListedStatus(client, org, { evaluation_id, id }),
+    readP50Duration(client, org, id),
+  ]);
   const { trials, verdicts, total } = status_detail;
   const source = execution.config_snapshot.source;
   return executionListItemSchema.parse({
@@ -84,7 +84,7 @@ const listItem = async (client: Transaction, org: string, row: unknown) => {
     trials_total: total,
     trials_done: trials.completed + trials.failed + trials.cancelled + trials.unknown,
     trials_passed: verdict === null ? null : verdicts.passed,
-    p50_duration_ms: await readP50Duration(client, org, id),
+    p50_duration_ms: p50,
   });
 };
 
@@ -149,10 +149,9 @@ export const listExecutions = async (
     await requireEvaluation(client, org, query.evaluation_id);
   }
   const rows = await readPage(client, org, query);
-  const items = [];
-  for (const row of rows.slice(0, query.limit)) {
-    items.push(await listItem(client, org, row));
-  }
+  const items = await Promise.all(
+    rows.slice(0, query.limit).map((row) => listItem(client, org, row)),
+  );
   const last = items.at(-1);
   return { items, next_cursor: rows.length > query.limit && last ? encodeCursor(last) : null };
 };

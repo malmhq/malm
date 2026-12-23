@@ -1,20 +1,16 @@
 import { chromium, type Browser, type Page } from 'playwright';
 import { afterAll, beforeAll, expect, test, vi } from 'vitest';
-import { secretCipher } from '../../apps/api/src/secrets/encryption.ts';
 import { dbUrl } from '../support/disposable-postgres.fixture.ts';
 import {
-  apiOrigin,
-  appOrigin,
-  startWebAppStack,
-  type WebAppStack,
-} from './web-app-stack.fixture.ts';
-import {
-  createdKeySchema,
-  rowSchema,
-  secretRowsSchema,
-  startedSchema,
-  storedSecretSchema,
-} from './plan-sign-in.schema.ts';
+  api,
+  nextPoll,
+  plans,
+  seen,
+  signInsPath,
+  start,
+  storedValue,
+} from './plan-sign-in.fixture.ts';
+import { createdKeySchema } from './plan-sign-in.schema.ts';
 import {
   chatgptAccess,
   deviceCode,
@@ -24,6 +20,7 @@ import {
   openaiAnswers,
   refreshToken,
 } from './openai-fake.fixture.ts';
+import { appOrigin, startWebAppStack, type WebAppStack } from './web-app-stack.fixture.ts';
 
 const accessToken = 'access-token-sentinel';
 
@@ -133,53 +130,6 @@ const reset = (answer = 'authorization_pending') => {
   opencode.requests = [];
 };
 
-const seen: string[] = [];
-const api = async (
-  page: Page,
-  path: string,
-  { body, method = 'POST' }: { body?: unknown; method?: string } = {},
-): Promise<{ status: number; body: unknown }> => {
-  const result = await page.evaluate(
-    async (request) => {
-      const response = await fetch(request.url, {
-        method: request.method,
-        credentials: 'include',
-        ...(request.body === undefined
-          ? {}
-          : { headers: { 'content-type': 'application/json' }, body: request.body }),
-      });
-      return { status: response.status, text: await response.text() };
-    },
-    {
-      url: `${apiOrigin}${path}`,
-      method,
-      body: body === undefined ? undefined : JSON.stringify(body),
-    },
-  );
-  seen.push(result.text);
-  const parsed: unknown = JSON.parse(result.text);
-  return { status: result.status, body: parsed };
-};
-
-const signInsPath = (organizationId: string) => `/v1/orgs/${organizationId}/plan-sign-ins`;
-
-const start = async (page: Page, organizationId: string, plan = 'opencode-go-plan') => {
-  const started = await api(page, signInsPath(organizationId), { body: { plan } });
-  expect(started.status).toBe(201);
-  const { id } = startedSchema.parse(started.body);
-  return { id, check: `${signInsPath(organizationId)}/${id}/check`, body: started.body };
-};
-
-/** Past the fake's one-second polling interval. */
-const nextPoll = () => new Promise((done) => setTimeout(done, 1100));
-
-const plans = async (page: Page, organizationId: string, name = 'opencode-go-plan') => {
-  const list = await api(page, `/v1/orgs/${organizationId}/secrets`, { method: 'GET' });
-  return secretRowsSchema
-    .parse(list.body)
-    .items.filter((item) => item['name'] === name && item['status'] === 'active');
-};
-
 /** Stands in for the provider's page and notes what each new tab sent and could reach. */
 const watchTabs = async (page: Page) => {
   const tabs: { url: string; referrer: string | undefined }[] = [];
@@ -196,17 +146,6 @@ const owner = async () => {
   expect.assert(browser);
   const user = await stack.createMember();
   return { ...user, page: await stack.signedInPage(browser, user.email) };
-};
-
-/** The value the controller would stage, read back from the encrypted row. */
-const storedValue = (rows: string[], name = 'opencode-go-plan') => {
-  const row = rows
-    .map((text) => rowSchema.parse(JSON.parse(text)))
-    .find((value) => value['name'] === name && value['status'] === 'active');
-  expect.assert(row);
-  const stored = storedSecretSchema.parse(row);
-  const cipher = secretCipher({ active: 'test', keys: { test: 'ab'.repeat(32) } });
-  return cipher.decrypt(stored);
 };
 
 test.skipIf(!dbUrl)(
@@ -281,6 +220,29 @@ test.skipIf(!dbUrl)(
     });
     expect(replaced.status).toBe(200);
     expect((await plans(page, organizationId))[0]).not.toHaveProperty('expires_at');
+    await page.context().close();
+  },
+);
+
+test.skipIf(!dbUrl)(
+  'with no Claude client configured, Anthropic takes an API key only',
+  async () => {
+    const { page, organizationId } = await owner();
+    const list = await api(page, `/v1/orgs/${organizationId}/ai-providers`, { method: 'GET' });
+    expect(list.body).toMatchObject({ claude_sign_in: false });
+    const requests = vi.spyOn(globalThis, 'fetch');
+    expect(
+      await api(page, signInsPath(organizationId), { body: { plan: 'claude-plan' } }),
+    ).toMatchObject({ status: 501, body: { error: { code: 'PLAN_SIGN_IN_UNAVAILABLE' } } });
+    expect(requests).not.toHaveBeenCalled();
+    requests.mockRestore();
+
+    await page.goto(`${appOrigin}/settings/ai-providers`);
+    await page.getByRole('button', { name: 'Connect', exact: true }).first().click();
+    const dialog = page.getByRole('dialog', { name: 'Connect Anthropic' });
+    await dialog.getByLabel('API key').waitFor();
+    expect(await dialog.getByRole('button', { name: 'Back' }).count()).toBe(0);
+    expect(await dialog.getByText('Pro or Max. No API bill.').count()).toBe(0);
     await page.context().close();
   },
 );

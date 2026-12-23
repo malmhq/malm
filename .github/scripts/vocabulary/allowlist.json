@@ -184,6 +184,12 @@
   "apps/api/src/evals/results/http/response.ts": {
     "coding-agent": 2
   },
+  "apps/api/src/evals/results/pdf/report-data.ts": {
+    "coding-agent": 9
+  },
+  "apps/api/src/evals/results/pdf/serve/draw.test.ts": {
+    "coding-agent": 1
+  },
   "apps/cli/src/api-client/evals/results/context.ts": {
     "judge": 2
   },
@@ -737,6 +743,9 @@
   "tests/flows/publication/no-evidence-trial.integration.test.ts": {
     "coding-agent": 2,
     "judge": 2
+  },
+  "tests/flows/publication/results-pdf.fixture.ts": {
+    "coding-agent": 1
   },
   "tests/support/finished-run.fixture.ts": {
     "coding-agent": 7,
