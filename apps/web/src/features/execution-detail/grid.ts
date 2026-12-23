@@ -39,9 +39,13 @@ export const finishedGrid = (results: Results): Grid => ({
   rows: results.scenarios.map(({ id }) => ({
     scenario: id,
     cells: results.coding_agents.map((agent) => {
-      const trialId = results.trials.find(
+      const trials = results.trials.filter(
         (trial) => trial.scenario_id === id && agentKey(trial) === agentKey(agent),
-      )?.trial_id;
+      );
+      const trialId = trials.find((trial) => trial.execution_status !== 'not_started')?.trial_id;
+      if (trials.length > 0 && trialId === undefined) {
+        return { trialId, status: 'unstarted', text: '' };
+      }
       const cell = results.cells.find(
         (own) => own.scenario_id === id && agentKey(own) === agentKey(agent),
       );

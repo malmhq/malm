@@ -1,0 +1,197 @@
+import { randomUUID } from 'node:crypto';
+import { mkdir, writeFile } from 'node:fs/promises';
+import { dirname, join } from 'node:path';
+import { Readable } from 'node:stream';
+import { afterAll, beforeAll, describe, expect, test, vi } from 'vitest';
+import { sql } from 'drizzle-orm';
+import { sha256 } from '@malm/contracts';
+import {
+  controllerExecutionCheckpointSchema,
+  evaluationResultsArtifactSchema,
+  evaluationTraceArtifactSchema,
+} from '@malm/eval-contracts';
+import type { stageCapturedFiles } from '../../../apps/api/src/evals/executions/controller/capture/transfers.ts';
+import { stageControllerReportEvidence } from '../../../apps/api/src/evals/executions/controller/report/evidence.ts';
+import { toResultsResponse } from '../../../apps/api/src/evals/results/http/response.ts';
+import { withChecks } from '../../../apps/api/src/evals/results/http/trial-checks.ts';
+import { finishCopies } from '../../../apps/api/src/evals/publication/runtime/copy.ts';
+import { dbUrl, openDisposablePostgres } from '../../support/disposable-postgres.fixture.ts';
+import { startFakeS3 } from '../../support/object-storage.fixture.ts';
+import { createFinishedExecution } from '../../support/finished-run.fixture.ts';
+
+// The real staging hands each file to the runtime's group, which only the controller may do.
+vi.mock('../../../apps/api/src/evals/executions/controller/capture/transfers.ts', () => ({
+  stageCapturedFiles: async ({
+    store,
+    bucket,
+    transfer,
+    directory,
+    files,
+  }: Parameters<typeof stageCapturedFiles>[0]) => {
+    for (const file of files) {
+      const target = join(directory, file.path);
+      await mkdir(dirname(target), { recursive: true });
+      const source = await store.readVerified({
+        bucket,
+        key: `${transfer.prefix}/objects/${file.sha256}`,
+        ...file,
+      });
+      await writeFile(target, source);
+    }
+  },
+}));
+
+const bucket = 'unstarted-trial';
+
+describe.skipIf(!dbUrl)('a run with a trial that never started', () => {
+  let database: Awaited<ReturnType<typeof openDisposablePostgres>>;
+  let s3: Awaited<ReturnType<typeof startFakeS3>>;
+
+  beforeAll(async () => {
+    database = await openDisposablePostgres('unstarted-trial');
+    s3 = await startFakeS3(bucket);
+  }, 60000);
+  afterAll(async () => {
+    await s3.close();
+    await database.close();
+  });
+
+  const finish = async (tamper?: (key: string) => Promise<void>) => {
+    const controller = await database.connect('malm_controller');
+    const orgId = randomUUID();
+    return createFinishedExecution({
+      admin: database.admin,
+      controller,
+      store: s3.store,
+      bucket,
+      orgId,
+      neverStarted: 1,
+      stage: async ({ summary, directory }) => {
+        if (tamper) {
+          const { rows } = await database.admin.execute(
+            sql`SELECT checkpoint->>'key' AS key FROM malm.attempts
+              WHERE execution_id=${summary.execution_id}::uuid AND checkpoint IS NOT NULL`,
+          );
+          await tamper(String(rows[0]?.['key']));
+        }
+        await mkdir(directory, { recursive: true });
+        const staged = await stageControllerReportEvidence({
+          pool: controller,
+          store: s3.store,
+          bucket,
+          summary,
+          directory,
+          diskBytes: 128 * 1024 ** 2,
+          signal: new AbortController().signal,
+        });
+        expect(staged).toBe(true);
+      },
+    });
+  };
+
+  test('stores results with the finished trial intact and the other listed as never run', async () => {
+    const run = await finish();
+    const [ran, skippedId] = run.trialIds;
+    const manifest = await s3.store.readJson(
+      { bucket, key: run.manifest.key },
+      controllerExecutionCheckpointSchema,
+    );
+    expect(manifest.files.map((file) => file.path)).toStrictEqual([
+      'report.html',
+      'results.json',
+      `traces/${String(ran)}.json`,
+    ]);
+    const [, resultsFile, traceFile] = manifest.files;
+    expect.assert(resultsFile && traceFile);
+    const stored = await s3.store.readJson(
+      { bucket, key: `${run.prefix}/objects/${resultsFile.sha256}` },
+      evaluationResultsArtifactSchema,
+    );
+    await s3.store.readJson(
+      { bucket, key: `${run.prefix}/objects/${traceFile.sha256}` },
+      evaluationTraceArtifactSchema,
+    );
+    const [finished, skipped] = stored.execution.trials;
+    expect(finished).toMatchObject({
+      trial_id: ran,
+      execution_status: 'completed',
+      trace: { status: 'available', path: `traces/${String(ran)}.json` },
+    });
+    expect(skipped).toStrictEqual({
+      trial_id: skippedId,
+      attempt: 1,
+      scenario_id: finished?.scenario_id,
+      repetition: 1,
+      execution_status: 'not_started',
+      coding_agent: skipped?.coding_agent,
+      model: skipped?.model,
+      auth_method: skipped?.auth_method,
+      result: 'not_graded',
+      grade_status: 'unavailable',
+      judging: skipped?.judging,
+      trace: { status: 'unavailable' },
+      findings: [],
+      reviews: [],
+      limitations: [],
+      feedback: null,
+    });
+    expect(stored.execution.summary).toMatchObject({ total: 2, failed: 0 });
+
+    const response = toResultsResponse(withChecks(stored, []), { facts: new Map() });
+    expect(response.execution.trials[1]?.checks).toStrictEqual([]);
+    expect(
+      response.execution.cells.map(({ trials_passed, trials_total, status }) => ({
+        trials_passed,
+        trials_total,
+        status,
+      })),
+    ).toStrictEqual([
+      { trials_passed: 0, trials_total: 1, status: 'failed' },
+      { trials_passed: 0, trials_total: 1, status: 'failed' },
+    ]);
+
+    const requestId = randomUUID();
+    await database.admin.execute(
+      sql`INSERT INTO malm.publications(org_id,execution_id,visibility,request_id,copy_state,requested_at)
+        VALUES (${run.orgId}::uuid,${run.executionId}::uuid,'public',${requestId}::uuid,'pending',now())`,
+    );
+    await expect(
+      finishCopies(
+        {
+          apiPool: await database.connect('malm_api'),
+          store: s3.store,
+          privateBucket: bucket,
+          publicationBucket: bucket,
+        },
+        [
+          {
+            org_id: run.orgId,
+            evaluation_id: run.evaluationId,
+            execution_id: run.executionId,
+            request_id: requestId,
+          },
+        ],
+      ),
+    ).resolves.toStrictEqual({ copied: 1, failed: 0 });
+    const copy = await s3.store.readJson(
+      {
+        bucket,
+        key: `orgs/${run.orgId}/executions/${run.executionId}/results.json`,
+      },
+      evaluationResultsArtifactSchema,
+    );
+    expect(copy).toStrictEqual(stored);
+  });
+
+  test('still refuses a checkpoint whose bytes changed', async () => {
+    await expect(
+      finish(async (key) => {
+        const body = Buffer.from('{"tampered":true}');
+        await s3.store.replace(
+          { bucket, key, bytes: body.length, sha256: sha256(body) },
+          Readable.from([body]),
+        );
+      }),
+    ).rejects.toThrow('object');
+  });
+});

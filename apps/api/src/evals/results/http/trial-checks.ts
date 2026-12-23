@@ -30,6 +30,10 @@ const ids = (configured: { id: string }[], recorded: string[]) => [
 
 /** The trial scenario's requirements joined with its findings, then its expectations with its reviews. */
 export const checksOf = (trial: Trial, scenarios: Scenarios): TrialCheck[] => {
+  // A trial that never started has no check to wait for.
+  if (trial.execution_status === 'not_started') {
+    return [];
+  }
   const scenario = scenarios.find(({ id }) => id === trial.scenario_id);
   const requirements = scenario?.requirements ?? [];
   const expectations = scenario?.expectations ?? [];

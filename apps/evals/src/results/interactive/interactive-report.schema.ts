@@ -2,12 +2,22 @@ import { z } from 'zod';
 import {
   controllerSavedTrialCheckpointSchema,
   controllerTrialCheckpointSchema,
+  hostedEvalConfigSchema,
+  trialRecordSchema,
 } from '@malm/eval-contracts';
 
 export const retainedCheckpointSchema = z.union([
   controllerSavedTrialCheckpointSchema,
   controllerTrialCheckpointSchema,
 ]);
+/** What the controller stages for a selected trial that never started. */
+export const unstartedTrialSchema = z
+  .object({
+    trial: trialRecordSchema,
+    scenario: hostedEvalConfigSchema.shape.scenarios.element,
+    agent: hostedEvalConfigSchema.shape.agents.shape.trials.element,
+  })
+  .strict();
 export const metricsSchema = z.object({
   final_metrics: z.object({
     total_prompt_tokens: z.number().int().nonnegative(),

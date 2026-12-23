@@ -1,4 +1,4 @@
-import { writeFile } from 'node:fs/promises';
+import { mkdir, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { InvariantError, canonicalJson, toJsonValue } from '@malm/contracts';
 import type { ObjectStore } from '@malm/object-storage';
@@ -14,7 +14,7 @@ import { capturePrefix } from '../../../execution-workers/evidence/allocation.ts
 import { controllerReportKey } from '../actions/report.ts';
 import {
   grantControllerReportEvidenceTransfer,
-  readControllerReportReviewFailures,
+  readControllerReportInputs,
 } from '../actions/report-commit.ts';
 import { readControllerSavedMetadata } from '../../../results/controller-saved.ts';
 import type { z } from 'zod';
@@ -146,18 +146,32 @@ const readReportCheckpoint = async (
   };
 };
 
-/** Reads every selected checkpoint in ordinal order; false when one is missing or the disk is too small. */
+/** One selected trial, in ordinal order; no checkpoint means it never started. */
+type Selected = { entry: ReportEntry; checkpoint: ReportCheckpoint | null };
+
+/** A never-started trial has nothing to read; null for a started one that lost its checkpoint. */
+const loadSelected = async (read: ReportEvidenceRead, entry: ReportEntry) => {
+  if (entry.checkpoint) {
+    return await readReportCheckpoint(read, entry, entry.checkpoint);
+  }
+  return entry.task_may_have_started ? null : { checkpoint: null, bytes: 0 };
+};
+
+/**
+ * Reads every selected checkpoint in ordinal order. False when no trial has one, a started trial
+ * lost its own, or the disk is too small.
+ */
 const selectReportCheckpoints = async (read: ReportEvidenceRead) => {
-  const selected: ReportCheckpoint[] = [];
+  const selected: Selected[] = [];
   let ref = read.summary.result_pages;
   let bytes = 0;
   while (ref) {
     const page = await readReportPage(read, ref);
     for (const entry of page.entries) {
-      if (!entry.checkpoint) {
+      const loaded = await loadSelected(read, entry);
+      if (!loaded) {
         return false;
       }
-      const loaded = await readReportCheckpoint(read, entry, entry.checkpoint);
       bytes += loaded.bytes;
       if (entry.ordinal !== selected.length || selected.length >= read.summary.result_entries) {
         throw new InvariantError('Report evidence differs from its selected ordinals.');
@@ -165,7 +179,7 @@ const selectReportCheckpoints = async (read: ReportEvidenceRead) => {
       if (bytes > read.diskBytes) {
         return false;
       }
-      selected.push(loaded.checkpoint);
+      selected.push({ entry, checkpoint: loaded.checkpoint });
     }
     ref = page.next;
   }
@@ -175,10 +189,43 @@ const selectReportCheckpoints = async (read: ReportEvidenceRead) => {
   return selected;
 };
 
-const writeReportEvidence = async (read: ReportEvidenceRead, selected: ReportCheckpoint[]) => {
-  const failedReviews = await readControllerReportReviewFailures(read.pool, read.scope);
-  for (const [ordinal, checkpoint] of selected.entries()) {
+type ReportInputs = Awaited<ReturnType<typeof readControllerReportInputs>>;
+
+/** The frozen identity of a trial that never ran, for the renderer to list without evidence. */
+const writeUnstarted = async (
+  target: string,
+  entry: ReportEntry,
+  { execution_id, config }: { execution_id: string; config: ReportInputs['config'] },
+) => {
+  const { trial_id, attempt, scenario_id, coding_agent_index, repetition } = entry;
+  await mkdir(target, { mode: 0o700 });
+  await writeFile(
+    join(target, 'unstarted.json'),
+    JSON.stringify({
+      trial: {
+        trial_id,
+        execution_id,
+        attempt,
+        scenario_id,
+        coding_agent_index,
+        repetition,
+        status: 'not_started',
+      },
+      scenario: config.scenarios.find(({ id }) => id === scenario_id),
+      agent: config.agents.trials[coding_agent_index],
+    }),
+    { flag: 'wx', mode: 0o444 },
+  );
+};
+
+const writeReportEvidence = async (read: ReportEvidenceRead, selected: Selected[]) => {
+  const { config, failedReviews } = await readControllerReportInputs(read.pool, read.scope);
+  for (const [ordinal, { entry, checkpoint }] of selected.entries()) {
     const target = join(read.directory, String(ordinal));
+    if (!checkpoint) {
+      await writeUnstarted(target, entry, { execution_id: read.scope.execution_id, config });
+      continue;
+    }
     await stageCapturedFiles({
       store: read.store,
       bucket: read.bucket,
@@ -205,7 +252,7 @@ export const stageControllerReportEvidence = async (input: ReportEvidenceInput) 
   const scope = controllerActionClaimSchema.strip().parse(input.summary);
   const read = { ...input, scope, transfer: controllerReportTransfer(input.pool, scope) };
   const selected = await selectReportCheckpoints(read);
-  if (!selected) {
+  if (!selected || selected.every(({ checkpoint }) => !checkpoint)) {
     return false;
   }
   await writeReportEvidence(read, selected);

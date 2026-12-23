@@ -31,7 +31,7 @@ vi.mock('../actions/report-pages.ts', () => ({
 vi.mock('../actions/report-commit.ts', () => ({
   commitControllerReport: vi.fn(),
   grantControllerReportEvidenceTransfer: vi.fn(),
-  readControllerReportReviewFailures: vi.fn(),
+  readControllerReportInputs: vi.fn(),
   readControllerReportSummary: vi.fn(),
 }));
 vi.mock('../release.ts', () => ({ pinnedControllerRuntime: host.pinnedControllerRuntime }));
