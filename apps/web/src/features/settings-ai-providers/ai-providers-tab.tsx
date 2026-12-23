@@ -4,6 +4,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useRouteContext } from '@tanstack/react-router';
 import { useCallback, useState } from 'react';
 
+import { ErrorLine, LoadFailure } from '#/components/settings/settings-errors';
 import { PageLoading } from '#/components/page-container';
 import { HeaderChip } from '#/components/page-header';
 import { ConfirmDialog } from '#/components/settings/settings-dialog';
@@ -17,11 +18,8 @@ import { ConnectDialog } from '#/features/settings-ai-providers/connect-dialog';
 import { openSignInTab } from '#/features/settings-ai-providers/plan-sign-in';
 import { providers } from '#/features/settings-ai-providers/providers';
 import type { Provider } from '#/features/settings-ai-providers/providers';
-import { createFetchApiClient } from '#/lib/api-client';
-import type { components } from '#/lib/api-schema.gen';
-import { errorMessage } from '#/lib/error-message';
-
-type Secret = components['schemas']['secretMetadata'];
+import { createFetchApiClient, removeSecret, secretsQuery } from '#/lib/api-client';
+import type { Secret } from '#/lib/api-client';
 
 /** The provider's saved credentials, a plan login first: it is the one its row describes. */
 const credentialsOf = ({ id, plan }: Provider, secrets: Secret[]) => {
@@ -191,14 +189,8 @@ const useDisconnect = (onSettled: () => void) => {
       const client = createFetchApiClient(apiAddress);
       // Every removal ends before the list is read again, so the row shows what is left.
       const results = await Promise.allSettled(
-        credentials.map(async ({ id, revision }) => {
-          const { error } = await client.DELETE('/v1/orgs/{orgId}/secrets/{secretId}', {
-            params: { path: { orgId: organizationId, secretId: id } },
-            body: { expected_revision: revision },
-          });
-          if (error !== undefined) {
-            throw new Error(errorMessage(error));
-          }
+        credentials.map(async (secret) => {
+          await removeSecret(client, organizationId, secret);
         }),
       );
       const failed = results.find(({ status }) => status === 'rejected');
@@ -208,9 +200,7 @@ const useDisconnect = (onSettled: () => void) => {
     },
     onSettled: async () => {
       await queryClient.invalidateQueries({
-        queryKey: api.queryOptions('get', '/v1/orgs/{orgId}/secrets', {
-          params: { path: { orgId: organizationId } },
-        }).queryKey,
+        queryKey: secretsQuery(api, organizationId).queryKey,
       });
       onSettled();
     },
@@ -255,11 +245,7 @@ export const AiProvidersTab = () => {
   const { api, organizationId, canManage } = useRouteContext({
     from: '/_authenticated/settings',
   });
-  const list = useQuery(
-    api.queryOptions('get', '/v1/orgs/{orgId}/secrets', {
-      params: { path: { orgId: organizationId } },
-    }),
-  );
+  const list = useQuery(secretsQuery(api, organizationId));
   const [connecting, setConnecting] = useState<{ provider: Provider; reconnect: boolean }>();
   const closeConnect = useCallback(() => {
     setConnecting(undefined);
@@ -271,7 +257,7 @@ export const AiProvidersTab = () => {
     return <PageLoading />;
   }
   if (secrets === undefined) {
-    return <p className="text-sm text-muted-foreground">AI providers could not be loaded.</p>;
+    return <LoadFailure>AI providers could not be loaded.</LoadFailure>;
   }
   return (
     <SettingsGroup title="AI providers" action={canManage ? undefined : <ViewOnlyChip />}>
@@ -287,11 +273,7 @@ export const AiProvidersTab = () => {
           />
         ))}
       </SettingsCard>
-      {disconnect.error === null ? null : (
-        <p className="text-sm text-destructive" role="alert">
-          {disconnect.error.message}
-        </p>
-      )}
+      {disconnect.error === null ? null : <ErrorLine>{disconnect.error.message}</ErrorLine>}
       {connecting === undefined ? null : <ConnectDialog {...connecting} onClose={closeConnect} />}
       <ConfirmDialog {...disconnect.dialog} />
     </SettingsGroup>

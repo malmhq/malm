@@ -3,7 +3,7 @@ import { getRouteApi } from '@tanstack/react-router';
 
 import type { ProviderInfo } from '#/features/settings-sandboxes/providers';
 import { createFetchApiClient } from '#/lib/api-client';
-import { errorMessage } from '#/lib/error-message';
+import { assertOk } from '#/lib/error-message';
 
 const routeApi = getRouteApi('/_authenticated/settings/sandboxes');
 
@@ -28,13 +28,11 @@ const saveSecret = async (
 ) => {
   const params = { path: { orgId } };
   const listed = await client.GET('/v1/orgs/{orgId}/secrets', { params });
-  if (listed.data === undefined) {
-    throw new Error(errorMessage(listed.error));
-  }
+  assertOk(listed);
   const saved = listed.data.items.find(
     (secret) => secret.name === name && secret.status === 'active' && secret.use === 'sandbox',
   );
-  const { error } =
+  const response =
     saved === undefined
       ? await client.POST('/v1/orgs/{orgId}/secrets', {
           params,
@@ -44,9 +42,7 @@ const saveSecret = async (
           params: { path: { orgId, secretId: saved.id } },
           body: { value, expected_revision: saved.revision },
         });
-  if (error !== undefined) {
-    throw new Error(errorMessage(error));
-  }
+  assertOk(response);
 };
 
 /**
@@ -72,13 +68,11 @@ export const useChooseSandbox = () => {
         const value = secretValue(info, values);
         await saveSecret(client, { orgId: organizationId, name: secretName, value });
       }
-      const { error } = await client.PUT('/v1/orgs/{orgId}/sandbox', {
+      const response = await client.PUT('/v1/orgs/{orgId}/sandbox', {
         params: { path: { orgId: organizationId } },
         body: { provider: info.name, secret: secretName },
       });
-      if (error !== undefined) {
-        throw new Error(errorMessage(error));
-      }
+      assertOk(response);
     },
     onSettled: async () => {
       await queryClient.invalidateQueries({ queryKey: settings.queryKey });

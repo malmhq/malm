@@ -15,21 +15,9 @@ import { HeaderChip, PageHeader } from '#/components/page-header';
 import { titleKind } from '#/features/trial-detail/overview';
 import { cellOf } from '#/features/trial-detail/trial-data';
 import type { Cells, ExecutionConfig, ResultTrial } from '#/features/trial-detail/trial-data';
-import { evaluationTitle, formatDuration, sourceVersion } from '#/lib/format';
+import { evaluationTitle, formatDuration, interfaceLabel } from '#/lib/format';
 
 const executionParams = (execution: string) => ({ execution });
-
-const interfaceName = ({ interface: surface, company }: ExecutionConfig) => {
-  if (surface.kind === 'cli') {
-    return surface.command;
-  }
-  return surface.kind === 'plugin' ? company.product.name : surface.server_name;
-};
-
-const interfaceLabel = (config: ExecutionConfig) => {
-  const version = sourceVersion(config);
-  return version === undefined ? interfaceName(config) : `${interfaceName(config)} v${version}`;
-};
 
 // Model ids may carry their provider, as in "anthropic/claude-...".
 const anthropicModel = /^(?:anthropic\/)?claude/u;

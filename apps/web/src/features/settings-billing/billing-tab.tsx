@@ -10,6 +10,7 @@ import { useQuery } from '@tanstack/react-query';
 import { getRouteApi } from '@tanstack/react-router';
 import type { ReactNode } from 'react';
 
+import { LoadFailure } from '#/components/settings/settings-errors';
 import { PageLoading } from '#/components/page-container';
 import { HeaderChip } from '#/components/page-header';
 import { SettingsCard, SettingsGroup, ViewOnlyChip } from '#/components/settings/settings-group';
@@ -25,7 +26,7 @@ const TrialsThisMonth = () => {
     }),
   );
   if (usage.isError) {
-    return <p role="alert">{errorMessage(usage.error)}</p>;
+    return <LoadFailure>{errorMessage(usage.error)}</LoadFailure>;
   }
   if (usage.isPending) {
     return <PageLoading />;

@@ -5,6 +5,7 @@ import { getRouteApi, useRouter } from '@tanstack/react-router';
 import type { ChangeEvent, ReactNode, SubmitEvent } from 'react';
 import { useCallback, useId, useState } from 'react';
 
+import { ErrorLine } from '#/components/settings/settings-errors';
 import { organizationLogoUrl } from '#/components/settings/organization-logo';
 import {
   ReadOnlyValue,
@@ -63,11 +64,7 @@ const NameInputRow = ({
           className="h-8 md:h-9"
           onChange={change}
         />
-        {empty ? (
-          <p id={`${id}-error`} role="alert" className="text-xs text-status-failure">
-            Enter an organization name.
-          </p>
-        ) : null}
+        {empty ? <ErrorLine id={`${id}-error`}>Enter an organization name.</ErrorLine> : null}
       </div>
     </SettingsFieldRow>
   );
@@ -85,11 +82,7 @@ const SaveButton = ({ disabled, error }: { disabled: boolean; error: Error | nul
     <Button type="submit" size="sm" disabled={disabled}>
       Save changes
     </Button>
-    {error === null ? null : (
-      <p role="alert" className="text-xs text-status-failure">
-        {error.message}
-      </p>
-    )}
+    {error === null ? null : <ErrorLine>{error.message}</ErrorLine>}
   </div>
 );
 

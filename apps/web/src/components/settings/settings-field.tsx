@@ -2,6 +2,8 @@ import { Input } from '@malmhq/design-system';
 import type { ComponentProps } from 'react';
 import { useId } from 'react';
 
+import { ErrorLine } from '#/components/settings/settings-errors';
+
 /** A labelled input of a settings dialog, with what is wrong with its value under it. */
 export const SettingsField = ({
   label,
@@ -21,11 +23,7 @@ export const SettingsField = ({
         id={id}
         variant="form"
       />
-      {error === undefined ? null : (
-        <p className="text-xs text-status-failure" id={`${id}-error`} role="alert">
-          {error}
-        </p>
-      )}
+      {error === undefined ? null : <ErrorLine id={`${id}-error`}>{error}</ErrorLine>}
     </div>
   );
 };

@@ -10,6 +10,7 @@ import { DotsThreeIcon, LockKeyIcon, PlusIcon } from '@phosphor-icons/react';
 import { useRouteContext } from '@tanstack/react-router';
 import { useCallback, useMemo, useState } from 'react';
 
+import { ErrorLine, LoadFailure } from '#/components/settings/settings-errors';
 import { PageLoading } from '#/components/page-container';
 import { HeaderChip } from '#/components/page-header';
 import {
@@ -24,7 +25,7 @@ import {
   EditSecretDialog,
 } from '#/features/settings-secrets/secret-dialogs';
 import { useSecrets } from '#/features/settings-secrets/use-secrets';
-import type { Secret } from '#/features/settings-secrets/use-secrets';
+import type { Secret } from '#/lib/api-client';
 
 type Open = { kind: 'add' } | { kind: 'edit' | 'delete'; secret: Secret } | null;
 
@@ -122,13 +123,7 @@ const SecretsBody = ({
   if (secrets !== undefined) {
     return <SecretList canManage={canManage} onOpen={onOpen} secrets={secrets} />;
   }
-  return query.isError ? (
-    <p className="text-sm text-muted-foreground" role="alert">
-      Secrets could not be loaded.
-    </p>
-  ) : (
-    <PageLoading />
-  );
+  return query.isError ? <LoadFailure>Secrets could not be loaded.</LoadFailure> : <PageLoading />;
 };
 
 const SecretDialog = ({
@@ -176,11 +171,7 @@ export const SecretsTab = () => {
       }
       title="Secrets"
     >
-      {store.remove.error === null ? null : (
-        <p className="text-xs text-status-failure" role="alert">
-          {store.remove.error.message}
-        </p>
-      )}
+      {store.remove.error === null ? null : <ErrorLine>{store.remove.error.message}</ErrorLine>}
       <SecretsBody canManage={canManage} onOpen={setOpen} query={store.secrets} />
       <SecretDialog onClose={close} open={open} store={store} />
     </SettingsGroup>

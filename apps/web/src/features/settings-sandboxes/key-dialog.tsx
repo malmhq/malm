@@ -3,6 +3,7 @@ import { ArrowSquareOutIcon, LockKeyIcon } from '@phosphor-icons/react';
 import type { SubmitEvent } from 'react';
 import { useCallback, useId } from 'react';
 
+import { ErrorLine } from '#/components/settings/settings-errors';
 import { HeaderChip } from '#/components/page-header';
 import { SettingsDialog } from '#/components/settings/settings-dialog';
 import { SettingsField } from '#/components/settings/settings-field';
@@ -37,11 +38,7 @@ const KeyFields = ({ info, error }: { info: ProviderInfo; error: Error | null })
           type="password"
         />
       ))}
-      {error === null ? null : (
-        <p className="text-xs text-status-failure" role="alert">
-          {error.message}
-        </p>
-      )}
+      {error === null ? null : <ErrorLine>{error.message}</ErrorLine>}
       <div className="flex flex-wrap items-center gap-1.5">
         <HeaderChip icon={<LockKeyIcon aria-hidden />}>Encrypted</HeaderChip>
         {first === undefined ? null : <KeyLink address={first.createAt} />}
