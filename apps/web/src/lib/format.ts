@@ -5,7 +5,7 @@ type Config = components['schemas']['execution']['config_snapshot'];
 const leadingV = /^v/u;
 
 /** The tested version without a leading "v", when the source pins one. */
-export const sourceVersion = ({ source }: Config) =>
+const sourceVersion = ({ source }: Config) =>
   source !== undefined && 'version' in source ? source.version.replace(leadingV, '') : undefined;
 
 /** The CLI command, MCP server or plugin's product under test, with its pinned version. */
