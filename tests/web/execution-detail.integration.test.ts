@@ -1,7 +1,13 @@
 import { chromium, type Browser } from 'playwright';
 import { afterAll, beforeAll, expect, test } from 'vitest';
 import { dbUrl } from '../support/disposable-postgres.fixture.ts';
-import { appOrigin, startWebAppStack, type WebAppStack } from './web-app-stack.fixture.ts';
+import { resultsSchema } from './execution-detail.schema.ts';
+import {
+  apiOrigin,
+  appOrigin,
+  startWebAppStack,
+  type WebAppStack,
+} from './web-app-stack.fixture.ts';
 
 let stack: WebAppStack | undefined;
 let browser: Browser | undefined;
@@ -108,8 +114,76 @@ test.skipIf(!dbUrl).each([
     expect(await cells.count()).toBe(1);
     expect(await cells.innerText()).toContain('0/1');
     // The header may carry its own mark, so look outside it.
-    expect(await page.locator('section').getByRole('img', { name: label }).count()).toBe(1);
+    // The fixture's trial that ran has no grade either, so it reads No verdict too.
+    expect(await page.locator('section').getByRole('img', { name: label }).count()).toBe(
+      label === 'No verdict' ? 2 : 1,
+    );
     expect(await page.getByText('0/1').count()).toBe(1);
     expect(await page.getByRole('alert').count()).toBe(0);
+  },
+);
+
+test.skipIf(!dbUrl)(
+  'the grid keeps long names off the results and marks an ungraded cell neutral',
+  async () => {
+    expect.assert(stack && browser);
+    const member = await stack.createMember();
+    const run = await stack.createFinishedExecution(member.organizationId, { state: 'done' });
+    const page = await stack.signedInPage(browser, member.email);
+    const path = `/v1/orgs/${member.organizationId}/executions/${run.executionId}/results`;
+    const results: unknown = await page.evaluate(
+      async (url) => await (await fetch(url, { credentials: 'include' })).json(),
+      `${apiOrigin}${path}`,
+    );
+    const rewritten = resultsSchema.parse(results);
+    const { execution } = rewritten;
+    const [first, second] = execution.trials;
+    expect.assert(first && second);
+    const scenario = `a-scenario-with-a-very-long-unbroken-name-${'x'.repeat(40)}`;
+    const model = `a-provider/a-very-long-model-name-${'y'.repeat(30)}`;
+    // The first trial gets no verdict: the server then calls its cell failed.
+    first.result = 'ungradable';
+    first.grade_status = 'available';
+    second.result = 'failed';
+    second.grade_status = 'available';
+    for (const cell of execution.cells) {
+      cell.status = 'failed';
+      cell.trials_passed = 0;
+    }
+    const answer = JSON.stringify(rewritten)
+      .replaceAll(`"${first.model}"`, `"${model}"`)
+      .replaceAll(`"${first.scenario_id}"`, `"${scenario}"`);
+    await page.route(`**${path}`, async (route) => {
+      await route.fulfill({
+        body: answer,
+        contentType: 'application/json',
+        headers: {
+          'access-control-allow-origin': appOrigin,
+          'access-control-allow-credentials': 'true',
+        },
+      });
+    });
+
+    await page.setViewportSize({ width: 900, height: 800 });
+    await page.goto(`${appOrigin}/executions/${run.executionId}`);
+    const cells = page.locator(`a[href^="/executions/${run.executionId}/trials/"]`);
+    await expect.poll(() => cells.count()).toBe(2);
+    const name = await page.getByText(scenario, { exact: true }).boundingBox();
+    const cell = await cells.first().boundingBox();
+    expect.assert(name && cell);
+    expect(name.x + name.width).toBeLessThanOrEqual(cell.x);
+    expect(await cells.first().getByRole('img', { name: 'No verdict' }).count()).toBe(1);
+    expect(await cells.last().getByRole('img', { name: 'Failed' }).count()).toBe(1);
+
+    // Over a cell only the cell is shaded; over the name the row is.
+    const background = () =>
+      page.evaluate(
+        `getComputedStyle(document.querySelector('a[href*="/trials/"]').parentElement).backgroundColor`,
+      );
+    await page.getByText(scenario, { exact: true }).hover();
+    await expect.poll(background).not.toBe('rgba(0, 0, 0, 0)');
+    await cells.first().hover();
+    await expect.poll(background).toBe('rgba(0, 0, 0, 0)');
+    await page.context().close();
   },
 );

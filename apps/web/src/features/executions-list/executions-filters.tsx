@@ -1,7 +1,7 @@
 import { Badge, CommandInput, OptionSelect } from '@malmhq/design-system';
 import { getRouteApi } from '@tanstack/react-router';
 import type { SubmitEvent } from 'react';
-import { useCallback } from 'react';
+import { useCallback, useId } from 'react';
 import type { z } from 'zod';
 import { formText } from '#/lib/format';
 import { executionsSearchSchema } from '#/features/executions-list/executions-search';
@@ -78,7 +78,7 @@ const hints = ['agent:codex', 'scenario:login', 'passRate:<0.8'];
 
 /** Desktop hint after the empty field: ", e.g." and example filter tokens as badges. */
 const Hints = () => (
-  <span className="-ml-3 hidden items-center gap-1 pr-3 md:flex">
+  <span className="-ml-3 hidden items-center gap-1 pr-3 select-none @lg:flex">
     <span className="pointer-events-none mr-2 text-sm text-muted-foreground">, e.g.</span>
     {hints.map((hint) => (
       <Badge key={hint} variant="secondary">
@@ -92,26 +92,31 @@ export const ExecutionsFilters = () => {
   const { search, submit, changeRange } = useFilterActions();
   const query = showQuery(search);
   const empty = query === '';
+  const inputId = useId();
 
   return (
     <search className="flex items-center gap-2 md:contents">
       <form
         key={query}
-        className="flex flex-1 items-center rounded-md bg-muted-subtle"
+        className="@container min-w-0 flex-1 overflow-hidden rounded-md bg-muted-subtle"
         onSubmit={submit}
       >
-        <div className={empty ? 'flex-1 md:flex-none' : 'flex-1'}>
-          <CommandInput
-            aria-label="Search or filter"
-            className={empty ? 'w-full md:field-sizing-content md:w-auto' : 'w-full'}
-            defaultValue={query}
-            name="query"
-            placeholder="Search or filter"
-            mode="search"
-            variant="plain"
-          />
-        </div>
-        {empty ? <Hints /> : null}
+        {/* A label, so a click on the hints or beside them focuses the input. */}
+        <label className="flex cursor-text items-center" htmlFor={inputId}>
+          <div className={empty ? 'flex-1 md:flex-none' : 'flex-1'}>
+            <CommandInput
+              aria-label="Search or filter"
+              id={inputId}
+              className={empty ? 'w-full md:field-sizing-content md:w-auto' : 'w-full'}
+              defaultValue={query}
+              name="query"
+              placeholder="Search or filter"
+              mode="search"
+              variant="plain"
+            />
+          </div>
+          {empty ? <Hints /> : null}
+        </label>
       </form>
       <OptionSelect
         variant="filled"
