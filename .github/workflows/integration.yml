@@ -142,6 +142,8 @@ jobs:
         run: |
           pnpm --filter @malm/api... build
           pnpm --filter @malm/eval-execution... build
+          # The publication suite runs the built CLI.
+          pnpm --filter @malmhq/malm... build
       - name: Verify public and private runs (switch, read, copy, finished-run fixture) with PostgreSQL
         run: pnpm exec vitest run --no-file-parallelism tests/flows/publication tests/support/finished-run.integration.test.ts
       - name: Verify HTTP cancel and saved actions with PostgreSQL
