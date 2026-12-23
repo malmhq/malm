@@ -36,6 +36,7 @@ metrics.setGlobalMeterProvider(new MeterProvider({ readers: [reader] }));
 
 const { launchParentAction } = await import('./parent-jobs.ts');
 const { startNextAnalysis } = await import('./analysis-jobs.ts');
+const { observeControllerLoop } = await import('./telemetry.ts');
 
 const collected = async (name: string) => {
   await reader.forceFlush();
@@ -172,4 +173,39 @@ test('an analysis that settled in error records the analysis phase as failed', a
 test('an analysis that publishes or is cancelled records the analysis phase as completed', async () => {
   runners.analysis.mockResolvedValueOnce(false);
   expect(await recordedOutcome('analysis', runAnalysis)).toStrictEqual(['completed']);
+});
+
+test('the active work gauge counts held trials and running reviews and analyses', async () => {
+  const row = { retention_state: 'held' as const, unobserved_running: 0 };
+  observeControllerLoop(
+    loopFor({
+      counts: [
+        { ...row, status: 'queued', count: 5 },
+        { ...row, status: 'running', count: 2 },
+        { ...row, status: 'finalizing', count: 1 },
+      ],
+      countsHealthy: true,
+      observedAt: Date.now(),
+    }),
+  );
+  const activeWork = (trial: number, review: number, analysis: number) => [
+    { attributes: { kind: 'trial' }, value: trial },
+    { attributes: { kind: 'review' }, value: review },
+    { attributes: { kind: 'analysis' }, value: analysis },
+  ];
+  const latest = async () => (await collected('malm.controller.active_work')).slice(-3);
+
+  const finishReview = Promise.withResolvers<boolean>();
+  const failAnalysis = Promise.withResolvers<boolean>();
+  runners.saved.mockReturnValueOnce(finishReview.promise);
+  runners.analysis.mockReturnValueOnce(failAnalysis.promise);
+  const jobs = [runReview(), runAnalysis()];
+  await vi.waitFor(async () => {
+    expect(await latest()).toStrictEqual(activeWork(3, 1, 1));
+  });
+
+  finishReview.resolve(false);
+  failAnalysis.reject(new Error('analysis failed'));
+  await Promise.all(jobs);
+  expect(await latest()).toStrictEqual(activeWork(3, 0, 0));
 });

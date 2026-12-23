@@ -22,6 +22,8 @@ type Phase =
 type PhaseScope = Pick<ControllerScope, 'org_id' | 'execution_id' | 'request_id'> &
   Partial<Pick<ControllerScope, 'trial_id' | 'attempt'>>;
 const agents = new Map<string, 'task' | 'debrief'>();
+/** Measured work running in this process now, by phase. */
+const running = new Map<Phase, number>();
 
 export const observeControllerPhase = (
   phase: Phase,
@@ -57,6 +59,7 @@ const measure = async <T>(run: {
 }) => {
   const { phase, work, scope, failed } = run;
   const started = performance.now();
+  running.set(phase, (running.get(phase) ?? 0) + 1);
   try {
     const result = await work();
     observeControllerPhase(phase, (performance.now() - started) / 1000, {
@@ -70,6 +73,8 @@ const measure = async <T>(run: {
       outcome: 'failed',
     });
     throw error;
+  } finally {
+    running.set(phase, (running.get(phase) ?? 0) - 1);
   }
 };
 
@@ -152,6 +157,24 @@ export const observeControllerLoop = (loop: ControllerLoop) => {
     })
     .addCallback((result) => {
       result.observe(loop.activeTrials);
+    });
+  meter
+    .createObservableGauge('malm.controller.active_work', {
+      description: 'Trials, reviews and analyses holding a runner now.',
+    })
+    .addCallback((result) => {
+      // A claimed attempt leaves 'queued' and stays in the counts until its slot is released.
+      if (fresh()) {
+        result.observe(
+          loop.counts
+            .filter((row) => row.status !== 'queued')
+            .reduce((sum, row) => sum + row.count, 0),
+          { kind: 'trial' },
+        );
+      }
+      for (const kind of ['review', 'analysis'] as const) {
+        result.observe(running.get(kind) ?? 0, { kind });
+      }
     });
   meter
     .createObservableGauge('malm.controller.analysis.oldest_waiting', {
