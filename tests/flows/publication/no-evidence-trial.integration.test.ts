@@ -12,6 +12,7 @@ import {
 } from '@malm/eval-contracts';
 import type { stageCapturedFiles } from '../../../apps/api/src/evals/executions/controller/capture/transfers.ts';
 import { stageControllerReportEvidence } from '../../../apps/api/src/evals/executions/controller/report/evidence.ts';
+import { controllerLogger } from '../../../apps/api/src/observability/logger.ts';
 import { toResultsResponse } from '../../../apps/api/src/evals/results/http/response.ts';
 import { withChecks } from '../../../apps/api/src/evals/results/http/trial-checks.ts';
 import { finishCopies } from '../../../apps/api/src/evals/publication/runtime/copy.ts';
@@ -58,7 +59,10 @@ describe.skipIf(!dbUrl)('a run with a trial that has no evidence', () => {
 
   const finish = async (
     seed: { neverStarted?: number; evidenceLost?: number } = { neverStarted: 1 },
-    tamper?: (key: string) => Promise<void>,
+    tamper?: (
+      key: string,
+      input: Parameters<typeof stageControllerReportEvidence>[0],
+    ) => Promise<void>,
   ) => {
     const controller = await database.connect('malm_controller');
     const orgId = randomUUID();
@@ -70,15 +74,7 @@ describe.skipIf(!dbUrl)('a run with a trial that has no evidence', () => {
       orgId,
       ...seed,
       stage: async ({ summary, directory }) => {
-        if (tamper) {
-          const { rows } = await database.admin.execute(
-            sql`SELECT checkpoint->>'key' AS key FROM malm.attempts
-              WHERE execution_id=${summary.execution_id}::uuid AND checkpoint IS NOT NULL`,
-          );
-          await tamper(String(rows[0]?.['key']));
-        }
-        await mkdir(directory, { recursive: true });
-        const staged = await stageControllerReportEvidence({
+        const input = {
           pool: controller,
           store: s3.store,
           bucket,
@@ -86,7 +82,16 @@ describe.skipIf(!dbUrl)('a run with a trial that has no evidence', () => {
           directory,
           diskBytes: 128 * 1024 ** 2,
           signal: new AbortController().signal,
-        });
+        };
+        if (tamper) {
+          const { rows } = await database.admin.execute(
+            sql`SELECT checkpoint->>'key' AS key FROM malm.attempts
+              WHERE execution_id=${summary.execution_id}::uuid AND checkpoint IS NOT NULL`,
+          );
+          await tamper(String(rows[0]?.['key']), input);
+        }
+        await mkdir(directory, { recursive: true });
+        const staged = await stageControllerReportEvidence(input);
         expect(staged).toBe(true);
       },
     });
@@ -216,6 +221,25 @@ describe.skipIf(!dbUrl)('a run with a trial that has no evidence', () => {
     expect(stored.execution.summary).toMatchObject({ total: 2, failed: 0 });
     const response = toResultsResponse(withChecks(stored, []), { facts: new Map() });
     expect(response.execution.trials[1]?.checks).toStrictEqual([]);
+  });
+
+  test('logs one warning with the reason when it skips the stored results', async () => {
+    const warn = vi.spyOn(controllerLogger, 'warn');
+    let execution_id = '';
+    await finish({ neverStarted: 1 }, async (_key, input) => {
+      execution_id = input.summary.execution_id;
+      await expect(stageControllerReportEvidence({ ...input, diskBytes: 1 })).resolves.toBe(false);
+    });
+    expect(warn.mock.calls).toStrictEqual([
+      [
+        {
+          event: 'controller_report_results_skipped',
+          reason: 'evidence_over_disk_allowance',
+          execution_id,
+        },
+      ],
+    ]);
+    warn.mockRestore();
   });
 
   test('still refuses a checkpoint whose bytes changed', async () => {

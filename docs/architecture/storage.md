@@ -73,4 +73,5 @@ acknowledged in Postgres.
 `apps/evals/build.ts` builds a sealed runtime artifact with a manifest and its
 SHA-256. The controller pins it with `CONTROLLER_RUNTIME_SHA256`, and attempts
 keep the runtime they started with, so an upgrade never changes the code behind
-existing evidence (`controller/release.ts`).
+existing evidence (`controller/release.ts`). A report pins the runtime that
+claims it, because it runs no trial code.
