@@ -4,6 +4,7 @@ import type { z } from 'zod';
 import type { evaluationListQuerySchema } from '@malm/eval-contracts';
 import { loadAccount } from '../account.ts';
 import { listEvaluations } from './list.ts';
+import { readTrend, trendTables } from './trend.ts';
 import { printResult } from '../../presentation.ts';
 import { readDefinition } from './setup/definition.ts';
 import { executionIdsSchema } from './execution/execution.schema.ts';
@@ -78,6 +79,28 @@ const registerEvaluationReads = (
     });
 };
 
+const registerEvaluationTrend = (
+  evaluations: Command,
+  { account, mode }: EvaluationCommandContext,
+) => {
+  evaluations
+    .command('trend')
+    .description('Compare the latest runs of one evaluation by scenario and agent')
+    .requiredOption('--evaluation <id>', 'Evaluation ID')
+    .option('--limit <number>', 'How many of the latest runs, from 1 to 30 (default: 10)')
+    .action(async (options: { evaluation: string; limit?: string }) => {
+      const trend = await readTrend(account(), options);
+      const latest = trend.executions.at(-1);
+      printResult(trend, mode(), {
+        title: latest ? 'Trend, oldest run first' : 'No ended runs',
+        ...(latest ? { tables: trendTables(trend) } : {}),
+        next: latest
+          ? `Run malm execution results ${latest.id} to read the latest run.`
+          : `Run malm eval execute --evaluation ${options.evaluation} to run it.`,
+      });
+    });
+};
+
 export const registerEvaluationCommands = ({
   program,
   ...options
@@ -92,6 +115,7 @@ export const registerEvaluationCommands = ({
   registerSavedExecutionActions(executions, context.account, context.mode);
   registerExecutionHistory(executions, context.account, context.mode);
   registerEvaluationReads(evaluations, context);
+  registerEvaluationTrend(evaluations, context);
   registerEvaluationSetup(evaluations, context);
   registerEvaluationExecute(evaluations, context);
   registerExecutionCommands(executions, context);

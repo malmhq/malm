@@ -2835,6 +2835,56 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/orgs/{orgId}/evaluations/{evaluationId}/trend": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read the trend of an evaluation's latest runs. */
+        get: {
+            parameters: {
+                query?: {
+                    limit?: number;
+                };
+                header?: never;
+                path: {
+                    orgId: string;
+                    evaluationId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Default Response */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["executionTrend"];
+                    };
+                };
+                /** @description Default Response */
+                default: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["apiErrorResponse"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/orgs/{orgId}/executions/{executionId}": {
         parameters: {
             query?: never;
@@ -6845,6 +6895,31 @@ export interface components {
         usageInput: {
             trials_this_month: number;
         };
+        executionTrendInput: {
+            executions: {
+                /** Format: uuid */
+                id: string;
+                /** Format: date-time */
+                created_at: string;
+                product_version: string | null;
+                evaluation_revision: number | null;
+                trials_passed: number;
+                trials_failed: number;
+                trials_total: number;
+            }[];
+            series: {
+                scenario_id: string;
+                kind: string;
+                model: string;
+                points: {
+                    /** Format: uuid */
+                    execution_id: string;
+                    passed: number;
+                    failed: number;
+                    total: number;
+                }[];
+            }[];
+        };
         executionGradeRequestInput: {
             /** Format: uuid */
             request_id: string;
@@ -9515,6 +9590,31 @@ export interface components {
         };
         usage: {
             trials_this_month: number;
+        };
+        executionTrend: {
+            executions: {
+                /** Format: uuid */
+                id: string;
+                /** Format: date-time */
+                created_at: string;
+                product_version: string | null;
+                evaluation_revision: number | null;
+                trials_passed: number;
+                trials_failed: number;
+                trials_total: number;
+            }[];
+            series: {
+                scenario_id: string;
+                kind: string;
+                model: string;
+                points: {
+                    /** Format: uuid */
+                    execution_id: string;
+                    passed: number;
+                    failed: number;
+                    total: number;
+                }[];
+            }[];
         };
         executionGradeRequest: {
             /** Format: uuid */

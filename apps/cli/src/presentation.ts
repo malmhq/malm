@@ -8,6 +8,8 @@ export type ResultTone = 'error' | 'info' | 'success' | 'warning';
 export type HumanResult = {
   title: string;
   fields?: Array<readonly [string, string]>;
+  /** Each table is its header row, then its rows. */
+  tables?: string[][][];
   next: string;
   tone?: ResultTone;
 };
@@ -55,6 +57,20 @@ const withActor = (key: string, value: unknown): unknown => {
   return { ...action.data, actor: user ? 'user' : 'agent' };
 };
 
+const alignColumns = (rows: string[][]): string => {
+  const widths = (rows[0] ?? []).map((_header, column) =>
+    Math.max(...rows.map((row) => row[column]?.length ?? 0)),
+  );
+  return rows
+    .map((row) =>
+      row
+        .map((cell, column) => cell.padEnd(widths[column] ?? 0))
+        .join('  ')
+        .trimEnd(),
+    )
+    .join('\n');
+};
+
 export const printResult = (data: RuntimeValue, mode: OutputMode, human: HumanResult): void => {
   if (mode === 'json') {
     process.stdout.write(
@@ -68,6 +84,9 @@ export const printResult = (data: RuntimeValue, mode: OutputMode, human: HumanRe
     log.message(human.fields.map(([label, value]) => `${label.padEnd(14)} ${value}`).join('\n'), {
       output: process.stdout,
     });
+  }
+  for (const table of human.tables ?? []) {
+    log.message(alignColumns(table), { output: process.stdout });
   }
   if (human.next) {
     log.info(human.next, { output: process.stdout });

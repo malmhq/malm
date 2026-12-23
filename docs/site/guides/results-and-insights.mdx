@@ -79,6 +79,12 @@ GET /v1/orgs/ORG_ID/executions/EXECUTION_ID/results?format=json
 
 The PDF is for members of the organization only; anyone else gets `404`, also when the run is public. The server draws one PDF at a time. A `503` with `PDF_BUSY` means: try again in a moment. A `422` with `PDF_TIMEOUT` means the run is too large for a PDF: download the JSON instead.
 
+## Compare runs
+
+`malm eval trend --evaluation EVALUATION_ID --limit 2` shows what changed between the latest two runs: each run's totals, product version and evaluation revision, then passed, failed and total trials for each scenario, agent and model. Without `--limit` it shows the latest 10; the maximum is 30. Add `--json` for agents.
+
+A run is listed once all its trials have ended, with its latest grades. Total less passed and failed is the number of trials with no verdict.
+
 ## Share a run
 
 A run is private by default: only members of your organization can read it. An organization admin can make a finished run public, so anyone with its address can read it without signing in.

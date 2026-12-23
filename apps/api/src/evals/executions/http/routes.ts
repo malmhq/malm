@@ -4,10 +4,13 @@ import {
   executionSchema,
   executionSelectionSchema,
   executionSubmissionSchema,
+  executionTrendQuerySchema,
+  executionTrendSchema,
   usageSchema,
 } from '@malm/eval-contracts';
 import { evaluationParamsSchema } from '../../definitions/definitions.schema.ts';
 import { listExecutions } from '../history/list.ts';
+import { readTrend } from '../history/trend.ts';
 import { readUsage } from '../history/usage.ts';
 import { executionOnlyParamsSchema, readExecutionEvaluationId } from '../records.ts';
 import { cancelExecution, previewExecution, readExecution } from '../service.ts';
@@ -104,6 +107,26 @@ const collectionRoutes = (
   );
 };
 
+const trendRoute = (api: ZodApp, withTenant: WithTenant) => {
+  api.get(
+    `${root}/evaluations/:evaluationId/trend`,
+    {
+      config: { access: 'organization' },
+      schema: {
+        summary: "Read the trend of an evaluation's latest runs.",
+        querystring: executionTrendQuerySchema,
+        response: { 200: executionTrendSchema },
+      },
+    },
+    async (request) => {
+      const { evaluationId } = evaluationParamsSchema.parse(request.params);
+      return withTenant(request, (client, org) =>
+        readTrend(client, { org: org.id, evaluation: evaluationId, limit: request.query.limit }),
+      );
+    },
+  );
+};
+
 const readRoutes = (api: ZodApp, withTenant: WithTenant) => {
   const executionParams = async (
     request: Parameters<typeof withTenant>[0],
@@ -146,5 +169,6 @@ const readRoutes = (api: ZodApp, withTenant: WithTenant) => {
 
 export const executionRoutes = (api: ZodApp, context: ExecutionRoutesContext) => {
   collectionRoutes(api, context);
+  trendRoute(api, context.withTenant);
   readRoutes(api, context.withTenant);
 };
