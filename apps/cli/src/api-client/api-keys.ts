@@ -50,7 +50,7 @@ export const registerApiKeyCommands = (
   const keys = program
     .command('api-keys')
     .description(
-      'Manage organization API keys (valid 90 days); needs an organization admin signed in with a browser',
+      'Manage organization API keys (valid 90 days); needs a browser sign-in, and an admin to create or delete',
     );
 
   keys

@@ -94,9 +94,9 @@ const registerExecutionList = (
               `${item.evaluation_name}${item.evaluation_version ? ` ${item.evaluation_version}` : ''}`,
               item.agents.map((agent) => `${agent.kind} ${agent.model}`).join(', '),
               `${String(item.trials_done)}/${String(item.trials_total)} trials done${item.trials_passed === null ? '' : `, ${String(item.trials_passed)} passed`}`,
-              ...(item.duration_ms === null
-                ? []
-                : [`${String(Math.round(item.duration_ms / 1000))}s`]),
+              ...(typeof item.p50_duration_ms === 'number'
+                ? [`p50 ${String(Math.round(item.p50_duration_ms / 1000))}s per scenario`]
+                : []),
             ].join(' · '),
           ]),
           next: result.next_cursor

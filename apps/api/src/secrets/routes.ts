@@ -14,10 +14,12 @@ import {
 } from '@malm/contracts';
 import type { evaluationRoutes } from '../evals/definitions/routes.ts';
 import type { SecretCipher } from './encryption.ts';
-import { createSecret, changeSecret, readSecret, listSecrets, secretMetadata } from './service.ts';
+import { createSecret, changeSecret, readSecret, listSecrets } from './service.ts';
+import { secretMetadata } from './metadata.ts';
 import { secretOAuth } from './oauth.ts';
 import type { OAuthActor } from './oauth-consent.ts';
 import { secretChanged } from './oauth-errors.ts';
+import { planSignInRoutes } from './plan-sign-in-routes.ts';
 
 type Tenant = Parameters<typeof evaluationRoutes>[1];
 type SecretRouteOptions = {
@@ -168,5 +170,6 @@ export const secretRoutes = (
     },
   );
   changeRoutes(api, tenant, requireCipher);
+  planSignInRoutes(api, tenant, { cipher, actor });
   oauthRoutes(api, tenant, { redirectUri, actor, requireCipher });
 };

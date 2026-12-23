@@ -100,6 +100,31 @@ test.skipIf(!dbUrl)(
   },
 );
 
+test.skipIf(!dbUrl)(
+  'with joining off a new person gets a private organization and the domain stays; on again, they join',
+  async () => {
+    const domain = `closed-${suffix}.test`;
+    expect(await signUpWithCode(`owner@${domain}`)).toBe(200);
+    const [owned] = await membershipsOf(`owner@${domain}`);
+    const setJoin = (join: boolean) =>
+      fixture().db.execute(
+        sql`UPDATE auth.organization SET domain_join = ${join} WHERE id = ${owned?.organization_id}`,
+      );
+    await setJoin(false);
+    expect(await signUpWithCode(`refused@${domain}`)).toBe(200);
+    const refused = await membershipsOf(`refused@${domain}`);
+    expect(refused).toStrictEqual([
+      { organization_id: refused[0]?.organization_id, role: 'owner', domain: null },
+    ]);
+    expect(refused[0]?.organization_id).not.toBe(owned?.organization_id);
+    await setJoin(true);
+    expect(await signUpWithCode(`joined@${domain}`)).toBe(200);
+    expect(await membershipsOf(`joined@${domain}`)).toStrictEqual([
+      { organization_id: owned?.organization_id, role: 'member', domain },
+    ]);
+  },
+);
+
 test.skipIf(!dbUrl)('two Gmail users get separate organizations with no domain', async () => {
   const one = `pat-${suffix}@gmail.com`;
   const two = `sam-${suffix}@gmail.com`;

@@ -45,6 +45,8 @@ export const sandboxSettingsSchema = z.strictObject({
   /** The saved choice; its provider is a plain string because a version may no longer offer it. */
   selection: z.strictObject({ provider: z.string(), secret: secretNameSchema.nullable() }),
   providers: z.array(sandboxProviderInfoSchema),
+  /** The chosen provider rejected the saved key in the last run since it was saved. */
+  rejected: z.boolean(),
 });
 export type SandboxSettings = z.infer<typeof sandboxSettingsSchema>;
 

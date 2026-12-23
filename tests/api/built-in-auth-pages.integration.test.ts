@@ -51,10 +51,7 @@ const organizationWithMember = async (label: string) => {
 test.skipIf(!dbUrl)(
   'the built-in pages send one strict policy and a fresh nonce per response',
   async () => {
-    const pages = [
-      { path: '/reset-password?token=page-token', title: 'Set a new password' },
-      { path: '/members', title: 'Organization members' },
-    ];
+    const pages = [{ path: '/members', title: 'Organization members' }];
     for (const page of pages) {
       const { response, html } = await fetchPage(page.path);
       const csp = response.headers.get('content-security-policy') ?? '';
@@ -102,7 +99,7 @@ test.skipIf(!dbUrl)(
 );
 
 test.skipIf(!dbUrl)(
-  'the create-admin link sets the first owner password on /reset-password and signs in',
+  'the create-admin link sets the first owner password and signs in',
   async () => {
     const email = `found230e-first-admin-${suffix}@example.test`;
     const organizationName = `Found230e First Admin ${suffix}`;
@@ -477,6 +474,12 @@ test.skipIf(!dbUrl)(
     const logged = await buildServers({
       ...unusedBuiltIn,
       pool: runtime,
+      // With a web app of its own the API redirects old reset links, token and all.
+      webApp: {
+        origin: 'https://app.example.test',
+        apiOrigin: 'https://api.example.test',
+        verifySession: () => Promise.reject(new Error('No session in this test.')),
+      },
       logger: {
         level: 'info',
         stream: {
@@ -489,9 +492,12 @@ test.skipIf(!dbUrl)(
     });
     try {
       const marker = `ZZPAGELOG${suffix}`;
-      for (const path of [`/reset-password?token=${marker}`, `/members?invitation=${marker}`]) {
+      for (const { path, status } of [
+        { path: `/reset-password?token=${marker}`, status: 302 },
+        { path: `/members?invitation=${marker}`, status: 200 },
+      ]) {
         const response = await logged.publicApi.inject({ method: 'GET', url: path });
-        expect({ path, status: response.statusCode }).toStrictEqual({ path, status: 200 });
+        expect({ path, status: response.statusCode }).toStrictEqual({ path, status });
       }
       await logged.publicApi.inject({
         method: 'GET',

@@ -8,7 +8,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Read which sign-in methods this server offers. */
+        /** Read which sign-in methods and web app pages this server offers. */
         get: {
             parameters: {
                 query?: never;
@@ -288,6 +288,105 @@ export interface paths {
                 };
             };
         };
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/orgs/{orgId}/plan-sign-ins": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Start a plan sign-in. */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    orgId: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["planSignInStartInput"];
+                };
+            };
+            responses: {
+                /** @description Default Response */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["planSignIn"];
+                    };
+                };
+                /** @description Default Response */
+                default: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["apiErrorResponse"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/orgs/{orgId}/plan-sign-ins/{signInId}/check": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Check a plan sign-in, and save it once the provider has approved it. */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    orgId: string;
+                    signInId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Default Response */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["planSignInStatus"];
+                    };
+                };
+                /** @description Default Response */
+                default: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["apiErrorResponse"];
+                    };
+                };
+            };
+        };
+        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -1213,6 +1312,82 @@ export interface paths {
             };
         };
         put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/orgs/{orgId}/logo": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read the organization logo. */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    orgId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Success. */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": unknown;
+                    };
+                };
+                /** @description Default Response */
+                default: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["apiErrorResponse"];
+                    };
+                };
+            };
+        };
+        /** Upload the organization logo: PNG or SVG, up to 2 MB. */
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    orgId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Default Response */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Default Response */
+                default: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["apiErrorResponse"];
+                    };
+                };
+            };
+        };
         post?: never;
         delete?: never;
         options?: never;
@@ -2443,6 +2618,7 @@ export interface paths {
                     scenario?: string;
                     created_after?: string;
                     created_before?: string;
+                    passRate?: string;
                 };
                 header?: never;
                 path: {
@@ -2509,6 +2685,53 @@ export interface paths {
                 };
             };
         };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/orgs/{orgId}/usage": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read the organization's usage this month. */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    orgId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Default Response */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["usage"];
+                    };
+                };
+                /** @description Default Response */
+                default: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["apiErrorResponse"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -2838,6 +3061,7 @@ export interface components {
         authOptionsInput: {
             providers: ("google" | "github")[];
             emailCode: boolean;
+            billing: boolean;
         };
         apiErrorResponseInput: {
             error: {
@@ -2912,6 +3136,11 @@ export interface components {
             /** @enum {string} */
             check_status: "not_checked" | "authorized" | "reconnect_required" | "unavailable";
             checked_at: string | null;
+            /** Format: date-time */
+            updated_at: string;
+            /** Format: date-time */
+            expires_at?: string;
+            plan_type?: string;
         };
         secretCreateInput: {
             destinations: string[];
@@ -2949,6 +3178,25 @@ export interface components {
         };
         secretChangeInput: {
             expected_revision: number;
+        };
+        planSignInStartInput: {
+            /** @enum {string} */
+            plan: "opencode-go-plan" | "chatgpt-plan";
+        };
+        planSignInInput: {
+            /** Format: uuid */
+            id: string;
+            user_code: string;
+            /** Format: uri */
+            verification_uri: string;
+            /** Format: date-time */
+            expires_at: string;
+            interval_seconds: number;
+        };
+        planSignInStatusInput: {
+            /** @enum {string} */
+            status: "pending" | "approved" | "denied" | "expired";
+            interval_seconds: number;
         };
         secretOAuthStartInput: {
             expected_revision: number;
@@ -2991,6 +3239,7 @@ export interface components {
                 secret: string | null;
                 blocker: ("secret_missing" | "variables_missing" | "server_key_unavailable") | null;
             }[];
+            rejected: boolean;
         };
         sandboxSelectInput: {
             provider: string;
@@ -3019,6 +3268,7 @@ export interface components {
                 /** Format: date-time */
                 expires_at: string;
                 last_used_at: string | null;
+                created_by: string | null;
             }[];
             next_cursor: string | null;
         };
@@ -4185,6 +4435,7 @@ export interface components {
                 }[];
                 last_execution_status: ("queued" | "preparing" | "running" | "finalizing" | "completed" | "failed" | "stopping" | "cancelled" | "unknown") | null;
                 last_execution_verdict: ("passed" | "failed" | "incomplete") | null;
+                last_execution_mark: ("passed" | "failed" | "mixed" | "queued" | "running" | "unavailable") | null;
                 last_executed_at: string | null;
             }[];
             next_cursor: string | null;
@@ -4918,7 +5169,6 @@ export interface components {
             visibility: "private" | "public";
             copy_state: ("pending" | "copied" | "failed") | null;
         };
-        /** @description Evaluation result artifact for agents, websites and reviewed publication. Raw evidence, credentials and machine-local paths are excluded. */
         executionResultsResponseInput: {
             /** @constant */
             schema_version: "0.4.0";
@@ -5139,6 +5389,8 @@ export interface components {
                 scenarios: {
                     id: string;
                     task: string;
+                    /** @enum {string} */
+                    status: "passed" | "partial" | "failed" | "pending";
                 }[];
                 trials: {
                     trial_id: string;
@@ -5205,6 +5457,24 @@ export interface components {
                         /** @enum {string} */
                         verdict: "pass" | "fail" | "ungradable" | "error";
                         explanation: string;
+                        details?: {
+                            command?: string;
+                            evidence?: {
+                                text: string;
+                                truncated: boolean;
+                            };
+                            attempt?: {
+                                number: number;
+                                total: number;
+                            };
+                            assertions: {
+                                description: string;
+                                /** @enum {string} */
+                                verdict: "passed" | "failed" | "ungradable";
+                            }[];
+                            trace_step_id?: number;
+                            repetitions?: number[];
+                        };
                     }[];
                     reviews: {
                         expectation_id: string;
@@ -5242,7 +5512,90 @@ export interface components {
                             benefit: string;
                         }[];
                     } | null;
+                    checks?: {
+                        id: string;
+                        /** @enum {string} */
+                        kind: "requirement" | "expectation";
+                        description: string | null;
+                        /** @enum {string} */
+                        verdict: "passed" | "failed" | "ungradable" | "pending";
+                        explanation: string | null;
+                        details?: {
+                            command?: string;
+                            evidence?: {
+                                text: string;
+                                truncated: boolean;
+                            };
+                            attempt?: {
+                                number: number;
+                                total: number;
+                            };
+                            assertions: {
+                                description: string;
+                                /** @enum {string} */
+                                verdict: "passed" | "failed" | "ungradable";
+                            }[];
+                            trace_step_id?: number;
+                            repetitions?: number[];
+                        };
+                    }[];
+                    duration_ms: number | null;
+                    facts?: {
+                        input_tokens: number | null;
+                        cached_tokens: number | null;
+                        cache_write_tokens: number | null;
+                        output_tokens: number | null;
+                        turns: number | null;
+                        actions: number | null;
+                        duration_ms: number | null;
+                        cost_usd: number | null;
+                        price: {
+                            model: string;
+                            input_usd_per_mtok: number;
+                            cached_input_usd_per_mtok: number | null;
+                            cache_write_usd_per_mtok: number | null;
+                            cache_write_1h_usd_per_mtok: number | null;
+                            output_usd_per_mtok: number;
+                            long_context: {
+                                above_input_tokens: number;
+                                input_usd_per_mtok: number;
+                                cached_input_usd_per_mtok: number | null;
+                                cache_write_usd_per_mtok: number | null;
+                                cache_write_1h_usd_per_mtok: number | null;
+                                output_usd_per_mtok: number;
+                            } | null;
+                            /** Format: uri */
+                            source_url: string;
+                            /** Format: date */
+                            checked_on: string;
+                        }[] | null;
+                    };
+                    medians?: {
+                        cost_usd: number | null;
+                        turns: number | null;
+                        actions: number | null;
+                        duration_ms: number | null;
+                    };
+                    median_deltas?: {
+                        cost_usd: number | null;
+                        turns: number | null;
+                        actions: number | null;
+                        duration_ms: number | null;
+                    };
                 }[];
+                cells: {
+                    scenario_id: string;
+                    /** @enum {string} */
+                    coding_agent: "codex" | "claude" | "opencode";
+                    model: string;
+                    /** @enum {string} */
+                    auth_method: "api-key" | "chatgpt-plan" | "claude-plan" | "opencode-go-plan";
+                    trials_passed: number;
+                    trials_total: number;
+                    /** @enum {string} */
+                    status: "passed" | "partial" | "failed" | "pending";
+                }[];
+                p50_duration_ms?: number | null;
             };
             /** @constant */
             report: "report.html";
@@ -5494,6 +5847,8 @@ export interface components {
                 };
             };
             verdict?: ("passed" | "failed" | "incomplete") | null;
+            /** @enum {string} */
+            mark?: "passed" | "failed" | "mixed" | "queued" | "running" | "unavailable";
             failure?: {
                 /** @enum {string} */
                 stage: "trials" | "review" | "analysis";
@@ -6320,6 +6675,23 @@ export interface components {
                 /** @enum {string} */
                 release: "acknowledged" | "released_unverified" | "unverified";
             };
+            live?: {
+                elapsed_ms: number;
+                cells: {
+                    scenario_id: string;
+                    coding_agent_index: number;
+                    trial_id: string;
+                    /** @enum {string} */
+                    status: "queued" | "running";
+                    trials_done: number;
+                    trials_total: number;
+                }[];
+                scenarios: {
+                    scenario_id: string;
+                    /** @enum {string} */
+                    status: "queued" | "running";
+                }[];
+            };
         };
         executionListInput: {
             items: {
@@ -6336,6 +6708,8 @@ export interface components {
                 /** @enum {string} */
                 stage: "trials" | "review" | "analysis" | "done";
                 verdict: ("passed" | "failed" | "incomplete") | null;
+                /** @enum {string} */
+                mark: "passed" | "failed" | "mixed" | "queued" | "running" | "unavailable";
                 evaluation_name: string;
                 evaluation_version: string | null;
                 agents: {
@@ -6345,9 +6719,12 @@ export interface components {
                 trials_total: number;
                 trials_done: number;
                 trials_passed: number | null;
-                duration_ms: number | null;
+                p50_duration_ms?: number | null;
             }[];
             next_cursor: string | null;
+        };
+        usageInput: {
+            trials_this_month: number;
         };
         executionGradeRequestInput: {
             /** Format: uuid */
@@ -6374,6 +6751,7 @@ export interface components {
         authOptions: {
             providers: ("google" | "github")[];
             emailCode: boolean;
+            billing: boolean;
         };
         apiErrorResponse: {
             error: {
@@ -6448,6 +6826,11 @@ export interface components {
             /** @enum {string} */
             check_status: "not_checked" | "authorized" | "reconnect_required" | "unavailable";
             checked_at: string | null;
+            /** Format: date-time */
+            updated_at: string;
+            /** Format: date-time */
+            expires_at?: string;
+            plan_type?: string;
         };
         secretCreate: {
             destinations: string[];
@@ -6485,6 +6868,25 @@ export interface components {
         };
         secretChange: {
             expected_revision: number;
+        };
+        planSignInStart: {
+            /** @enum {string} */
+            plan: "opencode-go-plan" | "chatgpt-plan";
+        };
+        planSignIn: {
+            /** Format: uuid */
+            id: string;
+            user_code: string;
+            /** Format: uri */
+            verification_uri: string;
+            /** Format: date-time */
+            expires_at: string;
+            interval_seconds: number;
+        };
+        planSignInStatus: {
+            /** @enum {string} */
+            status: "pending" | "approved" | "denied" | "expired";
+            interval_seconds: number;
         };
         secretOAuthStart: {
             expected_revision: number;
@@ -6527,6 +6929,7 @@ export interface components {
                 secret: string | null;
                 blocker: ("secret_missing" | "variables_missing" | "server_key_unavailable") | null;
             }[];
+            rejected: boolean;
         };
         sandboxSelect: {
             provider: string;
@@ -6555,6 +6958,7 @@ export interface components {
                 /** Format: date-time */
                 expires_at: string;
                 last_used_at: string | null;
+                created_by: string | null;
             }[];
             next_cursor: string | null;
         };
@@ -7201,6 +7605,7 @@ export interface components {
                 }[];
                 last_execution_status: ("queued" | "preparing" | "running" | "finalizing" | "completed" | "failed" | "stopping" | "cancelled" | "unknown") | null;
                 last_execution_verdict: ("passed" | "failed" | "incomplete") | null;
+                last_execution_mark: ("passed" | "failed" | "mixed" | "queued" | "running" | "unavailable") | null;
                 last_executed_at: string | null;
             }[];
             next_cursor: string | null;
@@ -7413,7 +7818,6 @@ export interface components {
             visibility: "private" | "public";
             copy_state: ("pending" | "copied" | "failed") | null;
         };
-        /** @description Evaluation result artifact for agents, websites and reviewed publication. Raw evidence, credentials and machine-local paths are excluded. */
         executionResultsResponse: {
             /** @constant */
             schema_version: "0.4.0";
@@ -7634,6 +8038,8 @@ export interface components {
                 scenarios: {
                     id: string;
                     task: string;
+                    /** @enum {string} */
+                    status: "passed" | "partial" | "failed" | "pending";
                 }[];
                 trials: {
                     trial_id: string;
@@ -7700,6 +8106,24 @@ export interface components {
                         /** @enum {string} */
                         verdict: "pass" | "fail" | "ungradable" | "error";
                         explanation: string;
+                        details?: {
+                            command?: string;
+                            evidence?: {
+                                text: string;
+                                truncated: boolean;
+                            };
+                            attempt?: {
+                                number: number;
+                                total: number;
+                            };
+                            assertions: {
+                                description: string;
+                                /** @enum {string} */
+                                verdict: "passed" | "failed" | "ungradable";
+                            }[];
+                            trace_step_id?: number;
+                            repetitions?: number[];
+                        };
                     }[];
                     reviews: {
                         expectation_id: string;
@@ -7737,7 +8161,90 @@ export interface components {
                             benefit: string;
                         }[];
                     } | null;
+                    checks?: {
+                        id: string;
+                        /** @enum {string} */
+                        kind: "requirement" | "expectation";
+                        description: string | null;
+                        /** @enum {string} */
+                        verdict: "passed" | "failed" | "ungradable" | "pending";
+                        explanation: string | null;
+                        details?: {
+                            command?: string;
+                            evidence?: {
+                                text: string;
+                                truncated: boolean;
+                            };
+                            attempt?: {
+                                number: number;
+                                total: number;
+                            };
+                            assertions: {
+                                description: string;
+                                /** @enum {string} */
+                                verdict: "passed" | "failed" | "ungradable";
+                            }[];
+                            trace_step_id?: number;
+                            repetitions?: number[];
+                        };
+                    }[];
+                    duration_ms: number | null;
+                    facts?: {
+                        input_tokens: number | null;
+                        cached_tokens: number | null;
+                        cache_write_tokens: number | null;
+                        output_tokens: number | null;
+                        turns: number | null;
+                        actions: number | null;
+                        duration_ms: number | null;
+                        cost_usd: number | null;
+                        price: {
+                            model: string;
+                            input_usd_per_mtok: number;
+                            cached_input_usd_per_mtok: number | null;
+                            cache_write_usd_per_mtok: number | null;
+                            cache_write_1h_usd_per_mtok: number | null;
+                            output_usd_per_mtok: number;
+                            long_context: {
+                                above_input_tokens: number;
+                                input_usd_per_mtok: number;
+                                cached_input_usd_per_mtok: number | null;
+                                cache_write_usd_per_mtok: number | null;
+                                cache_write_1h_usd_per_mtok: number | null;
+                                output_usd_per_mtok: number;
+                            } | null;
+                            /** Format: uri */
+                            source_url: string;
+                            /** Format: date */
+                            checked_on: string;
+                        }[] | null;
+                    };
+                    medians?: {
+                        cost_usd: number | null;
+                        turns: number | null;
+                        actions: number | null;
+                        duration_ms: number | null;
+                    };
+                    median_deltas?: {
+                        cost_usd: number | null;
+                        turns: number | null;
+                        actions: number | null;
+                        duration_ms: number | null;
+                    };
                 }[];
+                cells: {
+                    scenario_id: string;
+                    /** @enum {string} */
+                    coding_agent: "codex" | "claude" | "opencode";
+                    model: string;
+                    /** @enum {string} */
+                    auth_method: "api-key" | "chatgpt-plan" | "claude-plan" | "opencode-go-plan";
+                    trials_passed: number;
+                    trials_total: number;
+                    /** @enum {string} */
+                    status: "passed" | "partial" | "failed" | "pending";
+                }[];
+                p50_duration_ms?: number | null;
             };
             /** @constant */
             report: "report.html";
@@ -7989,6 +8496,8 @@ export interface components {
                 };
             };
             verdict?: ("passed" | "failed" | "incomplete") | null;
+            /** @enum {string} */
+            mark?: "passed" | "failed" | "mixed" | "queued" | "running" | "unavailable";
             failure?: {
                 /** @enum {string} */
                 stage: "trials" | "review" | "analysis";
@@ -8815,6 +9324,23 @@ export interface components {
                 /** @enum {string} */
                 release: "acknowledged" | "released_unverified" | "unverified";
             };
+            live?: {
+                elapsed_ms: number;
+                cells: {
+                    scenario_id: string;
+                    coding_agent_index: number;
+                    trial_id: string;
+                    /** @enum {string} */
+                    status: "queued" | "running";
+                    trials_done: number;
+                    trials_total: number;
+                }[];
+                scenarios: {
+                    scenario_id: string;
+                    /** @enum {string} */
+                    status: "queued" | "running";
+                }[];
+            };
         };
         executionList: {
             items: {
@@ -8831,6 +9357,8 @@ export interface components {
                 /** @enum {string} */
                 stage: "trials" | "review" | "analysis" | "done";
                 verdict: ("passed" | "failed" | "incomplete") | null;
+                /** @enum {string} */
+                mark: "passed" | "failed" | "mixed" | "queued" | "running" | "unavailable";
                 evaluation_name: string;
                 evaluation_version: string | null;
                 agents: {
@@ -8840,9 +9368,12 @@ export interface components {
                 trials_total: number;
                 trials_done: number;
                 trials_passed: number | null;
-                duration_ms: number | null;
+                p50_duration_ms?: number | null;
             }[];
             next_cursor: string | null;
+        };
+        usage: {
+            trials_this_month: number;
         };
         executionGradeRequest: {
             /** Format: uuid */

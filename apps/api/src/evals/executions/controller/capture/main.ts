@@ -12,6 +12,7 @@ import {
   finishTrialCaptureVerification,
 } from './plans.ts';
 import { applyTrialCapture } from './plans-apply.ts';
+import { readTrialFacts } from './facts.ts';
 import { verifyTrialCapture, trialCaptureStaging } from './verify.ts';
 import type { ExecutionControllerConfig } from '../config.schema.ts';
 import { controllerLaunchFactSchema } from '../config.schema.ts';
@@ -208,7 +209,13 @@ export const captureControllerAttempt = async (
   await planTrialCapture(pool, scope, { manifest: captured.manifest });
   await measureControllerPhase('upload', () => uploadCaptureFiles(attempt), scope);
   await settleCaptureVerification(attempt);
-  const applied = await applyTrialCapture(pool, scope, hash);
+  const facts = await readTrialFacts({
+    store: capture.store,
+    bucket: config.S3_BUCKET,
+    manifest: captured.manifest,
+    signal,
+  });
+  const applied = await applyTrialCapture(pool, scope, { hash, facts });
   await acknowledgeCapture(root);
   return applied;
 };

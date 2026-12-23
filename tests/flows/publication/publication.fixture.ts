@@ -1,3 +1,7 @@
+import {
+  evaluationResultsArtifactSchema,
+  executionResultsResponseSchema,
+} from '@malm/eval-contracts';
 import { randomUUID } from 'node:crypto';
 import { sql } from 'drizzle-orm';
 import { afterAll, beforeAll, expect } from 'vitest';
@@ -182,4 +186,34 @@ export const usePublicationServer = () => {
     ).rows;
 
   return { newExecution, publish, publishHeld, publications };
+};
+
+/** A member's results response as anyone else reads it: no check lists, facts, medians or p50. */
+export const withoutChecks = (value: unknown) => {
+  const document = executionResultsResponseSchema.parse(value);
+  delete document.execution.p50_duration_ms;
+  for (const trial of document.execution.trials) {
+    delete trial.checks;
+    delete trial.facts;
+    delete trial.medians;
+    delete trial.median_deltas;
+  }
+  return document;
+};
+
+const without = (value: object, keys: string[]) =>
+  Object.fromEntries(Object.entries(value).filter(([key]) => !keys.includes(key)));
+
+/** A results response without everything the API adds: what the run stored. */
+export const storedView = (value: unknown) => {
+  const document = withoutChecks(value);
+  const { trials, scenarios } = document.execution;
+  return evaluationResultsArtifactSchema.parse({
+    ...document,
+    execution: {
+      ...without(document.execution, ['cells']),
+      trials: trials.map((trial) => without(trial, ['duration_ms'])),
+      scenarios: scenarios.map((scenario) => without(scenario, ['status'])),
+    },
+  });
 };

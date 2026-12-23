@@ -1,11 +1,10 @@
-import { passedKind } from '#/components/executions/execution-status';
+import { countKinds } from '#/components/executions/execution-status';
 import type { StatusChipKind } from '#/components/executions/execution-status';
 import type { components } from '#/lib/api-schema.gen';
 
 type Schemas = components['schemas'];
 type Results = Schemas['executionResultsResponse']['execution'];
 type Execution = Schemas['execution'];
-type TrialSummary = Schemas['executionTrialSummary'];
 
 export interface Column {
   key: string;
@@ -29,7 +28,7 @@ export interface Grid {
 export const agentKey = (agent: { coding_agent: string; model: string; auth_method: string }) =>
   `${agent.coding_agent}/${agent.model}/${agent.auth_method}`;
 
-/** A finished run: every cell counts its passed trials; the cell is passed, failed or mixed. */
+/** A finished run: the server's counts and status for each cell. */
 export const finishedGrid = (results: Results): Grid => ({
   columns: results.coding_agents.map((agent) => ({
     key: agentKey(agent),
@@ -40,26 +39,26 @@ export const finishedGrid = (results: Results): Grid => ({
   rows: results.scenarios.map(({ id }) => ({
     scenario: id,
     cells: results.coding_agents.map((agent) => {
-      const trials = results.trials.filter(
+      const trialId = results.trials.find(
         (trial) => trial.scenario_id === id && agentKey(trial) === agentKey(agent),
+      )?.trial_id;
+      const cell = results.cells.find(
+        (own) => own.scenario_id === id && agentKey(own) === agentKey(agent),
       );
-      const passed = trials.filter((trial) => trial.result === 'passed').length;
       return {
-        trialId: trials[0]?.trial_id,
-        status: passedKind(passed, trials.length),
-        text: `${String(passed)}/${String(trials.length)}`,
+        trialId,
+        status: cell ? countKinds[cell.status] : 'unavailable',
+        text: `${String(cell?.trials_passed ?? 0)}/${String(cell?.trials_total ?? 0)}`,
       };
     }),
   })),
 });
 
-const settledStatuses = new Set(['completed', 'failed', 'cancelled']);
-
 /**
- * A running run: each cell counts its settled trials, or says Queued while none has started. A cell
+ * A running run: each cell shows its settled trials, or says Queued while none has started. A cell
  * keeps the running mark until the results are in, so a check always means passed.
  */
-export const runningGrid = (execution: Execution, trials: TrialSummary[]): Grid => {
+export const runningGrid = (execution: Execution): Grid => {
   const { agents, scenarios } = execution.config_snapshot;
   return {
     columns: agents.trials.map((agent, index) => ({
@@ -71,19 +70,17 @@ export const runningGrid = (execution: Execution, trials: TrialSummary[]): Grid 
     rows: scenarios.map(({ id }) => ({
       scenario: id,
       cells: agents.trials.map((_, index) => {
-        const own = trials.filter(
-          (trial) => trial.scenario_id === id && trial.coding_agent_index === index,
+        const cell = execution.live?.cells.find(
+          (own) => own.scenario_id === id && own.coding_agent_index === index,
         );
-        const trialId = own[0]?.trial_id;
-        const settled = own.filter((trial) => settledStatuses.has(trial.status)).length;
-        if (own.every((trial) => trial.status === 'queued')) {
-          return { trialId, status: 'queued', text: 'Queued' };
+        if (cell?.status !== 'running') {
+          return { trialId: cell?.trial_id, status: 'queued', text: 'Queued' };
         }
-        const separator = settled < own.length ? ' of ' : '/';
+        const separator = cell.trials_done < cell.trials_total ? ' of ' : '/';
         return {
-          trialId,
+          trialId: cell.trial_id,
           status: 'running',
-          text: `${String(settled)}${separator}${String(own.length)}`,
+          text: `${String(cell.trials_done)}${separator}${String(cell.trials_total)}`,
         };
       }),
     })),

@@ -8,7 +8,7 @@ import {
 } from '@malm/eval-contracts';
 import type { z } from 'zod';
 import type { ExecutionScope } from '../records.ts';
-import { trialPageStateSchema } from './trials.schema.ts';
+import { liveCellSchema, trialPageStateSchema } from './trials.schema.ts';
 
 export const selection = (
   scope: ExecutionScope,
@@ -143,6 +143,28 @@ export const readTrialProgress = async (client: Transaction, scope: ExecutionSco
   ) ELSE '{}'::jsonb END AS counts
   ${selection(scope)}`);
   return executionTrialProgressSchema.parse(result.rows[0]?.['counts']);
+};
+
+/** Live counts per scenario and agent cell, and per scenario, of a run that is not done. */
+export const readLiveCells = async (client: Transaction, scope: ExecutionScope) => {
+  const { rows } = await client.execute(sql`SELECT s.scenario_id,s.coding_agent_index,
+      min(s.trial_id COLLATE "C") AS trial_id,
+      CASE WHEN bool_and(coalesce(a.status,'queued')='queued') THEN 'queued' ELSE 'running' END AS status,
+      count(*) FILTER (WHERE a.status IN ('completed','failed','cancelled')) AS trials_done,
+      count(*) AS trials_total
+    ${selection(scope)} AND s.trial_id IS NOT NULL
+    GROUP BY s.scenario_id,s.coding_agent_index
+    ORDER BY s.scenario_id,s.coding_agent_index`);
+  const cells = rows.map((row) => liveCellSchema.parse(row));
+  const scenarios = [...Map.groupBy(cells, (cell) => cell.scenario_id)].map(
+    ([scenario_id, own]) => ({
+      scenario_id,
+      status: own.every((cell) => cell.status === 'queued')
+        ? ('queued' as const)
+        : ('running' as const),
+    }),
+  );
+  return { cells, scenarios };
 };
 
 /** A bounded stable page of the execution's current trial selection. */

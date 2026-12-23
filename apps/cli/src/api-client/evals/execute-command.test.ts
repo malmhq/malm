@@ -21,6 +21,7 @@ const select = (provider: 'docker' | 'e2b' | 'modal') =>
   boundary.list.mockResolvedValue({
     selection: { provider, secret: provider === 'e2b' ? 'e2b' : null },
     providers: [],
+    rejected: false,
   });
 
 beforeEach(() => {

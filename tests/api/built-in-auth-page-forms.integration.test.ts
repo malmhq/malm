@@ -4,13 +4,7 @@ import { useBuiltInAuthServer, fetchPage, origin, pageRequest } from './built-in
 
 useBuiltInAuthServer();
 
-test.skipIf(!dbUrl)('each page renders its own forms', async () => {
-  const reset = await fetchPage('/reset-password');
-  expect(reset.html).toContain('id="reset-form"');
-  expect(reset.html).toContain('id="new-password"');
-  expect(reset.html).toContain('id="confirm-password"');
-  expect(reset.html).toContain('This link is invalid or has expired');
-
+test.skipIf(!dbUrl)('the members page renders its own forms', async () => {
   const members = await fetchPage('/members');
   expect(members.html).toContain('<caption>Members</caption>');
   expect(members.html).toContain('id="organization-select"');

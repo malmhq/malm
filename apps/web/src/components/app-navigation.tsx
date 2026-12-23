@@ -4,55 +4,84 @@ import {
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuTrigger,
-  MalmLogo,
   cn,
+  useTheme,
 } from '@malmhq/design-system';
-import { FlaskIcon, ListIcon, MoonIcon, SignOutIcon, SunIcon, XIcon } from '@phosphor-icons/react';
+import {
+  FlaskIcon,
+  GearIcon,
+  ListIcon,
+  MoonIcon,
+  SignOutIcon,
+  SunIcon,
+  XIcon,
+} from '@phosphor-icons/react';
 import { Link, useMatchRoute } from '@tanstack/react-router';
-// eslint-disable-next-line no-restricted-imports -- design system 0.4.0 has no theme hook; remove with 0.5.0.
-import { useTheme } from 'next-themes';
 import { useCallback, useState } from 'react';
 
 import { InitialsAvatar } from '#/components/initials-avatar';
+import { OrganizationLogo } from '#/components/settings/organization-logo';
 
 interface AppNavigationProps {
   organizationName: string | undefined;
+  logoUrl: string | undefined;
   userName: string | undefined;
   userEmail: string | undefined;
   onSignOut: () => void;
 }
 
 const itemClass = 'flex h-8 items-center gap-2 rounded-md px-3 text-sm';
+// Figma sets menu text 1px above the icon's centre line.
+const itemTextClass = 'relative -top-px';
 
-const Brand = ({ organizationName }: Pick<AppNavigationProps, 'organizationName'>) => (
+const stateClass = (selected: boolean) =>
+  cn(
+    itemClass,
+    selected ? 'bg-primary font-medium text-primary-foreground' : 'text-sidebar-foreground',
+  );
+
+const Brand = ({
+  organizationName,
+  logoUrl,
+}: Pick<AppNavigationProps, 'organizationName' | 'logoUrl'>) => (
   <div className="flex items-center gap-2">
     <span className="flex size-8 items-center justify-center">
-      <MalmLogo variant="symbol" size={24} />
+      <OrganizationLogo url={logoUrl} />
     </span>
     <span className="text-sm font-medium text-sidebar-foreground">{organizationName}</span>
   </div>
 );
 
-// Members and Settings are not built yet, so they have no item here.
 const Items = ({ onNavigate }: { onNavigate: () => void }) => {
   const matchRoute = useMatchRoute();
+  const isUnder = (to: '/evaluations' | '/executions' | '/settings') =>
+    matchRoute({ to, fuzzy: true }) !== false;
   // The executions list and everything under it is a tab of Evaluations.
-  const selected = ['/evaluations', '/executions'].some(
-    (to) => matchRoute({ to, fuzzy: true }) !== false,
-  );
+  const evaluations = isUnder('/evaluations') || isUnder('/executions');
+  const settings = isUnder('/settings');
   return (
     <nav aria-label="Main" className="flex flex-col gap-1 p-4">
       <Link
         to="/evaluations"
         onClick={onNavigate}
-        aria-current={selected ? 'page' : undefined}
-        className={cn(
-          itemClass,
-          selected ? 'bg-primary font-medium text-primary-foreground' : 'text-sidebar-foreground',
-        )}
+        aria-current={evaluations ? 'page' : undefined}
+        className={stateClass(evaluations)}
       >
         <FlaskIcon size={16} />
-        Evaluations
+        <span className={itemTextClass}>Evaluations</span>
+      </Link>
+      <p className="mt-4 flex h-8 items-center px-2 text-xs font-medium text-muted-foreground">
+        <span className="relative top-px">Organization</span>
+      </p>
+      <Link
+        to="/settings"
+        onClick={onNavigate}
+        aria-current={settings ? 'page' : undefined}
+        // Figma's Settings frames draw the selected item in regular weight.
+        className={cn(stateClass(settings), 'font-normal')}
+      >
+        <GearIcon size={16} />
+        <span className={itemTextClass}>Settings</span>
       </Link>
     </nav>
   );
@@ -127,19 +156,19 @@ export const AppNavigation = (props: AppNavigationProps) => {
     <>
       <aside className="hidden w-63.75 shrink-0 flex-col md:flex">
         <div className="p-6">
-          <Brand organizationName={props.organizationName} />
+          <Brand organizationName={props.organizationName} logoUrl={props.logoUrl} />
         </div>
         <Items onNavigate={close} />
         {account}
       </aside>
       <header className="flex items-center justify-between bg-background py-3 pr-2 pl-4 md:hidden">
-        <Brand organizationName={props.organizationName} />
+        <Brand organizationName={props.organizationName} logoUrl={props.logoUrl} />
         {toggleButton}
       </header>
       {isOpen ? (
         <div className="fixed inset-0 z-50 flex flex-col bg-background md:hidden">
           <div className="flex h-14 items-center justify-between pr-2 pl-4">
-            <Brand organizationName={props.organizationName} />
+            <Brand organizationName={props.organizationName} logoUrl={props.logoUrl} />
             {toggleButton}
           </div>
           <Items onNavigate={close} />

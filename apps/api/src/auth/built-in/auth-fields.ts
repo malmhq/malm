@@ -34,6 +34,11 @@ export const verificationFields = {
   updatedAt: 'updated_at',
 } as const;
 export const organizationFields = { createdAt: 'created_at' } as const;
+export const organizationAdditionalFields = {
+  // Returned to members; only the sign-up rule writes it.
+  domain: { type: 'string', required: false, input: false },
+  domainJoin: { type: 'boolean', required: false, defaultValue: true, fieldName: 'domain_join' },
+} as const;
 export const memberFields = {
   organizationId: 'organization_id',
   userId: 'user_id',

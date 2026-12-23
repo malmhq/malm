@@ -12,7 +12,7 @@ import {
 import { createCli } from '../../apps/cli/src/cli.ts';
 import { printError } from '../../apps/cli/src/presentation.ts';
 import { dbUrl } from '../support/disposable-postgres.fixture.ts';
-import { fixture, headers, orgA, useSecretSuite } from '../secrets/secret-suite.fixture.ts';
+import { fixture, headers, orgA, orgB, useSecretSuite } from '../secrets/secret-suite.fixture.ts';
 
 useSecretSuite();
 
@@ -267,4 +267,63 @@ test.skipIf(!dbUrl)('the one ready secret is used without --secret', async () =>
   const several = await malm(['sandboxes', 'use', 'slashinfra']);
   expect(several.cli['error']).toMatchObject({ code: 'SANDBOX_SECRET_REQUIRED' });
   expect(JSON.stringify(several.cli)).toContain('si-ready, si-ready-two');
+});
+
+const rejection = JSON.stringify({ cause: { code: 'SANDBOX_PROVIDER_KEY_REJECTED' } });
+
+/** A run as the controller leaves it: its trial's failure and sandbox, or a preparation refusal. */
+const seedExecution = async (
+  org: string,
+  run: { status?: string; failure?: string; sandboxed?: boolean; preparation?: boolean },
+) => {
+  const { db } = fixture();
+  const evaluation = uuid();
+  const id = uuid();
+  const { status = 'failed', failure = null, sandboxed = false, preparation = false } = run;
+  await db.execute(sql`INSERT INTO malm.evaluations(id,org_id,config,inputs,created_by_kind,created_by_id)
+    VALUES (${evaluation}::uuid,${org}::uuid,'{}','{}','api-key','key_test')`);
+  await db.execute(sql`INSERT INTO malm.executions(id,org_id,evaluation_id,config,selection,status,created_by_kind,created_by_id)
+    VALUES (${id}::uuid,${org}::uuid,${evaluation}::uuid,'{}','{}',${status},'api-key','key_test')`);
+  if (preparation) {
+    await db.execute(sql`INSERT INTO malm.execution_states(execution_id,org_id,action)
+      VALUES (${id}::uuid,${org}::uuid,${JSON.stringify({ failure_cause: { code: 'SANDBOX_PROVIDER_KEY_REJECTED' } })}::jsonb)`);
+    return;
+  }
+  await db.execute(sql`INSERT INTO malm.attempts(execution_id,trial_id,attempt,org_id,request_id,request_sha256,scenario_index,agent_index,repetition,status,sandbox,failure)
+    VALUES (${id}::uuid,'trial',1,${org}::uuid,${uuid()}::uuid,${'a'.repeat(64)},0,0,1,${status},
+      ${sandboxed ? '{}' : null}::jsonb,${failure}::jsonb)`);
+};
+
+const rejected = async () =>
+  sandboxSettingsSchema.parse((await malm(['sandboxes', 'list'])).cli['data']).rejected;
+
+test.skipIf(!dbUrl)('rejected follows the newest run since the key was saved', async () => {
+  await seedExecution(orgA, { failure: rejection });
+  const secretId = await createSecret(orgA, 'e2b-rejected', 'sandbox');
+  await malm(['sandboxes', 'use', 'e2b', '--secret', 'e2b-rejected']);
+  expect(await rejected()).toBe(false);
+
+  await seedExecution(orgB, { failure: rejection });
+  expect(await rejected()).toBe(false);
+
+  await seedExecution(orgA, { failure: rejection });
+  expect(await rejected()).toBe(true);
+  await seedExecution(orgA, { status: 'cancelled' });
+  await seedExecution(orgA, { status: 'queued' });
+  expect(await rejected()).toBe(true);
+
+  await seedExecution(orgA, { status: 'running', sandboxed: true, failure: rejection });
+  expect(await rejected()).toBe(false);
+
+  await seedExecution(orgA, { preparation: true });
+  expect(await rejected()).toBe(true);
+
+  const { origin } = fixture();
+  const replaced = await fetch(`${origin}/v1/orgs/${orgA}/secrets/${secretId}`, {
+    method: 'PUT',
+    headers: { ...headers, 'content-type': 'application/json' },
+    body: JSON.stringify({ expected_revision: 1, value: 'synthetic-new-key' }),
+  });
+  expect(replaced.status).toBe(200);
+  expect(await rejected()).toBe(false);
 });

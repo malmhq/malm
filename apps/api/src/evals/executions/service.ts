@@ -22,6 +22,7 @@ import type { Transaction } from '../../database/connection.ts';
 import type { z } from 'zod';
 import { cancelExecutionAnalyses } from '../analysis/admission.ts';
 import { readExecutionStatus } from './history/execution-status.ts';
+import { readLiveCells } from './history/trials.ts';
 import { executionRowProjection, parseExecutionRow, readExecutionRow } from './records.ts';
 
 export const cancelExecution = async (
@@ -101,13 +102,26 @@ export const readExecution = async (
   if (!execution) {
     throw new ApiError({ status: 404, code: 'NOT_FOUND', message: 'Execution not found.' });
   }
+  const status = await readExecutionStatus(client, {
+    org: org.id,
+    evaluation: params.evaluationId,
+    execution,
+  });
   return {
     ...execution,
-    ...(await readExecutionStatus(client, {
-      org: org.id,
-      evaluation: params.evaluationId,
-      execution,
-    })),
+    ...status,
+    ...(status.stage === 'done'
+      ? {}
+      : {
+          live: {
+            elapsed_ms: Math.max(0, Date.now() - Date.parse(execution.created_at)),
+            ...(await readLiveCells(client, {
+              org_id: org.id,
+              evaluation_id: params.evaluationId,
+              execution_id: params.executionId,
+            })),
+          },
+        }),
   };
 };
 

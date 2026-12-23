@@ -111,7 +111,34 @@ export const secretMetadataSchema = secretScopeSchema.extend({
   status: z.enum(['active', 'disabled']),
   check_status: secretCheckSchema,
   checked_at: z.iso.datetime().nullable(),
+  /** When the current value was saved; authorization checks and token refreshes leave it. */
+  updated_at: z.iso.datetime(),
+  /** When a saved login stops working; absent when the server does not know. */
+  expires_at: z.iso.datetime().optional(),
+  /** The subscription a saved login names, such as `plus`; absent when it names none. */
+  plan_type: z.string().max(64).optional(),
 });
+/** The plan to sign in to. */
+export const planSignInStartSchema = z.strictObject({
+  plan: z.enum(['opencode-go-plan', 'chatgpt-plan']),
+});
+/** A started plan sign-in: what the person needs to approve it on the provider's own page. */
+export const planSignInSchema = z.strictObject({
+  id: resourceIdSchema,
+  user_code: z.string().min(1).max(64),
+  verification_uri: z.url({
+    protocol: /^https$/u,
+    hostname: /^(opencode\.ai|auth\.openai\.com)$/u,
+  }),
+  expires_at: z.iso.datetime(),
+  interval_seconds: z.number().int().positive(),
+});
+/** Where a sign-in stands; `interval_seconds` is how long to wait before asking again. */
+export const planSignInStatusSchema = z.strictObject({
+  status: z.enum(['pending', 'approved', 'denied', 'expired']),
+  interval_seconds: z.number().int().positive(),
+});
+export const planSignInParamsSchema = z.object({ signInId: resourceIdSchema });
 /**
  * Create-secret request body. `value` is the secret's one value: required for a
  * static secret, and the OAuth client secret when the client authenticates. It

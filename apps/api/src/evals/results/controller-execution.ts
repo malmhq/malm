@@ -157,6 +157,7 @@ export const readControllerExecutionResultRow = async (
       evaluation_id: ids.evaluation,
       id: ids.execution,
     }),
+    scenarios: row.config_snapshot.scenarios,
     config_sha256: canonicalJson(toJsonValue(row.config_snapshot)).hash,
     input_sha256: row.input_manifest.sha256,
     preparation_sha256: row.preparation ? canonicalJson(toJsonValue(row.preparation)).hash : null,

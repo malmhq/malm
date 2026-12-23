@@ -31,9 +31,9 @@ export type OrganizationApiKeys = {
 
 /**
  * Product API routes for organization API keys. Built-in only: the routes are
- * registered only when built-in identity is configured, and the guard refuses
- * every principal that is not a built-in CLI-token admin. An organization API
- * key principal carries no `oauth_role`, so it cannot mint or revoke keys.
+ * registered only when built-in identity is configured. Any signed-in member
+ * lists keys; only an admin creates or revokes them. An organization API key
+ * principal carries no `oauth_role`, so it can do none of the three.
  */
 export const organizationApiKeyRoutes = (
   api: ZodApp,
@@ -49,12 +49,18 @@ export const organizationApiKeyRoutes = (
   const { withTenant, manage, principalOf } = options;
   const root = '/v1/orgs/:orgId/api-keys';
 
-  /** The built-in user id behind the caller, after every admin check passes. */
-  const requireBuiltInAdmin = (request: FastifyRequest): string => {
+  /** The signed-in user behind the caller; an API key is refused. */
+  const requireSignedIn = (request: FastifyRequest) => {
     const principal = principalOf(request);
     if (!principal?.oauth_role) {
       throw orgAdminRequired('Only a signed-in organization admin can manage API keys.');
     }
+    return principal;
+  };
+
+  /** The built-in user id behind the caller, after every admin check passes. */
+  const requireBuiltInAdmin = (request: FastifyRequest): string => {
+    const principal = requireSignedIn(request);
     if (principal.oauth_role !== 'org:admin') {
       throw orgAdminRequired();
     }
@@ -83,11 +89,11 @@ export const organizationApiKeyRoutes = (
   api.get(
     root,
     {
-      config: { access: 'organization_admin' },
+      config: { access: 'organization' },
       schema: { summary: 'List organization API keys.', response: { 200: apiKeyListSchema } },
     },
     async (request) => {
-      requireBuiltInAdmin(request);
+      requireSignedIn(request);
       return withTenant(request, (_client, org) => manage.list(org.id));
     },
   );

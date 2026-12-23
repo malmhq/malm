@@ -197,6 +197,18 @@ export const executionStagesSchema = z
 export const executionActiveStageSchema = z.enum(['trials', 'review', 'analysis', 'done']);
 /** The grading result: `null` until review ends. */
 export const executionVerdictSchema = z.enum(['passed', 'failed', 'incomplete']);
+/**
+ * The mark of a whole run. Once finished: `passed` when every trial passed, `failed` when under
+ * half did, else `mixed`.
+ */
+export const executionMarkSchema = z.enum([
+  'passed',
+  'failed',
+  'mixed',
+  'queued',
+  'running',
+  'unavailable',
+]);
 export const executionFailureSchema = z
   .object({
     stage: executionActiveStageSchema.exclude(['done']),

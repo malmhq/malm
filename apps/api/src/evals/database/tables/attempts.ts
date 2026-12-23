@@ -18,6 +18,7 @@ import {
   executionStatusSchema,
   sandboxIntentSchema,
   sandboxSchema,
+  trialFactsSchema,
   trialRetentionStateSchema,
   type TrialRetentionState,
 } from '@malm/eval-contracts';
@@ -72,6 +73,8 @@ export const attempts = malm
       failure: typedJson(attemptFailureSchema, 'attempts.failure'),
       capture: typedJson(trialCaptureStateSchema, 'attempts.capture'),
       checkpoint: typedJson(checkpointReferenceSchema, 'attempts.checkpoint'),
+      /** Written once when the capture is applied; null for trials captured before it existed. */
+      facts: typedJson(trialFactsSchema, 'attempts.facts'),
       retention_state: text('retention_state')
         .$type<TrialRetentionState>()
         .default('none')

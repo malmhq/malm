@@ -1,10 +1,9 @@
-import { Button } from '@malmhq/design-system';
+import { Button, Dialog, DialogContent, DialogTitle } from '@malmhq/design-system';
 import { CornersInIcon, CornersOutIcon, XIcon } from '@phosphor-icons/react';
 import { useCallback, useMemo, useState } from 'react';
-import type { KeyboardEvent } from 'react';
 
-import { ExecutionStatus } from '#/components/executions/execution-status';
-import type { ExecutionListItem } from '#/components/executions/execution-status';
+import { StatusChip } from '#/components/executions/execution-status';
+import type { StatusChipKind } from '#/components/executions/execution-status';
 import { FilledSelect } from '#/components/ui/filled-select';
 import { ScenarioCanvas } from '#/features/evaluation-detail/canvas/scenario-canvas';
 import type { Scenario } from '#/features/evaluation-detail/evaluation-data';
@@ -41,23 +40,17 @@ const ScenarioRow = ({
 }: {
   id: string;
   selected: boolean;
-  status: Pick<ExecutionListItem, 'status' | 'verdict'> | undefined;
+  status: StatusChipKind | undefined;
   onSelect: (id: string) => void;
 }) => {
   const select = useCallback(() => {
     onSelect(id);
   }, [id, onSelect]);
   return (
-    // eslint-disable-next-line eslint-js/no-restricted-syntax -- design system 0.4.0 has no list row button; remove with 0.5.0.
-    <button
-      aria-current={selected}
-      className={`flex w-full items-center gap-2 rounded-md p-2 text-left text-sm leading-5 ${selected ? 'bg-muted-subtle font-medium' : ''}`}
-      onClick={select}
-      type="button"
-    >
-      {status === undefined ? null : <ExecutionStatus {...status} />}
+    <Button aria-current={selected} onClick={select} size="row" type="button" variant="row">
+      {status === undefined ? null : <StatusChip kind={status} />}
       <span className="truncate">{id}</span>
-    </button>
+    </Button>
   );
 };
 
@@ -80,13 +73,7 @@ const FullscreenHeader = ({
   onClose: () => void;
 }) => (
   <div className="flex items-center gap-2 px-4 py-2">
-    <Button
-      autoFocus
-      aria-label="Close fullscreen"
-      onClick={onClose}
-      size="icon-sm"
-      variant="ghost"
-    >
+    <Button aria-label="Close fullscreen" onClick={onClose} size="icon-sm" variant="ghost">
       <XIcon />
     </Button>
     <ScenarioSelect
@@ -99,42 +86,40 @@ const FullscreenHeader = ({
 );
 
 const ScenarioFullscreen = ({ scenarios, selected, onSelect, onClose }: FullscreenProps) => {
-  const closeOnEscape = useCallback(
-    (event: KeyboardEvent<HTMLDialogElement>) => {
-      if (event.key === 'Escape') {
+  const closeUnlessOpen = useCallback(
+    (open: boolean) => {
+      if (!open) {
         onClose();
       }
     },
     [onClose],
   );
   return (
-    // Escape bubbles up from the focused controls inside this modal.
-    // eslint-disable-next-line eslint-js/no-restricted-syntax -- design system 0.4.0 has no fullscreen dialog; remove with 0.5.0.
-    <dialog
-      aria-label="Scenario canvas"
-      aria-modal="true"
-      className="fixed inset-0 z-40 m-0 flex h-auto max-h-none w-auto max-w-none flex-col bg-background p-0 text-foreground"
-      onKeyDown={closeOnEscape}
-      open
-    >
-      <FullscreenHeader
-        onClose={onClose}
-        onSelect={onSelect}
-        scenarios={scenarios}
-        selectedId={selected.id}
-      />
-      <ScenarioCanvas
-        className="w-full flex-1 rounded-none"
-        controls={
-          <Button aria-label="Exit fullscreen" onClick={onClose} size="icon-sm" variant="ghost">
-            <CornersInIcon />
-          </Button>
-        }
-        controlsClassName="bottom-6 left-4"
-        key={selected.id}
-        scenario={selected}
-      />
-    </dialog>
+    <Dialog onOpenChange={closeUnlessOpen} open>
+      <DialogContent aria-describedby={undefined} showCloseButton={false} variant="fullscreen">
+        <DialogTitle className="sr-only">Scenario canvas</DialogTitle>
+        {/* The dialog opens outside the page panel, so it takes the panel's background itself. */}
+        <div className="app-panel flex min-h-0 flex-1 flex-col bg-background">
+          <FullscreenHeader
+            onClose={onClose}
+            onSelect={onSelect}
+            scenarios={scenarios}
+            selectedId={selected.id}
+          />
+          <ScenarioCanvas
+            className="w-full flex-1 rounded-none"
+            controls={
+              <Button aria-label="Exit fullscreen" onClick={onClose} size="icon-sm" variant="ghost">
+                <CornersInIcon />
+              </Button>
+            }
+            controlsClassName="bottom-6 left-4"
+            key={selected.id}
+            scenario={selected}
+          />
+        </div>
+      </DialogContent>
+    </Dialog>
   );
 };
 

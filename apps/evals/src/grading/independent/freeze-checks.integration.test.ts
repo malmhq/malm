@@ -296,7 +296,24 @@ const freezeEmptyWorkspace = async (collection: object[]) => {
 
 test('a required file in a collected but empty workspace grades fail', async () => {
   expect(await freezeEmptyWorkspace([workspace])).toStrictEqual({
-    observation: { path: 'providers.md', exists: false, bytes: null, sha256: null },
+    observation: {
+      path: 'providers.md',
+      exists: false,
+      bytes: null,
+      sha256: null,
+      assertions: [
+        {
+          verdict: 'fail',
+          explanation: 'File exists: expected true, recorded false.',
+          description: 'providers.md exists',
+        },
+        {
+          verdict: 'fail',
+          explanation: 'File nonempty: expected true, but the file is absent.',
+          description: 'providers.md is nonempty',
+        },
+      ],
+    },
     verdict: 'fail',
   });
 });
@@ -307,7 +324,24 @@ test.each<[string, object[]]>([
   ['the workspace was not collected', []],
 ])('an empty workspace copy stays unknown when %s', async (_name, collection) => {
   expect(await freezeEmptyWorkspace(collection)).toStrictEqual({
-    observation: { path: 'providers.md', exists: null, bytes: null, sha256: null },
+    observation: {
+      path: 'providers.md',
+      exists: null,
+      bytes: null,
+      sha256: null,
+      assertions: [
+        {
+          verdict: 'ungradable',
+          explanation: 'File exists is unknown; missing collection does not prove absence.',
+          description: 'providers.md exists',
+        },
+        {
+          verdict: 'ungradable',
+          explanation: 'File nonempty is unknown; missing collection does not prove absence.',
+          description: 'providers.md is nonempty',
+        },
+      ],
+    },
     verdict: 'ungradable',
   });
 });

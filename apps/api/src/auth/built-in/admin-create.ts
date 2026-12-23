@@ -55,7 +55,7 @@ const ownerOutput = ({ user, organization, role }: OwnerState) => ({
 
 /** Issues the user's one-time set-password link; the role is read from `auth.member`. */
 const setPasswordLink = async (
-  { instance, baseUrl, takeResetToken }: CommandContext,
+  { instance, appUrl, takeResetToken }: CommandContext,
   state: OwnerState,
 ) => {
   await instance.auth.api.requestPasswordReset({ body: { email: state.user.email } });
@@ -65,7 +65,7 @@ const setPasswordLink = async (
   }
   return {
     ...ownerOutput(state),
-    setPasswordUrl: link(baseUrl, '/reset-password', token),
+    setPasswordUrl: link(appUrl, '/reset-password', token),
     expiresInSeconds: resetTokenLifetimeSeconds,
   };
 };

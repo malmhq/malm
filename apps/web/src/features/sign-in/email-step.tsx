@@ -1,11 +1,10 @@
-import { Button } from '@malmhq/design-system';
+import { Button, Input } from '@malmhq/design-system';
 import type { SubmitEvent } from 'react';
 import { useCallback, useState } from 'react';
 
 import type { SignInOptions } from '#/features/sign-in/sign-in-options';
 import { AuthCard } from '#/components/auth/auth-page';
 import { GithubIcon, GoogleIcon } from '#/components/auth/brand-icons';
-import { FormInput } from '#/components/ui/form-input';
 import { formText } from '#/lib/format';
 
 interface EmailStepProps {
@@ -44,13 +43,14 @@ const EmailField = () => (
     <label className="text-sm font-medium" htmlFor="email">
       Email
     </label>
-    <FormInput
+    <Input
       autoComplete="username"
       id="email"
       name="email"
       placeholder="you@company.com"
       required
       type="email"
+      variant="form"
     />
   </div>
 );
@@ -60,12 +60,13 @@ const PasswordField = () => (
     <label className="text-sm font-medium" htmlFor="password">
       Password
     </label>
-    <FormInput
+    <Input
       autoComplete="current-password"
       id="password"
       name="password"
       required
       type="password"
+      variant="form"
     />
   </div>
 );

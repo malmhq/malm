@@ -16,8 +16,8 @@ const ScenariosWithStatuses = ({
   scenarios: Scenario[];
   executionId: string;
 }) => {
-  const { api, apiAddress, organizationId } = routeApi.useRouteContext();
-  const statuses = useScenarioStatuses(api, apiAddress, { orgId: organizationId, executionId });
+  const { api, organizationId } = routeApi.useRouteContext();
+  const statuses = useScenarioStatuses(api, { orgId: organizationId, executionId });
   return <ScenariosTab scenarios={scenarios} statuses={statuses} />;
 };
 

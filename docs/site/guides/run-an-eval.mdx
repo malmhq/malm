@@ -55,7 +55,7 @@ it available: `malm ai-providers add claude-plan` for Claude (it opens `claude s
 or pass `--from-env [VARIABLE]`, default `CLAUDE_CODE_OAUTH_TOKEN`), or `malm ai-providers add chatgpt-plan`
 for ChatGPT (it reads your Codex login, running `codex login` first when needed), or
 `malm ai-providers add opencode-go-plan` for OpenCode Go (it opens OpenCode's sign-in in a temporary folder, so it needs OpenCode installed and an interactive terminal; OpenCode 1.x asks for a Go API key from the OpenCode console instead). Each uploads the
-login to the selected server as an encrypted organization secret, from any machine. Run `malm ai-providers list` to see what is saved and `malm ai-providers remove <name>` to remove one. A ChatGPT login
+login to the selected server as an encrypted organization secret, from any machine. ChatGPT and OpenCode Go can also be connected in the web app under Settings, AI providers. Run `malm ai-providers list` to see what is saved and `malm ai-providers remove <name>` to remove one. A ChatGPT login
 lasts about 10 days and an OpenCode Go login about 30 days: run the add command again after that. The execution uses a
 plan only where its frozen config names one. A plan login is delivered into every sandbox, so the
 agent can read it, and `malm eval execute --dry-run` warns about it, naming the login and the

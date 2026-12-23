@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'vitest';
 import { apiErrorResponseSchema } from '@malm/contracts';
 import { dbUrl } from '../../support/disposable-postgres.fixture.ts';
-import { usePublicationServer } from './publication.fixture.ts';
+import { storedView, usePublicationServer, withoutChecks } from './publication.fixture.ts';
 
 describe.skipIf(!dbUrl)('publication flows on disposable PostgreSQL', () => {
   const flow = usePublicationServer();
@@ -45,22 +45,22 @@ describe.skipIf(!dbUrl)('publication flows on disposable PostgreSQL', () => {
     const before = await (await run.memberGet('results')).json();
     expect((await run.setVisibility('public')).status).toBe(200);
     expect(await flow.publish()).toStrictEqual({ copied: 1, failed: 0 });
-    expect(await (await run.get('results')).json()).toStrictEqual(before);
+    expect(await (await run.get('results')).json()).toStrictEqual(withoutChecks(before));
 
     await run.run.regrade();
     const after = await (await run.memberGet('results')).json();
     expect(after).not.toStrictEqual(before);
-    expect(await (await run.get('results')).json()).toStrictEqual(before);
+    expect(await (await run.get('results')).json()).toStrictEqual(withoutChecks(before));
 
     expect((await run.setVisibility('public')).status).toBe(200);
     expect(await flow.publish()).toStrictEqual({ copied: 1, failed: 0 });
-    expect(await (await run.get('results')).json()).toStrictEqual(after);
+    expect(await (await run.get('results')).json()).toStrictEqual(withoutChecks(after));
     expect(await (await run.memberGet('results')).json()).toStrictEqual(after);
   });
 
   test('a member downloads every stored file with the bytes the manifest names', async () => {
     const run = await flow.newExecution();
-    const results = await (await run.memberGet('results')).text();
+    const results: unknown = await (await run.memberGet('results')).json();
     const report = await run.memberGet('artifacts/0');
     expect(report.status).toBe(200);
     const html = await report.text();
@@ -68,7 +68,7 @@ describe.skipIf(!dbUrl)('publication flows on disposable PostgreSQL', () => {
     expect(html).toContain(run.run.executionId);
     const stored = await run.memberGet('artifacts/1');
     expect(stored.status).toBe(200);
-    expect(await stored.text()).toBe(results);
+    expect(await stored.json()).toStrictEqual(storedView(results));
   });
 
   test('a run with no stored results cannot be made public', async () => {
