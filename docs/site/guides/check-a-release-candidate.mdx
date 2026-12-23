@@ -53,6 +53,9 @@ on:
         description: Published release candidate, for example 1.4.0-rc.1
         required: true
 
+permissions:
+  contents: read
+
 # One check at a time: every run rewrites the same saved eval.
 concurrency: malm-release-check
 
@@ -62,17 +65,19 @@ jobs:
     timeout-minutes: 120
     env:
       MALM_API_ORIGIN: https://api.malmhq.com
-      MALM_API_KEY: ${{ secrets.MALM_API_KEY }}
       EVALUATION_ID: your-eval-id
     steps:
-      - uses: actions/checkout@v6
-      - uses: actions/setup-node@v6
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 24
       - run: npm install --global @malmhq/malm
 
       - name: Point the eval at the candidate
         env:
+          MALM_API_KEY: ${{ secrets.MALM_API_KEY }}
           VERSION: ${{ inputs.version }}
         run: |
           jq --arg v "$VERSION" '.source.version = $v' eval.json > eval.tmp
@@ -80,24 +85,35 @@ jobs:
           malm eval setup --config eval.json --evaluation "$EVALUATION_ID"
 
       - name: Run and wait
+        env:
+          MALM_API_KEY: ${{ secrets.MALM_API_KEY }}
         run: |
           id="$(malm --json eval execute --evaluation "$EVALUATION_ID" | jq -r .data.execution.execution_id)"
           echo "EXECUTION_ID=$id" >> "$GITHUB_ENV"
-          code=0
-          malm execution show "$id" --watch --timeout 5400 || code=$?
-          # 0 passed, 2 failed checks, 3 ended without a verdict. Anything else: stop the run.
-          case "$code" in
-            0 | 2 | 3) ;;
-            *) malm execution cancel "$id"; exit "$code" ;;
-          esac
+          # Exit 1 also means one status read failed, so keep watching until the deadline.
+          deadline=$((SECONDS + 5400))
+          code=1
+          while [ "$SECONDS" -lt "$deadline" ]; do
+            code=0
+            malm execution show "$id" --watch --timeout "$((deadline - SECONDS))" || code=$?
+            # 0 passed, 2 failed checks, 3 ended without a verdict.
+            case "$code" in 0 | 2 | 3) break ;; esac
+            sleep 30
+          done
+          case "$code" in 0 | 2 | 3) ;; *) exit "$code" ;; esac
 
-      - name: Cancel the run if the job is cancelled
-        if: cancelled()
+      - name: Cancel an unfinished run
+        if: always()
+        env:
+          MALM_API_KEY: ${{ secrets.MALM_API_KEY }}
         run: |
+          # This does nothing to a run that has ended.
           if [ -n "$EXECUTION_ID" ]; then malm execution cancel "$EXECUTION_ID"; fi
 
       - name: Compare with the previous run
         if: always()
+        env:
+          MALM_API_KEY: ${{ secrets.MALM_API_KEY }}
         run: |
           malm --json eval trend --evaluation "$EVALUATION_ID" --limit 2 | jq -r '
             .data
@@ -107,6 +123,9 @@ jobs:
                 | "| \(.created_at) | \(.product_version // "-") | \(.trials_passed) | \(.trials_failed) | \(.trials_total) |")
           ' >> "$GITHUB_STEP_SUMMARY"
 ```
+
+Keep the key in an environment secret or a repository secret, and never run this workflow for pull
+requests from forks.
 
 Cancelling a CI job does not cancel the run on the server, which is why the workflow does it.
 

@@ -217,7 +217,7 @@ builds and pushes the images, writes the image manifest, then publishes to npm.
 3. Approve the `publish-rc` job to run the release check, or reject it to skip the check.
    It publishes `X.Y.Z-rc.N` to npm under the `rc` tag. `release-check` then runs Malm on Malm
    against it and writes the numbers next to the previous run's in the job summary. It only
-   informs.
+   informs. A re-run after `X.Y.Z` is on npm skips the candidate and the check.
 4. Approve the `publish` job when it asks, after the release check ends (about 1 to 1.5
    hours). Read the numbers in the job summary first. A failed or skipped check does not block
    `publish`. It never starts, and the run shows no npm
