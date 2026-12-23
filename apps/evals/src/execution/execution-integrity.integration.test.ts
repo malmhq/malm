@@ -33,6 +33,14 @@ const savedExecution = async () => {
   };
 };
 
+const startedTrial = (trial: ReturnType<typeof enumerateTrials>[number]) => ({
+  trial_id: trial.trial_id,
+  attempt: trial.attempt,
+  coding_agent_index: trial.coding_agent_index,
+  scenario_id: trial.scenario_id,
+  harbor_directory: '/evidence/harbor',
+});
+
 test('an outcome without a start event is rejected without changing saved execution records', async () => {
   const run = await savedExecution();
   const record = await createTrialLifecycleRecorder(run.directory);
@@ -72,6 +80,33 @@ test('task instructions preserve authored text and debrief quotes it without int
   expect(await readTrialRecords(run.directory)).toStrictEqual(run.trials);
 });
 
+test('a trial that waited for a full provider has a duration without the wait', async () => {
+  const execution = await savedExecution();
+  const trials = enumerateTrials(execution.record.execution_id, config).slice(0, 2);
+  const record = await createTrialLifecycleRecorder(execution.directory);
+  // The first trial waited 15 of its 17 minutes; the second never waited.
+  for (const [index, trial] of trials.entries()) {
+    const event = { harbor_trial_id: randomUUID(), timestamp: '2026-01-01T10:00:00.123456Z' };
+    await record({
+      ...event,
+      event: 'trial_started',
+      ...startedTrial(trial),
+    });
+    await record({
+      ...event,
+      event: 'trial_finished',
+      timestamp: '2026-01-01T10:17:00.123456Z',
+      execution_failed: false,
+      ...(index === 0 ? { room_wait_ms: 900_000 } : {}),
+    });
+  }
+  const saved = await readTrialRecords(execution.directory, trials);
+  expect(saved.map((trial) => trial.started_at)).toStrictEqual([
+    '2026-01-01T10:15:00.123Z',
+    '2026-01-01T10:00:00.123456Z',
+  ]);
+});
+
 test('an install failure in the sandbox is a trial setup failure with its log, not a grade', async () => {
   const execution = await savedExecution();
   const trial = enumerateTrials(execution.record.execution_id, config)[0];
@@ -84,11 +119,7 @@ test('an install failure in the sandbox is a trial setup failure with its log, n
     event: 'trial_started',
     harbor_trial_id: '22222222-2222-4222-8222-222222222222',
     timestamp: new Date().toISOString(),
-    trial_id: trial.trial_id,
-    attempt: trial.attempt,
-    coding_agent_index: trial.coding_agent_index,
-    scenario_id: trial.scenario_id,
-    harbor_directory: '/evidence/harbor',
+    ...startedTrial(trial),
   });
   await record({
     event: 'trial_finished',

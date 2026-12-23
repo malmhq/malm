@@ -256,7 +256,7 @@ class SlashInfraEnvironment(BaseEnvironment):
         self._api = None
         self._vm = None
         self._staging_ready = False
-        self._wait_for_room = settings.RoomWait()
+        self._wait_for_room = settings.RoomWait(self.session_id)
 
     def _validate_definition(self):
         if not (self.environment_dir / 'Dockerfile').is_file():

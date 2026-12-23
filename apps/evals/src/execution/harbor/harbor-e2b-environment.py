@@ -161,7 +161,7 @@ class Environment(E2BEnvironment):
             except Exception as error:
                 raise typed_errors(error) from error
 
-        self._sandbox = await shared.RoomWait()(create)
+        self._sandbox = await shared.RoomWait(self.session_id)(create)
 
     async def _does_template_exist(self):
         """An alias whose build errored is no template: remove it so this run rebuilds it."""

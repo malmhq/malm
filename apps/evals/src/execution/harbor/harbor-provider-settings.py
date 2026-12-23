@@ -19,6 +19,7 @@ Key rejection and quota raise the typed errors below, never matched on message t
 
 import asyncio
 import re
+import time
 
 # A sandbox outliving its attempt is an orphan; one hour covers a trial and
 # still frees a leaked sandbox the same day. The controller may pass its own.
@@ -29,6 +30,8 @@ MAX_SANDBOX_TIMEOUT_SEC = 86_400
 ROOM_WAIT_LIMIT_SEC = 900
 ROOM_WAIT_FIRST_PAUSE_SEC = 5
 ROOM_WAIT_MAX_PAUSE_SEC = 60
+# Seconds each session has waited for room, so the trial's shown duration can leave them out.
+ROOM_WAITED = {}
 # Fixed metadata identifies Malm's own sandboxes; per-attempt labels are extra.
 MALM_METADATA = {'malm_managed': 'true'}
 SETTINGS_KEYS = {'sandbox_timeout_sec', 'labels', 'model_secret'}
@@ -147,7 +150,8 @@ class SandboxLabelMismatch(ProviderError):
 class RoomWait:
     """One sandbox start's allowance for waiting on a provider with no room."""
 
-    def __init__(self):
+    def __init__(self, session_id):
+        self._session_id = session_id
         self._left = ROOM_WAIT_LIMIT_SEC
 
     async def __call__(self, create):
@@ -164,7 +168,12 @@ class RoomWait:
                     raise
                 slept = min(pause, self._left)
                 self._left -= slept
-                await asyncio.sleep(slept)
+                started = time.monotonic()
+                try:
+                    await asyncio.sleep(slept)
+                finally:  # a wait cut short by cancellation still counts
+                    waited = ROOM_WAITED.get(self._session_id, 0) + time.monotonic() - started
+                    ROOM_WAITED[self._session_id] = waited
                 pause = min(pause * 2, ROOM_WAIT_MAX_PAUSE_SEC)
 
 

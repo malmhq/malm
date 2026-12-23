@@ -66,6 +66,10 @@ const finishTrial = (trial: TrialRecord, event: z.infer<typeof trialFinishedSche
       trial.reason = failureReason(event);
     }
   }
+  // Move the start past the wait, so every reader of the duration leaves it out.
+  if (event.room_wait_ms && trial.started_at) {
+    trial.started_at = new Date(Date.parse(trial.started_at) + event.room_wait_ms).toISOString();
+  }
   if (event.observed_coding_agent_version) {
     trial.observed_coding_agent_version = event.observed_coding_agent_version;
   }

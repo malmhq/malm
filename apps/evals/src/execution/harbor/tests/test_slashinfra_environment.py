@@ -442,6 +442,7 @@ class SlashInfraTest(unittest.IsolatedAsyncioTestCase):
                 patch.object(environment, '_run_ok', return_value=''):
             await environment.start(force_build=False)
         self.assertEqual((self.fake.creates, len(self.fake.created), reports), (4, 1, ['vm1']))
+        self.assertGreater(settings.ROOM_WAITED[environment.session_id], 0)
 
     async def test_a_provider_that_stays_full_ends_the_wait_with_its_quota_message(self):
         self.short_room_wait()

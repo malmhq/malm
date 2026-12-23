@@ -365,6 +365,9 @@ async def main():
             failed = next(filter(None, errors), None)
             if provider and failed and f'{event.config.trial_name}__env' not in reported_sessions:
                 launch_failures.append(sandbox_launch_failure(failed))
+            waited = settings_module.ROOM_WAITED.get(f'{event.config.trial_name}__env')
+            if waited:
+                message['room_wait_ms'] = round(waited * 1000)
             setup_failure = trial_setup_failure(errors)
             if setup_failure is not None:
                 message['setup_failure'] = setup_failure

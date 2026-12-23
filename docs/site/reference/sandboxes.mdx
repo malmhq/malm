@@ -137,7 +137,7 @@ fails, including the review of a trial that was already running. Add it again, t
   `SANDBOX_PROVIDER_SECRET_LIMIT`: delete unused `malm-model-*` secrets there.
 - When the provider has no room for another sandbox (SlashInfra's VM limit, an E2B rate or plan
   limit), trials, reviews and analysis wait and try again, for up to 15 minutes. The wait does not
-  count against the agent's time limit, but it is part of a trial's start-to-finish duration.
+  count against the agent's time limit, and a trial's duration leaves it out.
   After that they fail with `SANDBOX_PROVIDER_QUOTA_EXCEEDED` and the provider's message.
 - Each `api-key` agent needs a model secret. A run without one fails with
   `SANDBOX_MODEL_SECRET_MISSING` and names the `malm secrets add` command to run.
