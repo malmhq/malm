@@ -1,3 +1,4 @@
+import { readFile } from 'node:fs/promises';
 import { chromium, type Browser } from 'playwright';
 import { afterAll, beforeAll, expect, test } from 'vitest';
 import { dbUrl } from '../support/disposable-postgres.fixture.ts';
@@ -45,9 +46,35 @@ test.skipIf(!dbUrl)('a finished execution shows its grid and downloads the resul
   await expect.poll(() => cells.count()).toBe(0);
   await page.getByRole('searchbox', { name: 'Search scenarios' }).fill('scenario');
   await expect.poll(() => cells.count()).toBe(2);
-  const download = page.waitForEvent('download');
+  // Both files come from the API.
+  for (const [item, extension, start] of [
+    ['JSON', 'json', '{'],
+    ['PDF', 'pdf', '%PDF'],
+  ] as const) {
+    const download = page.waitForEvent('download');
+    await page.getByRole('button', { name: 'Download results' }).click();
+    await page.getByRole('menuitem', { name: item }).click();
+    const file = await download;
+    expect(file.suggestedFilename()).toBe(`results-${run.executionId}.${extension}`);
+    const bytes = await readFile(await file.path());
+    expect(bytes.subarray(0, start.length).toString()).toBe(start);
+  }
+  // A refusal shows the server's own message.
+  await page.route('**/results?format=pdf', (route) =>
+    route.fulfill({
+      status: 503,
+      headers: {
+        'access-control-allow-origin': appOrigin,
+        'access-control-allow-credentials': 'true',
+      },
+      json: { error: { code: 'PDF_BUSY', message: 'Too many PDFs are being drawn.' } },
+    }),
+  );
   await page.getByRole('button', { name: 'Download results' }).click();
-  expect((await download).suggestedFilename()).toBe(`results-${run.executionId}.json`);
+  await page.getByRole('menuitem', { name: 'PDF' }).click();
+  await expect
+    .poll(() => page.getByRole('alert').filter({ visible: true }).innerText())
+    .toBe('Too many PDFs are being drawn.');
   // The seeded run is older than the list's default past 7 days.
   await page.goto(`${appOrigin}/executions?range=all`);
   await page.getByRole('img', { name: mark ?? '', exact: true }).waitFor();

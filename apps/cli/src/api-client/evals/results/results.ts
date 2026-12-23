@@ -37,6 +37,7 @@ import {
   withAnalysis,
   writeAnalysisReport,
 } from './analysis-report.ts';
+import { loadPdfDownload } from './pdf.ts';
 import { retainedReportPath, writeDownloadReport, type DownloadReportTrial } from './report.ts';
 
 type DownloadContext =
@@ -161,6 +162,12 @@ const downloadedFiles = (
   interactive: InteractiveReport,
 ) => manifest.files.length + (stats?.files ?? 0) + (interactive?.file ? 1 : 0);
 
+const outputPaths = (
+  manifest: DownloadManifest,
+  analysis: DownloadReports['analysis'],
+  extra: string[],
+) => [...manifest.files.map((file) => file.path), ...analysisReportPaths(analysis), ...extra];
+
 const sumBytes = (files: readonly { bytes: number }[]) =>
   files.reduce((sum, file) => sum + file.bytes, 0);
 
@@ -246,10 +253,11 @@ export const downloadEvidence = async (
       );
     }
     const analysis = await downloadAnalysis(context, deadline);
-    const output = await createDownloadOutputDirectory(query.output, [
-      ...manifest.files.map((file) => file.path),
-      ...analysisReportPaths(analysis),
-    ]);
+    const pdf = await loadPdfDownload(query.pdf, context.account, { ...context, signal: deadline });
+    const output = await createDownloadOutputDirectory(
+      query.output,
+      outputPaths(manifest, analysis, pdf.paths),
+    );
     const receipt = join(output, '.malm-download.json');
     const historical =
       'historical_attempt' in context ? { historical_attempt: context.historical_attempt } : {};
@@ -272,6 +280,7 @@ export const downloadEvidence = async (
     const { reportTrials, stats } = isControllerCheckpoint(manifest)
       ? await downloadControllerTrials({ context, manifest, output, signal: deadline })
       : { reportTrials: null, stats: null };
+    const saved = await pdf.write(output);
     await confirmUnchanged(context, deadline);
     const { summaryPath, interactive } = await writeReports({ ...step, reportTrials, analysis });
     await writeLocalJson(
@@ -286,9 +295,12 @@ export const downloadEvidence = async (
       checkpoint_sha256: context.hash,
       ...historical,
       ...currentSource(context),
-      files: downloadedFiles(manifest, stats, interactive) + analysisFileCount(analysis),
+      ...saved.fields,
+      files:
+        downloadedFiles(manifest, stats, interactive) + analysisFileCount(analysis) + saved.files,
       ...analysisDownloadFields(analysis),
-      bytes: downloadedBytes(manifest, stats, interactive) + analysisFileBytes(analysis),
+      bytes:
+        downloadedBytes(manifest, stats, interactive) + analysisFileBytes(analysis) + saved.bytes,
       ...(stats ? { trial_index: stats } : {}),
       complete: true,
     };

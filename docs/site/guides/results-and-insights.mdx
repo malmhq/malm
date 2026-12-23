@@ -68,6 +68,14 @@ Good to know:
 
 ## Get the results as a file
 
+For a PDF report, add `--pdf` to a download. It saves `report.pdf`, the report of the whole run, beside the evidence:
+
+```bash
+malm execution download EXECUTION_ID --output ./report --pdf
+```
+
+On a run's page in the web app, **Download results** offers **PDF** and **JSON**. If the server cannot make the file, the command and the page show its message.
+
 The API sends a run's results as a file to save:
 
 ```text

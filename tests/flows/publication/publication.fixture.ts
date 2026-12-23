@@ -140,6 +140,7 @@ export const usePublicationServer = ({ webOrigin }: { webOrigin?: string } = {})
     const member = { authorization: `Bearer ${key}` };
     return {
       run,
+      key,
       get: (path: string, headers: Record<string, string> = {}) =>
         fetch(`${base}/${path}`, { headers }),
       memberGet: (path: string) => fetch(`${base}/${path}`, { headers: member }),

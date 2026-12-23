@@ -14,6 +14,7 @@ export const resultOptionsSchema = executionIdSchema
 export const downloadOptionsSchema = executionIdSchema
   .extend({
     output: z.string().min(1),
+    pdf: z.boolean().default(false),
     trial: trialRecordSchema.shape.trial_id.max(120).optional(),
     attempt: z.coerce.number().int().min(1).max(2147483647).optional(),
     timeout: optionalTimeoutSecondsSchema,

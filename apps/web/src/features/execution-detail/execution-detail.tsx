@@ -124,18 +124,20 @@ const durationFor = (
 };
 
 const ExecutionBody = ({
+  organizationId,
   executionId,
   execution,
   results,
   running,
 }: Pick<Detail, 'results' | 'running'> & {
+  organizationId: string;
   executionId: string;
   execution: NonNullable<Detail['execution']['data']>;
 }) => {
   const { config_snapshot: config, failure, status_detail: detail } = execution;
   const { grid, summary } = viewOf(execution, results.data, running);
   const download = results.data ? (
-    <DownloadResults executionId={executionId} results={results.data} />
+    <DownloadResults executionId={executionId} orgId={organizationId} />
   ) : null;
 
   return (
@@ -196,6 +198,7 @@ export const ExecutionDetail = ({
     <ExecutionBody
       execution={execution.data}
       executionId={executionId}
+      organizationId={organizationId}
       results={results}
       running={running}
     />

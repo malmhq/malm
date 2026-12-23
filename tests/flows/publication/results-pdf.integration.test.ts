@@ -1,9 +1,12 @@
+import { mkdtemp, readFile, realpath, rm, stat } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { sql } from 'drizzle-orm';
 import { describe, expect, test } from 'vitest';
 import { apiErrorResponseSchema, parseJson } from '@malm/contracts';
 import { executionResultsResponseSchema } from '@malm/eval-contracts';
 import { drawingLimits } from '../../../apps/api/src/evals/results/pdf/serve/draw.ts';
-import { dbUrl } from '../../support/disposable-postgres.fixture.ts';
+import { dbUrl, runCli } from '../../support/disposable-postgres.fixture.ts';
 import { privateBucket, usePublicationServer } from './publication.fixture.ts';
 import { readPdf, seedAnalysis } from './results-pdf.fixture.ts';
 
@@ -224,5 +227,41 @@ describe.skipIf(!dbUrl)('the results of a run as a file', () => {
       Object.assign(drawingLimits, limits);
     }
     expect((await memberGet('results?format=pdf')).status).toBe(200);
+  });
+
+  test('malm execution download --pdf saves the report, or shows why it cannot', async () => {
+    const { run, key } = await newExecution({ reviews: failedReview('It never ran.') });
+    const home = await realpath(await mkdtemp(join(tmpdir(), 'malm-pdf-cli-')));
+    const download = (output: string) =>
+      runCli(
+        server().origin,
+        ['execution', 'download', run.executionId, '--output', join(home, output), '--pdf'],
+        { env: { PATH: process.env['PATH'], HOME: home, MALM_API_KEY: key } },
+      );
+    const limits = { ...drawingLimits };
+    try {
+      Object.assign(drawingLimits, { memoryMb: 16 });
+      const refused = await download('refused');
+      expect(parseJson(refused.stdout)).toMatchObject({
+        ok: false,
+        error: {
+          code: 'PDF_TIMEOUT',
+          message: 'This run is too large for a PDF. Download the JSON instead.',
+        },
+      });
+      await expect(stat(join(home, 'refused'))).rejects.toThrow('ENOENT');
+
+      Object.assign(drawingLimits, limits);
+      const saved = await download('saved');
+      expect(parseJson(saved.stdout)).toMatchObject({
+        ok: true,
+        data: { pdf_path: join(home, 'saved', 'report.pdf'), complete: true },
+      });
+      const bytes = await readFile(join(home, 'saved', 'report.pdf'));
+      expect(bytes.subarray(0, 4).toString()).toBe('%PDF');
+    } finally {
+      Object.assign(drawingLimits, limits);
+      await rm(home, { recursive: true, force: true });
+    }
   });
 });
