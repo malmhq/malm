@@ -29,7 +29,7 @@ const durationOf = ({ status, p50_duration_ms: p50 }: Item) =>
     : formatDuration(p50);
 
 const nameOf = (item: Item) =>
-  `${item.evaluation_name}${item.evaluation_version === null ? '' : ` ${item.evaluation_version}`}`;
+  `${item.evaluation_name}${item.product_version === null ? '' : ` ${item.product_version}`}`;
 
 const DurationChip = ({ time }: { time: string }) => (
   <TooltipProvider>
