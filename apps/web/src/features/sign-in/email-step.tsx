@@ -1,9 +1,8 @@
-import { Button, Input } from '@malmhq/design-system';
+import { Button, Input, PanelCard } from '@malmhq/design-system';
 import type { SubmitEvent } from 'react';
 import { useCallback, useState } from 'react';
 
 import type { SignInOptions } from '#/features/sign-in/sign-in-options';
-import { AuthCard } from '#/components/auth/auth-page';
 import { GithubIcon, GoogleIcon } from '#/components/auth/brand-icons';
 import { formText } from '#/lib/format';
 
@@ -129,7 +128,7 @@ export const EmailStep = ({ options, heading, onEmail, onProvider }: EmailStepPr
   );
 
   return (
-    <AuthCard
+    <PanelCard
       title={heading?.title ?? (options.emailCode ? 'Log in or sign up to Malm' : 'Log in to Malm')}
       description={heading?.description ?? "See your product from an agent's perspective."}
     >
@@ -147,6 +146,6 @@ export const EmailStep = ({ options, heading, onEmail, onProvider }: EmailStepPr
       </form>
       <ProviderRow onProvider={chooseProvider} providers={options.providers} />
       <Terms />
-    </AuthCard>
+    </PanelCard>
   );
 };

@@ -1,10 +1,10 @@
-import { Button, Input } from '@malmhq/design-system';
+import { Button, Input, PanelCard } from '@malmhq/design-system';
 import { XCircleIcon } from '@phosphor-icons/react';
 import { useRouter } from '@tanstack/react-router';
 import type { SubmitEvent } from 'react';
 import { useCallback, useState } from 'react';
 
-import { AuthCard, AuthPage } from '#/components/auth/auth-page';
+import { AuthPage } from '#/components/auth/auth-page';
 import { formText } from '#/lib/format';
 
 const MIN_PASSWORD_LENGTH = 8;
@@ -95,14 +95,14 @@ export const ResetPassword = () => {
   return (
     <AuthPage>
       {invalid ? (
-        <AuthCard
+        <PanelCard
           description="Ask your organization admin for a new password link."
           icon={<XCircleIcon aria-hidden className="text-destructive" size={20} />}
           roomy
           title="Link not valid"
         />
       ) : (
-        <AuthCard title="Set a new password">
+        <PanelCard title="Set a new password">
           <form className="flex flex-col gap-6" onSubmit={submit} ref={hideToken}>
             <PasswordInput label="New password" name="password" />
             <PasswordInput label="Confirm new password" name="confirmation" />
@@ -115,7 +115,7 @@ export const ResetPassword = () => {
               Set password
             </Button>
           </form>
-        </AuthCard>
+        </PanelCard>
       )}
     </AuthPage>
   );

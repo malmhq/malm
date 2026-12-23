@@ -1,6 +1,11 @@
-import { AnchoredPopover, Button, CodeBlock, PopoverClose } from '@malmhq/design-system';
+import {
+  AnchoredPopover,
+  Button,
+  CodeBlock,
+  CopyButton,
+  PopoverClose,
+} from '@malmhq/design-system';
 import { CornersOutIcon, XIcon } from '@phosphor-icons/react';
-import { useCallback } from 'react';
 
 // The longest monospace value that fits one line of the narrowest node; longer ones are truncated.
 const shortLength = 30;
@@ -15,40 +20,35 @@ const FullValue = ({
   name: string;
   operator: string;
   value: string;
-}) => {
-  const copy = useCallback(() => {
-    void navigator.clipboard.writeText(value);
-  }, [value]);
-  return (
-    <div className="flex flex-col gap-2">
-      <div className="flex items-center gap-2 text-xs">
-        <span className="font-mono text-foreground">{name}</span>
-        <span className="text-muted-foreground">{operator}</span>
-        <span className="flex-1" />
-        <PopoverClose asChild>
-          <Button aria-label="Close" size="icon-sm" variant="ghost">
-            <XIcon />
-          </Button>
-        </PopoverClose>
-      </div>
-      <div className="h-42 overflow-auto rounded-md bg-muted-subtle">
-        <CodeBlock
-          className="[&_pre]:wrap-break-word [&_pre]:whitespace-pre-wrap"
-          code={value}
-          language="markdown"
-        />
-      </div>
-      <div className="flex items-center gap-2">
-        <span className="flex-1 text-xs text-muted-foreground">
-          {value.length} characters, scroll for more
-        </span>
-        <Button onClick={copy} size="xs" variant="secondary">
-          Copy
+}) => (
+  <div className="flex flex-col gap-2">
+    <div className="flex items-center gap-2 text-xs">
+      <span className="font-mono text-foreground">{name}</span>
+      <span className="text-muted-foreground">{operator}</span>
+      <span className="flex-1" />
+      <PopoverClose asChild>
+        <Button aria-label="Close" size="icon-sm" variant="ghost">
+          <XIcon />
         </Button>
-      </div>
+      </PopoverClose>
     </div>
-  );
-};
+    <div className="h-42 overflow-auto rounded-md bg-muted-subtle">
+      <CodeBlock
+        className="[&_pre]:wrap-break-word [&_pre]:whitespace-pre-wrap"
+        code={value}
+        language="markdown"
+      />
+    </div>
+    <div className="flex items-center gap-2">
+      <span className="flex-1 text-xs text-muted-foreground">
+        {value.length} characters, scroll for more
+      </span>
+      <CopyButton value={value} size="xs" variant="secondary">
+        Copy
+      </CopyButton>
+    </div>
+  </div>
+);
 
 /** A condition value: short ones inline, long ones truncated with a popover that shows all of it. */
 export const ConditionValue = ({

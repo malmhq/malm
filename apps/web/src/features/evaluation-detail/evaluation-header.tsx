@@ -1,9 +1,10 @@
+import { Badge } from '@malmhq/design-system';
 import { ClockIcon, TerminalIcon, TreeStructureIcon } from '@phosphor-icons/react';
 
 import { agentName, AgentIcons } from '#/components/agent-icons';
 import { StatusChip } from '#/components/executions/execution-status';
 import type { ExecutionListItem } from '#/components/executions/execution-status';
-import { HeaderChip, PageHeader } from '#/components/page-header';
+import { PageHeader } from '#/components/page-header';
 import type { Evaluation } from '#/features/evaluation-detail/evaluation-data';
 import { formatDate, interfaceLabel } from '#/lib/format';
 
@@ -24,18 +25,24 @@ export const EvaluationHeader = ({
     status={lastExecution === null ? null : <StatusChip kind={lastExecution.mark} />}
     title={evaluation.name}
   >
-    <HeaderChip icon={<AgentIcons decorative kinds={agentKinds(evaluation)} />}>
+    <Badge variant="chip">
+      <AgentIcons decorative kinds={agentKinds(evaluation)} />
       {agentKinds(evaluation).map(agentName).join(', ')}
-    </HeaderChip>
-    <HeaderChip icon={<TerminalIcon />}>{interfaceLabel(evaluation.config)}</HeaderChip>
-    <HeaderChip icon={<TreeStructureIcon />}>
+    </Badge>
+    <Badge variant="chip">
+      <TerminalIcon />
+      {interfaceLabel(evaluation.config)}
+    </Badge>
+    <Badge variant="chip">
+      <TreeStructureIcon />
       {evaluation.config.scenarios.length}{' '}
       {evaluation.config.scenarios.length === 1 ? 'scenario' : 'scenarios'}
-    </HeaderChip>
+    </Badge>
     {lastExecution === null ? null : (
-      <HeaderChip icon={<ClockIcon />}>
+      <Badge variant="chip">
+        <ClockIcon />
         Last executed {formatDate(lastExecution.created_at)}
-      </HeaderChip>
+      </Badge>
     )}
   </PageHeader>
 );

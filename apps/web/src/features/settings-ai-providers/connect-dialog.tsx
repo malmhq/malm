@@ -1,9 +1,8 @@
-import { Button, cn } from '@malmhq/design-system';
+import { Button, FormDialog, cn } from '@malmhq/design-system';
 import { KeyIcon } from '@phosphor-icons/react';
 import { useCallback, useId, useState } from 'react';
 import type { ReactNode } from 'react';
 
-import { SettingsDialog } from '#/components/settings/settings-dialog';
 import { KeyForm, useSaveKey } from '#/features/settings-ai-providers/key-form';
 import {
   closeSignInTab,
@@ -200,7 +199,7 @@ export const ConnectDialog = ({
     [onClose],
   );
   return (
-    <SettingsDialog
+    <FormDialog
       open
       onOpenChange={openChange}
       title={dialogTitle(provider, steps.step)}
@@ -215,6 +214,6 @@ export const ConnectDialog = ({
       <Body provider={provider} steps={steps} signIn={signIn} formId={formId} save={save} />
       {/* The dialog closes itself once the provider approves. */}
       {signIn.status === 'approved' ? <span hidden ref={onClose} /> : null}
-    </SettingsDialog>
+    </FormDialog>
   );
 };

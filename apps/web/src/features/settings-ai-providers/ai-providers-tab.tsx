@@ -1,19 +1,20 @@
-import { Button } from '@malmhq/design-system';
+import {
+  Badge,
+  Button,
+  Card,
+  ConfirmDialog,
+  ErrorLine,
+  ItemRow,
+  Section,
+} from '@malmhq/design-system';
 import { ClockIcon, KeyIcon } from '@phosphor-icons/react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useRouteContext } from '@tanstack/react-router';
 import { useCallback, useState } from 'react';
 
-import { ErrorLine, LoadFailure } from '#/components/settings/settings-errors';
+import { LoadFailure } from '#/components/settings/settings-errors';
 import { PageLoading } from '#/components/page-container';
-import { HeaderChip } from '#/components/page-header';
-import { ConfirmDialog } from '#/components/settings/settings-dialog';
-import {
-  SettingsCard,
-  SettingsGroup,
-  SettingsItemRow,
-  ViewOnlyChip,
-} from '#/components/settings/settings-group';
+import { ViewOnlyChip } from '#/components/settings/settings-group';
 import { ConnectDialog } from '#/features/settings-ai-providers/connect-dialog';
 import { openSignInTab } from '#/features/settings-ai-providers/plan-sign-in';
 import { providers } from '#/features/settings-ai-providers/providers';
@@ -43,32 +44,31 @@ const planName = (label: string, type: string | undefined) => {
 
 const MethodChip = ({ provider, connection }: { provider: Provider; connection: Connection }) =>
   connection.method === 'plan' && provider.plan !== undefined ? (
-    <HeaderChip className="bg-background" icon={provider.plan.icon}>
+    <Badge variant="chip-background">
+      {provider.plan.icon}
       {planName(provider.plan.label, connection.plan_type)}
-    </HeaderChip>
+    </Badge>
   ) : (
-    <HeaderChip className="bg-background" icon={<KeyIcon aria-hidden />}>
+    <Badge variant="chip-background">
+      <KeyIcon aria-hidden />
       API key
-    </HeaderChip>
+    </Badge>
   );
 
 const ExpiryChip = ({ label, date }: { label: string; date: string }) => (
-  <HeaderChip className="bg-background" icon={<ClockIcon aria-hidden />}>
+  <Badge variant="chip-background">
+    <ClockIcon aria-hidden />
     {label} {shortDate(date)}
-  </HeaderChip>
+  </Badge>
 );
 
 const ConnectedChip = ({ date }: { date: string }) => (
-  <HeaderChip
-    className="bg-background"
-    icon={
-      <span aria-hidden className="flex size-3.5 items-center justify-center">
-        <span className="size-2 rounded-full bg-status-success-icon" />
-      </span>
-    }
-  >
+  <Badge variant="chip-background">
+    <span aria-hidden className="flex size-3.5 items-center justify-center">
+      <span className="size-2 rounded-full bg-status-success-icon" />
+    </span>
     Connected {shortDate(date)}
-  </HeaderChip>
+  </Badge>
 );
 
 /** A login past its expiry shows that in place of when it was connected. */
@@ -145,7 +145,7 @@ const ProviderRow = ({
     onDisconnect(provider);
   }, [onDisconnect, provider]);
   return (
-    <SettingsItemRow
+    <ItemRow
       title={provider.name}
       description={
         state === undefined || state.state === 'disconnected' ? undefined : (
@@ -166,7 +166,7 @@ const ProviderRow = ({
           onDisconnect={disconnect}
         />
       ) : null}
-    </SettingsItemRow>
+    </ItemRow>
   );
 };
 
@@ -248,8 +248,8 @@ export const AiProvidersTab = () => {
     return <LoadFailure>AI providers could not be loaded.</LoadFailure>;
   }
   return (
-    <SettingsGroup title="AI providers" action={canManage ? undefined : <ViewOnlyChip />}>
-      <SettingsCard>
+    <Section title="AI providers" action={canManage ? undefined : <ViewOnlyChip />}>
+      <Card variant="list">
         {providers.map((provider) => (
           <ProviderRow
             key={provider.id}
@@ -260,10 +260,10 @@ export const AiProvidersTab = () => {
             onDisconnect={disconnect.handleDisconnect}
           />
         ))}
-      </SettingsCard>
+      </Card>
       {disconnect.error === null ? null : <ErrorLine>{disconnect.error.message}</ErrorLine>}
       {connecting === undefined ? null : <ConnectDialog {...connecting} onClose={closeConnect} />}
       <ConfirmDialog {...disconnect.dialog} />
-    </SettingsGroup>
+    </Section>
   );
 };

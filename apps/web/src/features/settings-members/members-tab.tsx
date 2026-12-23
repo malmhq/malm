@@ -1,13 +1,12 @@
-import { Button } from '@malmhq/design-system';
+import { Button, Card, ConfirmDialog, ErrorLine, Section } from '@malmhq/design-system';
 import { PlusIcon } from '@phosphor-icons/react';
 import { useMutation } from '@tanstack/react-query';
 import { getRouteApi } from '@tanstack/react-router';
 import { useCallback, useState } from 'react';
 
-import { ErrorLine, LoadFailure } from '#/components/settings/settings-errors';
+import { LoadFailure } from '#/components/settings/settings-errors';
 import { PageLoading } from '#/components/page-container';
-import { ConfirmDialog } from '#/components/settings/settings-dialog';
-import { SettingsCard, SettingsGroup, ViewOnlyChip } from '#/components/settings/settings-group';
+import { ViewOnlyChip } from '#/components/settings/settings-group';
 import { InviteDialog } from '#/features/settings-members/invite-dialog';
 import type { InviteNotice } from '#/features/settings-members/invite-dialog';
 import { MemberRow } from '#/features/settings-members/member-row';
@@ -133,13 +132,13 @@ const PendingInvites = ({
   onCancel: (invitationId: string) => void;
 }) =>
   pending.length === 0 ? null : (
-    <SettingsGroup title="Pending invites">
-      <SettingsCard>
+    <Section title="Pending invites">
+      <Card variant="list">
         {pending.map((invite) => (
           <PendingRow key={invite.email} invite={invite} onCancel={onCancel} />
         ))}
-      </SettingsCard>
-    </SettingsGroup>
+      </Card>
+    </Section>
   );
 
 const useMemberActions = () => {
@@ -204,8 +203,8 @@ const MembersGroups = ({
   const dialog = useInviteDialog();
   return (
     <>
-      <SettingsGroup title="Members" action={<InviteAction onInvite={dialog.handleOpen} />}>
-        <SettingsCard>
+      <Section title="Members" action={<InviteAction onInvite={dialog.handleOpen} />}>
+        <Card variant="list">
           {members.map((member) => (
             <MemberRow
               key={member.id}
@@ -216,10 +215,10 @@ const MembersGroups = ({
               onRemove={actions.handleAskRemove}
             />
           ))}
-        </SettingsCard>
+        </Card>
         {actions.error === null ? null : <ErrorLine>{actions.error.message}</ErrorLine>}
         <Notices notices={dialog.notices} />
-      </SettingsGroup>
+      </Section>
       <PendingInvites pending={pending} onCancel={actions.handleCancel} />
       {dialog.isInviting ? (
         <InviteDialog onClose={dialog.handleClose} onInvited={dialog.handleInvited} />

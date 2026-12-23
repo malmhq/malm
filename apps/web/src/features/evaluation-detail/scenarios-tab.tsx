@@ -1,10 +1,9 @@
-import { Button, Dialog, DialogContent, DialogTitle } from '@malmhq/design-system';
+import { Button, Dialog, DialogContent, DialogTitle, OptionSelect } from '@malmhq/design-system';
 import { CornersInIcon, CornersOutIcon, XIcon } from '@phosphor-icons/react';
 import { useCallback, useMemo, useState } from 'react';
 
 import { StatusChip } from '#/components/executions/execution-status';
 import type { StatusChipKind } from '#/components/executions/execution-status';
-import { FilledSelect } from '#/components/ui/filled-select';
 import { ScenarioCanvas } from '#/features/evaluation-detail/canvas/scenario-canvas';
 import type { Scenario } from '#/features/evaluation-detail/evaluation-data';
 import type { ScenarioStatuses } from '#/features/evaluation-detail/scenario-statuses';
@@ -22,7 +21,8 @@ const ScenarioSelect = ({
 }) => {
   const options = useMemo(() => scenarios.map(({ id }) => ({ value: id, label: id })), [scenarios]);
   return (
-    <FilledSelect
+    <OptionSelect
+      variant="filled"
       ariaLabel="Scenario"
       className={className}
       onValueChange={onChange}

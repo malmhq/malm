@@ -1,9 +1,8 @@
-import { Button, Input } from '@malmhq/design-system';
+import { Button, Input, PanelCard } from '@malmhq/design-system';
 import { useRouter } from '@tanstack/react-router';
 import type { SubmitEvent } from 'react';
 import { useCallback } from 'react';
 
-import { AuthCard } from '#/components/auth/auth-page';
 import { formText } from '#/lib/format';
 import { normalizeCode } from '#/features/device/device-code';
 
@@ -21,7 +20,7 @@ export const CodeCard = () => {
     [router],
   );
   return (
-    <AuthCard title="Authorize Malm CLI" description="Enter the code from your terminal." roomy>
+    <PanelCard title="Authorize Malm CLI" description="Enter the code from your terminal." roomy>
       <form className="flex flex-col gap-4" onSubmit={submit}>
         <Input
           aria-label="Code"
@@ -36,6 +35,6 @@ export const CodeCard = () => {
           Continue
         </Button>
       </form>
-    </AuthCard>
+    </PanelCard>
   );
 };

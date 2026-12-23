@@ -1,10 +1,11 @@
+import { Card, ErrorLine, Section } from '@malmhq/design-system';
 import { useQuery } from '@tanstack/react-query';
 import { getRouteApi } from '@tanstack/react-router';
 import { useCallback, useState } from 'react';
 
-import { ErrorLine, LoadFailure } from '#/components/settings/settings-errors';
+import { LoadFailure } from '#/components/settings/settings-errors';
 import { PageLoading } from '#/components/page-container';
-import { SettingsCard, SettingsGroup, ViewOnlyChip } from '#/components/settings/settings-group';
+import { ViewOnlyChip } from '#/components/settings/settings-group';
 import { KeyDialog } from '#/features/settings-sandboxes/key-dialog';
 import { ProviderRow } from '#/features/settings-sandboxes/provider-row';
 import { providers } from '#/features/settings-sandboxes/providers';
@@ -63,8 +64,8 @@ export const SandboxesTab = () => {
   const { selection, providers: offered, rejected } = settings.data;
   const rejectedProvider = rejected ? selection.provider : undefined;
   return (
-    <SettingsGroup title="Sandboxes" action={canManage ? undefined : <ViewOnlyChip />}>
-      <SettingsCard>
+    <Section title="Sandboxes" action={canManage ? undefined : <ViewOnlyChip />}>
+      <Card variant="list">
         {providers.map((provider) => {
           const info = offered.find(({ name }) => name === provider.name);
           return info === undefined ? null : (
@@ -80,7 +81,7 @@ export const SandboxesTab = () => {
             />
           );
         })}
-      </SettingsCard>
+      </Card>
       {choose.error === null ? null : <ErrorLine>{choose.error.message}</ErrorLine>}
       {asking === undefined ? null : (
         <KeyDialog
@@ -91,6 +92,6 @@ export const SandboxesTab = () => {
           title={asking.title}
         />
       )}
-    </SettingsGroup>
+    </Section>
   );
 };

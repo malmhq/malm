@@ -1,12 +1,9 @@
-import { Button } from '@malmhq/design-system';
+import { Badge, Button, CopyButton, FormDialog, InputField } from '@malmhq/design-system';
 import { CopyIcon, LockKeyIcon, PlusIcon } from '@phosphor-icons/react';
 import { useMutation } from '@tanstack/react-query';
 import type { SubmitEvent } from 'react';
 import { useCallback, useState } from 'react';
 
-import { HeaderChip } from '#/components/page-header';
-import { SettingsDialog } from '#/components/settings/settings-dialog';
-import { SettingsField } from '#/components/settings/settings-field';
 import type { useApiKeys } from '#/features/settings-api-keys/api-keys';
 import { assertOk } from '#/lib/error-message';
 import { formText } from '#/lib/format';
@@ -66,9 +63,6 @@ const CopyKeyDialog = ({
   secret: string;
   onOpenChange: (open: boolean) => void;
 }) => {
-  const copy = useCallback(() => {
-    void navigator.clipboard.writeText(secret);
-  }, [secret]);
   const done = useCallback(() => {
     onOpenChange(false);
   }, [onOpenChange]);
@@ -78,7 +72,7 @@ const CopyKeyDialog = ({
     </Button>
   );
   return (
-    <SettingsDialog
+    <FormDialog
       open
       onOpenChange={onOpenChange}
       title="Copy your key"
@@ -90,14 +84,17 @@ const CopyKeyDialog = ({
           <span className="min-w-0 flex-1 truncate font-mono text-sm text-foreground">
             {secret}
           </span>
-          <Button variant="surface" size="sm" onClick={copy}>
+          <CopyButton value={secret} variant="surface" size="sm">
             <CopyIcon aria-hidden />
             Copy
-          </Button>
+          </CopyButton>
         </div>
-        <HeaderChip icon={<LockKeyIcon aria-hidden />}>Shown once</HeaderChip>
+        <Badge variant="chip">
+          <LockKeyIcon aria-hidden />
+          Shown once
+        </Badge>
       </div>
-    </SettingsDialog>
+    </FormDialog>
   );
 };
 
@@ -116,14 +113,9 @@ export const CreateKey = (props: Parameters<typeof useCreateKey>[0]) => {
         Create key
       </Button>
       {create.data === undefined ? (
-        <SettingsDialog
-          open={open}
-          onOpenChange={close}
-          title="Create API key"
-          action={createButton}
-        >
+        <FormDialog open={open} onOpenChange={close} title="Create API key" action={createButton}>
           <form id={formId} onSubmit={submit}>
-            <SettingsField
+            <InputField
               label="Name"
               name="name"
               required
@@ -132,7 +124,7 @@ export const CreateKey = (props: Parameters<typeof useCreateKey>[0]) => {
               error={create.error?.message}
             />
           </form>
-        </SettingsDialog>
+        </FormDialog>
       ) : (
         <CopyKeyDialog secret={create.data.key} onOpenChange={close} />
       )}

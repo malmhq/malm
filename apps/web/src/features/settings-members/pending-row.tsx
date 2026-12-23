@@ -1,15 +1,15 @@
 import {
+  Badge,
   Button,
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuTrigger,
+  ItemRow,
 } from '@malmhq/design-system';
 import { ClockIcon, DotsThreeIcon, EnvelopeSimpleIcon, UserIcon } from '@phosphor-icons/react';
 import { useCallback } from 'react';
 
-import { HeaderChip } from '#/components/page-header';
-import { SettingsItemRow } from '#/components/settings/settings-group';
 import { roleLabels, shownRole } from '#/features/settings-members/members-data';
 import type { PendingInvite } from '#/features/settings-members/members-data';
 import { formatDay } from '#/lib/format';
@@ -46,7 +46,7 @@ export const PendingRow = ({
   invite: PendingInvite;
   onCancel: (invitationId: string) => void;
 }) => (
-  <SettingsItemRow
+  <ItemRow
     lead={
       <span className="flex size-10 shrink-0 items-center justify-center rounded-lg bg-background">
         <EnvelopeSimpleIcon aria-hidden className="size-5" />
@@ -55,16 +55,18 @@ export const PendingRow = ({
     title={invite.email}
     description={
       <span className="flex flex-wrap gap-1.5">
-        <HeaderChip className="bg-background" icon={<UserIcon aria-hidden />}>
+        <Badge variant="chip-background">
+          <UserIcon aria-hidden />
           {roleLabels[shownRole(invite.role)]}
-        </HeaderChip>
-        <HeaderChip className="bg-background" icon={<ClockIcon aria-hidden />}>
+        </Badge>
+        <Badge variant="chip-background">
+          <ClockIcon aria-hidden />
           Invited {formatDay(invite.createdAt)}
-        </HeaderChip>
+        </Badge>
       </span>
     }
   >
     {/* Only a manager's list carries the id. */}
     {invite.id === undefined ? null : <MoreMenu invitationId={invite.id} onCancel={onCancel} />}
-  </SettingsItemRow>
+  </ItemRow>
 );
