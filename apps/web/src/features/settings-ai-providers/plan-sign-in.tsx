@@ -7,7 +7,7 @@ import { useSyncExternalStore } from 'react';
 import { ErrorLine } from '#/components/settings/settings-errors';
 import { HeaderChip } from '#/components/page-header';
 import type { Provider } from '#/features/settings-ai-providers/providers';
-import { createFetchApiClient, secretsQuery } from '#/lib/api-client';
+import { createFetchApiClient, aiProvidersQuery } from '#/lib/api-client';
 import { shortErrorMessage } from '#/lib/error-message';
 
 // Nothing is kept: each sign-in asks for its own code.
@@ -113,7 +113,7 @@ const useCheck = (enabled: boolean, signIn: ReturnType<typeof useStart>['data'])
       }
       if (gone || data?.status === 'approved') {
         await queryClient.invalidateQueries({
-          queryKey: secretsQuery(api, organizationId).queryKey,
+          queryKey: aiProvidersQuery(api, organizationId).queryKey,
         });
       }
       return data ?? { status: 'expired' as const, interval_seconds: 1 };

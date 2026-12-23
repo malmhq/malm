@@ -293,6 +293,101 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/orgs/{orgId}/ai-providers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List AI providers. */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    orgId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Default Response */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["aiProviderList"];
+                    };
+                };
+                /** @description Default Response */
+                default: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["apiErrorResponse"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/orgs/{orgId}/ai-providers/{providerId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Disconnect an AI provider, disabling its plan login and API key. */
+        delete: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    orgId: string;
+                    providerId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Default Response */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["aiProvider"];
+                    };
+                };
+                /** @description Default Response */
+                default: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["apiErrorResponse"];
+                    };
+                };
+            };
+        };
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/orgs/{orgId}/plan-sign-ins": {
         parameters: {
             query?: never;
@@ -3178,6 +3273,27 @@ export interface components {
         };
         secretChangeInput: {
             expected_revision: number;
+        };
+        aiProviderListInput: {
+            items: components["schemas"]["aiProviderInput"][];
+        };
+        aiProviderInput: {
+            /** @enum {string} */
+            id: "anthropic" | "openai" | "deepseek" | "opencode-go";
+            /** @constant */
+            state: "disconnected";
+        } | {
+            /** @enum {string} */
+            id: "anthropic" | "openai" | "deepseek" | "opencode-go";
+            /** @enum {string} */
+            state: "connected" | "expired";
+            /** @enum {string} */
+            method: "plan" | "key";
+            /** Format: date-time */
+            connected_at: string;
+            /** Format: date-time */
+            expires_at?: string;
+            plan_type?: string;
         };
         planSignInStartInput: {
             /** @enum {string} */
@@ -6868,6 +6984,27 @@ export interface components {
         };
         secretChange: {
             expected_revision: number;
+        };
+        aiProviderList: {
+            items: components["schemas"]["aiProvider"][];
+        };
+        aiProvider: {
+            /** @enum {string} */
+            id: "anthropic" | "openai" | "deepseek" | "opencode-go";
+            /** @constant */
+            state: "disconnected";
+        } | {
+            /** @enum {string} */
+            id: "anthropic" | "openai" | "deepseek" | "opencode-go";
+            /** @enum {string} */
+            state: "connected" | "expired";
+            /** @enum {string} */
+            method: "plan" | "key";
+            /** Format: date-time */
+            connected_at: string;
+            /** Format: date-time */
+            expires_at?: string;
+            plan_type?: string;
         };
         planSignInStart: {
             /** @enum {string} */

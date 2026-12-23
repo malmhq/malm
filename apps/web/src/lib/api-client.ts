@@ -17,6 +17,10 @@ export type Secret = components['schemas']['secretMetadata'];
 export const secretsQuery = (api: ReturnType<typeof createApiClient>, orgId: string) =>
   api.queryOptions('get', '/v1/orgs/{orgId}/secrets', { params: { path: { orgId } } });
 
+/** Each AI provider and how the organization is connected to it. */
+export const aiProvidersQuery = (api: ReturnType<typeof createApiClient>, orgId: string) =>
+  api.queryOptions('get', '/v1/orgs/{orgId}/ai-providers', { params: { path: { orgId } } });
+
 export const removeSecret = async (
   client: ReturnType<typeof createFetchApiClient>,
   orgId: string,
