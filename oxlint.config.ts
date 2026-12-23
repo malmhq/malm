@@ -105,6 +105,8 @@ const restrictedDisables = [
   'eslint/no-warning-comments',
   'no-restricted-properties',
   'eslint/no-restricted-properties',
+  'no-nested-ternary',
+  'eslint/no-nested-ternary',
   'complexity',
   'eslint/complexity',
   'max-*',
@@ -481,6 +483,6 @@ export default defineConfig({
         ],
       },
     },
-    { files: typescriptFiles, rules: { curly: ['error', 'all'] } },
+    { files: typescriptFiles, rules: { curly: ['error', 'all'], 'no-nested-ternary': 'error' } },
   ],
 });

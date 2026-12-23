@@ -162,6 +162,7 @@ export default defineConfig({
     ],
     'import/consistent-type-specifier-style': ['error', 'prefer-top-level'],
     curly: ['error', 'all'],
+    'no-nested-ternary': 'error',
     'unicorn/filename-case': ['error', { case: 'kebabCase' }],
     'max-lines': ['error', { max: 300, skipBlankLines: false, skipComments: false }],
     'typescript/no-restricted-types': [

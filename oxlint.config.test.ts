@@ -192,11 +192,12 @@ test('report copy rejects middle-dot separators without rejecting recorded data'
   ]);
 });
 
-test('URLs are parsed, not matched with a regular expression', async () => {
-  const check = (source: string) =>
-    messagesFrom('eslint-js/no-restricted-syntax', source, 'apps/api/src/auth/web-app.ts');
-  expect(await check('export const link = /^https?:\\/\\//u;')).toHaveLength(1);
-  expect(await check('export const path = /^\\/v1\\//u;')).toStrictEqual([]);
+test('URL regular expressions and chained ternaries are rejected', async () => {
+  const check = (source: string) => rulesFor(source, 'apps/api/src/auth/web-app.ts');
+  const [urlRegex, chained] = ['/^https?:\\/\\//u', '(n: number) => (n > 9 ? 3 : n > 5 ? 2 : 1)'];
+  expect(await check(`export const a = ${urlRegex};`)).toContain('eslint-js/no-restricted-syntax');
+  expect(await check(`export const a = ${chained};`)).toContain('eslint/no-nested-ternary');
+  expect(await check('export const a = /^\\/v[12]\\//u.test("b") ? 1 : 2;')).toStrictEqual([]);
 });
 
 test('JavaScript source files are rejected everywhere outside generated output', async () => {

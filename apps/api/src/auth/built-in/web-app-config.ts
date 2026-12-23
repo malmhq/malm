@@ -11,19 +11,23 @@ type ValidationContext = {
   addIssue: (issue: { code: 'custom'; path: string[]; message: string }) => void;
 };
 
+const webAppOriginProblem = (origin: string, parent: string) => {
+  const url = new URL(origin);
+  if (url.protocol !== 'https:' || url.origin !== origin) {
+    return 'WEB_APP_ORIGIN must be an https origin with no path, for example https://app.example.com.';
+  }
+  if (!parent.includes('.') || !url.hostname.endsWith(`.${parent}`)) {
+    return `WEB_APP_ORIGIN must be a subdomain of the API's parent domain (${parent || 'none'}); BETTER_AUTH_URL must be a subdomain too.`;
+  }
+  return undefined;
+};
+
 /** Refuse a web app origin that is not a same-site subdomain of the API's parent domain. */
 export const checkWebAppOrigin = (config: WebAppConfig, context: ValidationContext) => {
   if (config.WEB_APP_ORIGIN === undefined) {
     return;
   }
-  const url = new URL(config.WEB_APP_ORIGIN);
-  const parent = parentDomain(config.BETTER_AUTH_URL);
-  const message =
-    url.protocol !== 'https:' || url.origin !== config.WEB_APP_ORIGIN
-      ? 'WEB_APP_ORIGIN must be an https origin with no path, for example https://app.example.com.'
-      : !parent.includes('.') || !url.hostname.endsWith(`.${parent}`)
-        ? `WEB_APP_ORIGIN must be a subdomain of the API's parent domain (${parent || 'none'}); BETTER_AUTH_URL must be a subdomain too.`
-        : undefined;
+  const message = webAppOriginProblem(config.WEB_APP_ORIGIN, parentDomain(config.BETTER_AUTH_URL));
   if (message) {
     context.addIssue({ code: 'custom', path: ['WEB_APP_ORIGIN'], message });
   }

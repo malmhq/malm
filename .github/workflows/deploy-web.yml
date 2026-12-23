@@ -26,32 +26,28 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 45
     permissions:
+      contents: read
       pull-requests: write
     env:
       PR: ${{ github.event.pull_request.number }}
+      DEPLOY_REPOSITORY: ${{ vars.DEPLOY_REPOSITORY }}
     steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout: .github/scripts
       - name: Start the deployment and wait for it
+        id: deploy
         env:
           GH_TOKEN: ${{ secrets.DEPLOY_DISPATCH_TOKEN }}
-          DEPLOY_REPOSITORY: ${{ vars.DEPLOY_REPOSITORY }}
-        run: |
-          run=$(gh api "repos/$DEPLOY_REPOSITORY/actions/workflows/deploy-web.yml/dispatches" \
-            -f ref=main -f "inputs[pr]=$PR" -F return_run_details=true --jq .workflow_run_id)
-          echo "Started run $run in the deployment repository."
-          conclusion=
-          while [ -z "$conclusion" ]; do
-            sleep 10
-            # One failed request must not end the wait; the job's timeout does.
-            conclusion=$(gh api "repos/$DEPLOY_REPOSITORY/actions/runs/$run" --jq '.conclusion // ""') || conclusion=
-          done
-          [ "$conclusion" = success ] || { echo "::error::Run $run in the deployment repository ended with: $conclusion"; exit 1; }
+        run: .github/scripts/deploy-web.sh "$PR" >> "$GITHUB_OUTPUT"
       - name: Link the preview
-        if: github.event_name == 'pull_request' && github.event.action != 'closed'
+        if: steps.deploy.outputs.address != '' && github.event_name == 'pull_request'
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
-          PREVIEW_DOMAIN: ${{ vars.WEB_PREVIEW_DOMAIN }}
+          ADDRESS: ${{ steps.deploy.outputs.address }}
           COMMIT: ${{ github.event.pull_request.head.sha }}
         run: |
           gh pr comment "$PR" --edit-last --create-if-none \
-            --body "**Web preview:** https://pr-$PR.$PREVIEW_DOMAIN (commit ${COMMIT:0:7}). It uses the production API and your real account."
+            --body "**Web preview:** $ADDRESS (commit ${COMMIT:0:7}). It uses the production API and your real account."
