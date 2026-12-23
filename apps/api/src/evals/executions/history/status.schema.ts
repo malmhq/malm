@@ -60,7 +60,7 @@ export const executionReviewStatusRowSchema = z.object({
   attempt: z.coerce.number().int().positive(),
   request_id: z.string(),
   state: z.enum(['queued', 'requested', 'verified', 'failed', 'cancelled', 'unknown']),
-  automatic: z.boolean(),
+  is_review: z.boolean(),
   action_state: z.string().nullable(),
   checkpoint_sha256: z.string().nullable(),
   claimed_at: timestamp,

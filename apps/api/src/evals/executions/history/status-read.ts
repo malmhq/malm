@@ -49,15 +49,18 @@ const readReviews = async (client: Transaction, scope: StatusScope) => {
   const { org, execution } = scope;
   return (
     await client.execute(sql`SELECT
-      trial_id,attempt AS attempt,request_id,state,
-      automatic_action IS NOT NULL AS automatic,
-      automatic_action->>'state' AS action_state,
-      checkpoint->>'sha256' AS checkpoint_sha256,
+      t.trial_id,t.attempt AS attempt,t.request_id,t.state,
+      -- A saved grade or render is not a review; a run's own automatic grade is.
+      (t.kind='review' OR r.kind IN ('submit','rerun')) AS is_review,
+      t.automatic_action->>'state' AS action_state,
+      t.checkpoint->>'sha256' AS checkpoint_sha256,
       to_char(claimed_at AT TIME ZONE 'UTC','YYYY-MM-DD"T"HH24:MI:SS.MS"Z"') AS claimed_at,
       to_char(launch_granted_at AT TIME ZONE 'UTC','YYYY-MM-DD"T"HH24:MI:SS.MS"Z"') AS launch_granted_at,
       to_char(committed_at AT TIME ZONE 'UTC','YYYY-MM-DD"T"HH24:MI:SS.MS"Z"') AS grade_committed_at
-      FROM malm.trial_actions
-      WHERE org_id=${org} AND execution_id=${execution.id} AND request_id=${execution.work_request.request_id}`)
+      FROM malm.trial_actions t
+      JOIN malm.execution_requests r ON r.org_id=t.org_id AND r.id=t.request_id
+      WHERE t.org_id=${org} AND t.execution_id=${execution.id}
+      ORDER BY (r.request->>'action_revision')::integer`)
   ).rows.map((row) => executionReviewStatusRowSchema.parse(row));
 };
 

@@ -1,11 +1,23 @@
 import { sql } from 'drizzle-orm';
 import { describe, expect, test, vi } from 'vitest';
-import { controllerSavedTrialHeadSchema } from '@malm/eval-contracts';
+import {
+  controllerSavedTrialHeadSchema,
+  executionSchema,
+  reviewWorkRequestSchema,
+} from '@malm/eval-contracts';
 import { controllerSavedKey } from '../../../apps/api/src/evals/results/controller-saved.ts';
 import { readControllerReviewSource } from '../../../apps/api/src/evals/executions/judging/controller.ts';
 import type * as Results from '../../../apps/api/src/evals/results/controller.ts';
 import { dbUrl } from '../../support/disposable-postgres.fixture.ts';
-import { controller, evaluation, id, org, trial, useActionsSuite } from './actions.fixture.ts';
+import {
+  controller,
+  evaluation,
+  executeWork,
+  id,
+  org,
+  trial,
+  useActionsSuite,
+} from './actions.fixture.ts';
 
 // The native trial capture is sealed by the controller; this suite seeds only the saved grade.
 const native = vi.hoisted(() => ({ read: vi.fn() }));
@@ -15,9 +27,91 @@ vi.mock('../../../apps/api/src/evals/results/controller.ts', async (original) =>
   return { ...actual, readControllerResultRow: native.read };
 });
 
+const reviewAction = reviewWorkRequestSchema.shape.action.value;
+
 describe.skipIf(!dbUrl)('saved execution actions through HTTP and PostgreSQL', () => {
   const suite = useActionsSuite();
   const { post, insertExecution, stored, expectError } = suite;
+  test('keeps reporting each attempt\u2019s review through later saved requests', async () => {
+    const execution = id(29),
+      executeRequest = id(229),
+      reviewRequest = id(129),
+      gradeRequest = id(130);
+    await insertExecution({
+      execution,
+      request: executeRequest,
+      status: 'completed',
+      report: true,
+      state: 'finished',
+    });
+    const reviewRow = (request: string, grade: string, [kind, state]: [string, string]) =>
+      suite.admin.execute(sql`INSERT INTO malm.trial_actions
+        (execution_id,request_id,trial_id,org_id,attempt,kind,state,grade_id,native_checkpoint)
+        SELECT execution_id,${request}::uuid,trial_id,org_id,attempt,${kind},${state},${grade}::uuid,checkpoint
+        FROM malm.attempts WHERE execution_id=${execution}::uuid`);
+    const startRequest = async (
+      request: string,
+      action: typeof reviewAction | 'grade',
+      revision: number,
+    ) => {
+      const work = {
+        ...executeWork(evaluation, request, 'queued'),
+        action,
+        action_revision: revision,
+        baseline: {
+          manifest_sha256: 'b'.repeat(64),
+          checkpoint: { key: 'baselines/manifest.json', sha256: 'b'.repeat(64), bytes: 10 },
+        },
+        grading_revisions: [
+          {
+            trial_id: trial.trial_id,
+            attempt: 1,
+            grade_id: request,
+            created_at: '2026-11-01T00:00:00.000Z',
+            ...(action === reviewAction
+              ? { source_state: { path: 'state/source.json', sha256: 'b'.repeat(64) } }
+              : {}),
+          },
+        ],
+      };
+      await suite.admin.execute(sql`INSERT INTO malm.execution_requests
+        (id,execution_id,org_id,kind,request,resources,request_sha256)
+        SELECT ${request}::uuid,execution_id,org_id,${action === reviewAction ? 'review' : action},
+          ${JSON.stringify(work)}::jsonb,resources,request_sha256
+        FROM malm.execution_requests WHERE id=${executeRequest}::uuid`);
+      await suite.admin.execute(
+        sql`UPDATE malm.executions SET current_request_id=${request}::uuid WHERE id=${execution}::uuid`,
+      );
+    };
+    const reviewStage = async () => {
+      const response = await suite.get(`/v1/orgs/${org}/executions/${execution}`);
+      expect(response.statusCode, response.body).toBe(200);
+      return executionSchema.parse(response.json()).stages?.review;
+    };
+
+    await reviewRow(executeRequest, id(329), ['review', 'failed']);
+    const automatic = { state: 'failed', done: 0, total: 1, failed: 1 };
+    expect(await reviewStage()).toStrictEqual(automatic);
+
+    // A review a person started replaces the attempt's earlier review while it runs.
+    await startRequest(reviewRequest, reviewAction, 2);
+    await reviewRow(reviewRequest, id(330), ['review', 'queued']);
+    await suite.admin.execute(
+      sql`UPDATE malm.executions SET status='running' WHERE id=${execution}::uuid`,
+    );
+    expect(await reviewStage()).toStrictEqual({ state: 'running', done: 0, total: 1, failed: 0 });
+
+    // A later saved grade is not a review, so the last review stays.
+    await suite.admin.execute(
+      sql`UPDATE malm.trial_actions SET state='cancelled' WHERE request_id=${reviewRequest}::uuid`,
+    );
+    await startRequest(gradeRequest, 'grade', 3);
+    await reviewRow(gradeRequest, id(331), ['grade', 'failed']);
+    await suite.admin.execute(
+      sql`UPDATE malm.executions SET status='completed' WHERE id=${execution}::uuid`,
+    );
+    expect(await reviewStage()).toStrictEqual({ state: 'cancelled', done: 0, total: 1, failed: 0 });
+  });
   describe('saved actions', () => {
     const gradeBody = (baseline: string, request: string) => ({
       request_id: request,
