@@ -23,7 +23,7 @@ import { summarizeScenarioResults } from '../../grading/shared/summarize-scenari
 import { toEvaluationResultsArtifact } from '../artifacts/evaluation/evaluation-results.ts';
 import { buildAnalysisTakeaway } from '../analysis/input/facts.ts';
 
-import { isUnstarted, readUnstartedEntry } from './unstarted.ts';
+import { hasNoEvidence, readNoEvidenceEntry } from './no-evidence.ts';
 import { retainedCheckpointSchema, metricsSchema } from './interactive-report.schema.ts';
 
 type Summary = z.infer<typeof controllerReportInvocationSchema>['summary'];
@@ -270,17 +270,17 @@ export const renderInteractiveControllerReport = async (directory: string, summa
     results: undefined,
     generatedAt: new Date().toISOString(),
   };
-  const unstarted: number[] = [];
+  const noEvidence: number[] = [];
   for (const ordinal of ordinals) {
-    if (await isUnstarted(join(root, ordinal))) {
-      unstarted.push(Number(ordinal));
+    if (await hasNoEvidence(join(root, ordinal))) {
+      noEvidence.push(Number(ordinal));
     } else {
       await collectTrial(join(root, ordinal), summary, collected);
     }
   }
   // Ascending inserts restore each one's selected position.
-  for (const ordinal of unstarted) {
-    collected.trials.splice(ordinal, 0, await readUnstartedEntry(join(root, String(ordinal))));
+  for (const ordinal of noEvidence) {
+    collected.trials.splice(ordinal, 0, await readNoEvidenceEntry(join(root, String(ordinal))));
   }
   const results = applySelection(collected, summary);
   const { generatedAt } = collected;

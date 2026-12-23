@@ -28,6 +28,13 @@ export interface Grid {
 export const agentKey = (agent: { coding_agent: string; model: string; auth_method: string }) =>
   `${agent.coding_agent}/${agent.model}/${agent.auth_method}`;
 
+/** A trial listed without evidence: never started, or its evidence was lost. */
+const hasNoEvidence = (trial: Results['trials'][number]) =>
+  trial.result === 'not_graded' &&
+  trial.grade_status === 'unavailable' &&
+  trial.trace.status === 'unavailable' &&
+  trial.started_at === undefined;
+
 /** A finished run: the server's counts and status for each cell. */
 export const finishedGrid = (results: Results): Grid => ({
   columns: results.coding_agents.map((agent) => ({
@@ -42,9 +49,10 @@ export const finishedGrid = (results: Results): Grid => ({
       const trials = results.trials.filter(
         (trial) => trial.scenario_id === id && agentKey(trial) === agentKey(agent),
       );
-      const trialId = trials.find((trial) => trial.execution_status !== 'not_started')?.trial_id;
+      const trialId = trials.find((trial) => !hasNoEvidence(trial))?.trial_id;
       if (trials.length > 0 && trialId === undefined) {
-        return { trialId, status: 'unstarted', text: '' };
+        const unstarted = trials.every((trial) => trial.execution_status === 'not_started');
+        return { trialId, status: unstarted ? 'unstarted' : 'unavailable', text: '' };
       }
       const cell = results.cells.find(
         (own) => own.scenario_id === id && agentKey(own) === agentKey(agent),

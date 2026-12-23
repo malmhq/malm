@@ -484,7 +484,7 @@
     "coding-agent": 1,
     "judge": 6
   },
-  "apps/evals/src/results/interactive/unstarted.ts": {
+  "apps/evals/src/results/interactive/no-evidence.ts": {
     "coding-agent": 1,
     "judge": 1
   },
@@ -734,7 +734,7 @@
   "tests/flows/execution/startup-failure.test.ts": {
     "coding-agent": 3
   },
-  "tests/flows/publication/unstarted-trial.integration.test.ts": {
+  "tests/flows/publication/no-evidence-trial.integration.test.ts": {
     "coding-agent": 2,
     "judge": 2
   },

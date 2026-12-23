@@ -353,7 +353,7 @@ export const startWebAppStack = async ({
       orgId: string,
       options?: Pick<
         Parameters<typeof createFinishedExecution>[0],
-        'reviews' | 'settings' | 'neverStarted'
+        'reviews' | 'settings' | 'neverStarted' | 'evidenceLost'
       > & {
         /** `settled`: still running, with every trial over and no results yet. */
         state?: 'done' | 'queued' | 'running' | 'settled';

@@ -57,7 +57,6 @@ type ReportCheckpoint =
 
 const reportSummaryRefused = (summary: ReportEvidenceInput['summary']) =>
   summary.status === 'unknown' ||
-  !summary.redaction_checked ||
   !summary.result_entries ||
   summary.result_entries !== summary.progress.total;
 
@@ -107,7 +106,6 @@ const checkpointDiffers = (
     !sameTrial(native, entry) ||
     !sameExecution(native, read.scope) ||
     native.config_sha256 !== read.summary.config_sha256 ||
-    !native.redaction_checked ||
     ('source' in checkpoint && checkpoint.source_checkpoint.sha256 !== entry.checkpoint?.sha256)
   );
 };
@@ -146,20 +144,32 @@ const readReportCheckpoint = async (
   };
 };
 
-/** One selected trial, in ordinal order; no checkpoint means it never started. */
+/** One selected trial, in ordinal order, with its checkpoint if one was retained. */
 type Selected = { entry: ReportEntry; checkpoint: ReportCheckpoint | null };
 
-/** A never-started trial has nothing to read; null for a started one that lost its checkpoint. */
+/**
+ * A trial without a checkpoint (never started, or its evidence was lost) has nothing to read.
+ * Null for a checkpoint that did not pass redaction: nothing of that run is staged.
+ */
 const loadSelected = async (read: ReportEvidenceRead, entry: ReportEntry) => {
-  if (entry.checkpoint) {
-    return await readReportCheckpoint(read, entry, entry.checkpoint);
+  if (!entry.checkpoint) {
+    return { checkpoint: null, bytes: 0 };
   }
-  return entry.task_may_have_started ? null : { checkpoint: null, bytes: 0 };
+  const loaded = await readReportCheckpoint(read, entry, entry.checkpoint);
+  const { checkpoint } = loaded;
+  const native = 'source' in checkpoint ? checkpoint.source : checkpoint;
+  if (native.redaction_checked) {
+    return loaded;
+  }
+  if (read.summary.redaction_checked) {
+    throw new InvariantError('Report checkpoint differs from the indexed trial.');
+  }
+  return null;
 };
 
 /**
- * Reads every selected checkpoint in ordinal order. False when no trial has one, a started trial
- * lost its own, or the disk is too small.
+ * Reads every selected checkpoint in ordinal order. False when one did not pass redaction or the
+ * disk is too small.
  */
 const selectReportCheckpoints = async (read: ReportEvidenceRead) => {
   const selected: Selected[] = [];
@@ -191,16 +201,17 @@ const selectReportCheckpoints = async (read: ReportEvidenceRead) => {
 
 type ReportInputs = Awaited<ReturnType<typeof readControllerReportInputs>>;
 
-/** The frozen identity of a trial that never ran, for the renderer to list without evidence. */
-const writeUnstarted = async (
+/** The frozen identity of a trial without a checkpoint, for the renderer to list without evidence. */
+const writeNoEvidence = async (
   target: string,
   entry: ReportEntry,
   { execution_id, config }: { execution_id: string; config: ReportInputs['config'] },
 ) => {
   const { trial_id, attempt, scenario_id, coding_agent_index, repetition } = entry;
+  const status = entry.task_may_have_started ? entry.status : 'not_started';
   await mkdir(target, { mode: 0o700 });
   await writeFile(
-    join(target, 'unstarted.json'),
+    join(target, 'no-evidence.json'),
     JSON.stringify({
       trial: {
         trial_id,
@@ -209,7 +220,7 @@ const writeUnstarted = async (
         scenario_id,
         coding_agent_index,
         repetition,
-        status: 'not_started',
+        status,
       },
       scenario: config.scenarios.find(({ id }) => id === scenario_id),
       agent: config.agents.trials[coding_agent_index],
@@ -223,7 +234,7 @@ const writeReportEvidence = async (read: ReportEvidenceRead, selected: Selected[
   for (const [ordinal, { entry, checkpoint }] of selected.entries()) {
     const target = join(read.directory, String(ordinal));
     if (!checkpoint) {
-      await writeUnstarted(target, entry, { execution_id: read.scope.execution_id, config });
+      await writeNoEvidence(target, entry, { execution_id: read.scope.execution_id, config });
       continue;
     }
     await stageCapturedFiles({

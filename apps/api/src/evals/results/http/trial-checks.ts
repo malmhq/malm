@@ -29,9 +29,16 @@ const ids = (configured: { id: string }[], recorded: string[]) => [
 ];
 
 /** The trial scenario's requirements joined with its findings, then its expectations with its reviews. */
+/** A trial listed without evidence: never started, or its evidence was lost. */
+const hasNoEvidence = (trial: Trial) =>
+  trial.result === 'not_graded' &&
+  trial.grade_status === 'unavailable' &&
+  trial.trace.status === 'unavailable' &&
+  trial.started_at === undefined;
+
 export const checksOf = (trial: Trial, scenarios: Scenarios): TrialCheck[] => {
-  // A trial that never started has no check to wait for.
-  if (trial.execution_status === 'not_started') {
+  // Nothing was kept, so there is no check to wait for.
+  if (hasNoEvidence(trial)) {
     return [];
   }
   const scenario = scenarios.find(({ id }) => id === trial.scenario_id);

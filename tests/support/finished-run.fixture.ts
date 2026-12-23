@@ -52,15 +52,15 @@ const noSignal = new AbortController().signal;
 
 const asBytes = (value: unknown) => Buffer.from(`${JSON.stringify(value, null, 2)}\n`);
 
-type Capture = { capture: unknown; retained: Record<string, Buffer> } | { unstarted: unknown };
+type Capture = { capture: unknown; retained: Record<string, Buffer> } | { noEvidence: unknown };
 
 /** Lays the retained files out the way the controller stages them for the report child. */
 const stageEvidence = async (directory: string, captures: Capture[]) => {
   for (const [ordinal, own] of captures.entries()) {
     const target = join(directory, 'evidence', String(ordinal));
     await mkdir(target, { recursive: true });
-    if ('unstarted' in own) {
-      await writeFile(join(target, 'unstarted.json'), JSON.stringify(own.unstarted));
+    if ('noEvidence' in own) {
+      await writeFile(join(target, 'no-evidence.json'), JSON.stringify(own.noEvidence));
       continue;
     }
     for (const [path, bytes] of Object.entries(own.retained)) {
@@ -87,6 +87,8 @@ export interface FinishedExecutionInput {
   withResults?: boolean;
   /** This many of the last trials never started: no capture and no evidence. */
   neverStarted?: number;
+  /** This many trials before those started and then lost their evidence. */
+  evidenceLost?: number;
   /**
    * Stages the report child's evidence in place of the fixture's own copy, such as the real
    * `stageControllerReportEvidence`.
@@ -114,9 +116,16 @@ const stageWith = (
     ? stage({ summary, directory: join(directory, 'evidence') })
     : stageEvidence(directory, captures);
 
-/** How many of the selected trials ran; the ones after them never started. */
-const ranCount = (selected: number, { neverStarted = 0 }: { neverStarted?: number }) =>
-  selected - neverStarted;
+type WithoutEvidence = { neverStarted?: number; evidenceLost?: number };
+
+/** The trials that kept evidence come first, then the lost ones, then the never-started. */
+const evidenceCounts = (
+  selected: number,
+  { neverStarted = 0, evidenceLost = 0 }: WithoutEvidence,
+) => ({
+  ran: selected - neverStarted - evidenceLost,
+  lostUntil: selected - neverStarted,
+});
 
 /**
  * Creates one execution with its trials, then drives it through the real report step:
@@ -212,22 +221,22 @@ export const createFinishedExecution = async ({
     await store.writeStaging({ bucket, key: staging, ...verified }, Readable.from([bytes]));
     await store.seal({ bucket, key, ...verified }, staging);
   };
-  /** A never-started attempt row, and what the report step stages for it. */
-  const seedNeverStarted = async ({
-    trial_id,
-    coding_agent_index,
-    repetition,
-  }: Pick<
-    (typeof trials)[number],
-    'trial_id' | 'coding_agent_index' | 'repetition'
-  >): Promise<Capture> => {
+  /** An attempt row without a checkpoint, and what the report step stages for it. */
+  const seedWithoutEvidence = async (
+    {
+      trial_id,
+      coding_agent_index,
+      repetition,
+    }: Pick<(typeof trials)[number], 'trial_id' | 'coding_agent_index' | 'repetition'>,
+    started: boolean,
+  ): Promise<Capture> => {
     await admin.execute(sql`INSERT INTO malm.attempts
         (org_id,execution_id,trial_id,attempt,request_id,request_sha256,scenario_index,agent_index,
          repetition,status,may_have_started,controller_id,retention_state,released_at)
         VALUES (${orgId}::uuid,${executionId}::uuid,${trial_id},1,${requestId}::uuid,${work.request_hash},
-          0,${coding_agent_index},${repetition},'failed',false,${controllerId}::uuid,'released',now())`);
+          0,${coding_agent_index},${repetition},'failed',${started},${controllerId}::uuid,${started ? 'lost' : 'released'},now())`);
     return {
-      unstarted: {
+      noEvidence: {
         trial: {
           trial_id,
           execution_id: executionId,
@@ -235,7 +244,7 @@ export const createFinishedExecution = async ({
           scenario_id: config.scenarios[0]?.id,
           coding_agent_index,
           repetition,
-          status: 'not_started',
+          status: started ? 'failed' : 'not_started',
         },
         scenario: config.scenarios[0],
         agent: config.agents.trials[coding_agent_index],
@@ -243,7 +252,7 @@ export const createFinishedExecution = async ({
     };
   };
   const captures: Capture[] = [];
-  const ran = ranCount(trials.length, rest);
+  const { ran, lostUntil } = evidenceCounts(trials.length, rest);
   for (const { trial_id, coding_agent_index, repetition } of trials.slice(0, ran)) {
     // The files the trial retained, as the controller captured them: the run record, the
     // trial record and its trace. The report step reads these back when it renders the results.
@@ -363,7 +372,11 @@ export const createFinishedExecution = async ({
           })}::jsonb)`);
   }
 
-  captures.push(...(await Promise.all(trials.slice(ran).map(seedNeverStarted))));
+  captures.push(
+    ...(await Promise.all(
+      trials.slice(ran).map((trial, index) => seedWithoutEvidence(trial, ran + index < lostUntil)),
+    )),
+  );
 
   const trialIds = trials.map((trial) => trial.trial_id);
   const report = async () => {
@@ -394,7 +407,8 @@ export const createFinishedExecution = async ({
     const html = await renderControllerReport(request.summary);
     let results;
     let traces;
-    if (withResults && request.summary.redaction_checked) {
+    // A lost trial leaves the run unchecked, yet the others' results are still stored.
+    if (withResults && (request.summary.redaction_checked || rest.evidenceLost)) {
       const directory = await mkdtemp(join(tmpdir(), 'malm-finished-run-'));
       try {
         await stageWith(stage, { summary: request.summary, directory }, captures);

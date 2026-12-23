@@ -41,14 +41,14 @@ vi.mock('../../../apps/api/src/evals/executions/controller/capture/transfers.ts'
   },
 }));
 
-const bucket = 'unstarted-trial';
+const bucket = 'no-evidence-trial';
 
-describe.skipIf(!dbUrl)('a run with a trial that never started', () => {
+describe.skipIf(!dbUrl)('a run with a trial that has no evidence', () => {
   let database: Awaited<ReturnType<typeof openDisposablePostgres>>;
   let s3: Awaited<ReturnType<typeof startFakeS3>>;
 
   beforeAll(async () => {
-    database = await openDisposablePostgres('unstarted-trial');
+    database = await openDisposablePostgres('no-evidence');
     s3 = await startFakeS3(bucket);
   }, 60000);
   afterAll(async () => {
@@ -56,7 +56,10 @@ describe.skipIf(!dbUrl)('a run with a trial that never started', () => {
     await database.close();
   });
 
-  const finish = async (tamper?: (key: string) => Promise<void>) => {
+  const finish = async (
+    seed: { neverStarted?: number; evidenceLost?: number } = { neverStarted: 1 },
+    tamper?: (key: string) => Promise<void>,
+  ) => {
     const controller = await database.connect('malm_controller');
     const orgId = randomUUID();
     return createFinishedExecution({
@@ -65,7 +68,7 @@ describe.skipIf(!dbUrl)('a run with a trial that never started', () => {
       store: s3.store,
       bucket,
       orgId,
-      neverStarted: 1,
+      ...seed,
       stage: async ({ summary, directory }) => {
         if (tamper) {
           const { rows } = await database.admin.execute(
@@ -183,9 +186,41 @@ describe.skipIf(!dbUrl)('a run with a trial that never started', () => {
     expect(copy).toStrictEqual(stored);
   });
 
+  test('lists a trial that started and lost its evidence with its own status', async () => {
+    const run = await finish({ evidenceLost: 1 });
+    const [ran, lost] = run.trialIds;
+    const manifest = await s3.store.readJson(
+      { bucket, key: run.manifest.key },
+      controllerExecutionCheckpointSchema,
+    );
+    // The lost trial keeps the run unchecked, so publishing it stays refused.
+    expect(manifest.redaction_checked).toBe(false);
+    const [, resultsFile] = manifest.files;
+    expect.assert(resultsFile);
+    const stored = await s3.store.readJson(
+      { bucket, key: `${run.prefix}/objects/${resultsFile.sha256}` },
+      evaluationResultsArtifactSchema,
+    );
+    const [finished, skipped] = stored.execution.trials;
+    expect(finished).toMatchObject({ trial_id: ran, execution_status: 'completed' });
+    expect(skipped).toMatchObject({
+      trial_id: lost,
+      execution_status: 'failed',
+      result: 'not_graded',
+      grade_status: 'unavailable',
+      trace: { status: 'unavailable' },
+      findings: [],
+      reviews: [],
+      feedback: null,
+    });
+    expect(stored.execution.summary).toMatchObject({ total: 2, failed: 0 });
+    const response = toResultsResponse(withChecks(stored, []), { facts: new Map() });
+    expect(response.execution.trials[1]?.checks).toStrictEqual([]);
+  });
+
   test('still refuses a checkpoint whose bytes changed', async () => {
     await expect(
-      finish(async (key) => {
+      finish({ neverStarted: 1 }, async (key) => {
         const body = Buffer.from('{"tampered":true}');
         await s3.store.replace(
           { bucket, key, bytes: body.length, sha256: sha256(body) },

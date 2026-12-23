@@ -10,8 +10,8 @@ export const retainedCheckpointSchema = z.union([
   controllerSavedTrialCheckpointSchema,
   controllerTrialCheckpointSchema,
 ]);
-/** What the controller stages for a selected trial that never started. */
-export const unstartedTrialSchema = z
+/** What the controller stages for a selected trial that has no checkpoint. */
+export const noEvidenceTrialSchema = z
   .object({
     trial: trialRecordSchema,
     scenario: hostedEvalConfigSchema.shape.scenarios.element,
