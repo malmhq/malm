@@ -12,7 +12,7 @@
   "source": {
     "kind": "npm",
     "package": "@malmhq/malm",
-    "version": "0.5.5"
+    "version": "0.6.0"
   },
   "interface": {
     "kind": "cli",
