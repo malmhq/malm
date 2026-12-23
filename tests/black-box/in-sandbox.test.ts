@@ -48,16 +48,18 @@ afterEach(async ({ task }) => {
   if (!started) {
     return;
   }
-  if (task.result?.state === 'fail') {
-    await stack.saveLogs();
-  }
   // No trial, reviewer or child container may outlive its test.
   await waitFor(
     'Malm containers to be gone',
     async () => ((await leftoverContainers()).length === 0 ? true : undefined),
     60_000,
   ).catch(() => undefined);
-  expect(await leftoverContainers()).toStrictEqual([]);
+  const leftover = await leftoverContainers();
+  // A leftover alone fails the test after its body passed; the server logs say which run owns it.
+  if (task.result?.state === 'fail' || leftover.length > 0) {
+    await stack.saveLogs();
+  }
+  expect(leftover).toStrictEqual([]);
 });
 
 afterAll(async () => {
