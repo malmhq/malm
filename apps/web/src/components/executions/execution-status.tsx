@@ -25,6 +25,7 @@ const chips = {
   running: { status: 'running', label: 'Running' },
   ungradable: { status: 'unassessable', label: 'Ungradable' },
   unavailable: { status: 'unavailable', label: 'No verdict' },
+  unstarted: { status: 'unavailable', label: 'Not run' },
 } as const;
 
 export type StatusChipKind = keyof typeof chips;
