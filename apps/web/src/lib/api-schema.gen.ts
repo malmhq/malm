@@ -2847,6 +2847,8 @@ export interface paths {
             parameters: {
                 query?: {
                     limit?: number;
+                    execution_id?: string;
+                    base_branch?: string;
                 };
                 header?: never;
                 path: {
@@ -5896,6 +5898,8 @@ export interface components {
             request_id: string;
             expected_revision: number;
             input_sha256: string;
+            commit?: string;
+            branch?: string;
         };
         executionInput: {
             /** Format: uuid */
@@ -6881,6 +6885,8 @@ export interface components {
                 mark: "passed" | "failed" | "mixed" | "queued" | "running" | "unavailable";
                 evaluation_name: string;
                 product_version: string | null;
+                commit: string | null;
+                branch: string | null;
                 agents: {
                     kind: string;
                     model: string;
@@ -6902,11 +6908,14 @@ export interface components {
                 /** Format: date-time */
                 created_at: string;
                 product_version: string | null;
+                commit: string | null;
+                branch: string | null;
                 evaluation_revision: number | null;
                 trials_passed: number;
                 trials_failed: number;
                 trials_total: number;
             }[];
+            base_execution_id?: string | null;
             series: {
                 scenario_id: string;
                 kind: string;
@@ -8592,6 +8601,8 @@ export interface components {
             request_id: string;
             expected_revision: number;
             input_sha256: string;
+            commit?: string;
+            branch?: string;
         };
         execution: {
             /** Format: uuid */
@@ -9577,6 +9588,8 @@ export interface components {
                 mark: "passed" | "failed" | "mixed" | "queued" | "running" | "unavailable";
                 evaluation_name: string;
                 product_version: string | null;
+                commit: string | null;
+                branch: string | null;
                 agents: {
                     kind: string;
                     model: string;
@@ -9598,11 +9611,14 @@ export interface components {
                 /** Format: date-time */
                 created_at: string;
                 product_version: string | null;
+                commit: string | null;
+                branch: string | null;
                 evaluation_revision: number | null;
                 trials_passed: number;
                 trials_failed: number;
                 trials_total: number;
             }[];
+            base_execution_id?: string | null;
             series: {
                 scenario_id: string;
                 kind: string;

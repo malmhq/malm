@@ -5,6 +5,8 @@ const run = executionTrendSchema.shape.executions.element.pick({
   id: true,
   created_at: true,
   product_version: true,
+  commit: true,
+  branch: true,
   evaluation_revision: true,
 });
 
@@ -12,6 +14,7 @@ const run = executionTrendSchema.shape.executions.element.pick({
 export const trendExecutionRowSchema = z.union([
   run.extend({
     action_revision: z.number().int(),
+    finished: z.boolean(),
     scenario_ids: z.array(z.string()),
     agents: z.array(z.object({ kind: z.string(), model: z.string() })),
   }),

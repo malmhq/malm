@@ -8,19 +8,30 @@ import { executionIdsSchema } from './execution/execution.schema.ts';
 
 export const readTrend = async (
   options: z.infer<typeof accountOptionsSchema>,
-  raw: { evaluation: string; limit?: string },
+  raw: { evaluation: string; limit?: string; execution?: string; baseBranch?: string },
 ) => {
   const evaluation = executionIdsSchema.shape.evaluation.safeParse(raw.evaluation);
-  const query = executionTrendQuerySchema.safeParse(raw.limit ? { limit: raw.limit } : {});
+  const given = Object.fromEntries(
+    Object.entries({
+      limit: raw.limit,
+      execution_id: raw.execution,
+      base_branch: raw.baseBranch,
+    }).filter((entry): entry is [string, string] => entry[1] !== undefined),
+  );
+  const query = executionTrendQuerySchema.safeParse(given);
   if (!evaluation.success || !query.success) {
-    throw cliErrors.invalidArguments('Use a valid evaluation ID and a --limit from 1 to 30.');
+    throw cliErrors.invalidArguments(
+      raw.execution === undefined && raw.baseBranch === undefined
+        ? 'Use a valid evaluation ID and a --limit from 1 to 30.'
+        : 'Use a valid evaluation ID, and --execution with --base-branch and without --limit.',
+    );
   }
   const { origin, key, identity } = await loadAccount(options);
   return readApiJson(
     {
       origin,
       key,
-      path: `/v1/orgs/${identity.organization.id}/evaluations/${evaluation.data}/trend?limit=${String(query.data.limit)}`,
+      path: `/v1/orgs/${identity.organization.id}/evaluations/${evaluation.data}/trend?${new URLSearchParams(given).toString()}`,
     },
     executionTrendSchema,
     { maxBytes: 16 * 1024 ** 2 },
@@ -31,6 +42,7 @@ export const readTrend = async (
 export const trendFields = ({
   executions,
   series,
+  base_execution_id,
 }: z.infer<typeof executionTrendSchema>): [string, string][] => {
   const numbers = new Map(executions.map((run, index) => [run.id, String(index + 1)]));
   const counts = (passed: number, failed: number, total: number) =>
@@ -42,6 +54,9 @@ export const trendFields = ({
         run.id,
         run.created_at,
         `version ${run.product_version ?? '-'}`,
+        ...(run.branch ? [`branch ${run.branch}`] : []),
+        ...(run.commit ? [`commit ${run.commit}`] : []),
+        ...(run.id === base_execution_id ? ['base'] : []),
         `revision ${String(run.evaluation_revision ?? '-')}`,
         counts(run.trials_passed, run.trials_failed, run.trials_total),
       ].join(' · '),

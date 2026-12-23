@@ -139,6 +139,8 @@ describe('the baseline is generated from the next/ schemas', () => {
           .replace('\t"capacity_wait" jsonb,\n', '')
           // Migration 0031 adds attempts.facts.
           .replace('\t"facts" jsonb,\n', '')
+          // Migration 0032 adds executions.git.
+          .replace('\t"git" jsonb,\n', '')
           .replace('\t"reviewer_agent" jsonb NOT NULL,\n', '')
           .replace('\t"use" text NOT NULL,\n', '')
           .replace(

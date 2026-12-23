@@ -129,6 +129,8 @@ Options:
 | `--evaluation <id>` | Yes      | Evaluation ID                                                       |         |
 | `--dry-run`         | No       | Preview the saved revision without creating an execution or receipt |         |
 | `--trial <id>`      | No       | Select this configured trial; repeat for more                       | `[]`    |
+| `--commit <sha>`    | No       | Commit this run is for; detected in GitHub Actions                  |         |
+| `--branch <name>`   | No       | Branch this run is for; detected in GitHub Actions                  |         |
 | `--receipt <file>`  | No       | New private submission receipt destination                          |         |
 | `--resume <file>`   | No       | Reuse this saved request after an uncertain response                |         |
 
@@ -180,10 +182,12 @@ Compare the latest runs of one evaluation by scenario and agent
 
 Options:
 
-| Option              | Required | Description                                             | Default |
-| ------------------- | -------- | ------------------------------------------------------- | ------- |
-| `--evaluation <id>` | Yes      | Evaluation ID                                           |         |
-| `--limit <number>`  | No       | How many of the latest runs, from 1 to 30 (default: 10) |         |
+| Option                 | Required | Description                                             | Default |
+| ---------------------- | -------- | ------------------------------------------------------- | ------- |
+| `--evaluation <id>`    | Yes      | Evaluation ID                                           |         |
+| `--limit <number>`     | No       | How many of the latest runs, from 1 to 30 (default: 10) |         |
+| `--execution <id>`     | No       | Show this run with its base run; use with --base-branch |         |
+| `--base-branch <name>` | No       | Branch whose latest finished run is the base            |         |
 
 ## `malm execution`
 

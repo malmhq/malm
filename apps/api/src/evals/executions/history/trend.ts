@@ -10,6 +10,7 @@ import { latestSavedGrade, trialVerdictSql } from './verdicts.ts';
 type ExecutionRow = Extract<z.infer<typeof trendExecutionRowSchema>, { id: string }>;
 type Trial = z.infer<typeof trendTrialRowSchema>;
 type Count = { passed: number; failed: number; total: number };
+type Scope = { org: string; evaluation: string; limit: number; compared?: Compared | undefined };
 
 const add = (count: Count, verdict: string | null) => {
   count.total += 1;
@@ -18,7 +19,7 @@ const add = (count: Count, verdict: string | null) => {
 };
 
 /** Groups trial rows into runs and series. `runs` are oldest first. */
-const buildTrend = (runs: ExecutionRow[], trials: Trial[]) => {
+const buildTrend = (runs: ExecutionRow[], trials: Trial[], compared?: string) => {
   const byExecution = Map.groupBy(trials, (trial) => trial.execution_id);
   const series = new Map<
     string,
@@ -45,6 +46,8 @@ const buildTrend = (runs: ExecutionRow[], trials: Trial[]) => {
       id: run.id,
       created_at: run.created_at,
       product_version: run.product_version,
+      commit: run.commit,
+      branch: run.branch,
       evaluation_revision: run.evaluation_revision,
       trials_passed: totals.passed,
       trials_failed: totals.failed,
@@ -53,6 +56,7 @@ const buildTrend = (runs: ExecutionRow[], trials: Trial[]) => {
   });
   return executionTrendSchema.parse({
     executions,
+    ...(compared ? { base_execution_id: runs.find((run) => run.id !== compared)?.id ?? null } : {}),
     series: [...series.values()].map(({ points, ...own }) => ({
       ...own,
       points: [...points].map(([execution_id, count]) => ({ execution_id, ...count })),
@@ -60,32 +64,73 @@ const buildTrend = (runs: ExecutionRow[], trials: Trial[]) => {
   });
 };
 
+/** A run whose trials and first grading have ended, as `e` with its current request `r`. */
+const finished = sql`(e.is_materialized
+  AND (e.status IN ${[...settled]} OR r.kind IN ('grade','review','render'))
+  AND NOT EXISTS(SELECT 1 FROM malm.attempts a
+    WHERE a.org_id=e.org_id AND a.execution_id=e.id
+      AND a.status NOT IN ('completed','failed','cancelled','unknown')))`;
+
+/** The runs of the evaluation `v`, each with its current request. */
+const evaluationExecutions = sql`malm.executions e
+  JOIN malm.execution_requests r ON r.org_id=e.org_id AND r.id=e.current_request_id
+  WHERE e.org_id=v.org_id AND e.evaluation_id=v.id`;
+
+type Compared = { execution: string; branch: string };
+
 /**
- * The latest runs of one evaluation whose trials and first grading have ended, oldest first.
+ * The named run, finished or not, and the latest other finished run on the branch. A cancelled
+ * run is never the base: its partial numbers would mislead. Grading one again clears its cancelled
+ * status, so a trial whose latest attempt was cancelled rules the run out too.
+ */
+const comparedExecutions = ({ execution, branch }: Compared) => sql`AND (e.id=${execution}::uuid
+  OR e.id=(SELECT e.id FROM ${evaluationExecutions}
+    AND ${finished} AND e.status<>'cancelled' AND e.id<>${execution}::uuid
+    AND e.git->>'branch'=${branch}
+    AND NOT EXISTS(SELECT 1 FROM malm.attempts c
+      WHERE c.org_id=e.org_id AND c.execution_id=e.id AND c.status='cancelled'
+        AND NOT EXISTS(SELECT 1 FROM malm.attempts n
+          WHERE n.org_id=c.org_id AND n.execution_id=c.execution_id AND n.trial_id=c.trial_id
+            AND n.attempt>c.attempt))
+    ORDER BY e.created_at DESC,e.id DESC LIMIT 1))`;
+
+const requireFinished = (runs: ExecutionRow[], execution: string) => {
+  const run = runs.find((candidate) => candidate.id === execution);
+  if (!run) {
+    throw new ApiError({ status: 404, code: 'NOT_FOUND', message: 'Execution not found.' });
+  }
+  if (!run.finished) {
+    throw new ApiError({
+      status: 409,
+      code: 'EXECUTION_NOT_FINISHED',
+      message: 'The run has not finished yet.',
+      hint: 'Wait for the run to finish, then read the trend again.',
+    });
+  }
+};
+
+/**
+ * The latest finished runs of one evaluation, or one run and its base, oldest first.
  * A first grading ends when the status settles. A saved grade, review or render is only admitted
  * after that, so such a run stays listed while its request is unsettled.
  */
-const readExecutions = async (
-  client: Transaction,
-  scope: { org: string; evaluation: string; limit: number },
-) => {
+const readExecutions = async (client: Transaction, scope: Scope) => {
+  const { compared } = scope;
   const { rows } = await client.execute(sql`SELECT x.*
     FROM malm.evaluations v
     LEFT JOIN LATERAL (
       SELECT e.id,
         to_char(e.created_at AT TIME ZONE 'UTC','YYYY-MM-DD"T"HH24:MI:SS.MS"Z"') AS created_at,
         e.config->'source'->>'version' AS product_version,
+        e.git->>'commit' AS commit,
+        e.git->>'branch' AS branch,
         (e.inputs->>'revision')::integer AS evaluation_revision,
         jsonb_path_query_array(e.config,'$.scenarios[*].id') AS scenario_ids,
         e.config->'agents'->'trials' AS agents,
-        (r.request->>'action_revision')::integer AS action_revision
-      FROM malm.executions e
-      JOIN malm.execution_requests r ON r.org_id=e.org_id AND r.id=e.current_request_id
-      WHERE e.org_id=v.org_id AND e.evaluation_id=v.id AND e.is_materialized
-        AND (e.status IN ${[...settled]} OR r.kind IN ('grade','review','render'))
-        AND NOT EXISTS(SELECT 1 FROM malm.attempts a
-          WHERE a.org_id=e.org_id AND a.execution_id=e.id
-            AND a.status NOT IN ('completed','failed','cancelled','unknown'))
+        (r.request->>'action_revision')::integer AS action_revision,
+        ${finished} AS finished
+      FROM ${evaluationExecutions}
+        ${compared ? comparedExecutions(compared) : sql`AND ${finished}`}
       ORDER BY e.created_at DESC,e.id DESC LIMIT ${scope.limit}
     ) x ON true
     WHERE v.org_id=${scope.org} AND v.id=${scope.evaluation}
@@ -93,9 +138,13 @@ const readExecutions = async (
   if (!rows.length) {
     throw new ApiError({ status: 404, code: 'NOT_FOUND', message: 'Evaluation not found.' });
   }
-  return rows
+  const runs = rows
     .map((row) => trendExecutionRowSchema.parse(row))
     .filter((row): row is ExecutionRow => row.id !== null);
+  if (compared) {
+    requireFinished(runs, compared.execution);
+  }
+  return runs;
 };
 
 /** The latest attempt of every trial of the runs, with its latest verdict, in one query. */
@@ -115,10 +164,8 @@ const readTrials = async (client: Transaction, org: string, runs: ExecutionRow[]
   return rows.map((row) => trendTrialRowSchema.parse(row));
 };
 
-export const readTrend = async (
-  client: Transaction,
-  scope: { org: string; evaluation: string; limit: number },
-) => {
+export const readTrend = async (client: Transaction, scope: Scope) => {
   const runs = await readExecutions(client, scope);
-  return buildTrend(runs, await readTrials(client, scope.org, runs));
+  const trials = await readTrials(client, scope.org, runs);
+  return buildTrend(runs, trials, scope.compared?.execution);
 };

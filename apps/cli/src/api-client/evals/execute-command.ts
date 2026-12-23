@@ -10,6 +10,7 @@ import { planLoginInSandboxWarning } from '../sandboxes/plan-login-warning.ts';
 import type { PlanAuth } from '@malm/eval-contracts';
 import { planDisplayName } from '@malm/eval-contracts';
 import { executionSummary } from './execution/access.ts';
+import { detectGit } from './submission/github-git.ts';
 import { executeEvaluation } from './submission/execute.ts';
 import type { executeOptionsSchema } from './submission/submission.schema.ts';
 import type { EvaluationCommandContext } from './command-context.ts';
@@ -169,20 +170,35 @@ export const registerEvaluationExecute = (
       (value: string, previous: string[]) => [...previous, value],
       [],
     )
+    .option('--commit <sha>', 'Commit this run is for; detected in GitHub Actions')
+    .option('--branch <name>', 'Branch this run is for; detected in GitHub Actions')
     .option('--receipt <file>', 'New private submission receipt destination')
     .option('--resume <file>', 'Reuse this saved request after an uncertain response')
     .action(async (query: z.input<typeof executeOptionsSchema>) => {
+      // A resume keeps the saved request, and a dry run records nothing.
+      const detected =
+        query.resume || query.dryRun
+          ? { git: {}, warnings: [] }
+          : await detectGit(query, process.env);
       let warnings: string[] = [];
+      const warn = (added: string[]) => {
+        warnings = [...warnings, ...added];
+        for (const warning of added) {
+          process.stderr.write(`Warning: ${warning}\n`);
+        }
+      };
+      warn(detected.warnings);
       // The run names the plan login it carries before the preview or the submit,
       // so its warning reaches the user before any trial can start.
-      const result = await executeEvaluation(account(), query, {
-        onWarnings: async (plans, modelKey) => {
-          warnings = await sandboxWarnings(account(), plans, modelKey);
-          for (const warning of warnings) {
-            process.stderr.write(`Warning: ${warning}\n`);
-          }
+      const result = await executeEvaluation(
+        account(),
+        { ...query, ...detected.git },
+        {
+          onWarnings: async (plans, modelKey) => {
+            warn(await sandboxWarnings(account(), plans, modelKey));
+          },
         },
-      });
+      );
       printResult(
         'execution' in result
           ? { ...result, execution: executionSummary(result.execution) }

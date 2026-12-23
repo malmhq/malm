@@ -29,6 +29,10 @@ export const evaluationExecutionErrorCodes = {
     status: 409,
     meaning: 'The saved baseline changed before this controller action.',
   },
+  EXECUTION_NOT_FINISHED: {
+    status: 409,
+    meaning: 'The run named in a trend comparison has not finished yet.',
+  },
   EXECUTION_NOT_FOUND: {
     status: 404,
     meaning: 'The controller execution was not found in this organization.',

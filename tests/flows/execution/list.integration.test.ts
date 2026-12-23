@@ -63,6 +63,8 @@ describe.skipIf(!dbUrl)('execution list through HTTP and PostgreSQL', () => {
       created_at: day(1),
       evaluation_name: config.name,
       product_version: null,
+      commit: null,
+      branch: null,
       agents: [{ kind: 'opencode', model: 'deepseek/deepseek-flash' }],
       trials_total: 1,
       trials_done: 0,
