@@ -1,9 +1,7 @@
-import { Button } from '@malmhq/design-system';
+import { Badge, Button, ItemRow } from '@malmhq/design-system';
 import { ArrowsClockwiseIcon, WarningCircleIcon } from '@phosphor-icons/react';
 import { useCallback } from 'react';
 
-import { HeaderChip } from '#/components/page-header';
-import { SettingsItemRow } from '#/components/settings/settings-group';
 import type { Provider, ProviderInfo } from '#/features/settings-sandboxes/providers';
 
 const ActiveDot = () => (
@@ -16,13 +14,15 @@ const ActiveDot = () => (
 const ActiveChips = ({ rejected }: { rejected: boolean }) => (
   <span className="flex flex-wrap items-center gap-1.5">
     {rejected ? (
-      <HeaderChip className="bg-background" icon={<WarningCircleIcon aria-hidden />}>
+      <Badge variant="chip-background">
+        <WarningCircleIcon aria-hidden />
         Key rejected
-      </HeaderChip>
+      </Badge>
     ) : null}
-    <HeaderChip className="bg-background" icon={<ActiveDot />}>
+    <Badge variant="chip-background">
+      <ActiveDot />
       Active
-    </HeaderChip>
+    </Badge>
   </span>
 );
 
@@ -78,7 +78,7 @@ export const ProviderRow = ({
     onUpdate?.(provider, info);
   }, [onUpdate, provider, info]);
   return (
-    <SettingsItemRow
+    <ItemRow
       lead={
         <span className="flex size-10 shrink-0 items-center justify-center rounded-lg bg-background">
           {provider.logo}
@@ -98,6 +98,6 @@ export const ProviderRow = ({
         pending={pending}
         rejected={rejected}
       />
-    </SettingsItemRow>
+    </ItemRow>
   );
 };

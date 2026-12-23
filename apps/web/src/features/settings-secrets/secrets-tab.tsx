@@ -1,24 +1,23 @@
 import {
+  Badge,
   Button,
+  Card,
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuSeparator,
   DropdownMenuTrigger,
+  ErrorLine,
+  ItemRow,
+  Section,
 } from '@malmhq/design-system';
 import { DotsThreeIcon, LockKeyIcon, PlusIcon } from '@phosphor-icons/react';
 import { useRouteContext } from '@tanstack/react-router';
 import { useCallback, useMemo, useState } from 'react';
 
-import { ErrorLine, LoadFailure } from '#/components/settings/settings-errors';
+import { LoadFailure } from '#/components/settings/settings-errors';
 import { PageLoading } from '#/components/page-container';
-import { HeaderChip } from '#/components/page-header';
-import {
-  SettingsCard,
-  SettingsGroup,
-  SettingsItemRow,
-  ViewOnlyChip,
-} from '#/components/settings/settings-group';
+import { ViewOnlyChip } from '#/components/settings/settings-group';
 import {
   AddSecretDialog,
   DeleteSecretDialog,
@@ -88,22 +87,23 @@ const SecretList = ({
   secrets.length === 0 ? (
     <NoSecrets />
   ) : (
-    <SettingsCard>
+    <Card variant="list">
       {secrets.map((secret) => (
-        <SettingsItemRow
+        <ItemRow
           description={
-            <HeaderChip className="w-fit bg-background" icon={<LockKeyIcon aria-hidden />}>
+            <Badge variant="chip-background">
+              <LockKeyIcon aria-hidden />
               Encrypted
-            </HeaderChip>
+            </Badge>
           }
           key={secret.id}
           lead={<Tile className="size-10" />}
           title={<span className="font-mono font-normal">{secret.name}</span>}
         >
           {canManage ? <RowMenu onOpen={onOpen} secret={secret} /> : null}
-        </SettingsItemRow>
+        </ItemRow>
       ))}
-    </SettingsCard>
+    </Card>
   );
 
 const SecretsBody = ({
@@ -159,7 +159,7 @@ export const SecretsTab = () => {
     store.replace.reset();
   }, [store.create, store.replace]);
   return (
-    <SettingsGroup
+    <Section
       action={
         canManage ? (
           <Button onClick={add} size="sm">
@@ -174,6 +174,6 @@ export const SecretsTab = () => {
       {store.remove.error === null ? null : <ErrorLine>{store.remove.error.message}</ErrorLine>}
       <SecretsBody canManage={canManage} onOpen={setOpen} query={store.secrets} />
       <SecretDialog onClose={close} open={open} store={store} />
-    </SettingsGroup>
+    </Section>
   );
 };

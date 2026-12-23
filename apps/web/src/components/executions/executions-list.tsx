@@ -1,10 +1,9 @@
-import { buttonVariants } from '@malmhq/design-system';
+import { LoadOnScroll, buttonVariants } from '@malmhq/design-system';
 import { XIcon } from '@phosphor-icons/react';
 import { useQuery } from '@tanstack/react-query';
 import { getRouteApi, Link } from '@tanstack/react-router';
 import { Fragment, useCallback, useState } from 'react';
 import { PageLoading } from '#/components/page-container';
-import { LoadOnScroll } from '#/components/ui/load-on-scroll';
 import type { ExecutionListItem } from '#/components/executions/execution-status';
 import { errorMessage } from '#/lib/error-message';
 import type { paths } from '#/lib/api-schema.gen';

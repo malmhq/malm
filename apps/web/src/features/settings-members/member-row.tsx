@@ -5,12 +5,12 @@ import {
   DropdownMenuItem,
   DropdownMenuSeparator,
   DropdownMenuTrigger,
+  InitialsAvatar,
+  ItemRow,
 } from '@malmhq/design-system';
 import { CaretDownIcon, CheckIcon } from '@phosphor-icons/react';
 import { useCallback } from 'react';
 
-import { InitialsAvatar } from '#/components/initials-avatar';
-import { SettingsItemRow } from '#/components/settings/settings-group';
 import { displayName, roleLabels, shownRole } from '#/features/settings-members/members-data';
 import type { Member, Role } from '#/features/settings-members/members-data';
 
@@ -93,12 +93,13 @@ export const MemberRow = ({
 }) => {
   const name = displayName(member.user);
   return (
-    <SettingsItemRow
+    <ItemRow
       lead={
         <InitialsAvatar
           email={member.user.email}
           name={member.user.name}
-          className="size-10 bg-background text-foreground"
+          variant="background"
+          className="size-10"
         />
       }
       title={isYou ? `${name} (you)` : name}
@@ -109,6 +110,6 @@ export const MemberRow = ({
       ) : (
         <span className="text-sm text-muted-foreground">{roleLabels[shownRole(member.role)]}</span>
       )}
-    </SettingsItemRow>
+    </ItemRow>
   );
 };

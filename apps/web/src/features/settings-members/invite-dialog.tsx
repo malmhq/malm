@@ -1,5 +1,7 @@
 import {
   Button,
+  FormDialog,
+  InputField,
   Select,
   SelectContent,
   SelectItem,
@@ -12,8 +14,6 @@ import { useCallback, useState } from 'react';
 import type { ChangeEvent, SyntheticEvent } from 'react';
 import { z } from 'zod';
 
-import { SettingsDialog } from '#/components/settings/settings-dialog';
-import { SettingsField } from '#/components/settings/settings-field';
 import { roleLabels, useRefreshMembers } from '#/features/settings-members/members-data';
 import type { Role } from '#/features/settings-members/members-data';
 
@@ -141,7 +141,7 @@ export const InviteDialog = ({
 }) => {
   const form = useInviteForm(onClose, onInvited);
   return (
-    <SettingsDialog
+    <FormDialog
       open
       onOpenChange={onClose}
       title="Invite members"
@@ -153,7 +153,7 @@ export const InviteDialog = ({
     >
       <form className="flex flex-col gap-4" onSubmit={form.handleSubmit}>
         <div className="flex flex-col gap-1.5">
-          <SettingsField
+          <InputField
             label="Emails"
             value={form.text}
             onChange={form.handleType}
@@ -165,6 +165,6 @@ export const InviteDialog = ({
         </div>
         <RoleField role={form.role} onChange={form.handleRole} />
       </form>
-    </SettingsDialog>
+    </FormDialog>
   );
 };

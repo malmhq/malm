@@ -1,9 +1,9 @@
-import { Button, InputGroup, InputGroupInput } from '@malmhq/design-system';
+import { Button, InputGroup, InputGroupInput, PanelCard } from '@malmhq/design-system';
 import type { SubmitEvent } from 'react';
 import { useCallback, useState } from 'react';
 import { z } from 'zod';
 
-import { AuthCard, AuthPage } from '#/components/auth/auth-page';
+import { AuthPage } from '#/components/auth/auth-page';
 import { formText } from '#/lib/format';
 
 const MIN_PASSWORD_LENGTH = 8;
@@ -114,7 +114,7 @@ export const CreateAccount = ({
 
   return (
     <AuthPage>
-      <AuthCard
+      <PanelCard
         title="Create your account"
         description="You were invited to join an organization. Your account uses the email address the invitation was sent to."
       >
@@ -136,7 +136,7 @@ export const CreateAccount = ({
             </a>
           </Button>
         </form>
-      </AuthCard>
+      </PanelCard>
     </AuthPage>
   );
 };

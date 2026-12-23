@@ -1,4 +1,4 @@
-import { Button, SearchInput } from '@malmhq/design-system';
+import { Button, LoadOnScroll, SearchInput } from '@malmhq/design-system';
 import { XIcon } from '@phosphor-icons/react';
 import { useNavigate } from '@tanstack/react-router';
 import type { SubmitEvent } from 'react';
@@ -6,7 +6,6 @@ import { useCallback } from 'react';
 
 import { EvaluationsPageHeader } from '#/components/evaluations-page-header';
 import { PageContainer, PageLoading } from '#/components/page-container';
-import { LoadOnScroll } from '#/components/ui/load-on-scroll';
 import { EmptyState } from '#/features/evaluations-list/empty-state';
 import { EvaluationRow } from '#/features/evaluations-list/evaluation-row';
 import { useEvaluations } from '#/features/evaluations-list/use-evaluations';

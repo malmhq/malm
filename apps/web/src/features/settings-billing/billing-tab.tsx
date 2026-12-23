@@ -1,3 +1,4 @@
+import { Badge, Card, Section } from '@malmhq/design-system';
 import {
   ClockIcon,
   CubeIcon,
@@ -12,8 +13,7 @@ import type { ReactNode } from 'react';
 
 import { LoadFailure } from '#/components/settings/settings-errors';
 import { PageLoading } from '#/components/page-container';
-import { HeaderChip } from '#/components/page-header';
-import { SettingsCard, SettingsGroup, ViewOnlyChip } from '#/components/settings/settings-group';
+import { ViewOnlyChip } from '#/components/settings/settings-group';
 import { errorMessage } from '#/lib/error-message';
 
 const routeApi = getRouteApi('/_authenticated/settings/billing');
@@ -32,7 +32,7 @@ const TrialsThisMonth = () => {
     return <PageLoading />;
   }
   return (
-    <SettingsCard>
+    <Card variant="list">
       <div className="flex flex-col gap-3 bg-muted px-5 py-4 text-sm font-medium text-foreground md:flex-row md:items-center md:gap-6">
         <div className="flex flex-1 items-center gap-3.5">
           <span className="flex size-10 shrink-0 items-center justify-center rounded-lg bg-background">
@@ -42,7 +42,7 @@ const TrialsThisMonth = () => {
         </div>
         <span className="self-end md:self-auto">{usage.data.trials_this_month} used</span>
       </div>
-    </SettingsCard>
+    </Card>
   );
 };
 
@@ -63,12 +63,10 @@ const PlanCard = ({
   <div className="flex flex-col gap-4 rounded-xl bg-muted p-6 text-sm text-foreground">
     <div className="flex items-center gap-2">
       <h3 className="font-medium">{name}</h3>
-      <HeaderChip
-        className={chipIcon === undefined ? 'bg-background pl-2' : 'bg-background'}
-        icon={chipIcon}
-      >
+      <Badge variant="chip-background">
+        {chipIcon}
         {chip}
-      </HeaderChip>
+      </Badge>
     </div>
     {children}
     <ul className="flex flex-col gap-2.5">
@@ -98,10 +96,10 @@ export const BillingTab = () => {
   const { canManage } = routeApi.useRouteContext();
   return (
     <>
-      <SettingsGroup title="Usage" action={canManage ? null : <ViewOnlyChip />}>
+      <Section title="Usage" action={canManage ? null : <ViewOnlyChip />}>
         <TrialsThisMonth />
-      </SettingsGroup>
-      <SettingsGroup title="Plans">
+      </Section>
+      <Section title="Plans">
         <div className="grid gap-3 md:grid-cols-2">
           <PlanCard chip="Current plan" features={freeFeatures} name="Free beta">
             <p className="text-code leading-price font-medium text-foreground-strong">Free</p>
@@ -115,7 +113,7 @@ export const BillingTab = () => {
             <p className="text-xs text-muted-foreground">For teams that run evals every day.</p>
           </PlanCard>
         </div>
-      </SettingsGroup>
+      </Section>
     </>
   );
 };
