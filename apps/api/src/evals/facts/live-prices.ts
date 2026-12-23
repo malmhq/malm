@@ -1,4 +1,3 @@
-import { isDeepStrictEqual } from 'node:util';
 import type { z } from 'zod';
 import { InvariantError, parseJson } from '@malm/contracts';
 import { createHttpClient, readHttpBody } from '@malm/http-client';
@@ -28,21 +27,26 @@ const rates = (cost: Omit<Cost, 'tiers'>, free: boolean) => ({
   output_usd_per_mtok: cost.output,
 });
 
-/** The list has no one-hour cache-write rate: keep ours when every other rate agrees. */
-const withOneHour = (live: ModelPrice, own: ModelPrice | undefined): ModelPrice => {
-  const listed = (price: ModelPrice) => ({
-    ...price,
-    cache_write_1h_usd_per_mtok: null,
-    long_context: price.long_context && {
-      ...price.long_context,
-      cache_write_1h_usd_per_mtok: null,
-    },
-    source_url: null,
-    checked_on: null,
+/** Whether every rate the list does give equals ours, long-context ones included. */
+const agrees = (listed: object, own: object): boolean => {
+  const ours = new Map<string, unknown>(Object.entries(own));
+  return Object.entries(listed).every(([key, value]: [string, unknown]) => {
+    const our = ours.get(key);
+    // A rate the list leaves out is not a difference; a tier only one side has is one.
+    if (key !== 'long_context') {
+      return value === null || value === our;
+    }
+    return value && our ? agrees(value, our) : value === our;
   });
-  return own && isDeepStrictEqual(listed(live), listed(own))
-    ? { ...own, source_url: live.source_url, checked_on: live.checked_on }
-    : live;
+};
+
+/** The list leaves some rates out, such as one-hour cache writes: ours fill them. */
+const withOurRates = (
+  listed: Omit<ModelPrice, 'source_url' | 'checked_on'>,
+  source: Pick<ModelPrice, 'source_url' | 'checked_on'>,
+): ModelPrice => {
+  const own = modelPrices.get(listed.model);
+  return own && agrees(listed, own) ? { ...own, ...source } : { ...listed, ...source };
 };
 
 const longContext = (tier: NonNullable<Cost['tiers']>[number] | undefined, free: boolean) =>
@@ -55,16 +59,12 @@ const livePrice = (model: string, entry: unknown, checkedOn: string): ModelPrice
     return undefined;
   }
   const free = model.endsWith('-free') && cost.input === 0 && cost.output === 0;
-  return withOneHour(
-    {
-      model,
-      ...rates(cost, free),
-      long_context: longContext(cost.tiers?.[0], free),
-      source_url: listUrl,
-      checked_on: checkedOn,
-    },
-    modelPrices.get(model),
-  );
+  const listed = {
+    model,
+    ...rates(cost, free),
+    long_context: longContext(cost.tiers?.[0], free),
+  };
+  return withOurRates(listed, { source_url: listUrl, checked_on: checkedOn });
 };
 
 /** Our table, overridden by every price the live list has. */

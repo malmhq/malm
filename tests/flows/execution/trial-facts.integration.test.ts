@@ -293,6 +293,42 @@ describe.skipIf(!dbUrl)('trial facts are saved when the capture is applied', () 
     });
   });
 
+  test('cache writes the list has no rate for keep our rate', async () => {
+    const tier = { input: 10, output: 45, cache_read: 1, tier: { type: 'context', size: 272_000 } };
+    const cost = { input: 5, output: 30, cache_read: 0.5, tiers: [tier] };
+    list.served.body = JSON.stringify({ openai: { models: { 'gpt-5.5': { cost } } } });
+    const { apply } = await capture({
+      schema_version: 'ATIF-v1.7',
+      agent: { name: 'codex', model_name: 'gpt-5.5' },
+      steps: [
+        {
+          source: 'agent',
+          metrics: {
+            prompt_tokens: 2000,
+            completion_tokens: 1000,
+            extra: { cache_write_input_tokens: 1000 },
+          },
+        },
+      ],
+      final_metrics: { total_prompt_tokens: 2000, total_completion_tokens: 1000 },
+    });
+    const facts = await apply();
+    list.served.body = '{}';
+
+    expect(facts).toMatchObject({
+      // 1000*5 + 1000*5 + 1000*30, per million.
+      cost_usd: 0.04,
+      price: [
+        {
+          model: 'openai/gpt-5.5',
+          cache_write_usd_per_mtok: 5,
+          long_context: { cache_write_usd_per_mtok: 10 },
+          source_url: 'https://models.dev/api.json',
+        },
+      ],
+    });
+  });
+
   test('one download prices many trials, keeping our one-hour rate', async () => {
     list.served.body = listed({ input: 2, output: 10, cache_read: 0.1, cache_write: 2.5 });
     list.served.requests = 0;
