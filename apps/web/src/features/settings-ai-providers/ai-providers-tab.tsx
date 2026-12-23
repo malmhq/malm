@@ -14,6 +14,7 @@ import {
   ViewOnlyChip,
 } from '#/components/settings/settings-group';
 import { ConnectDialog } from '#/features/settings-ai-providers/connect-dialog';
+import { openSignInTab } from '#/features/settings-ai-providers/plan-sign-in';
 import { providers } from '#/features/settings-ai-providers/providers';
 import type { Provider } from '#/features/settings-ai-providers/providers';
 import { createFetchApiClient } from '#/lib/api-client';
@@ -148,6 +149,7 @@ const ProviderRow = ({
     onConnect({ provider, reconnect: false });
   }, [onConnect, provider]);
   const reconnect = useCallback(() => {
+    openSignInTab();
     onConnect({ provider, reconnect: true });
   }, [onConnect, provider]);
   const disconnect = useCallback(() => {

@@ -174,6 +174,17 @@ const plans = async (page: Page, organizationId: string, name = 'opencode-go-pla
     .items.filter((item) => item['name'] === name && item['status'] === 'active');
 };
 
+/** Stands in for the provider's page and notes what each new tab sent and could reach. */
+const watchTabs = async (page: Page) => {
+  const tabs: { url: string; referrer: string | undefined }[] = [];
+  await page.context().route(/^https:\/\/(opencode\.ai|auth\.openai\.com)\//u, (route) => {
+    const request = route.request();
+    tabs.push({ url: request.url(), referrer: request.headers()['referer'] });
+    return route.fulfill({ contentType: 'text/html', body: 'provider page' });
+  });
+  return tabs;
+};
+
 const owner = async () => {
   expect.assert(stack);
   expect.assert(browser);
@@ -358,6 +369,7 @@ test.skipIf(!dbUrl)("nobody else can start or finish someone's sign-in", async (
 test.skipIf(!dbUrl)('an admin signs in to the plan in the app', async () => {
   reset();
   const { page, organizationId } = await owner();
+  const tabs = await watchTabs(page);
   await page.goto(`${appOrigin}/settings/ai-providers`);
   await page.getByRole('button', { name: 'Connect', exact: true }).nth(3).click();
   const choose = page.getByRole('dialog', { name: 'Connect OpenCode Go' });
@@ -367,18 +379,24 @@ test.skipIf(!dbUrl)('an admin signs in to the plan in the app', async () => {
   await page.getByLabel('API key').waitFor();
   await page.getByRole('button', { name: 'Back' }).click();
   await page.getByRole('button', { name: /^OpenCode Go/u }).click();
+  const popup = page.waitForEvent('popup');
   await page.getByRole('button', { name: 'Continue' }).click();
+  const tab = await popup;
+  await tab.waitForURL('https://opencode.ai/console/device?user_code=WDJB-MJHT');
+  expect(await tab.evaluate('window.opener === null')).toBe(true);
+  expect(tabs).toStrictEqual([
+    { url: 'https://opencode.ai/console/device?user_code=WDJB-MJHT', referrer: undefined },
+  ]);
 
   const dialog = page.getByRole('dialog', { name: 'Sign in with OpenCode' });
   await dialog.getByText('WDJB-MJHT').waitFor();
   await expect
     .poll(() => dialog.getByRole('link', { name: 'Open opencode.ai/console/device' }).count())
     .toBe(1);
-  const done = dialog.getByRole('button', { name: 'Done' });
-  expect(await done.isDisabled()).toBe(true);
   opencode.answer = 'approve';
-  await expect.poll(() => done.isDisabled(), { timeout: 15_000 }).toBe(false);
-  await done.click();
+  await dialog.waitFor({ state: 'hidden', timeout: 15_000 });
+  // Polling until the approval opened no second tab.
+  expect(tabs).toHaveLength(1);
 
   await expect.poll(() => page.getByText(/^Login expires [A-Z][a-z]{2} \d+$/u).count()).toBe(1);
   await expect.poll(() => page.getByText(/^Connected [A-Z][a-z]{2} \d+$/u).count()).toBe(1);
@@ -401,8 +419,7 @@ test.skipIf(!dbUrl)('an admin signs in to the plan in the app', async () => {
   await page.getByRole('button', { name: 'Continue' }).click();
   await dialog.getByText('WDJB-MJHT').waitFor();
   Object.assign(opencode, { answer: 'approve', tokenLifetime: 1 });
-  await expect.poll(() => done.isDisabled(), { timeout: 15_000 }).toBe(false);
-  await done.click();
+  await dialog.waitFor({ state: 'hidden', timeout: 15_000 });
   await nextPoll();
   await page.reload();
   await page.getByText(/^Login expired [A-Z][a-z]{2} \d+$/u).waitFor();
@@ -410,7 +427,9 @@ test.skipIf(!dbUrl)('an admin signs in to the plan in the app', async () => {
 
   // Reconnect only signs in again: no choice of method, and no way back to one.
   reset();
+  const renewed = page.waitForEvent('popup');
   await page.getByRole('button', { name: 'Reconnect' }).click();
+  await (await renewed).waitForURL(/^https:\/\/opencode\.ai\//u);
   await dialog.getByText('WDJB-MJHT').waitFor();
   expect(await dialog.getByRole('button', { name: 'Back' }).count()).toBe(0);
 
@@ -424,6 +443,21 @@ test.skipIf(!dbUrl)('an admin signs in to the plan in the app', async () => {
   const asked = checks;
   await new Promise((done) => setTimeout(done, 2500));
   expect(checks).toBe(asked);
+
+  // A refusal leaves the dialog open.
+  await dialog.getByRole('button', { name: 'Cancel' }).click();
+  reset('access_denied');
+  await page.getByRole('button', { name: 'Reconnect' }).click();
+  await dialog.getByText('OpenCode refused the sign-in.').waitFor({ timeout: 15_000 });
+  await dialog.getByRole('button', { name: 'Cancel' }).click();
+
+  // A sign-in that never starts closes the tab it opened.
+  await page.route('**/plan-sign-ins', (route) => route.abort());
+  const failed = page.waitForEvent('popup');
+  await page.getByRole('button', { name: 'Reconnect' }).click();
+  const blank = await failed;
+  await expect.poll(() => blank.isClosed()).toBe(true);
+  await dialog.getByRole('alert').waitFor();
   await page.context().close();
 });
 
@@ -476,6 +510,9 @@ test.skipIf(!dbUrl)('a ChatGPT sign-in saves only what a trial reads', async () 
 test.skipIf(!dbUrl)('an admin signs in to ChatGPT in the app', async () => {
   Object.assign(openai, { status: 403, planType: undefined });
   const { page } = await owner();
+  const tabs = await watchTabs(page);
+  // A blocked popup: the link in the dialog is still there.
+  await page.addInitScript('window.open = () => null;');
   await page.goto(`${appOrigin}/settings/ai-providers`);
   await page.getByRole('button', { name: 'Connect', exact: true }).nth(1).click();
   const choose = page.getByRole('dialog', { name: 'Connect OpenAI' });
@@ -484,11 +521,13 @@ test.skipIf(!dbUrl)('an admin signs in to ChatGPT in the app', async () => {
   await choose.getByRole('button', { name: 'Continue' }).click();
   const dialog = page.getByRole('dialog', { name: 'Sign in with ChatGPT' });
   await dialog.getByText('GPT4-CODE').waitFor();
-  await dialog.getByRole('link', { name: 'Open auth.openai.com/codex/device' }).waitFor();
+  const link = dialog.getByRole('link', { name: 'Open auth.openai.com/codex/device' });
+  const popup = page.waitForEvent('popup');
+  await link.click();
+  await (await popup).waitForURL('https://auth.openai.com/codex/device');
+  expect(tabs).toHaveLength(1);
   openai.status = 200;
-  const done = dialog.getByRole('button', { name: 'Done' });
-  await expect.poll(() => done.isDisabled(), { timeout: 15_000 }).toBe(false);
-  await done.click();
+  await dialog.waitFor({ state: 'hidden', timeout: 15_000 });
   await page.getByText(/^Login expires [A-Z][a-z]{2} \d+$/u).waitFor();
   // The token named no plan, so the chip names none.
   await page.getByText('ChatGPT', { exact: true }).waitFor();

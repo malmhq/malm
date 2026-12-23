@@ -20,25 +20,66 @@ const once = {
 
 type Service = NonNullable<Provider['signIn']>;
 
+// The tab a click opened, blank until the provider's address is known.
+let blankTab: Window | null = null;
+
+export const closeSignInTab = () => {
+  blankTab?.close();
+  blankTab = null;
+};
+
+/** Call inside the click that starts a sign-in: a tab opened any later is blocked as a popup. */
+export const openSignInTab = () => {
+  closeSignInTab();
+  blankTab = window.open('', '_blank');
+  if (blankTab !== null) {
+    blankTab.opener = null;
+  }
+};
+
+/** Sends the blank tab to the address `start` answers with, or closes it if it fails. */
+const inSignInTab = async <Started extends { verification_uri: string }>(
+  start: () => Promise<Started>,
+) => {
+  try {
+    const started = await start();
+    if (blankTab !== null) {
+      // A link followed inside the tab is the one way to send no referrer from here.
+      const link = blankTab.document.createElement('a');
+      link.href = started.verification_uri;
+      link.rel = 'noreferrer';
+      blankTab.document.body.append(link);
+      link.click();
+      blankTab = null;
+    }
+    return started;
+  } catch (error) {
+    closeSignInTab();
+    throw error;
+  }
+};
+
 const useStart = (plan: Service['plan'] | undefined) => {
   const { apiAddress, organizationId } = useRouteContext({ from: '/_authenticated/settings' });
   return useQuery({
     ...once,
     queryKey: ['plan-sign-in', organizationId, plan],
     enabled: plan !== undefined,
-    queryFn: async () => {
-      const { data, error } = await createFetchApiClient(apiAddress).POST(
-        '/v1/orgs/{orgId}/plan-sign-ins',
-        {
-          params: { path: { orgId: organizationId } },
-          body: { plan: plan ?? 'opencode-go-plan' },
-        },
-      );
-      if (data === undefined) {
-        throw new Error(shortErrorMessage(error));
-      }
-      return data;
-    },
+    // Runs once per sign-in, so the tab is sent once.
+    queryFn: async () =>
+      await inSignInTab(async () => {
+        const { data, error } = await createFetchApiClient(apiAddress).POST(
+          '/v1/orgs/{orgId}/plan-sign-ins',
+          {
+            params: { path: { orgId: organizationId } },
+            body: { plan: plan ?? 'opencode-go-plan' },
+          },
+        );
+        if (data === undefined) {
+          throw new Error(shortErrorMessage(error));
+        }
+        return data;
+      }),
   });
 };
 
