@@ -12,7 +12,7 @@ import { useRouteContext } from '@tanstack/react-router';
 import { useCallback } from 'react';
 
 import { createFetchApiClient } from '#/lib/api-client';
-import { assertOk, shortErrorMessage } from '#/lib/error-message';
+import { assertOk } from '#/lib/error-message';
 import type { ExecutionParams } from '#/lib/execution-queries';
 
 const save = (file: Blob, name: string) => {
@@ -35,7 +35,7 @@ export const DownloadResults = ({ orgId, executionId }: ExecutionParams) => {
         params: { path: { orgId, executionId }, query: { format } },
         parseAs: 'blob',
       });
-      assertOk(answer, shortErrorMessage);
+      assertOk(answer);
       if (answer.data instanceof Blob) {
         save(answer.data, `results-${executionId}.${format}`);
       }

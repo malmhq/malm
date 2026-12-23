@@ -25,13 +25,9 @@ export const errorMessage = (error: object) => {
 /** A refused request throws what the server explained; after the call the result has its data. */
 export const assertOk: <Result extends { error?: object; response: Response }>(
   result: Result,
-  explain?: (error: object) => string,
-) => asserts result is Extract<Result, { error?: never }> = (
-  { error, response },
-  explain = errorMessage,
-) => {
+) => asserts result is Extract<Result, { error?: never }> = ({ error, response }) => {
   if (!response.ok) {
-    throw new Error(explain(error ?? {}));
+    throw new Error(errorMessage(error ?? {}));
   }
 };
 
