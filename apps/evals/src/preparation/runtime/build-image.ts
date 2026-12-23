@@ -7,7 +7,7 @@ import { codexInstallation } from '../../agents/codex/installation.ts';
 import { opencodeInstallation } from '../../agents/opencode/installation.ts';
 import { evaluationRuntimeFile } from '../../runtime-file.ts';
 import { executePreparationDocker as execute } from '../docker/runner.ts';
-import { imageExists } from './runtime-images.ts';
+import { imageExists, pullReleasedImage } from './runtime-images.ts';
 
 const platform = (): 'linux/amd64' | 'linux/arm64' =>
   process.arch === 'arm64' ? 'linux/arm64' : 'linux/amd64';
@@ -122,7 +122,7 @@ export const providerRuntime = async (): Promise<PreparedEvalRuntime> => {
 /** The runtime image identity shared by every evaluation on this platform. */
 export const ensureRuntimeImage = async (directory: string): Promise<PreparedEvalRuntime> => {
   const { image, dockerfile: recipe, scripts, readiness, recorder } = await runtimeImageRecipe();
-  if (!(await imageExists(image))) {
+  if (!(await imageExists(image)) && !(await pullReleasedImage(image))) {
     await cp(readiness, join(directory, 'mcp-readiness-check'), { recursive: true });
     await writeFile(join(directory, 'cli-recorder.mjs'), recorder);
     await Promise.all(
