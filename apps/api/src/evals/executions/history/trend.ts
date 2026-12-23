@@ -80,12 +80,18 @@ type Compared = { execution: string; branch: string };
 
 /**
  * The named run, finished or not, and the latest other finished run on the branch. A cancelled
- * run is never the base: its partial numbers would mislead.
+ * run is never the base: its partial numbers would mislead. Grading one again clears its cancelled
+ * status, so a trial whose latest attempt was cancelled rules the run out too.
  */
 const comparedExecutions = ({ execution, branch }: Compared) => sql`AND (e.id=${execution}::uuid
   OR e.id=(SELECT e.id FROM ${evaluationExecutions}
     AND ${finished} AND e.status<>'cancelled' AND e.id<>${execution}::uuid
     AND e.git->>'branch'=${branch}
+    AND NOT EXISTS(SELECT 1 FROM malm.attempts c
+      WHERE c.org_id=e.org_id AND c.execution_id=e.id AND c.status='cancelled'
+        AND NOT EXISTS(SELECT 1 FROM malm.attempts n
+          WHERE n.org_id=c.org_id AND n.execution_id=c.execution_id AND n.trial_id=c.trial_id
+            AND n.attempt>c.attempt))
     ORDER BY e.created_at DESC,e.id DESC LIMIT 1))`;
 
 const requireFinished = (runs: ExecutionRow[], execution: string) => {

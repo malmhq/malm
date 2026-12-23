@@ -11255,7 +11255,7 @@
             "type": "string",
             "minLength": 1,
             "maxLength": 255,
-            "pattern": "^[^\\s\\p{C}]*$"
+            "pattern": "^[^\\s\\p{C}\\p{Default_Ignorable_Code_Point}\\u2800]*$"
           }
         },
         "required": [
@@ -23314,7 +23314,7 @@
             "type": "string",
             "minLength": 1,
             "maxLength": 255,
-            "pattern": "^[^\\s\\p{C}]*$"
+            "pattern": "^[^\\s\\p{C}\\p{Default_Ignorable_Code_Point}\\u2800]*$"
           }
         },
         "required": [
@@ -31694,7 +31694,7 @@
               "type": "string",
               "minLength": 1,
               "maxLength": 255,
-              "pattern": "^[^\\s\\p{C}]*$"
+              "pattern": "^[^\\s\\p{C}\\p{Default_Ignorable_Code_Point}\\u2800]*$"
             },
             "in": "query",
             "name": "base_branch",

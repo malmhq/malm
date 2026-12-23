@@ -28,9 +28,14 @@ export const executeOptionsSchema = z
       });
     }
   });
+/** A deleted fork has no head repository. */
+const repository = z.object({ full_name: z.string() }).nullish();
 /** The part of the GitHub Actions event payload that names a pull request head. */
 export const githubEventSchema = z.object({
-  pull_request: z.object({ head: z.object({ sha: z.string(), ref: z.string() }) }),
+  pull_request: z.object({
+    head: z.object({ sha: z.string(), ref: z.string(), repo: repository }),
+    base: z.object({ repo: repository }).optional(),
+  }),
 });
 export const previewSchema = executionPreviewSchema;
 export const submissionReceiptSchema = setupBindingSchema

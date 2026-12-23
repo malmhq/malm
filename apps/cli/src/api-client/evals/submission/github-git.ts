@@ -3,42 +3,71 @@ import { parseJson } from '@malm/contracts';
 import { branchSchema, commitSchema } from '@malm/eval-contracts';
 import { githubEventSchema } from './submission.schema.ts';
 
-const pullRequestHead = async (path: string | undefined) => {
+/** A value GitHub Actions names and where it came from, or why it is not recorded. */
+type Detected = { value: string; from: string } | { skipped: string } | undefined;
+
+const variable = (env: NodeJS.ProcessEnv, name: string): Detected => {
+  const value = env[name];
+  return value === undefined ? undefined : { value, from: name };
+};
+
+const readPullRequest = async (path: string | undefined) => {
   try {
-    return githubEventSchema.parse(parseJson(await readFile(path ?? '', 'utf8'))).pull_request.head;
+    return githubEventSchema.parse(parseJson(await readFile(path ?? '', 'utf8'))).pull_request;
   } catch {
     return;
   }
 };
 
 /** On pull request events GITHUB_SHA is not the head commit; only the event payload names it. */
+const readGitHubPullRequest = async (env: NodeJS.ProcessEnv) => {
+  const pull = await readPullRequest(env['GITHUB_EVENT_PATH']);
+  const headRef = variable(env, 'GITHUB_HEAD_REF');
+  const branch: Detected = env['GITHUB_HEAD_REF']
+    ? headRef
+    : pull && { value: pull.head.ref, from: 'pull_request.head.ref' };
+  if (!pull) {
+    const skipped = 'the event payload at GITHUB_EVENT_PATH could not be read';
+    return { commit: { skipped }, branch };
+  }
+  const commit: Detected = { value: pull.head.sha, from: 'pull_request.head.sha' };
+  // A fork's `main` must never become the base for this repository's `main`.
+  const fork = pull.head.repo?.full_name !== pull.base?.repo?.full_name;
+  return { commit, branch: fork ? { skipped: 'the pull request is from a fork' } : branch };
+};
+
 const readGitHub = async (
   env: NodeJS.ProcessEnv,
-): Promise<{ commit?: string | undefined; branch?: string | undefined }> => {
+): Promise<{ commit?: Detected; branch?: Detected }> => {
   if (env['GITHUB_EVENT_NAME']?.startsWith('pull_request')) {
-    const head = await pullRequestHead(env['GITHUB_EVENT_PATH']);
-    return {
-      commit: head?.sha ?? '',
-      branch: env['GITHUB_HEAD_REF'] || head?.ref,
-    };
+    return readGitHubPullRequest(env);
   }
   return {
-    commit: env['GITHUB_SHA'],
-    branch: env['GITHUB_REF_TYPE'] === 'branch' ? env['GITHUB_REF_NAME'] : undefined,
+    commit: variable(env, 'GITHUB_SHA'),
+    branch: env['GITHUB_REF_TYPE'] === 'branch' ? variable(env, 'GITHUB_REF_NAME') : undefined,
   };
 };
 
 const gitSchemas = { commit: commitSchema, branch: branchSchema };
 
-const checkDetected = (name: keyof typeof gitSchemas, value: string) => {
+const skip = (name: keyof typeof gitSchemas, reason: string) => ({
+  git: {},
+  warnings: [`Skipped the detected ${name}: ${reason}`],
+});
+
+const checkDetected = (name: keyof typeof gitSchemas, detected: NonNullable<Detected>) => {
+  if ('skipped' in detected) {
+    return skip(name, `${detected.skipped}.`);
+  }
+  const { value, from } = detected;
   const parsed = gitSchemas[name].safeParse(value);
   if (parsed.success) {
     return { git: { [name]: parsed.data }, warnings: [] };
   }
-  const reason = value
-    ? parsed.error.issues[0]?.message
-    : 'The pull request event payload could not be read.';
-  return { git: {}, warnings: [`Skipped the detected ${name}: ${reason ?? 'It is not valid.'}`] };
+  return skip(
+    name,
+    value ? `${from} is not valid. ${parsed.error.issues[0]?.message ?? ''}` : `${from} is empty.`,
+  );
 };
 
 /**

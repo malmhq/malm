@@ -95,9 +95,9 @@ A run is listed once all its trials have ended and its first grading has finishe
 
 ### Compare a run with a branch
 
-A run can record the commit and branch it was started for. Give them with `malm eval execute --commit SHA --branch NAME`. In GitHub Actions they are detected: the pushed commit and branch, or, on pull request events, the head commit and branch of the pull request. A tag records the commit only. A flag overrides the detected value, and a detected value that cannot be recorded is skipped with a warning. Nothing is detected outside GitHub Actions.
+A run can record the commit and branch it was started for. Give them with `malm eval execute --commit SHA --branch NAME`. In GitHub Actions they are detected: the pushed commit and branch, or, on pull request events, the head commit and branch of the pull request. A tag records the commit only, and so does a pull request from a fork, so that a fork's branch can never be a base. A flag overrides the detected value, and a detected value that cannot be recorded is skipped with a warning. Nothing is detected outside GitHub Actions.
 
-`malm eval trend --evaluation EVALUATION_ID --execution EXECUTION_ID --base-branch main` shows that run together with the latest finished run on `main`, which may be newer than the run. `base_execution_id` names the base run; it is `null` when the branch has none. A cancelled run is never the base. The command fails with `EXECUTION_NOT_FINISHED` while the named run is still going, and `--limit` cannot be combined with it.
+`malm eval trend --evaluation EVALUATION_ID --execution EXECUTION_ID --base-branch main` shows that run together with the latest finished run on `main`, which may be newer than the run. `base_execution_id` names the base run; it is `null` when the branch has none. A cancelled run is never the base, even after it is graded again. The command fails with `EXECUTION_NOT_FINISHED` while the named run is still going, and `--limit` cannot be combined with it.
 
 ## Share a run
 

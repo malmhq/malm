@@ -1,4 +1,4 @@
-import { mkdir, mkdtemp, realpath, rm, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, readFile, realpath, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { jsonObjectSchema, parseJson, resourceIdSchema } from '@malm/contracts';
@@ -58,10 +58,14 @@ describe.skipIf(!dbUrl)('the commit and branch of a run', () => {
   let directory: string;
   const evaluations = new Map<string, string>();
 
-  const cli = async (args: string[], extra: NodeJS.ProcessEnv = {}, key = 'malm_git-key') => {
+  const cli = async (
+    args: string[],
+    extra: NodeJS.ProcessEnv = {},
+    { key = 'malm_git-key', project = 'project' } = {},
+  ) => {
     const home = join(directory, key);
     const result = await runCli(origin, args, {
-      cwd: join(home, 'project'),
+      cwd: join(home, project),
       env: {
         PATH: process.env['PATH'],
         HOME: home,
@@ -81,13 +85,12 @@ describe.skipIf(!dbUrl)('the commit and branch of a run', () => {
   };
   const execute = async (flags: string[] = [], env: NodeJS.ProcessEnv = {}, key?: string) => {
     const evaluation = evaluations.get(key ?? 'malm_git-key') ?? '';
-    const result = await succeed(
-      ['eval', 'execute', '--evaluation', evaluation, ...flags],
-      env,
-      key,
-    );
+    const result = await succeed(['eval', 'execute', '--evaluation', evaluation, ...flags], env, {
+      ...(key ? { key } : {}),
+    });
     return {
       id: resourceIdSchema.parse(jsonObjectSchema.parse(result.data['execution'])['execution_id']),
+      receipt: result.data['receipt_path'],
       stderr: result.stderr,
     };
   };
@@ -139,9 +142,9 @@ describe.skipIf(!dbUrl)('the commit and branch of a run', () => {
       await succeed(
         ['secrets', 'add', 'deepseek', '--use', 'model', '--from-env', 'DEEPSEEK_API_KEY'],
         {},
-        key,
+        { key },
       );
-      const setup = await succeed(['eval', 'setup', '--input', 'input.bin'], {}, key);
+      const setup = await succeed(['eval', 'setup', '--input', 'input.bin'], {}, { key });
       evaluations.set(key, resourceIdSchema.parse(setup.data['evaluation_id']));
     }
   }, 90000);
@@ -175,7 +178,13 @@ describe.skipIf(!dbUrl)('the commit and branch of a run', () => {
     expect(await listed(tagged.id)).toStrictEqual([merge, null]);
 
     const event = join(directory, 'event.json');
-    await writeFile(event, JSON.stringify({ pull_request: { head: { sha: head, ref: 'topic' } } }));
+    const repo = { full_name: 'inventory/mcp' };
+    await writeFile(
+      event,
+      JSON.stringify({
+        pull_request: { head: { sha: head, ref: 'topic', repo }, base: { repo } },
+      }),
+    );
     const pullRequest = {
       ...actions,
       GITHUB_EVENT_NAME: 'pull_request',
@@ -188,6 +197,49 @@ describe.skipIf(!dbUrl)('the commit and branch of a run', () => {
     const overridden = await execute(['--branch', 'chosen'], pullRequest);
     expect(await listed(overridden.id)).toStrictEqual([head, 'chosen']);
 
+    const target = await execute([], {
+      ...pullRequest,
+      GITHUB_EVENT_NAME: 'pull_request_target',
+      GITHUB_REF_NAME: 'main',
+    });
+    expect(await listed(target.id)).toStrictEqual([head, 'topic']);
+    const commitOnly = await execute(['--commit', 'c'.repeat(40)], pullRequest);
+    expect(await listed(commitOnly.id)).toStrictEqual(['c'.repeat(40), 'topic']);
+
+    const malformed = join(directory, 'malformed.json');
+    await writeFile(malformed, '{"pull_request":');
+    const unreadable = await execute([], { ...pullRequest, GITHUB_EVENT_PATH: malformed });
+    expect(await listed(unreadable.id)).toStrictEqual([null, 'topic']);
+    expect(unreadable.stderr).toContain(
+      'Warning: Skipped the detected commit: the event payload at GITHUB_EVENT_PATH could not be read',
+    );
+
+    const fork = join(directory, 'fork.json');
+    for (const repo of [{ full_name: 'someone/mcp' }, null]) {
+      await writeFile(
+        fork,
+        JSON.stringify({
+          pull_request: {
+            head: { sha: head, ref: 'main', repo },
+            base: { repo: { full_name: 'inventory/mcp' } },
+          },
+        }),
+      );
+      const forked = await execute([], {
+        ...pullRequest,
+        GITHUB_EVENT_PATH: fork,
+        GITHUB_HEAD_REF: 'main',
+      });
+      expect(await listed(forked.id)).toStrictEqual([head, null]);
+      expect(forked.stderr).toContain(
+        'Warning: Skipped the detected branch: the pull request is from a fork',
+      );
+    }
+
+    const emptySha = await execute([], { ...push, GITHUB_SHA: '', GITHUB_REF_NAME: 'main' });
+    expect(await listed(emptySha.id)).toStrictEqual([null, 'main']);
+    expect(emptySha.stderr).toContain('Warning: Skipped the detected commit: GITHUB_SHA is empty');
+
     const noPayload = await execute([], { ...pullRequest, GITHUB_EVENT_PATH: `${event}.gone` });
     expect(await listed(noPayload.id)).toStrictEqual([null, 'topic']);
     expect(noPayload.stderr).toContain('Warning: Skipped the detected commit');
@@ -199,6 +251,10 @@ describe.skipIf(!dbUrl)('the commit and branch of a run', () => {
       ['--commit', 'not-a-sha'],
       ['--branch', 'two words'],
       ['--branch', 'a'.repeat(256)],
+      // Each of these is invisible, so the name would look like `main` without being it.
+      ...['\u3164', '\u115F', '\u1160', '\uFFA0', '\u2800', '\u034F', '\uFE0F', '\u{E0100}'].map(
+        (invisible) => ['--branch', `main${invisible}`],
+      ),
     ]) {
       const refused = await cli(['eval', 'execute', '--evaluation', evaluation, ...flags]);
       expect(refused.code, refused.stdout).toBe(2);
@@ -213,6 +269,80 @@ describe.skipIf(!dbUrl)('the commit and branch of a run', () => {
     });
     expect(detected.stderr).toContain('Warning: Skipped the detected branch');
     expect(await listed(detected.id)).toStrictEqual([head, null]);
+  }, 60000);
+
+  test('a retried submit keeps one run, and a changed commit on the request is refused', async () => {
+    const first = await execute(['--commit', head, '--branch', 'retry']);
+    const count = async () =>
+      (await database.admin.execute(sql`SELECT count(*)::int AS n FROM malm.executions`)).rows;
+    const before = await count();
+    const receiptPath = first.receipt;
+    expect.assert(typeof receiptPath === 'string');
+    const resumed = await execute(['--resume', receiptPath]);
+    expect(resumed.id).toBe(first.id);
+    const receipt = jsonObjectSchema.parse(parseJson(await readFile(receiptPath, 'utf8')));
+    const response = await fetch(`${origin}/v1/orgs/${org}/executions`, {
+      method: 'POST',
+      headers: { authorization: 'Bearer malm_git-key', 'content-type': 'application/json' },
+      body: JSON.stringify({ ...jsonObjectSchema.parse(receipt['request']), commit: merge }),
+    });
+    expect(response.status).toBe(409);
+    expect(await response.json()).toMatchObject({
+      error: { code: 'EXECUTION_REQUEST_CONFLICT' },
+    });
+    expect(await count()).toStrictEqual(before);
+  }, 60000);
+
+  /** A run whose trials have these attempts, graded again so that it settled as failed. */
+  const regraded = async (branch: string, attempts: string[]) => {
+    const { id } = await execute(['--branch', branch]);
+    for (const [index, status] of attempts.entries()) {
+      await database.admin.execute(sql`INSERT INTO malm.attempts
+        (org_id,execution_id,trial_id,attempt,request_id,request_sha256,scenario_index,agent_index,
+         repetition,status,released_at)
+        SELECT org_id,id,'trial-1',${index + 1},current_request_id,repeat('a',64),0,0,1,${status},now()
+        FROM malm.executions WHERE id=${id}::uuid`);
+    }
+    await database.admin.execute(
+      sql`UPDATE malm.execution_requests SET kind='grade' WHERE execution_id=${id}::uuid`,
+    );
+    await setStatus(id, 'failed');
+    return id;
+  };
+
+  test('a cancelled run that was graded again is not picked as the base', async () => {
+    const { id: subject } = await execute(['--branch', 'topic']);
+    await setStatus(subject, 'completed');
+    const rerun = await regraded('release', ['cancelled', 'completed']);
+    const cancelled = await regraded('release', ['cancelled']);
+    expect((await compare(subject, 'release')).base_execution_id).toBe(rerun);
+    const latest = executionTrendSchema.parse(await (await get('?limit=1')).json());
+    expect(latest.executions.map((run) => run.id)).toStrictEqual([cancelled]);
+  }, 60000);
+
+  test('a run of another evaluation in the organization is not found', async () => {
+    const project = join(directory, 'malm_git-key', 'second');
+    await mkdir(project);
+    await writeFile(join(project, 'eval.json'), JSON.stringify({ ...config, name: 'Second' }));
+    await writeFile(join(project, 'input.bin'), 'y');
+    const setup = await succeed(
+      ['eval', 'setup', '--input', 'input.bin'],
+      {},
+      { project: 'second' },
+    );
+    const second = resourceIdSchema.parse(setup.data['evaluation_id']);
+    const submitted = await succeed(
+      ['eval', 'execute', '--evaluation', second],
+      {},
+      { project: 'second' },
+    );
+    const id = resourceIdSchema.parse(
+      jsonObjectSchema.parse(submitted.data['execution'])['execution_id'],
+    );
+    await setStatus(id, 'completed');
+    const response = await get(`?execution_id=${id}&base_branch=base`);
+    expect(response.status).toBe(404);
+    expect(await response.json()).toMatchObject({ error: { code: 'NOT_FOUND' } });
   }, 60000);
 
   test('the trend returns a run with the latest finished run on the base branch', async () => {

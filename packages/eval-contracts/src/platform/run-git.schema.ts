@@ -8,7 +8,11 @@ export const branchSchema = z
   .string()
   .min(1)
   .max(255)
-  .regex(/^[^\s\p{C}]*$/u, 'Use a branch without spaces, control or invisible characters.');
+  // U+2800, the blank braille pattern, is not default-ignorable but shows as nothing.
+  .regex(
+    /^[^\s\p{C}\p{Default_Ignorable_Code_Point}\u2800]*$/u,
+    'Use a branch without spaces, control or invisible characters.',
+  );
 export const runGitSchema = z
   .object({ commit: commitSchema.optional(), branch: branchSchema.optional() })
   .strict();
