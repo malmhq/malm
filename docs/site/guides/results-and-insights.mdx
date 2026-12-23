@@ -77,7 +77,7 @@ GET /v1/orgs/ORG_ID/executions/EXECUTION_ID/results?format=json
 
 `json` is the same answer as without `format`, sent as an attachment. `pdf` is a report to read: the summary, what the latest analysis found, the results grid, and each failed check with the reasons. A failure reason longer than about 1,500 characters is cut, and links to its trial when the server has a web app address (`WEB_APP_ORIGIN`). Characters the report's font lacks, such as Chinese, Japanese and emoji, print as `□`.
 
-The PDF is for members of the organization only; anyone else gets `404`, also when the run is public. The server draws one PDF at a time. A `503` with `PDF_BUSY` or `PDF_TIMEOUT` means: try again in a moment.
+The PDF is for members of the organization only; anyone else gets `404`, also when the run is public. The server draws one PDF at a time. A `503` with `PDF_BUSY` means: try again in a moment. A `422` with `PDF_TIMEOUT` means the run is too large for a PDF: download the JSON instead.
 
 ## Share a run
 

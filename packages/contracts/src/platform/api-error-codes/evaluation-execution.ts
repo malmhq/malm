@@ -91,14 +91,6 @@ export const evaluationExecutionErrorCodes = {
     status: 409,
     meaning: 'The selected trials are not terminal attempts in the verified checkpoint.',
   },
-  PDF_BUSY: {
-    status: 503,
-    meaning: 'Too many PDF reports are waiting to be drawn.',
-  },
-  PDF_TIMEOUT: {
-    status: 503,
-    meaning: 'A PDF report took too long to draw.',
-  },
   EXECUTION_RESULTS_NOT_FOUND: {
     status: 404,
     meaning: 'The run has no stored results document.',

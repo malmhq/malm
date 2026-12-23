@@ -2,6 +2,7 @@ import { sql } from 'drizzle-orm';
 import { describe, expect, test } from 'vitest';
 import { apiErrorResponseSchema, parseJson } from '@malm/contracts';
 import { executionResultsResponseSchema } from '@malm/eval-contracts';
+import { drawingLimits } from '../../../apps/api/src/evals/results/pdf/serve/draw.ts';
 import { dbUrl } from '../../support/disposable-postgres.fixture.ts';
 import { privateBucket, usePublicationServer } from './publication.fixture.ts';
 import { readPdf, seedAnalysis } from './results-pdf.fixture.ts';
@@ -202,5 +203,26 @@ describe.skipIf(!dbUrl)('the results of a run as a file', () => {
     expect(new Set(refused.map((error) => JSON.stringify(error)))).toStrictEqual(
       new Set([JSON.stringify({ status: 503, code: 'PDF_BUSY', retryable: true })]),
     );
+  });
+
+  test.each([
+    ['memory', { memoryMb: 16 }],
+    ['time', { timeoutMs: 1 }],
+  ])('a drawing out of %s says so, and the API answers the next request', async (_, limit) => {
+    const { memberGet } = await newExecution();
+    const limits = { ...drawingLimits };
+    try {
+      Object.assign(drawingLimits, limit);
+      const refused = await memberGet('results?format=pdf');
+
+      expect(await errorOf(refused)).toStrictEqual({
+        status: 422,
+        code: 'PDF_TIMEOUT',
+        retryable: false,
+      });
+    } finally {
+      Object.assign(drawingLimits, limits);
+    }
+    expect((await memberGet('results?format=pdf')).status).toBe(200);
   });
 });
