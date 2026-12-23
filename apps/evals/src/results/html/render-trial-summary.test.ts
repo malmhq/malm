@@ -224,25 +224,6 @@ test('a passed trial only mentions AI review when a review was graded', () => {
   });
 });
 
-test('cost is Not measured when no usage was recorded, and kept when it was', () => {
-  const costOf = (usage: { input_tokens: number; output_tokens: number; cost_usd: number }) => {
-    const entry = trial();
-    expect.assert('steps' in entry.evidence.harbor);
-    expect.assert(entry.evidence.harbor.steps.task);
-    entry.evidence.harbor.steps.task.usage = { ...usage, cache_tokens: 0 };
-    const markup = renderTrialDetails('/synthetic', entry, {
-      evaluationId: 'synthetic-evaluation',
-      candidateName: 'Inventory',
-      interface: 'mcp',
-      harnessLogo: '',
-      trace: '',
-    });
-    return /Cost \(USD\)<\/span><p class="mono">([^<]*)</u.exec(markup)?.[1];
-  };
-  expect(costOf({ input_tokens: 0, output_tokens: 0, cost_usd: 0 })).toBe('Not measured');
-  expect(costOf({ input_tokens: 32257, output_tokens: 124, cost_usd: 0.0676 })).toBe('$0.0676');
-});
-
 test('details separate feedback and trace and show the prompt and version once', () => {
   const entry = trial();
   entry.trial.repetition = 3;
@@ -266,7 +247,6 @@ test('details separate feedback and trace and show the prompt and version once',
   expect(feedback).toMatch(/Interface experience/u);
   expect(feedback).not.toMatch(/<details/u);
   expect(markup).toMatch(/Task time<\/span><p[^>]*>42\.5 s/u);
-  expect(markup).toMatch(/Cost \(USD\)<\/span><p[^>]*>\$0\.0123/u);
   expect(feedback).not.toMatch(/Recorded trace fixture|View execution logs/u);
   expect(markup).toMatch(/data-panel="trace"[\s\S]*Recorded trace fixture/u);
   expect(markup).not.toMatch(/Usage details|Attempt identifiers|Technical evidence| · /u);

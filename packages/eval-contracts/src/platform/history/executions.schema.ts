@@ -74,8 +74,6 @@ export const executionListItemSchema = z
     trials_done: z.number().int().nonnegative(),
     /** Trials that passed; null until the execution's review ends. */
     trials_passed: z.number().int().nonnegative().nullable(),
-    /** From the first trial start to the last release; null until the execution is released. */
-    duration_ms: z.number().int().nonnegative().nullable(),
     /** Median of the known trial durations; null when none is known. */
     p50_duration_ms: z.number().nonnegative().nullable().optional(),
   })

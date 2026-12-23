@@ -58,9 +58,9 @@ User-facing steps are in
 
 ## Organization API keys
 
-Owners and admins create, list and revoke keys through `/v1/orgs/:org/api-keys`
-with a CLI login (`malm api-keys`). Members and API keys cannot. The routes are in
-`api-key-routes.ts` and the rules in `api-key.ts`.
+Members list keys, and owners and admins also create and revoke them, through
+`/v1/orgs/:org/api-keys` with a CLI login (`malm api-keys`). API keys cannot
+manage keys. The routes are in `api-key-routes.ts` and the rules in `api-key.ts`.
 
 ## Security rules
 

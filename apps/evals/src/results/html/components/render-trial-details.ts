@@ -37,21 +37,6 @@ const authLabel = (entry: ReportTrial) => authLabels[entry.auth_method];
 const taskStep = (entry: ReportTrial) =>
   'steps' in entry.evidence.harbor ? entry.evidence.harbor.steps.task : null;
 
-// Zero cost with zero tokens means no model call was priced, not a free run.
-const unpriced = (
-  cost: number,
-  usage?: { input_tokens: number | null; output_tokens: number | null },
-) => cost === 0 && !usage?.input_tokens && !usage?.output_tokens;
-
-const costLabel = (entry: ReportTrial, context: TrialDetailContext) => {
-  if (isPlanAuth(entry)) {
-    return 'Not applicable (plan)';
-  }
-  const usage = context.retainedUsage ?? taskStep(entry)?.usage;
-  const cost = usage?.cost_usd;
-  return cost != null && !unpriced(cost, usage) ? `$${cost.toFixed(4)}` : 'Not measured';
-};
-
 const taskTime = (entry: ReportTrial) => {
   const seconds = taskStep(entry)?.duration_seconds;
   return seconds == null ? 'Unavailable' : `${seconds.toFixed(1)} s`;
@@ -70,7 +55,6 @@ const renderMetadata = (entry: ReportTrial, context: TrialDetailContext) => {
       <div><span>Authentication</span><p>${html(authLabel(entry))}</p></div>
       <div><span>Interface</span><p class="interface-identity">${interfaceIcon(context.interface)}${html(context.candidateName)}</p></div>
       <div><span>Task time</span><p class="mono">${taskTime(entry)}</p></div>
-      <div><span>Cost (USD)</span><p class="mono">${html(costLabel(entry, context))}</p></div>
       ${attempts.length > 1 ? `<div class="attempt-picker"><button type="button" data-result="${html(entry.result)}" popovertarget="${html(menuId)}" aria-label="Choose trial, current trial ${html(trial.repetition)}">${resultIcon(entry)} Trial ${html(trial.repetition)} ${icon('CaretDown')}</button>${renderAttemptMenu(attempts, menuId)}</div>` : ''}
     </div>`;
 };

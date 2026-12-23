@@ -67,8 +67,7 @@ const listItem = async (client: Transaction, org: string, row: unknown) => {
     evaluation_id,
     id,
   });
-  const { trials, verdicts, timings, total } = status_detail;
-  const { started_at, released_at } = timings;
+  const { trials, verdicts, total } = status_detail;
   const source = execution.config_snapshot.source;
   return executionListItemSchema.parse({
     id,
@@ -85,8 +84,6 @@ const listItem = async (client: Transaction, org: string, row: unknown) => {
     trials_total: total,
     trials_done: trials.completed + trials.failed + trials.cancelled + trials.unknown,
     trials_passed: verdict === null ? null : verdicts.passed,
-    duration_ms:
-      started_at && released_at ? Date.parse(released_at) - Date.parse(started_at) : null,
     p50_duration_ms: await readP50Duration(client, org, id),
   });
 };

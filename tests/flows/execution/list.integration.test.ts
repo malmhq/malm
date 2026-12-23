@@ -62,7 +62,6 @@ describe.skipIf(!dbUrl)('execution list through HTTP and PostgreSQL', () => {
       trials_total: 1,
       trials_done: 0,
       trials_passed: null,
-      duration_ms: null,
       p50_duration_ms: null,
     });
   });

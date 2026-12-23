@@ -77,7 +77,6 @@ export type RetainedTaskUsage = {
   input_tokens: number;
   cache_tokens: number | null;
   output_tokens: number;
-  cost_usd: number | null;
 };
 
 const count = (value: number | null | undefined): string =>
