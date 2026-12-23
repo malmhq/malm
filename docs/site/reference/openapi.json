@@ -11246,6 +11246,16 @@
           "input_sha256": {
             "type": "string",
             "pattern": "^[a-f0-9]{64}$"
+          },
+          "commit": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{7,64}$"
+          },
+          "branch": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 255,
+            "pattern": "^[^\\s\\p{C}]*$"
           }
         },
         "required": [
@@ -15481,6 +15491,18 @@
                     "null"
                   ]
                 },
+                "commit": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "branch": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
                 "agents": {
                   "type": "array",
                   "items": {
@@ -15545,6 +15567,8 @@
                 "mark",
                 "evaluation_name",
                 "product_version",
+                "commit",
+                "branch",
                 "agents",
                 "trials_total",
                 "trials_done",
@@ -15611,6 +15635,18 @@
                     "null"
                   ]
                 },
+                "commit": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "branch": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
                 "evaluation_revision": {
                   "anyOf": [
                     {
@@ -15643,6 +15679,8 @@
                 "id",
                 "created_at",
                 "product_version",
+                "commit",
+                "branch",
                 "evaluation_revision",
                 "trials_passed",
                 "trials_failed",
@@ -15650,6 +15688,18 @@
               ],
               "additionalProperties": false
             }
+          },
+          "base_execution_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid",
+                "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "series": {
             "type": "array",
@@ -23255,6 +23305,16 @@
           "input_sha256": {
             "type": "string",
             "pattern": "^[a-f0-9]{64}$"
+          },
+          "commit": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{7,64}$"
+          },
+          "branch": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 255,
+            "pattern": "^[^\\s\\p{C}]*$"
           }
         },
         "required": [
@@ -27504,6 +27564,18 @@
                     "null"
                   ]
                 },
+                "commit": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "branch": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
                 "agents": {
                   "type": "array",
                   "items": {
@@ -27568,6 +27640,8 @@
                 "mark",
                 "evaluation_name",
                 "product_version",
+                "commit",
+                "branch",
                 "agents",
                 "trials_total",
                 "trials_done",
@@ -27634,6 +27708,18 @@
                     "null"
                   ]
                 },
+                "commit": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "branch": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
                 "evaluation_revision": {
                   "anyOf": [
                     {
@@ -27666,6 +27752,8 @@
                 "id",
                 "created_at",
                 "product_version",
+                "commit",
+                "branch",
                 "evaluation_revision",
                 "trials_passed",
                 "trials_failed",
@@ -27673,6 +27761,18 @@
               ],
               "additionalProperties": false
             }
+          },
+          "base_execution_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid",
+                "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "series": {
             "type": "array",
@@ -31571,13 +31671,33 @@
         "parameters": [
           {
             "schema": {
-              "default": 10,
               "type": "integer",
               "minimum": 1,
               "maximum": 30
             },
             "in": "query",
             "name": "limit",
+            "required": false
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            },
+            "in": "query",
+            "name": "execution_id",
+            "required": false
+          },
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 255,
+              "pattern": "^[^\\s\\p{C}]*$"
+            },
+            "in": "query",
+            "name": "base_branch",
             "required": false
           },
           {

@@ -78,7 +78,11 @@ export const loadSavedReceipt = async (resume: string, target: Target) => {
   return { receipt, receiptPath };
 };
 
-const sealedRequest = async (target: Target, selection: Selection) => {
+const sealedRequest = async (
+  target: Target,
+  selection: Selection,
+  { commit, branch }: ExecuteOptions,
+) => {
   const { account, binding, id } = target;
   const evaluation = await readDefinition(account, id);
   const inputs = await readApiJson(
@@ -101,6 +105,8 @@ const sealedRequest = async (target: Target, selection: Selection) => {
     expected_revision: evaluation.revision,
     input_sha256: inputs.sha256,
     ...selection,
+    ...(commit ? { commit } : {}),
+    ...(branch ? { branch } : {}),
   });
 };
 
@@ -109,7 +115,7 @@ export const createReceipt = async (
   options: ExecuteOptions,
   selection: Selection,
 ) => {
-  const request = await sealedRequest(target, selection);
+  const request = await sealedRequest(target, selection, options);
   const receipt = submissionReceiptSchema.parse({
     schema_version: 1,
     ...target.binding,

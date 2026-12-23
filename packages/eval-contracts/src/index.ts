@@ -15,6 +15,7 @@ export * from './results/evaluation-trace-artifact.schema.ts';
 export * from './platform/evaluation.schema.ts';
 export * from './platform/inputs.schema.ts';
 export * from './platform/execution.schema.ts';
+export * from './platform/run-git.schema.ts';
 export * from './platform/execution-status.schema.ts';
 export * from './platform/execution-preview.schema.ts';
 export * from './platform/controller/ownership.schema.ts';

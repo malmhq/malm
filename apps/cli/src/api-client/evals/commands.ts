@@ -88,14 +88,16 @@ const registerEvaluationTrend = (
     .description('Compare the latest runs of one evaluation by scenario and agent')
     .requiredOption('--evaluation <id>', 'Evaluation ID')
     .option('--limit <number>', 'How many of the latest runs, from 1 to 30 (default: 10)')
-    .action(async (options: { evaluation: string; limit?: string }) => {
+    .option('--execution <id>', 'Show this run with its base run; use with --base-branch')
+    .option('--base-branch <name>', 'Branch whose latest finished run is the base')
+    .action(async (options: Parameters<typeof readTrend>[1]) => {
       const trend = await readTrend(account(), options);
       const latest = trend.executions.at(-1);
       printResult(trend, mode(), {
         title: latest ? 'Trend, oldest run first' : 'No ended runs',
         fields: trendFields(trend),
         next: latest
-          ? `Run malm execution results ${latest.id} to read the latest run.`
+          ? `Run malm execution results ${options.execution ?? latest.id} to read the ${options.execution ? 'run' : 'latest run'}.`
           : `Run malm eval execute --evaluation ${options.evaluation} to run it.`,
       });
     });

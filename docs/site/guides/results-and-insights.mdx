@@ -93,6 +93,12 @@ The PDF is for members of the organization only; anyone else gets `404`, also wh
 
 A run is listed once all its trials have ended and its first grading has finished; while it is graded again it stays listed with its latest grades. A run that was cancelled or failed before all its trials started is not in the trend. Total less passed and failed is the number of trials with no verdict.
 
+### Compare a run with a branch
+
+A run can record the commit and branch it was started for. Give them with `malm eval execute --commit SHA --branch NAME`. In GitHub Actions they are detected: the pushed commit and branch, or, on pull request events, the head commit and branch of the pull request. A tag records the commit only. A flag overrides the detected value, and a detected value that cannot be recorded is skipped with a warning. Nothing is detected outside GitHub Actions.
+
+`malm eval trend --evaluation EVALUATION_ID --execution EXECUTION_ID --base-branch main` shows that run together with the latest finished run on `main`, which may be newer than the run. `base_execution_id` names the base run; it is `null` when the branch has none. A cancelled run is never the base. The command fails with `EXECUTION_NOT_FINISHED` while the named run is still going, and `--limit` cannot be combined with it.
+
 ## Share a run
 
 A run is private by default: only members of your organization can read it. An organization admin can make a finished run public, so anyone with its address can read it without signing in.

@@ -4,6 +4,7 @@ import {
   executionSubmissionSchema,
   sha256Schema,
   executionPreviewSchema,
+  runGitSchema,
 } from '@malm/eval-contracts';
 import { setupBindingSchema } from '../setup/setup.schema.ts';
 
@@ -14,16 +15,23 @@ export const executeOptionsSchema = z
     trial: z.array(z.string().min(1).max(120)).default([]),
     receipt: z.string().min(1).optional(),
     resume: z.string().min(1).optional(),
+    ...runGitSchema.shape,
   })
   .strict()
   .superRefine((value, context) => {
-    if (value.resume && (value.receipt || value.dryRun || value.trial.length)) {
+    const changed = value.receipt ?? value.commit ?? value.branch;
+    if (value.resume && (changed !== undefined || value.dryRun || value.trial.length)) {
       context.addIssue({
         code: 'custom',
-        message: 'Resume only the original request, without new receipt, dry-run or trial flags.',
+        message:
+          'Resume only the original request, without new receipt, dry-run, trial, commit or branch flags.',
       });
     }
   });
+/** The part of the GitHub Actions event payload that names a pull request head. */
+export const githubEventSchema = z.object({
+  pull_request: z.object({ head: z.object({ sha: z.string(), ref: z.string() }) }),
+});
 export const previewSchema = executionPreviewSchema;
 export const submissionReceiptSchema = setupBindingSchema
   .extend({

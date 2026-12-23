@@ -72,7 +72,7 @@ test.each([
 ])('--resume refuses to combine with a $name', ({ options }) => {
   const result = executeOptionsSchema.safeParse({ evaluation: evaluationId, ...options });
   expect(result.error?.issues.map((issue) => issue.message)).toStrictEqual([
-    'Resume only the original request, without new receipt, dry-run or trial flags.',
+    'Resume only the original request, without new receipt, dry-run, trial, commit or branch flags.',
   ]);
 });
 

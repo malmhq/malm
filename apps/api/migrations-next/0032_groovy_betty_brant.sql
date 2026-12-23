@@ -1,0 +1,1 @@
+ALTER TABLE "malm"."executions" ADD COLUMN "git" jsonb;

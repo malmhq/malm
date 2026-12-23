@@ -4,6 +4,7 @@ import { trialSelectionManifestSchema } from './selection/manifest.schema.ts';
 import { executionVisibilitySchema } from './publication/publication.schema.ts';
 import { executionIssues } from './execution-issues.ts';
 import { hostedEvalConfigSchema } from './evaluation.schema.ts';
+import { runGitSchema } from './run-git.schema.ts';
 import {
   inputReferenceSchema,
   sha256Schema,
@@ -35,6 +36,7 @@ export const executionSubmissionSchema = executionSelectionSchema
     request_id: resourceIdSchema,
     expected_revision: z.number().int().positive(),
     input_sha256: sha256Schema,
+    ...runGitSchema.shape,
   })
   .strict();
 export const trialSelectionSchema = z

@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { resourceIdSchema } from '@malm/contracts';
+import { branchSchema } from '../run-git.schema.ts';
 
 export const executionTrendQuerySchema = z
   .object({
@@ -8,10 +9,20 @@ export const executionTrendQuerySchema = z
       .int()
       .min(1)
       .max(30)
-      .default(10)
-      .describe('How many of the latest runs to return.'),
+      .optional()
+      .describe('How many of the latest runs to return; 10 when not given.'),
+    execution_id: resourceIdSchema
+      .optional()
+      .describe('Return this run with the latest finished run on `base_branch`.'),
+    base_branch: branchSchema.optional().describe('The branch the base run was started for.'),
   })
-  .strict();
+  .strict()
+  .refine(
+    ({ limit, execution_id, base_branch }) =>
+      (execution_id === undefined) === (base_branch === undefined) &&
+      (execution_id === undefined || limit === undefined),
+    'Give execution_id and base_branch together, without limit.',
+  );
 
 const count = z.number().int().nonnegative();
 
@@ -26,6 +37,9 @@ export const executionTrendSchema = z
             created_at: z.iso.datetime({ precision: 3 }),
             /** The version of the tested package or plugin; null when the source has none. */
             product_version: z.string().nullable(),
+            /** The commit and branch the run was started for; null when none was recorded. */
+            commit: z.string().nullable(),
+            branch: z.string().nullable(),
             evaluation_revision: z.number().int().positive().nullable(),
             trials_passed: count,
             trials_failed: count,
@@ -35,6 +49,8 @@ export const executionTrendSchema = z
           .strict(),
       )
       .max(30),
+    /** Only with `base_branch`: which of the runs is the base; null when the branch has none. */
+    base_execution_id: resourceIdSchema.nullable().optional(),
     /** One per scenario, agent and model, with one point per run that had it. */
     series: z.array(
       z

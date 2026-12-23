@@ -246,6 +246,8 @@ describe.skipIf(!dbUrl)('the trend of an evaluation', () => {
     id: id(100 + n),
     created_at: at(n),
     product_version,
+    commit: null,
+    branch: null,
     evaluation_revision,
     trials_passed,
     trials_failed,

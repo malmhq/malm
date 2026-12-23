@@ -153,6 +153,10 @@ type Admission = {
   trials: ReturnType<typeof selectTrials>['trials'];
 };
 
+/** The `git` column: NULL when the run was started for no commit or branch. */
+const storedGit = ({ commit, branch }: SubmissionBody) =>
+  commit || branch ? JSON.stringify({ commit, branch }) : null;
+
 const insertAdmission = (request: SubmissionRequest, admission: Admission) => {
   const { tenant, evaluationId, body, acceptedTrace, refusedSandboxProviders } = request;
   const { id, hash, definition, ref, selection, trials } = admission;
@@ -209,11 +213,11 @@ const insertAdmission = (request: SubmissionRequest, admission: Admission) => {
     // One row per thing: the execution, its accepted request, and its controller state.
     await client.execute(sql`INSERT INTO malm.executions
       (id, org_id, evaluation_id, config, inputs, selection, status,
-       current_request_id, created_by_kind, created_by_id, is_materialized, materialized_count)
+       current_request_id, created_by_kind, created_by_id, is_materialized, materialized_count, git)
       VALUES (${id}::uuid, ${org.id}::uuid, ${evaluationId}::uuid,
         ${JSON.stringify(definition.config)}::jsonb, ${JSON.stringify(ref)}::jsonb,
         ${JSON.stringify(storedSelection)}::jsonb, 'queued',
-        ${body.request_id}::uuid, ${actor.kind}, ${actor.id}, false, 0)`);
+        ${body.request_id}::uuid, ${actor.kind}, ${actor.id}, false, 0, ${storedGit(body)}::jsonb)`);
     await client.execute(sql`INSERT INTO malm.execution_requests
       (id, execution_id, org_id, kind, request, resources, request_sha256)
       VALUES (${body.request_id}::uuid, ${id}::uuid, ${org.id}::uuid, 'submit',

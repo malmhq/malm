@@ -15,6 +15,7 @@ import {
   executionStatusSchema,
   hostedEvalConfigSchema,
   inputReferenceSchema,
+  runGitSchema,
 } from '@malm/eval-contracts';
 
 import { api, malm, executionController, operator } from './roles.ts';
@@ -41,6 +42,7 @@ export const executions = malm
       config: typedJson(hostedEvalConfigSchema, 'executions.config').notNull(),
       inputs: typedJson(inputReferenceSchema, 'executions.inputs'),
       selection: typedJson(storedExecutionSelectionSchema, 'executions.selection').notNull(),
+      git: typedJson(runGitSchema, 'executions.git'),
       status: text('status').$type<ExecutionStatus>().notNull(),
       current_request_id: uuid('current_request_id'),
       materialized_count: bigint('materialized_count', { mode: 'number' }).default(0).notNull(),

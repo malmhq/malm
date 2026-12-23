@@ -31,7 +31,7 @@ test.each([
   {
     options: { resume: 'fixture-receipt.json', dryRun: true },
     message:
-      'Execute options: Resume only the original request, without new receipt, dry-run or trial flags.',
+      'Execute options: Resume only the original request, without new receipt, dry-run, trial, commit or branch flags.',
   },
   { options: { trial: [''] }, message: 'trial.0: Too small' },
 ] satisfies {

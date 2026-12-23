@@ -120,8 +120,11 @@ const trendRoute = (api: ZodApp, withTenant: WithTenant) => {
     },
     async (request) => {
       const { evaluationId } = evaluationParamsSchema.parse(request.params);
+      const { limit = 10, execution_id, base_branch } = request.query;
+      const compared =
+        execution_id && base_branch ? { execution: execution_id, branch: base_branch } : undefined;
       return withTenant(request, (client, org) =>
-        readTrend(client, { org: org.id, evaluation: evaluationId, limit: request.query.limit }),
+        readTrend(client, { org: org.id, evaluation: evaluationId, limit, compared }),
       );
     },
   );

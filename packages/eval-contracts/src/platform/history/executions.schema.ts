@@ -68,6 +68,9 @@ export const executionListItemSchema = z
     evaluation_name: z.string(),
     /** The version of the tested package or plugin; null when the source has none. */
     product_version: z.string().nullable(),
+    /** The commit and branch the run was started for; null when none was recorded. */
+    commit: z.string().nullable(),
+    branch: z.string().nullable(),
     agents: z.array(z.object({ kind: z.string(), model: z.string() }).strict()),
     trials_total: z.number().int().nonnegative(),
     /** Trials that ended, whatever the outcome. */

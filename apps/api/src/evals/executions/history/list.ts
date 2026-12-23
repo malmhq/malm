@@ -14,6 +14,8 @@ const executionKeySchema = executionListItemSchema.pick({
   id: true,
   evaluation_id: true,
   created_at: true,
+  commit: true,
+  branch: true,
 });
 
 const requireEvaluation = async (client: Transaction, org: string, evaluation: string) => {
@@ -62,7 +64,7 @@ export const readP50Duration = async (client: Transaction, org: string, executio
 
 /** One brief row: the status object's stage and verdict come from the same builder as a full read. */
 const listItem = async (client: Transaction, org: string, row: unknown) => {
-  const { id, evaluation_id, created_at } = executionKeySchema.parse(row);
+  const { id, evaluation_id, created_at, commit, branch } = executionKeySchema.parse(row);
   const [{ execution, stage, verdict, mark, status_detail }, p50] = await Promise.all([
     readListedStatus(client, org, { evaluation_id, id }),
     readP50Duration(client, org, id),
@@ -80,6 +82,8 @@ const listItem = async (client: Transaction, org: string, row: unknown) => {
     created_at,
     evaluation_name: execution.config_snapshot.name,
     product_version: source && 'version' in source ? source.version : null,
+    commit,
+    branch,
     agents: execution.config_snapshot.agents.trials.map(({ kind, model }) => ({ kind, model })),
     trials_total: total,
     trials_done: trials.completed + trials.failed + trials.cancelled + trials.unknown,
@@ -129,7 +133,7 @@ const readPage = async (
   const evaluation = query.evaluation_id;
   const cursor = decodeCursor(query.cursor);
   return (
-    await client.execute(sql`SELECT e.id,e.evaluation_id,
+    await client.execute(sql`SELECT e.id,e.evaluation_id,e.git->>'commit' AS commit,e.git->>'branch' AS branch,
       to_char(e.created_at AT TIME ZONE 'UTC','YYYY-MM-DD"T"HH24:MI:SS.MS"Z"') AS created_at
      FROM malm.executions e
      JOIN malm.execution_requests r ON r.org_id=e.org_id AND r.id=e.current_request_id
