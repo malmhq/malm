@@ -43,15 +43,16 @@ const inSignInTab = async <Started extends { verification_uri: string }>(
 ) => {
   try {
     const started = await start();
-    if (blankTab !== null) {
+    // The person may have closed it already, which leaves it no document to use.
+    if (blankTab !== null && !blankTab.closed) {
       // A link followed inside the tab is the one way to send no referrer from here.
       const link = blankTab.document.createElement('a');
       link.href = started.verification_uri;
       link.rel = 'noreferrer';
       blankTab.document.body.append(link);
       link.click();
-      blankTab = null;
     }
+    blankTab = null;
     return started;
   } catch (error) {
     closeSignInTab();

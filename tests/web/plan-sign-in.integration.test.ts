@@ -451,6 +451,23 @@ test.skipIf(!dbUrl)('an admin signs in to the plan in the app', async () => {
   await dialog.getByText('OpenCode refused the sign-in.').waitFor({ timeout: 15_000 });
   await dialog.getByRole('button', { name: 'Cancel' }).click();
 
+  // A tab closed before the start answers does not fail the sign-in.
+  reset();
+  const held = Promise.withResolvers<undefined>();
+  await page.route('**/plan-sign-ins', async (route) => {
+    await held.promise;
+    await route.continue();
+  });
+  const early = page.waitForEvent('popup');
+  await page.getByRole('button', { name: 'Reconnect' }).click();
+  await (await early).close();
+  held.resolve(undefined);
+  await dialog.getByText('WDJB-MJHT').waitFor();
+  await dialog.getByRole('link', { name: 'Open opencode.ai/console/device' }).waitFor();
+  expect(await dialog.getByRole('alert').count()).toBe(0);
+  await dialog.getByRole('button', { name: 'Cancel' }).click();
+  await page.unroute('**/plan-sign-ins');
+
   // A sign-in that never starts closes the tab it opened.
   await page.route('**/plan-sign-ins', (route) => route.abort());
   const failed = page.waitForEvent('popup');
