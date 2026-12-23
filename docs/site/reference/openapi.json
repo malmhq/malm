@@ -5275,6 +5275,24 @@
                     }
                   ]
                 },
+                "last_execution_mark": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "enum": [
+                        "passed",
+                        "failed",
+                        "mixed",
+                        "queued",
+                        "running",
+                        "unavailable"
+                      ]
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
                 "last_executed_at": {
                   "anyOf": [
                     {
@@ -5300,6 +5318,7 @@
                 "agents",
                 "last_execution_status",
                 "last_execution_verdict",
+                "last_execution_mark",
                 "last_executed_at"
               ],
               "additionalProperties": false
@@ -10457,11 +10476,6 @@
                   "additionalProperties": false
                 }
               },
-              "cells_passed": {
-                "type": "integer",
-                "minimum": 0,
-                "maximum": 9007199254740991
-              },
               "duration_ms": {
                 "type": "integer",
                 "minimum": 0,
@@ -10484,7 +10498,6 @@
               "scenarios",
               "trials",
               "cells",
-              "cells_passed",
               "duration_ms"
             ],
             "additionalProperties": false
@@ -11842,6 +11855,17 @@
               {
                 "type": "null"
               }
+            ]
+          },
+          "mark": {
+            "type": "string",
+            "enum": [
+              "passed",
+              "failed",
+              "mixed",
+              "queued",
+              "running",
+              "unavailable"
             ]
           },
           "failure": {
@@ -15336,6 +15360,17 @@
                     }
                   ]
                 },
+                "mark": {
+                  "type": "string",
+                  "enum": [
+                    "passed",
+                    "failed",
+                    "mixed",
+                    "queued",
+                    "running",
+                    "unavailable"
+                  ]
+                },
                 "evaluation_name": {
                   "type": "string"
                 },
@@ -15418,6 +15453,7 @@
                 "created_at",
                 "stage",
                 "verdict",
+                "mark",
                 "evaluation_name",
                 "evaluation_version",
                 "agents",
@@ -18939,6 +18975,24 @@
                     }
                   ]
                 },
+                "last_execution_mark": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "enum": [
+                        "passed",
+                        "failed",
+                        "mixed",
+                        "queued",
+                        "running",
+                        "unavailable"
+                      ]
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
                 "last_executed_at": {
                   "anyOf": [
                     {
@@ -18964,6 +19018,7 @@
                 "agents",
                 "last_execution_status",
                 "last_execution_verdict",
+                "last_execution_mark",
                 "last_executed_at"
               ],
               "additionalProperties": false
@@ -22211,11 +22266,6 @@
                   "additionalProperties": false
                 }
               },
-              "cells_passed": {
-                "type": "integer",
-                "minimum": 0,
-                "maximum": 9007199254740991
-              },
               "duration_ms": {
                 "type": "integer",
                 "minimum": 0,
@@ -22238,7 +22288,6 @@
               "scenarios",
               "trials",
               "cells",
-              "cells_passed",
               "duration_ms"
             ],
             "additionalProperties": false
@@ -23602,6 +23651,17 @@
               {
                 "type": "null"
               }
+            ]
+          },
+          "mark": {
+            "type": "string",
+            "enum": [
+              "passed",
+              "failed",
+              "mixed",
+              "queued",
+              "running",
+              "unavailable"
             ]
           },
           "failure": {
@@ -27104,6 +27164,17 @@
                     }
                   ]
                 },
+                "mark": {
+                  "type": "string",
+                  "enum": [
+                    "passed",
+                    "failed",
+                    "mixed",
+                    "queued",
+                    "running",
+                    "unavailable"
+                  ]
+                },
                 "evaluation_name": {
                   "type": "string"
                 },
@@ -27186,6 +27257,7 @@
                 "created_at",
                 "stage",
                 "verdict",
+                "mark",
                 "evaluation_name",
                 "evaluation_version",
                 "agents",

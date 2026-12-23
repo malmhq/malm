@@ -36,7 +36,6 @@ export const executionResultsResponseSchema = evaluationResultsArtifactSchema.ex
     ),
     cells: z.array(trialCellSchema),
     /** Cells whose every trial passed. */
-    cells_passed: z.number().int().nonnegative(),
     /** From the run's creation to its finish, else to when the results were written. */
     duration_ms: z.number().int().nonnegative(),
   }),

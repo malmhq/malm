@@ -114,29 +114,31 @@ const gradedOf = ({ kind, verdict, details }: Check) =>
     ? details
     : undefined;
 
+/** The trace row to open: a certain step, else a failed expectation's own row. */
+type TraceTarget = { step: number } | { check: string };
+
 const TraceLink = ({
   executionId,
   trialId,
-  step,
+  target,
   compact = false,
 }: {
   executionId: string;
   trialId: string;
-  step: number;
+  target: TraceTarget;
   compact?: boolean;
 }) => {
   const params = useMemo(
     () => ({ execution: executionId, trial: trialId }),
     [executionId, trialId],
   );
-  const search = useMemo(() => ({ step }), [step]);
   return (
     <Button asChild variant="ghost" size={compact ? 'icon-sm' : 'sm'}>
       <Link
         aria-label="View in trace"
         to="/executions/$execution/trials/$trial/trace"
         params={params}
-        search={search}
+        search={target}
         resetScroll={false}
       >
         <TreeStructureIcon aria-hidden />
@@ -147,7 +149,7 @@ const TraceLink = ({
 };
 
 /** Icon only on mobile, with its words on desktop. */
-const ViewInTrace = (props: { executionId: string; trialId: string; step: number }) => (
+const ViewInTrace = (props: { executionId: string; trialId: string; target: TraceTarget }) => (
   <span className="ml-auto">
     <span className="md:hidden">
       <TraceLink {...props} compact />
@@ -157,6 +159,16 @@ const ViewInTrace = (props: { executionId: string; trialId: string; step: number
     </span>
   </span>
 );
+
+const traceTarget = ({ id, kind, verdict, details }: Check): TraceTarget | undefined => {
+  if (verdict !== 'failed') {
+    return undefined;
+  }
+  if (details?.trace_step_id !== undefined) {
+    return { step: details.trace_step_id };
+  }
+  return kind === 'expectation' ? { check: id } : undefined;
+};
 
 /** The lines under a check's head. A passed check has none. */
 const CheckBody = ({ check, trial }: { check: Check; trial: ResultTrial }) => {
@@ -195,8 +207,8 @@ const CheckRow = ({
   check: Check;
   trial: ResultTrial;
 }) => {
-  const { kind, verdict } = check;
-  const step = verdict === 'failed' ? check.details?.trace_step_id : undefined;
+  const { kind } = check;
+  const target = traceTarget(check);
   return (
     <div className="flex flex-col gap-3">
       <div className="flex items-center gap-3">
@@ -210,8 +222,8 @@ const CheckRow = ({
           )}
           <span className="capitalize">{kind}</span>
         </span>
-        {step === undefined ? null : (
-          <ViewInTrace executionId={executionId} trialId={trial.trial_id} step={step} />
+        {target === undefined ? null : (
+          <ViewInTrace executionId={executionId} trialId={trial.trial_id} target={target} />
         )}
       </div>
       <CheckBody check={check} trial={trial} />

@@ -44,30 +44,7 @@ export const countKinds: Record<CellStatus, StatusChipKind> = {
 export const pendingKind = (reviewing: string | undefined) =>
   reviewing === 'running' || reviewing === 'capturing' ? 'running' : 'queued';
 
-type Run = Pick<ExecutionListItem, 'status' | 'verdict'> & {
-  stage?: ExecutionListItem['stage'] | undefined;
-  trials_passed?: number | null;
-};
-
-const kindFor = ({ status, stage, verdict, trials_passed: passed }: Run): StatusChipKind => {
-  if (verdict === null && status === 'queued') {
-    return 'queued';
-  }
-  // Trials can be over while their grades are still to come.
-  if (verdict === null && (status === 'running' || (stage !== undefined && stage !== 'done'))) {
-    return 'running';
-  }
-  // The API says failed when any trial failed; Figma keeps the x for runs where none passed.
-  if (verdict === 'incomplete' || (verdict === 'failed' && (passed ?? 0) > 0)) {
-    return 'mixed';
-  }
-  return verdict ?? 'unavailable';
-};
-
 /** The tinted status chip (Figma: 22px; 16px for review rows). */
 export const StatusChip = ({ kind, size = 22 }: { kind: StatusChipKind; size?: 16 | 22 }) => (
   <StatusMark size={size} variant="chip" {...chips[kind]} />
 );
-
-/** The chip of an execution: queued and running show a clock and a ring until there is a verdict. */
-export const ExecutionStatus = (props: Run) => <StatusChip kind={kindFor(props)} />;

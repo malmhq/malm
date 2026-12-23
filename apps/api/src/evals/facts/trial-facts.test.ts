@@ -74,3 +74,16 @@ test('one-hour cache writes beyond all cache writes are not charged', () => {
 
   expect(facts.cost_usd).toBeCloseTo((10 * 2) / 1e6, 12);
 });
+
+test.each([
+  { model: 'deepseek/deepseek-v4-pro', usd: 100 * 1.32 + 200 * 0.044 + 60 * 3.96 },
+  { model: 'opencode-go/deepseek-v4.1-flash', usd: 100 * 0.3 + 200 * 0.006 + 60 * 1.2 },
+])('$model is priced at the peak rate', ({ model, usd }) => {
+  const facts = run(
+    { name: 'opencode', model },
+    [{ prompt_tokens: 300, completion_tokens: 60, cached_tokens: 200 }],
+    { total_prompt_tokens: 300, total_completion_tokens: 60, total_cached_tokens: 200 },
+  );
+
+  expect(facts.cost_usd).toBeCloseTo(usd / 1e6, 12);
+});

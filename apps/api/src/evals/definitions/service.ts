@@ -46,6 +46,19 @@ export const createEval = async (
   return databaseEvaluationSchema.parse(row);
 };
 
+/** The last run's verdict and mark, from the same builder the executions list uses. */
+const readLastOutcome = async (
+  client: Transaction,
+  orgId: string,
+  { evaluation_id, id }: { evaluation_id: string; id: string | null },
+) => {
+  const last = id ? await readListedStatus(client, orgId, { evaluation_id, id }) : null;
+  return {
+    last_execution_verdict: last?.verdict ?? null,
+    last_execution_mark: last?.mark ?? null,
+  };
+};
+
 const pastCursor = (after: z.infer<typeof cursorSchema>, executedAt: SQL<Date | null>) => {
   const executed = after.last_executed_at ? new Date(after.last_executed_at) : null;
   const created = new Date(after.created_at);
@@ -105,13 +118,16 @@ export const listEvals = async (
     .limit(limit + 1);
   const items = [];
   for (const row of rows.slice(0, limit)) {
-    // The verdict comes from the same builder the executions list uses.
     const { last_execution_id, ...summary } = row;
-    const last_execution_verdict = last_execution_id
-      ? (await readListedStatus(client, orgId, { evaluation_id: row.id, id: last_execution_id }))
-          .verdict
-      : null;
-    items.push(databaseEvaluationSummarySchema.parse({ ...summary, last_execution_verdict }));
+    items.push(
+      databaseEvaluationSummarySchema.parse({
+        ...summary,
+        ...(await readLastOutcome(client, orgId, {
+          evaluation_id: row.id,
+          id: last_execution_id,
+        })),
+      }),
+    );
   }
   const last = items.at(-1);
   return {

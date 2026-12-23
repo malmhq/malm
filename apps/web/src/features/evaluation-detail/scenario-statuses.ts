@@ -1,26 +1,14 @@
-import type { ExecutionListItem } from '#/components/executions/execution-status';
+import { countKinds } from '#/components/executions/execution-status';
+import type { StatusChipKind } from '#/components/executions/execution-status';
 import { useQuery } from '@tanstack/react-query';
 
 import type { createApiClient } from '#/lib/api-client';
 import { executionQueries } from '#/lib/execution-queries';
 import type { ExecutionParams } from '#/lib/execution-queries';
-import type { components } from '#/lib/api-schema.gen';
 
-type Status = Pick<ExecutionListItem, 'status' | 'verdict'>;
-export type ScenarioStatuses = Map<string, Status>;
+export type ScenarioStatuses = Map<string, StatusChipKind>;
 
 const pollMilliseconds = 5000;
-
-type CellStatus =
-  components['schemas']['executionResultsResponse']['execution']['scenarios'][number]['status'];
-
-/** The list's status of a scenario the server counted. */
-const listStatuses: Record<CellStatus, Status> = {
-  passed: { status: 'completed', verdict: 'passed' },
-  partial: { status: 'completed', verdict: 'incomplete' },
-  failed: { status: 'completed', verdict: 'failed' },
-  pending: { status: 'queued', verdict: null },
-};
 
 /**
  * One status per scenario from the newest execution: the verdict of its trials once the run is done,
@@ -42,11 +30,11 @@ export const useScenarioStatuses = (
     return new Map(
       (execution.data?.live?.scenarios ?? []).map(({ scenario_id, status }) => [
         scenario_id,
-        { status, verdict: null },
+        status,
       ]),
     );
   }
   return new Map(
-    (results.data?.execution.scenarios ?? []).map(({ id, status }) => [id, listStatuses[status]]),
+    (results.data?.execution.scenarios ?? []).map(({ id, status }) => [id, countKinds[status]]),
   );
 };

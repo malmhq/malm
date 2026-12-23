@@ -2,8 +2,8 @@ import { Button, Dialog, DialogContent, DialogTitle } from '@malmhq/design-syste
 import { CornersInIcon, CornersOutIcon, XIcon } from '@phosphor-icons/react';
 import { useCallback, useMemo, useState } from 'react';
 
-import { ExecutionStatus } from '#/components/executions/execution-status';
-import type { ExecutionListItem } from '#/components/executions/execution-status';
+import { StatusChip } from '#/components/executions/execution-status';
+import type { StatusChipKind } from '#/components/executions/execution-status';
 import { FilledSelect } from '#/components/ui/filled-select';
 import { ScenarioCanvas } from '#/features/evaluation-detail/canvas/scenario-canvas';
 import type { Scenario } from '#/features/evaluation-detail/evaluation-data';
@@ -40,7 +40,7 @@ const ScenarioRow = ({
 }: {
   id: string;
   selected: boolean;
-  status: Pick<ExecutionListItem, 'status' | 'verdict'> | undefined;
+  status: StatusChipKind | undefined;
   onSelect: (id: string) => void;
 }) => {
   const select = useCallback(() => {
@@ -48,7 +48,7 @@ const ScenarioRow = ({
   }, [id, onSelect]);
   return (
     <Button aria-current={selected} onClick={select} size="row" type="button" variant="row">
-      {status === undefined ? null : <ExecutionStatus {...status} />}
+      {status === undefined ? null : <StatusChip kind={status} />}
       <span className="truncate">{id}</span>
     </Button>
   );

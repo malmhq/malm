@@ -6,6 +6,7 @@ import {
   executionActiveStageSchema,
   executionStatusSchema,
   executionVerdictSchema,
+  executionMarkSchema,
 } from '../execution-status.schema.ts';
 
 export const executionCursorSchema = z
@@ -62,6 +63,7 @@ export const executionListItemSchema = z
   .extend({
     stage: executionActiveStageSchema,
     verdict: executionVerdictSchema.nullable(),
+    mark: executionMarkSchema,
     created_at: executionCursorSchema.shape.created_at,
     evaluation_name: z.string(),
     /** The version of the tested package or plugin; null when the source has none. */

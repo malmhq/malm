@@ -1,7 +1,7 @@
 import { Card, CardContent } from '@malmhq/design-system';
 import { ClockIcon } from '@phosphor-icons/react';
 
-import { ExecutionStatus } from '#/components/executions/execution-status';
+import { StatusChip } from '#/components/executions/execution-status';
 import { PageContainer, PageLoading } from '#/components/page-container';
 import { PageHeader } from '#/components/page-header';
 
@@ -18,12 +18,12 @@ const summaryOf = ({
   running,
   stages,
 }: {
-  finished: { passedCells: number; cells: number } | undefined;
+  finished: { passed: number; total: number } | undefined;
   running: boolean;
   stages: { trials: { done: number; total: number } } | undefined;
 }) => {
   if (finished) {
-    return `${String(finished.passedCells)}/${String(finished.cells)} passed`;
+    return `${String(finished.passed)}/${String(finished.total)} passed`;
   }
   if (running && stages) {
     return `Running: ${String(stages.trials.done)} of ${String(stages.trials.total)} trials done`;
@@ -71,9 +71,13 @@ const viewOf = (
   const finished = results ? finishedGrid(results.execution) : undefined;
   const live = running && execution.live ? runningGrid(execution) : undefined;
   const summary = summaryOf({
-    finished: results
-      ? { passedCells: results.execution.cells_passed, cells: results.execution.cells.length }
-      : undefined,
+    finished:
+      results && execution.status_detail
+        ? {
+            passed: execution.status_detail.verdicts.passed,
+            total: execution.status_detail.total,
+          }
+        : undefined,
     running: running && execution.status !== 'queued',
     stages: execution.stages,
   });
@@ -114,14 +118,7 @@ const ExecutionBody = ({
         action={download ? <div className="max-md:hidden">{download}</div> : undefined}
         backLabel="Executions"
         backTo="/executions"
-        status={
-          <ExecutionStatus
-            stage={execution.stage}
-            status={execution.status}
-            trials_passed={detail?.verdicts.passed ?? null}
-            verdict={execution.verdict ?? null}
-          />
-        }
+        status={<StatusChip kind={execution.mark ?? 'unavailable'} />}
         title={evaluationTitle(config)}
       >
         <HeaderMeta

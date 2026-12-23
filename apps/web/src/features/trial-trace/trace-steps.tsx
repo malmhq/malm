@@ -181,9 +181,15 @@ const rowsOf = (entries: Entry[], stepId: number | undefined) => {
   return (calls.length === 0 ? own : calls).map(([index]) => index);
 };
 
-/** The current rows: the linked step, else the last step with a response, as in the design. */
-const useCurrentRows = (entries: Entry[], selectedStep: number | undefined) => {
-  const linked = selectedStep === undefined ? [] : rowsOf(entries, selectedStep);
+/** The current rows: the linked row or step, else the last step with a response, as in the design. */
+const useCurrentRows = (
+  entries: Entry[],
+  selectedStep: number | undefined,
+  selectedKey: string | undefined,
+) => {
+  const keyed = entries.findIndex((entry) => entry.key === selectedKey);
+  const stepRows = selectedStep === undefined ? [] : rowsOf(entries, selectedStep);
+  const linked = keyed === -1 ? stepRows : [keyed];
   const [current, setCurrent] = useState<ReadonlySet<number>>(
     () =>
       new Set(
@@ -228,11 +234,13 @@ const QuickScroll = ({
 export const Steps = ({
   entries,
   selectedStep,
+  selectedKey,
 }: {
   entries: Entry[];
   selectedStep?: number | undefined;
+  selectedKey?: string | undefined;
 }) => {
-  const { current, setCurrent, scrollTo } = useCurrentRows(entries, selectedStep);
+  const { current, setCurrent, scrollTo } = useCurrentRows(entries, selectedStep, selectedKey);
   const select = useCallback(
     (index: number) => {
       setCurrent(new Set([index]));

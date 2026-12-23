@@ -276,7 +276,6 @@ describe.skipIf(!dbUrl)('reading a finished run', () => {
         status: result === 'passed' ? 'passed' : 'failed',
       })),
     );
-    expect(read.cells_passed).toBe(read.trials.filter(({ result }) => result === 'passed').length);
   });
 
   test('publishing makes the same addresses answer without sign-in with the same content', async () => {

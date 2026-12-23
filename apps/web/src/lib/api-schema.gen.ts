@@ -4435,6 +4435,7 @@ export interface components {
                 }[];
                 last_execution_status: ("queued" | "preparing" | "running" | "finalizing" | "completed" | "failed" | "stopping" | "cancelled" | "unknown") | null;
                 last_execution_verdict: ("passed" | "failed" | "incomplete") | null;
+                last_execution_mark: ("passed" | "failed" | "mixed" | "queued" | "running" | "unavailable") | null;
                 last_executed_at: string | null;
             }[];
             next_cursor: string | null;
@@ -5594,7 +5595,6 @@ export interface components {
                     /** @enum {string} */
                     status: "passed" | "partial" | "failed" | "pending";
                 }[];
-                cells_passed: number;
                 duration_ms: number;
             };
             /** @constant */
@@ -5847,6 +5847,8 @@ export interface components {
                 };
             };
             verdict?: ("passed" | "failed" | "incomplete") | null;
+            /** @enum {string} */
+            mark?: "passed" | "failed" | "mixed" | "queued" | "running" | "unavailable";
             failure?: {
                 /** @enum {string} */
                 stage: "trials" | "review" | "analysis";
@@ -6706,6 +6708,8 @@ export interface components {
                 /** @enum {string} */
                 stage: "trials" | "review" | "analysis" | "done";
                 verdict: ("passed" | "failed" | "incomplete") | null;
+                /** @enum {string} */
+                mark: "passed" | "failed" | "mixed" | "queued" | "running" | "unavailable";
                 evaluation_name: string;
                 evaluation_version: string | null;
                 agents: {
@@ -7602,6 +7606,7 @@ export interface components {
                 }[];
                 last_execution_status: ("queued" | "preparing" | "running" | "finalizing" | "completed" | "failed" | "stopping" | "cancelled" | "unknown") | null;
                 last_execution_verdict: ("passed" | "failed" | "incomplete") | null;
+                last_execution_mark: ("passed" | "failed" | "mixed" | "queued" | "running" | "unavailable") | null;
                 last_executed_at: string | null;
             }[];
             next_cursor: string | null;
@@ -8240,7 +8245,6 @@ export interface components {
                     /** @enum {string} */
                     status: "passed" | "partial" | "failed" | "pending";
                 }[];
-                cells_passed: number;
                 duration_ms: number;
             };
             /** @constant */
@@ -8493,6 +8497,8 @@ export interface components {
                 };
             };
             verdict?: ("passed" | "failed" | "incomplete") | null;
+            /** @enum {string} */
+            mark?: "passed" | "failed" | "mixed" | "queued" | "running" | "unavailable";
             failure?: {
                 /** @enum {string} */
                 stage: "trials" | "review" | "analysis";
@@ -9352,6 +9358,8 @@ export interface components {
                 /** @enum {string} */
                 stage: "trials" | "review" | "analysis" | "done";
                 verdict: ("passed" | "failed" | "incomplete") | null;
+                /** @enum {string} */
+                mark: "passed" | "failed" | "mixed" | "queued" | "running" | "unavailable";
                 evaluation_name: string;
                 evaluation_version: string | null;
                 agents: {

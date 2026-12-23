@@ -210,7 +210,7 @@ export const storedView = (value: unknown) => {
   return evaluationResultsArtifactSchema.parse({
     ...document,
     execution: {
-      ...without(document.execution, ['cells', 'cells_passed', 'duration_ms']),
+      ...without(document.execution, ['cells', 'duration_ms']),
       trials: trials.map((trial) => without(trial, ['duration_ms'])),
       scenarios: scenarios.map((scenario) => without(scenario, ['status'])),
     },

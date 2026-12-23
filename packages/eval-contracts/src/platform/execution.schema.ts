@@ -19,6 +19,7 @@ import {
   executionStagesSchema,
   executionActiveStageSchema,
   executionVerdictSchema,
+  executionMarkSchema,
   executionFailureSchema,
   executionAnalysisSchema,
 } from './execution-status.schema.ts';
@@ -220,6 +221,7 @@ export const executionSchema = z
     stage: executionActiveStageSchema.optional(),
     stages: executionStagesSchema.optional(),
     verdict: executionVerdictSchema.nullable().optional(),
+    mark: executionMarkSchema.optional(),
     failure: executionFailureSchema.nullable().optional(),
     analysis: executionAnalysisSchema.nullable().optional(),
     /** Cancel responses only: whether a queued or running analysis was asked to stop. */
