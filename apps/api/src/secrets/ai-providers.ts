@@ -1,0 +1,69 @@
+import { and, eq } from 'drizzle-orm';
+import type { z } from 'zod';
+import { modelProviderSchema, type PlanAuth } from '@malm/eval-contracts';
+import type { Transaction } from '../database/connection.ts';
+import { secrets } from '../evals/database/tables/secrets.ts';
+import type { SecretCipher } from './encryption.ts';
+import { changeSecret } from './service.ts';
+
+type Provider = z.infer<typeof modelProviderSchema>;
+
+/** The plan secret a provider's login is saved as; its API key is the `model` secret named after it. */
+const plans: Partial<Record<Provider, PlanAuth>> = {
+  anthropic: 'claude-plan',
+  openai: 'chatgpt-plan',
+  'opencode-go': 'opencode-go-plan',
+};
+
+const activeSecrets = (db: Transaction, orgId: string) =>
+  db
+    .select()
+    .from(secrets)
+    .where(and(eq(secrets.org_id, orgId), eq(secrets.status, 'active')));
+
+type Row = Awaited<ReturnType<typeof activeSecrets>>[number];
+
+/** Everything saved for a provider, the plan login first: it is the one the state describes. */
+const credentialsOf = (provider: Provider, rows: Row[]) => [
+  ...rows.filter(({ use, name }) => use === 'plan' && name === plans[provider]),
+  ...rows.filter(({ use, name }) => use === 'model' && name === provider),
+];
+
+const stateOf = (id: Provider, rows: Row[]) => {
+  const [row] = credentialsOf(id, rows);
+  if (!row) {
+    return { id, state: 'disconnected' as const };
+  }
+  // Only a sign-in the server made records an expiry, so nothing else ever expires here.
+  const expired = row.expires_at !== null && row.expires_at.getTime() <= Date.now();
+  return {
+    id,
+    state: expired ? ('expired' as const) : ('connected' as const),
+    method: row.use === 'plan' ? ('plan' as const) : ('key' as const),
+    connected_at: row.updated_at.toISOString(),
+    ...(row.expires_at && { expires_at: row.expires_at.toISOString() }),
+    ...(row.plan_type && { plan_type: row.plan_type }),
+  };
+};
+
+export const listAiProviders = async (db: Transaction, orgId: string) => {
+  const rows = await activeSecrets(db, orgId);
+  return { items: modelProviderSchema.options.map((id) => stateOf(id, rows)) };
+};
+
+/** Disables every credential the provider has in the caller's transaction, so it is all or none. */
+export const disconnectAiProvider = async (
+  db: Transaction,
+  { orgId, providerId, cipher }: { orgId: string; providerId: Provider; cipher: SecretCipher },
+) => {
+  for (const { id, revision } of credentialsOf(providerId, await activeSecrets(db, orgId))) {
+    await changeSecret(db, {
+      orgId,
+      id,
+      input: { expected_revision: revision },
+      replacing: false,
+      cipher,
+    });
+  }
+  return { id: providerId, state: 'disconnected' as const };
+};

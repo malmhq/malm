@@ -18,17 +18,12 @@ import { ConnectDialog } from '#/features/settings-ai-providers/connect-dialog';
 import { openSignInTab } from '#/features/settings-ai-providers/plan-sign-in';
 import { providers } from '#/features/settings-ai-providers/providers';
 import type { Provider } from '#/features/settings-ai-providers/providers';
-import { createFetchApiClient, removeSecret, secretsQuery } from '#/lib/api-client';
-import type { Secret } from '#/lib/api-client';
+import { aiProvidersQuery, createFetchApiClient } from '#/lib/api-client';
+import type { components } from '#/lib/api-schema.gen';
+import { shortErrorMessage } from '#/lib/error-message';
 
-/** The provider's saved credentials, a plan login first: it is the one its row describes. */
-const credentialsOf = ({ id, plan }: Provider, secrets: Secret[]) => {
-  const active = secrets.filter(({ status }) => status === 'active');
-  return [
-    ...active.filter(({ use, name }) => use === 'plan' && name === plan?.secret),
-    ...active.filter(({ use, name }) => use === 'model' && name === id),
-  ];
-};
+type State = components['schemas']['aiProvider'];
+type Connection = Extract<State, { method: string }>;
 
 const shortDate = (iso: string) =>
   new Date(iso).toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
@@ -41,23 +36,21 @@ const planTypes = new Map(
   ]),
 );
 
-const planName = (label: string, { plan_type: type }: Secret) => {
+const planName = (label: string, type: string | undefined) => {
   const name = planTypes.get(type ?? '');
   return name === undefined ? label : `${label} ${name}`;
 };
 
-const MethodChip = ({ provider, secret }: { provider: Provider; secret: Secret }) =>
-  secret.use === 'plan' && provider.plan !== undefined ? (
+const MethodChip = ({ provider, connection }: { provider: Provider; connection: Connection }) =>
+  connection.method === 'plan' && provider.plan !== undefined ? (
     <HeaderChip className="bg-background" icon={provider.plan.icon}>
-      {planName(provider.plan.label, secret)}
+      {planName(provider.plan.label, connection.plan_type)}
     </HeaderChip>
   ) : (
     <HeaderChip className="bg-background" icon={<KeyIcon aria-hidden />}>
       API key
     </HeaderChip>
   );
-
-const hasPassed = (iso: string) => Date.parse(iso) <= Date.now();
 
 const ExpiryChip = ({ label, date }: { label: string; date: string }) => (
   <HeaderChip className="bg-background" icon={<ClockIcon aria-hidden />}>
@@ -79,46 +72,44 @@ const ConnectedChip = ({ date }: { date: string }) => (
 );
 
 /** A login past its expiry shows that in place of when it was connected. */
-const Chips = ({ provider, secret }: { provider: Provider; secret: Secret }) => {
-  const { expires_at: expiresAt } = secret;
-  if (expiresAt !== undefined && hasPassed(expiresAt)) {
+const Chips = ({ provider, connection }: { provider: Provider; connection: Connection }) => {
+  const { state, expires_at: expiresAt } = connection;
+  if (state === 'expired' && expiresAt !== undefined) {
     return (
       <span className="flex flex-wrap gap-1.5">
         <ExpiryChip label="Login expired" date={expiresAt} />
-        <MethodChip provider={provider} secret={secret} />
+        <MethodChip provider={provider} connection={connection} />
       </span>
     );
   }
   return (
     <span className="flex flex-wrap gap-1.5">
-      <ConnectedChip date={secret.updated_at} />
-      <MethodChip provider={provider} secret={secret} />
+      <ConnectedChip date={connection.connected_at} />
+      <MethodChip provider={provider} connection={connection} />
       {expiresAt === undefined ? null : <ExpiryChip label="Login expires" date={expiresAt} />}
     </span>
   );
 };
 
 const RowAction = ({
-  connected,
-  expired,
+  state,
   onConnect,
   onReconnect,
   onDisconnect,
 }: {
-  connected: boolean;
-  expired: boolean;
+  state: State['state'];
   onConnect: () => void;
   onReconnect: () => void;
   onDisconnect: () => void;
 }) => {
-  if (!connected) {
+  if (state === 'disconnected') {
     return (
       <Button size="sm" onClick={onConnect}>
         Connect
       </Button>
     );
   }
-  return expired ? (
+  return state === 'expired' ? (
     <Button size="sm" onClick={onReconnect}>
       Reconnect
     </Button>
@@ -131,18 +122,18 @@ const RowAction = ({
 
 const ProviderRow = ({
   provider,
-  secrets,
+  states,
   canManage,
   onConnect,
   onDisconnect,
 }: {
   provider: Provider;
-  secrets: Secret[];
+  states: State[];
   canManage: boolean;
   onConnect: (connecting: { provider: Provider; reconnect: boolean }) => void;
   onDisconnect: (provider: Provider) => void;
 }) => {
-  const [secret] = credentialsOf(provider, secrets);
+  const state = states.find(({ id }) => id === provider.id);
   const connect = useCallback(() => {
     onConnect({ provider, reconnect: false });
   }, [onConnect, provider]);
@@ -153,12 +144,14 @@ const ProviderRow = ({
   const disconnect = useCallback(() => {
     onDisconnect(provider);
   }, [onDisconnect, provider]);
-  // Only a sign-in made here records an expiry, so only such a login is renewed here.
-  const expired = secret?.expires_at !== undefined && hasPassed(secret.expires_at);
   return (
     <SettingsItemRow
       title={provider.name}
-      description={secret === undefined ? undefined : <Chips provider={provider} secret={secret} />}
+      description={
+        state === undefined || state.state === 'disconnected' ? undefined : (
+          <Chips provider={provider} connection={state} />
+        )
+      }
       lead={
         <span className="flex size-10 shrink-0 items-center justify-center rounded-lg bg-background text-foreground">
           {provider.logo}
@@ -167,8 +160,7 @@ const ProviderRow = ({
     >
       {canManage ? (
         <RowAction
-          connected={secret !== undefined}
-          expired={expired}
+          state={state?.state ?? 'disconnected'}
           onConnect={connect}
           onReconnect={reconnect}
           onDisconnect={disconnect}
@@ -178,29 +170,25 @@ const ProviderRow = ({
   );
 };
 
-/** Disables every credential the provider has, so none is left for a new execution. */
+/** The server removes everything the provider has saved, or nothing. */
 const useDisconnect = (onSettled: () => void) => {
   const { api, apiAddress, organizationId } = useRouteContext({
     from: '/_authenticated/settings',
   });
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: async (credentials: Secret[]) => {
-      const client = createFetchApiClient(apiAddress);
-      // Every removal ends before the list is read again, so the row shows what is left.
-      const results = await Promise.allSettled(
-        credentials.map(async (secret) => {
-          await removeSecret(client, organizationId, secret);
-        }),
+    mutationFn: async ({ id }: Provider) => {
+      const { error, response } = await createFetchApiClient(apiAddress).DELETE(
+        '/v1/orgs/{orgId}/ai-providers/{providerId}',
+        { params: { path: { orgId: organizationId, providerId: id } } },
       );
-      const failed = results.find(({ status }) => status === 'rejected');
-      if (failed?.status === 'rejected') {
-        throw failed.reason;
+      if (!response.ok) {
+        throw new Error(shortErrorMessage(error ?? {}));
       }
     },
     onSettled: async () => {
       await queryClient.invalidateQueries({
-        queryKey: secretsQuery(api, organizationId).queryKey,
+        queryKey: aiProvidersQuery(api, organizationId).queryKey,
       });
       onSettled();
     },
@@ -208,7 +196,7 @@ const useDisconnect = (onSettled: () => void) => {
 };
 
 /** The confirmation before a disconnect, and the disconnect itself. */
-const useDisconnectDialog = (secrets: Secret[] | undefined) => {
+const useDisconnectDialog = () => {
   // The provider stays after closing, so the dialog keeps its words while it animates out.
   const [disconnecting, setDisconnecting] = useState<Provider>();
   const [open, setOpen] = useState(false);
@@ -226,9 +214,9 @@ const useDisconnectDialog = (secrets: Secret[] | undefined) => {
   );
   const confirm = useCallback(() => {
     if (disconnecting !== undefined) {
-      mutate(credentialsOf(disconnecting, secrets ?? []));
+      mutate(disconnecting);
     }
-  }, [mutate, disconnecting, secrets]);
+  }, [mutate, disconnecting]);
   const dialog = {
     open,
     onOpenChange: closeDisconnect,
@@ -245,18 +233,18 @@ export const AiProvidersTab = () => {
   const { api, organizationId, canManage } = useRouteContext({
     from: '/_authenticated/settings',
   });
-  const list = useQuery(secretsQuery(api, organizationId));
+  const list = useQuery(aiProvidersQuery(api, organizationId));
   const [connecting, setConnecting] = useState<{ provider: Provider; reconnect: boolean }>();
   const closeConnect = useCallback(() => {
     setConnecting(undefined);
   }, []);
-  const secrets = list.data?.items;
-  const disconnect = useDisconnectDialog(secrets);
+  const states = list.data?.items;
+  const disconnect = useDisconnectDialog();
 
   if (list.isPending) {
     return <PageLoading />;
   }
-  if (secrets === undefined) {
+  if (states === undefined) {
     return <LoadFailure>AI providers could not be loaded.</LoadFailure>;
   }
   return (
@@ -266,7 +254,7 @@ export const AiProvidersTab = () => {
           <ProviderRow
             key={provider.id}
             provider={provider}
-            secrets={secrets}
+            states={states}
             canManage={canManage}
             onConnect={setConnecting}
             onDisconnect={disconnect.handleDisconnect}

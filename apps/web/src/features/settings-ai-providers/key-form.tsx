@@ -7,7 +7,7 @@ import type { SubmitEvent } from 'react';
 import { HeaderChip } from '#/components/page-header';
 import { SettingsField } from '#/components/settings/settings-field';
 import type { Provider } from '#/features/settings-ai-providers/providers';
-import { createFetchApiClient, secretsQuery } from '#/lib/api-client';
+import { createFetchApiClient, aiProvidersQuery } from '#/lib/api-client';
 import { assertOk } from '#/lib/error-message';
 import { formText } from '#/lib/format';
 
@@ -44,7 +44,7 @@ export const useSaveKey = (provider: Provider, onSaved: () => void) => {
     },
     onSuccess: async () => {
       await queryClient.invalidateQueries({
-        queryKey: secretsQuery(api, organizationId).queryKey,
+        queryKey: aiProvidersQuery(api, organizationId).queryKey,
       });
       onSaved();
     },

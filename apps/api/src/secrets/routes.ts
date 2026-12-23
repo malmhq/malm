@@ -12,6 +12,12 @@ import {
   secretChangeSchema,
   secretOAuthStartSchema,
 } from '@malm/contracts';
+import {
+  aiProviderListSchema,
+  aiProviderParamsSchema,
+  aiProviderSchema,
+} from '@malm/eval-contracts';
+import { disconnectAiProvider, listAiProviders } from './ai-providers.ts';
 import type { evaluationRoutes } from '../evals/definitions/routes.ts';
 import type { SecretCipher } from './encryption.ts';
 import { createSecret, changeSecret, readSecret, listSecrets } from './service.ts';
@@ -114,6 +120,34 @@ const changeRoutes = (api: ZodApp, tenant: Tenant, requireCipher: () => SecretCi
   );
 };
 
+const aiProviderRoutes = (api: ZodApp, tenant: Tenant, requireCipher: () => SecretCipher) => {
+  const providers = '/v1/orgs/:orgId/ai-providers';
+  api.get(
+    providers,
+    {
+      config: { access: 'organization' },
+      schema: { summary: 'List AI providers.', response: { 200: aiProviderListSchema } },
+    },
+    (request) => tenant(request, (db, org) => listAiProviders(db, org.id)),
+  );
+  api.delete(
+    `${providers}/:providerId`,
+    {
+      config: { access: 'organization_admin' },
+      schema: {
+        summary: 'Disconnect an AI provider, disabling its plan login and API key.',
+        response: { 200: aiProviderSchema },
+      },
+    },
+    (request) => {
+      const { providerId } = aiProviderParamsSchema.parse(request.params);
+      return tenant(request, (db, org) =>
+        disconnectAiProvider(db, { orgId: org.id, providerId, cipher: requireCipher() }),
+      );
+    },
+  );
+};
+
 export const secretRoutes = (
   api: ZodApp,
   tenant: Tenant,
@@ -170,6 +204,7 @@ export const secretRoutes = (
     },
   );
   changeRoutes(api, tenant, requireCipher);
+  aiProviderRoutes(api, tenant, requireCipher);
   planSignInRoutes(api, tenant, { cipher, actor });
   oauthRoutes(api, tenant, { redirectUri, actor, requireCipher });
 };

@@ -1,6 +1,8 @@
 import { BrandAsset, claudeColorAsset } from '@malmhq/design-system';
 import type { ReactNode } from 'react';
 
+import type { components } from '#/lib/api-schema.gen';
+
 import {
   anthropicLogo,
   chatGptMark,
@@ -13,7 +15,7 @@ import {
 
 export interface Provider {
   /** Also the name of its `model` secret. */
-  id: 'anthropic' | 'openai' | 'deepseek' | 'opencode-go';
+  id: components['schemas']['aiProvider']['id'];
   name: string;
   logo: ReactNode;
   keyPage: { label: string; href: string };
@@ -27,8 +29,8 @@ export interface Provider {
     planNote: string;
     keyNote: string;
   };
-  /** A login the CLI saves; `secret` is the name of its `plan` secret. */
-  plan?: { secret: string; label: string; icon: ReactNode };
+  /** How its row names a saved plan login. */
+  plan?: { label: string; icon: ReactNode };
 }
 
 export const providers: Provider[] = [
@@ -38,7 +40,6 @@ export const providers: Provider[] = [
     logo: anthropicLogo,
     keyPage: { label: 'console.anthropic.com', href: 'https://console.anthropic.com' },
     plan: {
-      secret: 'claude-plan',
       label: 'Claude',
       icon: <BrandAsset asset={claudeColorAsset} className="size-3.5" decorative />,
     },
@@ -56,7 +57,7 @@ export const providers: Provider[] = [
       planNote: 'Plus or Pro. No API bill.',
       keyNote: 'Billed by usage.',
     },
-    plan: { secret: 'chatgpt-plan', label: 'ChatGPT', icon: chatGptMark },
+    plan: { label: 'ChatGPT', icon: chatGptMark },
   },
   {
     id: 'deepseek',
@@ -78,7 +79,6 @@ export const providers: Provider[] = [
       keyNote: 'Uses your Go plan.',
     },
     plan: {
-      secret: 'opencode-go-plan',
       label: 'OpenCode Go',
       icon: <span className="flex size-3.5 items-center justify-center">{openCodeLogo}</span>,
     },

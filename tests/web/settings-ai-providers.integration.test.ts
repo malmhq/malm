@@ -76,12 +76,19 @@ test.skipIf(!dbUrl)(
     await expect.poll(() => member.getByText('Claude', { exact: true }).count()).toBe(1);
     expect(await member.getByRole('button', { name: /^(?:Connect|Disconnect)$/u }).count()).toBe(0);
 
-    // One of the two removals fails: the provider still shows as connected.
+    // A refused disconnect shows the server's message alone, and the provider stays connected.
     let failed = false;
-    await admin.route('**/secrets/*', async (route) => {
+    await admin.route('**/ai-providers/*', async (route) => {
       if (route.request().method() === 'DELETE' && !failed) {
         failed = true;
-        await route.abort();
+        await route.fulfill({
+          status: 500,
+          headers: {
+            'access-control-allow-origin': appOrigin,
+            'access-control-allow-credentials': 'true',
+          },
+          json: { error: { code: 'INTERNAL', message: 'Request could not be processed.' } },
+        });
         return;
       }
       await route.continue();
@@ -91,9 +98,10 @@ test.skipIf(!dbUrl)(
       await admin.getByRole('dialog').getByRole('button', { name: 'Disconnect' }).click();
     };
     await disconnect();
-    await expect.poll(() => admin.getByRole('alert').count()).toBe(1);
+    await expect
+      .poll(() => admin.getByRole('alert').allTextContents())
+      .toStrictEqual(['Request could not be processed.']);
     expect(await connect.count()).toBe(3);
-    expect(await admin.getByText(/^Connected [A-Z][a-z]{2} \d+$/u).count()).toBe(1);
 
     await disconnect();
     await expect.poll(() => connect.count()).toBe(4);
