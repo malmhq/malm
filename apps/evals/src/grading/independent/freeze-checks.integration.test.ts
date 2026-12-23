@@ -16,6 +16,8 @@ import { readGradingEvidence } from '../../evidence/read-grade-evidence.ts';
 import { gradeTrial } from '../grade-trial.ts';
 import { gradeIndependentTrial } from './grade-independent-trial.ts';
 import { frozenChecksSchema } from './frozen-checks.schema.ts';
+import { selectSavedReviews } from '../review/select-reviews.ts';
+import { executeReviews } from '../../review/review-saved-trials.ts';
 
 /** Freeze a completed trial's checks through the automatic review queue, as the controller does. */
 const freeze = async (
@@ -65,20 +67,15 @@ const freeze = async (
     randomUUID(),
   );
   expect(await coordinator.settle()).toStrictEqual([]);
+  const statePath = join(
+    'judgments',
+    trial.trial_id,
+    'executions',
+    trial.harbor_trial_id,
+    'state.json',
+  );
   const state = automaticReviewStateSchema.parse(
-    parseJson(
-      await readFile(
-        join(
-          fixture.directory,
-          'judgments',
-          trial.trial_id,
-          'executions',
-          trial.harbor_trial_id,
-          'state.json',
-        ),
-        'utf8',
-      ),
-    ),
+    parseJson(await readFile(join(fixture.directory, statePath), 'utf8')),
   );
   expect.assert(state.checks && state.snapshot);
   const body = await readFile(join(fixture.directory, state.checks.path), 'utf8');
@@ -86,6 +83,8 @@ const freeze = async (
     directory: fixture.directory,
     record,
     trial,
+    statePath,
+    state,
     raw: gradeTrial({
       executionId: record.execution_id,
       trialId: trial.trial_id,
@@ -207,6 +206,52 @@ test('a scenario with only expectations grades from its frozen checks', async ()
       'Frozen deterministic checks could not be validated.',
     ),
   }).toStrictEqual({ frozenChecks: true, invalidChecks: false });
+});
+
+test('an errored review says why, and keeps the plain sentence without its attempt file', async () => {
+  const { directory, record, trial, statePath, state } = await freeze(
+    undefined,
+    () => Promise.resolve(),
+    [{ id: 'answers', text: 'The invoice answer names the overdue invoices.' }],
+  );
+  await writeReviewFixtureJson(directory, 'execution.json', { ...record, status: 'completed' });
+  const { attempts } = await executeReviews(
+    await selectSavedReviews(record.execution_id, {
+      trials: [trial.trial_id],
+    }),
+    {
+      environment: { REVIEW_TEST_KEY: 'fixture-only' },
+      runtime: { image_id: 'controlled', client_version: 'test', rewardkit_version: '0.2.3' },
+      execute: () =>
+        Promise.resolve({
+          status: 'error' as const,
+          output: '',
+          usage: {},
+          logs: [],
+          error: 'No sandbox left for key fixture-only.',
+        }),
+    },
+  );
+  const [attempt] = attempts;
+  expect.assert(attempt);
+  await writeReviewFixtureJson(directory, statePath, {
+    ...state,
+    reviews: state.reviews.map((review) => ({
+      ...review,
+      status: 'error',
+      path: attempt.path,
+      attempt_id: attempt.attempt_id,
+    })),
+  });
+  const plain =
+    'No valid independent review is available for this execution. Self-review was not substituted.';
+  const explain = async () =>
+    (await gradeIndependentTrial(directory, record, trial)).grade.reviews.map(
+      (review) => review.explanation,
+    );
+  expect(await explain()).toStrictEqual([`${plain} Cause: No sandbox left for key [REDACTED].`]);
+  await rm(join(directory, attempt.path));
+  expect(await explain()).toStrictEqual([plain]);
 });
 
 test('freezing checks redacts findings without rewriting requirement values', async () => {
