@@ -56,20 +56,14 @@ export const privatePreparationDirectory = async (directory: string) => {
 type Sealed = { sha256: string; bytes: number };
 
 const assertSealedAndBounded = (info: Stats, expected: Sealed) => {
-  if (
-    !info.isFile() ||
-    info.uid !== 0 ||
-    info.mode & 0o222 ||
-    info.size !== expected.bytes ||
-    info.size > 8 * 1024 ** 2
-  ) {
+  if (!info.isFile() || info.uid !== 0 || info.mode & 0o222 || info.size !== expected.bytes) {
     throw new InvariantError('Frozen input is not sealed and bounded.');
   }
 };
 
 const assertUnchanged = (
   stats: { before: Stats; after: Stats },
-  body: Buffer,
+  sha256: string,
   expected: Sealed,
 ) => {
   const { before, after } = stats;
@@ -77,20 +71,23 @@ const assertUnchanged = (
     before.ino !== after.ino ||
     before.mtimeMs !== after.mtimeMs ||
     before.ctimeMs !== after.ctimeMs ||
-    createHash('sha256').update(body).digest('hex') !== expected.sha256
+    sha256 !== expected.sha256
   ) {
     throw new InvariantError('Frozen input bytes changed.');
   }
 };
 
-const readInput = async (path: string, expected: Sealed) => {
+/** Hashes in chunks: an input may be a large package, which must not be held in memory. */
+const assertStagedInput = async (path: string, expected: Sealed) => {
   const file = await open(path, constants.O_RDONLY | constants.O_NOFOLLOW | constants.O_NONBLOCK);
   try {
     const info = await file.stat();
     assertSealedAndBounded(info, expected);
-    const body = await file.readFile();
-    assertUnchanged({ before: info, after: await file.stat() }, body, expected);
-    return body;
+    const hash = createHash('sha256');
+    for await (const chunk of file.createReadStream({ autoClose: false })) {
+      hash.update(objectChunkSchema.parse(chunk));
+    }
+    assertUnchanged({ before: info, after: await file.stat() }, hash.digest('hex'), expected);
   } finally {
     await file.close();
   }
@@ -180,7 +177,7 @@ export const stageControllerInputs = async (
       return null;
     });
     if (existing) {
-      await readInput(target, file);
+      await assertStagedInput(target, file);
       continue;
     }
     const temporary = join(dirname(target), '.' + randomUUID() + '.pending');
