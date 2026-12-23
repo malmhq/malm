@@ -77,3 +77,26 @@ test.skipIf(!dbUrl)('passRate narrows the list and the chip names the p50 time',
   await search.press('Enter');
   await expect.poll(() => row.count()).toBe(1);
 });
+
+test.skipIf(!dbUrl)('the examples focus the search box and hide when they do not fit', async () => {
+  expect.assert(stack && browser);
+  const member = await stack.createMember();
+  const page = await stack.signedInPage(browser, member.email);
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto(`${appOrigin}/executions?range=all`);
+  const search = page.getByPlaceholder(/Search or filter/);
+  const example = page.getByText('agent:codex');
+  const focused = () => page.evaluate("document.activeElement?.getAttribute('aria-label')");
+  await example.click();
+  await expect.poll(focused).toBe('Search or filter');
+  await search.blur();
+  // Empty space after the last example.
+  const box = await page.locator('search form').boundingBox();
+  expect.assert(box);
+  await page.mouse.click(box.x + box.width - 8, box.y + box.height / 2);
+  await expect.poll(focused).toBe('Search or filter');
+
+  await page.setViewportSize({ width: 900, height: 900 });
+  await expect.poll(() => example.isVisible()).toBe(false);
+  await page.context().close();
+});

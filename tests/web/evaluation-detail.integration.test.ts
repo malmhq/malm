@@ -62,7 +62,7 @@ const evaluationConfig = {
   ],
 };
 
-const createEvaluation = (page: Page, organizationId: string) =>
+const createEvaluation = (page: Page, organizationId: string, extra = 0) =>
   page.evaluate(
     async ({ api, organizationId, config }) => {
       const response = await fetch(`${api}/v1/orgs/${organizationId}/evaluations`, {
@@ -73,7 +73,21 @@ const createEvaluation = (page: Page, organizationId: string) =>
       });
       return { status: response.status, body: await response.text() };
     },
-    { api: apiOrigin, organizationId, config: evaluationConfig },
+    {
+      api: apiOrigin,
+      organizationId,
+      config: {
+        ...evaluationConfig,
+        scenarios: [
+          ...evaluationConfig.scenarios,
+          ...Array.from({ length: extra }, (_, index) => ({
+            id: `extra-${String(index)}`,
+            prompt: 'List the items in stock.',
+            expectations: [{ id: 'task-outcome', text: 'Gives the list of items.' }],
+          })),
+        ],
+      },
+    },
   );
 
 test.skipIf(!dbUrl)('an evaluation opens with its header and its scenarios', async () => {
@@ -141,3 +155,22 @@ test.skipIf(!dbUrl)(
     await page.context().close();
   },
 );
+
+test.skipIf(!dbUrl)('a long scenario list scrolls by itself', async () => {
+  expect.assert(stack && browser);
+  const member = await stack.createMember();
+  const page = await stack.signedInPage(browser, member.email);
+  const created = await createEvaluation(page, member.organizationId, 15);
+  expect(created.status, created.body).toBe(201);
+  const id = /"id":"([0-9a-f-]{36})"/u.exec(created.body)?.[1];
+  expect.assert(id);
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto(`${appOrigin}/evaluations/${id}`);
+  const list = page.getByRole('navigation', { name: 'Scenarios' });
+  await list.getByRole('button', { name: 'extra-14' }).waitFor();
+  const overflow = await page.evaluate(
+    `document.querySelector('[aria-label="Scenarios"]').scrollHeight - document.querySelector('[aria-label="Scenarios"]').clientHeight`,
+  );
+  expect(Number(overflow)).toBeGreaterThan(0);
+  await page.context().close();
+});
