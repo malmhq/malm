@@ -6,6 +6,7 @@ import { CodeCard } from '#/features/device/code-card';
 import { claimDeviceCode, listOrganizations, signInHref } from '#/features/device/device-api';
 import { normalizeCode } from '#/features/device/device-code';
 import { StatusCard } from '#/features/device/status-card';
+import { readSession } from '#/lib/auth-client';
 
 const routeApi = getRouteApi('/device');
 
@@ -28,7 +29,7 @@ export const Route = createFileRoute('/device')({
   // The code comes from the raw query string: the router's search parser would turn "2345E678" into a number.
   beforeLoad: async ({ context, location }) => {
     const code = normalizeCode(new URLSearchParams(location.searchStr).get('user_code') ?? '');
-    const { data: session } = await context.authClient.getSession();
+    const session = await readSession(context.authClient);
     if (session === null) {
       throw redirect({ href: signInHref(code) });
     }
