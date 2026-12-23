@@ -80,6 +80,12 @@ the provider's proxy adds the organization's `model` secret named after the
 model's provider; on local Docker and any provider without a proxy the controller delivers the key into the sandbox. Reports show each
 run's own token counts and cost.
 
+The controller prices a trial when it captures it, from
+`https://models.dev/api.json`, held in memory for a few minutes; no price is
+stored beyond the one saved on the trial. `facts/prices.ts` is the fallback for
+a failed download or an unlisted model, and always prices DeepSeek, whose list
+rate is off-peak. A self-hosted controller that blocks the request falls back.
+
 ## Recovery
 
 `controller/recovery.ts` recovers only the resource an attempt recorded and

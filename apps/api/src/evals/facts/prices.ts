@@ -4,6 +4,8 @@ import type { TrialFacts } from '@malm/eval-contracts';
 export type ModelPrice = NonNullable<TrialFacts['price']>[number];
 
 /**
+ * The fallback for `live-prices.ts`, used when the live list cannot be read or lacks a
+ * model, and always for DeepSeek.
  * Public list prices in USD per million tokens, standard tier, keyed `provider/model`.
  * Add a model only from its maker's public pricing page. Leave it out when unsure:
  * its cost then stays unknown. DeepSeek is always priced at its peak rate, although

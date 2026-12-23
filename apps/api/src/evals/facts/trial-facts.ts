@@ -90,13 +90,14 @@ const charge = (price: ModelPrice, usage: Usage) => {
 const unknownCost = { cost_usd: null, price: null };
 
 type Priced = { model: string | null; price: ModelPrice };
+type Prices = ReadonlyMap<string, ModelPrice>;
 
 /** The price of every model used, or null when one of them has none. */
-const pricesOf = (trajectory: Trajectory, calls: Call[]): Priced[] | null => {
+const pricesOf = (trajectory: Trajectory, calls: Call[], known: Prices): Priced[] | null => {
   const { name, model_name: fallback } = trajectory.agent;
   const models = [...new Set(calls.length ? calls.map((call) => call.model) : [fallback ?? null])];
   const prices = models.flatMap((model) => {
-    const price = model ? modelPrices.get(priceKey(name, model)) : undefined;
+    const price = model ? known.get(priceKey(name, model)) : undefined;
     return price ? [{ model, price }] : [];
   });
   return prices.length === models.length ? prices : null;
@@ -122,8 +123,12 @@ const chargesOf = (prices: Priced[], calls: Call[], session: Usage) => {
     : [null];
 };
 
-const costOf = (trajectory: Trajectory, calls: Call[], session: Usage) => {
-  const prices = pricesOf(trajectory, calls);
+const costOf = (
+  trajectory: Trajectory,
+  { calls, session }: { calls: Call[]; session: Usage },
+  known: Prices,
+) => {
+  const prices = pricesOf(trajectory, calls, known);
   const charges = prices && chargesOf(prices, calls, session);
   if (!prices || !charges || charges.includes(null)) {
     return unknownCost;
@@ -156,7 +161,11 @@ const countsOf = (trajectory: Trajectory) => {
 type TrialTimes = { started_at?: string | undefined; finished_at?: string | undefined };
 
 /** `recorded` is the full task trajectory, or undefined when none was retained. */
-export const trialFacts = (recorded: unknown, times: TrialTimes): TrialFacts => {
+export const trialFacts = (
+  recorded: unknown,
+  times: TrialTimes,
+  prices: Prices = modelPrices,
+): TrialFacts => {
   const unknown: TrialFacts = {
     input_tokens: null,
     cached_tokens: null,
@@ -183,7 +192,7 @@ export const trialFacts = (recorded: unknown, times: TrialTimes): TrialFacts => 
           cached_tokens: session.cached,
           cache_write_tokens: session.write,
           output_tokens: session.output,
-          ...costOf(trajectory, calls, session),
+          ...costOf(trajectory, { calls, session }, prices),
         }
       : {}),
   };
