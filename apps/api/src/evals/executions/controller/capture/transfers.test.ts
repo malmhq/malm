@@ -1,4 +1,5 @@
 import { Readable } from 'node:stream';
+import { setImmediate } from 'node:timers/promises';
 import { beforeEach, expect, test, vi } from 'vitest';
 import type { ObjectStore } from '@malm/object-storage';
 
@@ -84,4 +85,37 @@ test('a retry over a tree an earlier attempt handed over reclaims it before writ
 
   expect(host.at('/rt/target')?.uid).toBe(0);
   expect(host.at('/rt/target/files/second.txt')?.kind).toBe('file');
+});
+
+test('copies four at once under one grant and starts no group after a failure', async () => {
+  let open = 0;
+  let most = 0;
+  let reads = 0;
+  const slow: ObjectStore = {
+    ...store,
+    readVerified: async () => {
+      reads++;
+      const first = reads === 1;
+      most = Math.max(most, ++open);
+      await setImmediate();
+      open--;
+      if (first) {
+        throw new Error('lost object');
+      }
+      return Readable.from([Buffer.from('hello')]);
+    },
+  };
+  const granted = transfer();
+  await expect(
+    stageCapturedFiles({
+      store: slow,
+      bucket: 'bucket',
+      transfer: granted,
+      directory: '/rt/target',
+      files: ['a', 'b', 'c', 'd', 'e'].flatMap((name) => files(name)),
+      signal: new AbortController().signal,
+    }),
+  ).rejects.toThrow('lost object');
+  expect(granted.grant.mock.calls).toStrictEqual([[20, 4]]);
+  expect({ most, reads, open }).toStrictEqual({ most: 4, reads: 4, open: 0 });
 });
