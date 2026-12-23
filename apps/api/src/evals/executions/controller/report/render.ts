@@ -14,7 +14,11 @@ import { runBoundedChild } from '../runtime/child.ts';
 import { reclaimTreeFromRuntime } from '../runtime-directory.ts';
 import { openCaptureFile } from '../capture/files.ts';
 import { uploadCapturedFile } from '../capture/transfers.ts';
-import { controllerReportTransfer, stageControllerReportEvidence } from './evidence.ts';
+import {
+  controllerReportTransfer,
+  reportResultsSkipped,
+  stageControllerReportEvidence,
+} from './evidence.ts';
 import type { controllerReportRequestedSchema as requestSchema } from './report.schema.ts';
 import { controllerReportRenderedSchema as renderedSchema } from './report.schema.ts';
 
@@ -102,16 +106,17 @@ export const renderReport = async (context: ReportContext, request: ReportReques
   const directory = join(root, 'runtime');
   const evidence = await resetReportEvidence(directory);
   const interactive =
-    action.artifact_sha256 === config.CONTROLLER_RUNTIME_SHA256 &&
-    (await stageControllerReportEvidence({
-      pool,
-      store,
-      bucket: config.S3_BUCKET,
-      summary: request.summary,
-      directory: evidence,
-      diskBytes: action.resources.disk_mib * 1024 ** 2,
-      signal,
-    }));
+    action.artifact_sha256 === config.CONTROLLER_RUNTIME_SHA256
+      ? await stageControllerReportEvidence({
+          pool,
+          store,
+          bucket: config.S3_BUCKET,
+          summary: request.summary,
+          directory: evidence,
+          diskBytes: action.resources.disk_mib * 1024 ** 2,
+          signal,
+        })
+      : reportResultsSkipped(action.scope.execution_id, 'runtime_mismatch');
   const result = await runBoundedChild(
     runtime,
     {

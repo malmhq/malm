@@ -1,9 +1,8 @@
-import { Badge, CommandInput } from '@malmhq/design-system';
+import { Badge, CommandInput, OptionSelect } from '@malmhq/design-system';
 import { getRouteApi } from '@tanstack/react-router';
 import type { SubmitEvent } from 'react';
 import { useCallback } from 'react';
 import type { z } from 'zod';
-import { FilledSelect } from '#/components/ui/filled-select';
 import { formText } from '#/lib/format';
 import { executionsSearchSchema } from '#/features/executions-list/executions-search';
 
@@ -114,7 +113,8 @@ export const ExecutionsFilters = () => {
         </div>
         {empty ? <Hints /> : null}
       </form>
-      <FilledSelect
+      <OptionSelect
+        variant="filled"
         ariaLabel="Time range"
         value={search.range ?? '7d'}
         onValueChange={changeRange}

@@ -20,6 +20,7 @@ import {
 import { disconnectAiProvider, listAiProviders } from './ai-providers.ts';
 import type { evaluationRoutes } from '../evals/definitions/routes.ts';
 import type { SecretCipher } from './encryption.ts';
+import type { ClaudeClient } from './claude-client.schema.ts';
 import { createSecret, changeSecret, readSecret, listSecrets } from './service.ts';
 import { secretMetadata } from './metadata.ts';
 import { secretOAuth } from './oauth.ts';
@@ -31,6 +32,7 @@ type Tenant = Parameters<typeof evaluationRoutes>[1];
 type SecretRouteOptions = {
   cipher?: SecretCipher | undefined;
   redirectUri?: string | undefined;
+  claudeClient?: ClaudeClient | undefined;
   actor?: ((request: FastifyRequest) => OAuthActor | undefined) | undefined;
 };
 const root = '/v1/orgs/:orgId/secrets';
@@ -120,7 +122,11 @@ const changeRoutes = (api: ZodApp, tenant: Tenant, requireCipher: () => SecretCi
   );
 };
 
-const aiProviderRoutes = (api: ZodApp, tenant: Tenant, requireCipher: () => SecretCipher) => {
+const aiProviderRoutes = (
+  api: ZodApp,
+  tenant: Tenant,
+  { requireCipher, claudeSignIn }: { requireCipher: () => SecretCipher; claudeSignIn: boolean },
+) => {
   const providers = '/v1/orgs/:orgId/ai-providers';
   api.get(
     providers,
@@ -128,7 +134,11 @@ const aiProviderRoutes = (api: ZodApp, tenant: Tenant, requireCipher: () => Secr
       config: { access: 'organization' },
       schema: { summary: 'List AI providers.', response: { 200: aiProviderListSchema } },
     },
-    (request) => tenant(request, (db, org) => listAiProviders(db, org.id)),
+    (request) =>
+      tenant(request, async (db, org) => ({
+        ...(await listAiProviders(db, org.id)),
+        claude_sign_in: claudeSignIn,
+      })),
   );
   api.delete(
     `${providers}/:providerId`,
@@ -151,7 +161,7 @@ const aiProviderRoutes = (api: ZodApp, tenant: Tenant, requireCipher: () => Secr
 export const secretRoutes = (
   api: ZodApp,
   tenant: Tenant,
-  { cipher, redirectUri, actor }: SecretRouteOptions,
+  { cipher, redirectUri, actor, claudeClient }: SecretRouteOptions,
 ) => {
   const requireCipher = () => {
     if (!cipher) {
@@ -204,7 +214,7 @@ export const secretRoutes = (
     },
   );
   changeRoutes(api, tenant, requireCipher);
-  aiProviderRoutes(api, tenant, requireCipher);
-  planSignInRoutes(api, tenant, { cipher, actor });
+  aiProviderRoutes(api, tenant, { requireCipher, claudeSignIn: claudeClient !== undefined });
+  planSignInRoutes(api, tenant, { cipher, actor, claudeClient });
   oauthRoutes(api, tenant, { redirectUri, actor, requireCipher });
 };

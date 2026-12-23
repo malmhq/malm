@@ -9,18 +9,24 @@ import {
 import type { ZodApp } from '../openapi/openapi.ts';
 import type { evaluationRoutes } from '../evals/definitions/routes.ts';
 import type { SecretCipher } from './encryption.ts';
+import type { ClaudeClient } from './claude-client.schema.ts';
 import type { OAuthActor } from './oauth-consent.ts';
 import { checkSignIn, startSignIn } from './plan-sign-in.ts';
 
 type Tenant = Parameters<typeof evaluationRoutes>[1];
 type Options = {
   cipher?: SecretCipher | undefined;
+  claudeClient?: ClaudeClient | undefined;
   /** The signed-in person; an organization API key is none. */
   actor?: ((request: FastifyRequest) => OAuthActor | undefined) | undefined;
 };
 const root = '/v1/orgs/:orgId/plan-sign-ins';
 
-export const planSignInRoutes = (api: ZodApp, tenant: Tenant, { cipher, actor }: Options) => {
+export const planSignInRoutes = (
+  api: ZodApp,
+  tenant: Tenant,
+  { cipher, actor, claudeClient }: Options,
+) => {
   /** Refuses before any call to the provider: the role is checked inside the tenant transaction. */
   const signIn = async (request: FastifyRequest) => {
     const userId = await tenant(request, () => Promise.resolve(actor?.(request)?.id));
@@ -43,6 +49,7 @@ export const planSignInRoutes = (api: ZodApp, tenant: Tenant, { cipher, actor }:
       write: <T>(work: Parameters<typeof tenant<T>>[1]) => tenant(request, work),
       cipher,
       userId,
+      claudeClient,
     };
   };
   api.post(

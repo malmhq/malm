@@ -19,4 +19,8 @@ const savedSchema = z.strictObject({
  * key saved, the fields describe the plan login. `expired` means that login stopped working.
  */
 export const aiProviderSchema = z.discriminatedUnion('state', [disconnectedSchema, savedSchema]);
-export const aiProviderListSchema = z.strictObject({ items: z.array(aiProviderSchema) });
+export const aiProviderListSchema = z.strictObject({
+  items: z.array(aiProviderSchema),
+  /** Whether this server can sign in to a Claude plan; without it Anthropic takes an API key only. */
+  claude_sign_in: z.boolean(),
+});

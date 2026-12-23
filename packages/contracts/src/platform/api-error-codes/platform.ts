@@ -73,6 +73,11 @@ export const platformErrorCodes = {
     status: 422,
     meaning: 'The run is too large for a PDF report. Download the JSON instead.',
   },
+  PLAN_SIGN_IN_UNAVAILABLE: {
+    status: [501, 502],
+    meaning:
+      'This plan cannot be signed in to here yet (501), or its provider did not answer as expected (502).',
+  },
   PUBLICATION_SECRETS_UNAVAILABLE: {
     status: 409,
     meaning: 'Publication secret checks are unavailable.',

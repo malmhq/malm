@@ -14,6 +14,7 @@ import { createTelemetry } from './observability/telemetry.ts';
 import { buildServers } from './server.ts';
 import { createObjectStore } from '@malm/object-storage';
 import { loadSecretCipher } from './secrets/encryption.ts';
+import { claudeClientSettings } from './secrets/claude-client.schema.ts';
 const config = apiConfigSchema.parse(process.env);
 // The image holds the built web app next to dist/; a source run without a build has none.
 const webAppDirectory = resolve(import.meta.dirname, '../web');
@@ -56,8 +57,10 @@ const store = createObjectStore(
   telemetry.operations,
 );
 const secrets = await loadSecretCipher(config.SECRET_KEYS_FILE);
+const claudeClient = claudeClientSettings(config);
 const servers = await buildServers({
   ...(secrets ? { secrets } : {}),
+  ...(claudeClient ? { claudeClient } : {}),
   ...(config.SECRET_OAUTH_REDIRECT_URI
     ? { secretRedirectUri: config.SECRET_OAUTH_REDIRECT_URI }
     : {}),

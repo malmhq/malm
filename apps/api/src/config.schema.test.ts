@@ -1,5 +1,6 @@
 import { expect, test } from 'vitest';
 import { apiConfigSchema } from './config.schema.ts';
+import { claudeClientSettings } from './secrets/claude-client.schema.ts';
 
 const base = {
   DATABASE_URL: 'postgresql://unused:unused@127.0.0.1:5432/unused',
@@ -130,5 +131,38 @@ test('WEB_APP_ORIGIN is unset, or an https origin on a subdomain of the API pare
     expect(origin(value).error?.issues.map((issue) => issue.path)).toStrictEqual([
       ['WEB_APP_ORIGIN'],
     ]);
+  }
+});
+
+const claudePlan = {
+  CLAUDE_PLAN_CLIENT_ID: 'fake-client',
+  CLAUDE_PLAN_SCOPE: 'fake-scope',
+  CLAUDE_PLAN_DEVICE_AUTHORIZATION_URL: 'https://claude.test/device/code',
+  CLAUDE_PLAN_TOKEN_URL: 'https://claude.test/token',
+  CLAUDE_PLAN_VERIFICATION_ORIGIN: 'https://claude.test',
+};
+
+test('Claude plan sign-in is off with no setting, on with all five, and refused otherwise', () => {
+  expect(claudeClientSettings(apiConfigSchema.parse(base))).toBeUndefined();
+  expect(claudeClientSettings(apiConfigSchema.parse({ ...base, ...claudePlan }))).toStrictEqual({
+    clientId: 'fake-client',
+    scope: 'fake-scope',
+    deviceAuthorizationUrl: 'https://claude.test/device/code',
+    tokenUrl: 'https://claude.test/token',
+    verificationOrigin: 'https://claude.test',
+  });
+  const refused = (change: Record<string, string>) =>
+    apiConfigSchema.safeParse({ ...base, ...claudePlan, ...change }).error;
+  for (const [name, value] of [
+    ['CLAUDE_PLAN_CLIENT_ID', ''],
+    ['CLAUDE_PLAN_DEVICE_AUTHORIZATION_URL', 'http://secret.test/device'],
+    ['CLAUDE_PLAN_TOKEN_URL', 'not-a-secret-url'],
+    ['CLAUDE_PLAN_VERIFICATION_ORIGIN', 'https://secret.test/path'],
+    ['CLAUDE_PLAN_VERIFICATION_ORIGIN', 'http://secret.test'],
+  ] as const) {
+    const error = refused({ [name]: value });
+    expect(error?.issues.map((issue) => issue.path)).toStrictEqual([[name]]);
+    expect(error?.message).toContain(name);
+    expect(error?.message).not.toContain('secret');
   }
 });

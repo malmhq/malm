@@ -405,7 +405,7 @@ export const createFinishedExecution = async ({
   const trialIds = trials.map((trial) => trial.trial_id);
   const report = async () => {
     // The real report step, up to the point where only rendering is left.
-    const action = await claimControllerReport(controller, scope);
+    const action = await claimControllerReport(controller, scope, 'c'.repeat(64));
     await publishResultPages({
       config: { S3_BUCKET: bucket },
       pool: controller,

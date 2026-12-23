@@ -1,6 +1,8 @@
 import {
   Button,
+  ErrorLine,
   Input,
+  ItemRow,
   Tooltip,
   TooltipContent,
   TooltipProvider,
@@ -13,9 +15,7 @@ import type { ChangeEvent } from 'react';
 import { useCallback, useRef } from 'react';
 import { z } from 'zod';
 
-import { ErrorLine } from '#/components/settings/settings-errors';
 import { OrganizationLogo } from '#/components/settings/organization-logo';
-import { SettingsItemRow } from '#/components/settings/settings-group';
 import { errorMessage } from '#/lib/error-message';
 
 /** Figma: 6px above the button, past its right edge, kept 12px inside a phone. */
@@ -105,7 +105,7 @@ export const LogoRow = ({
   });
   return (
     <>
-      <SettingsItemRow
+      <ItemRow
         lead={
           <span className="flex size-10 shrink-0 items-center justify-center rounded-lg bg-background">
             <OrganizationLogo url={logoUrl} />
@@ -116,9 +116,11 @@ export const LogoRow = ({
         {uploadUrl === undefined ? null : (
           <UploadButton disabled={upload.isPending} handleFile={upload.mutate} />
         )}
-      </SettingsItemRow>
+      </ItemRow>
       {upload.error === null ? null : (
-        <ErrorLine className="bg-muted px-5 pb-4">{upload.error.message}</ErrorLine>
+        <div className="bg-muted px-5 pb-4">
+          <ErrorLine>{upload.error.message}</ErrorLine>
+        </div>
       )}
     </>
   );

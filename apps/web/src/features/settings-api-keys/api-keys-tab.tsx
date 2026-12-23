@@ -1,10 +1,10 @@
+import { ConfirmDialog, Section } from '@malmhq/design-system';
 import { useMutation } from '@tanstack/react-query';
 import { useCallback, useState } from 'react';
 
 import { LoadFailure } from '#/components/settings/settings-errors';
 import { PageLoading } from '#/components/page-container';
-import { ConfirmDialog } from '#/components/settings/settings-dialog';
-import { SettingsGroup, ViewOnlyChip } from '#/components/settings/settings-group';
+import { ViewOnlyChip } from '#/components/settings/settings-group';
 import { useApiKeys } from '#/features/settings-api-keys/api-keys';
 import type { ApiKey } from '#/features/settings-api-keys/api-keys';
 import { ApiKeysTable, NoApiKeys } from '#/features/settings-api-keys/api-keys-table';
@@ -69,7 +69,7 @@ export const ApiKeysTab = () => {
           {note}
         </output>
       )}
-      <SettingsGroup
+      <Section
         title="API keys"
         action={canManage ? <CreateKey {...keys} onStart={clear} /> : <ViewOnlyChip />}
       >
@@ -78,7 +78,7 @@ export const ApiKeysTab = () => {
         ) : (
           <ApiKeysTable keys={list.data.items} onRevoke={canManage ? ask : undefined} />
         )}
-      </SettingsGroup>
+      </Section>
       {asking === undefined ? null : (
         <ConfirmDialog
           open

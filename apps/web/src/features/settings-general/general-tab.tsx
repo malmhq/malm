@@ -1,40 +1,40 @@
-import { Button, Input, Switch } from '@malmhq/design-system';
+import {
+  Button,
+  Card,
+  CopyButton,
+  ErrorLine,
+  Input,
+  ItemRow,
+  Section,
+  Switch,
+} from '@malmhq/design-system';
 import { CopyIcon } from '@phosphor-icons/react';
 import { useMutation } from '@tanstack/react-query';
 import { getRouteApi, useRouter } from '@tanstack/react-router';
 import type { ChangeEvent, ReactNode, SubmitEvent } from 'react';
 import { useCallback, useId, useState } from 'react';
 
-import { ErrorLine } from '#/components/settings/settings-errors';
 import { organizationLogoUrl } from '#/components/settings/organization-logo';
 import {
   ReadOnlyValue,
-  SettingsCard,
   SettingsFieldRow,
-  SettingsGroup,
-  SettingsItemRow,
   ViewOnlyChip,
 } from '#/components/settings/settings-group';
 import { LogoRow } from '#/features/settings-general/logo-row';
 
 const routeApi = getRouteApi('/_authenticated/settings');
 
-const IdRow = ({ organizationId }: { organizationId: string }) => {
-  const copy = useCallback(() => {
-    void navigator.clipboard.writeText(organizationId);
-  }, [organizationId]);
-  return (
-    <SettingsFieldRow label="Organization ID">
-      <div className="flex items-center gap-2">
-        <ReadOnlyValue>{organizationId}</ReadOnlyValue>
-        <Button type="button" variant="surface" size="sm" onClick={copy}>
-          <CopyIcon aria-hidden />
-          Copy
-        </Button>
-      </div>
-    </SettingsFieldRow>
-  );
-};
+const IdRow = ({ organizationId }: { organizationId: string }) => (
+  <SettingsFieldRow label="Organization ID">
+    <div className="flex items-center gap-2">
+      <ReadOnlyValue>{organizationId}</ReadOnlyValue>
+      <CopyButton value={organizationId} variant="surface" size="sm">
+        <CopyIcon aria-hidden />
+        Copy
+      </CopyButton>
+    </div>
+  </SettingsFieldRow>
+);
 
 const NameInputRow = ({
   name,
@@ -72,9 +72,9 @@ const NameInputRow = ({
 
 /** Whether a new sign-up with the organization's email domain joins it. */
 const DomainJoinRow = ({ domain, children }: { domain: string; children: ReactNode }) => (
-  <SettingsItemRow title="Join by company email" description={`@${domain}`}>
+  <ItemRow title="Join by company email" description={`@${domain}`}>
     {children}
-  </SettingsItemRow>
+  </ItemRow>
 );
 
 const SaveButton = ({ disabled, error }: { disabled: boolean; error: Error | null }) => (
@@ -121,8 +121,8 @@ const ManageOrganization = ({ logo }: { logo: ReactNode }) => {
   const { save, submit } = useSaveOrganization({ name, domainJoin });
   return (
     <form className="flex flex-col gap-6" onSubmit={submit}>
-      <SettingsGroup title="Organization">
-        <SettingsCard>
+      <Section title="Organization">
+        <Card variant="list">
           {logo}
           <NameInputRow name={name} handleName={setName} />
           <IdRow organizationId={organizationId} />
@@ -135,8 +135,8 @@ const ManageOrganization = ({ logo }: { logo: ReactNode }) => {
               />
             </DomainJoinRow>
           )}
-        </SettingsCard>
-      </SettingsGroup>
+        </Card>
+      </Section>
       <SaveButton disabled={name.trim() === '' || save.isPending} error={save.error} />
     </form>
   );
@@ -162,8 +162,8 @@ export const GeneralTab = () => {
   return canManage ? (
     <ManageOrganization logo={logo} />
   ) : (
-    <SettingsGroup title="Organization" action={<ViewOnlyChip />}>
-      <SettingsCard>
+    <Section title="Organization" action={<ViewOnlyChip />}>
+      <Card variant="list">
         {logo}
         <div className="flex h-18 items-center gap-6 bg-muted px-5 text-sm md:h-13">
           <span className="flex-1 font-medium text-foreground">Name</span>
@@ -177,7 +177,7 @@ export const GeneralTab = () => {
             <span className="text-sm text-foreground">{organizationDomainJoin ? 'On' : 'Off'}</span>
           </DomainJoinRow>
         )}
-      </SettingsCard>
-    </SettingsGroup>
+      </Card>
+    </Section>
   );
 };

@@ -3278,6 +3278,7 @@ export interface components {
         };
         aiProviderListInput: {
             items: components["schemas"]["aiProviderInput"][];
+            claude_sign_in: boolean;
         };
         aiProviderInput: {
             /** @enum {string} */
@@ -3299,7 +3300,7 @@ export interface components {
         };
         planSignInStartInput: {
             /** @enum {string} */
-            plan: "opencode-go-plan" | "chatgpt-plan";
+            plan: "opencode-go-plan" | "chatgpt-plan" | "claude-plan";
         };
         planSignInInput: {
             /** Format: uuid */
@@ -6829,7 +6830,7 @@ export interface components {
                 /** @enum {string} */
                 mark: "passed" | "failed" | "mixed" | "queued" | "running" | "unavailable";
                 evaluation_name: string;
-                evaluation_version: string | null;
+                product_version: string | null;
                 agents: {
                     kind: string;
                     model: string;
@@ -6989,6 +6990,7 @@ export interface components {
         };
         aiProviderList: {
             items: components["schemas"]["aiProvider"][];
+            claude_sign_in: boolean;
         };
         aiProvider: {
             /** @enum {string} */
@@ -7010,7 +7012,7 @@ export interface components {
         };
         planSignInStart: {
             /** @enum {string} */
-            plan: "opencode-go-plan" | "chatgpt-plan";
+            plan: "opencode-go-plan" | "chatgpt-plan" | "claude-plan";
         };
         planSignIn: {
             /** Format: uuid */
@@ -9499,7 +9501,7 @@ export interface components {
                 /** @enum {string} */
                 mark: "passed" | "failed" | "mixed" | "queued" | "running" | "unavailable";
                 evaluation_name: string;
-                evaluation_version: string | null;
+                product_version: string | null;
                 agents: {
                     kind: string;
                     model: string;

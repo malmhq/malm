@@ -1,6 +1,6 @@
+import { PanelCard } from '@malmhq/design-system';
 import { CheckCircleIcon, ClockIcon, XCircleIcon } from '@phosphor-icons/react';
 
-import { AuthCard } from '#/components/auth/auth-page';
 import type { DeviceScreen } from '#/features/device/device-api';
 
 interface Copy {
@@ -66,7 +66,7 @@ const COPY: Record<DeviceScreen, Copy> = {
 export const StatusCard = ({ screen }: { screen: DeviceScreen }) => {
   const { title, description, icon: Icon, iconClass } = COPY[screen];
   return (
-    <AuthCard
+    <PanelCard
       description={description}
       icon={<Icon aria-hidden className={iconClass} size={20} />}
       roomy

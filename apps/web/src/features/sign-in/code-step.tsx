@@ -1,9 +1,8 @@
-import { Button, CodeInput } from '@malmhq/design-system';
+import { Button, CodeInput, PanelCard } from '@malmhq/design-system';
 import { WarningCircleIcon } from '@phosphor-icons/react';
 import type { SubmitEvent } from 'react';
 import { useCallback, useState } from 'react';
 
-import { AuthCard } from '#/components/auth/auth-page';
 import { CODE_EXPIRED } from '#/features/sign-in/use-code-sign-in';
 
 interface CodeStepProps {
@@ -48,7 +47,7 @@ const useCodeStep = ({ onCode, onResend }: Pick<CodeStepProps, 'onCode' | 'onRes
 };
 
 const ExpiredCard = ({ onResend, resending }: { onResend: () => void; resending: boolean }) => (
-  <AuthCard
+  <PanelCard
     icon={<WarningCircleIcon aria-hidden className="size-5 shrink-0 text-status-warning" />}
     roomy
     title={CODE_EXPIRED}
@@ -56,7 +55,7 @@ const ExpiredCard = ({ onResend, resending }: { onResend: () => void; resending:
     <Button className="w-full" disabled={resending} onClick={onResend} size="lg" type="button">
       Send a new code
     </Button>
-  </AuthCard>
+  </PanelCard>
 );
 
 const CodeField = ({
@@ -89,7 +88,7 @@ export const CodeStep = ({ email, onCode, onResend, onDifferentEmail }: CodeStep
   }
 
   return (
-    <AuthCard title="Check your email" description={`We sent a 6-digit code to ${email}`} roomy>
+    <PanelCard title="Check your email" description={`We sent a 6-digit code to ${email}`} roomy>
       <form className="flex flex-col gap-6" onSubmit={submit}>
         <CodeField code={code} onChange={setCode} problem={problem} />
         <Button disabled={pending || code.length !== 6} size="lg" type="submit">
@@ -104,6 +103,6 @@ export const CodeStep = ({ email, onCode, onResend, onDifferentEmail }: CodeStep
           Use a different email
         </Button>
       </div>
-    </AuthCard>
+    </PanelCard>
   );
 };

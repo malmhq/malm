@@ -4,6 +4,7 @@ import { cliVersionSchema } from './cli-version.schema.ts';
 import { blankIsUnset, databasePoolSize } from './env.schema.ts';
 import { checkWebAppOrigin } from './auth/built-in/web-app-origin.ts';
 import { checkSmtp, smtpShape } from './auth/built-in/mail.schema.ts';
+import { checkClaudeClient, claudeClientShape } from './secrets/claude-client.schema.ts';
 // RFC 8252 loopback hosts; `URL.hostname` keeps the brackets on IPv6.
 const isLoopbackHost = (hostname: string): boolean =>
   ['127.0.0.1', '[::1]', 'localhost'].includes(hostname);
@@ -45,6 +46,8 @@ export const apiConfigShape = z.object({
   /** Optional outgoing mail for invitations and password resets; set every SMTP setting or none. */
   ...smtpShape,
   MIN_CLI_VERSION: blankIsUnset(cliVersionSchema),
+  /** Optional Claude plan sign-in; set every CLAUDE_PLAN_ setting or none. */
+  ...claudeClientShape,
   /** Comma-separated sandbox providers this server does not offer; empty offers all. */
   REFUSED_SANDBOX_PROVIDERS: z.preprocess(
     (value) =>
@@ -88,6 +91,7 @@ export const apiConfigSchema = apiConfigShape.superRefine((config, context) => {
     });
   }
   checkSmtp(config, context);
+  checkClaudeClient(config, context);
   checkWebAppOrigin(config, context);
   for (const provider of ['GOOGLE', 'GITHUB'] as const) {
     const id = config[`${provider}_CLIENT_ID`];

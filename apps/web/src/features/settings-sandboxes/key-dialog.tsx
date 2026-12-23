@@ -1,12 +1,8 @@
-import { Button } from '@malmhq/design-system';
+import { Badge, Button, ErrorLine, FormDialog, InputField } from '@malmhq/design-system';
 import { ArrowSquareOutIcon, LockKeyIcon } from '@phosphor-icons/react';
 import type { SubmitEvent } from 'react';
 import { useCallback, useId } from 'react';
 
-import { ErrorLine } from '#/components/settings/settings-errors';
-import { HeaderChip } from '#/components/page-header';
-import { SettingsDialog } from '#/components/settings/settings-dialog';
-import { SettingsField } from '#/components/settings/settings-field';
 import type { Provider, ProviderInfo } from '#/features/settings-sandboxes/providers';
 import { useChooseSandbox } from '#/features/settings-sandboxes/use-provider';
 
@@ -18,9 +14,10 @@ const fieldLabels: Record<string, string> = {
 
 const KeyLink = ({ address }: { address: string }) => (
   <a href={address} rel="noreferrer" target="_blank">
-    <HeaderChip icon={<ArrowSquareOutIcon aria-hidden />}>
+    <Badge variant="chip">
+      <ArrowSquareOutIcon aria-hidden />
       Get a key at {new URL(address).hostname}
-    </HeaderChip>
+    </Badge>
   </a>
 );
 
@@ -29,7 +26,7 @@ const KeyFields = ({ info, error }: { info: ProviderInfo; error: Error | null })
   return (
     <>
       {info.credentials.map(({ name }) => (
-        <SettingsField
+        <InputField
           autoComplete="off"
           key={name}
           label={fieldLabels[name] ?? 'API key'}
@@ -40,7 +37,10 @@ const KeyFields = ({ info, error }: { info: ProviderInfo; error: Error | null })
       ))}
       {error === null ? null : <ErrorLine>{error.message}</ErrorLine>}
       <div className="flex flex-wrap items-center gap-1.5">
-        <HeaderChip icon={<LockKeyIcon aria-hidden />}>Encrypted</HeaderChip>
+        <Badge variant="chip">
+          <LockKeyIcon aria-hidden />
+          Encrypted
+        </Badge>
         {first === undefined ? null : <KeyLink address={first.createAt} />}
       </div>
     </>
@@ -82,7 +82,7 @@ export const KeyDialog = ({
     [choose, info, secretName, onClose],
   );
   return (
-    <SettingsDialog
+    <FormDialog
       open
       onOpenChange={onClose}
       lead={<DialogTile provider={provider} />}
@@ -96,6 +96,6 @@ export const KeyDialog = ({
       <form className="flex flex-col gap-4" id={formId} onSubmit={submit}>
         <KeyFields error={choose.error} info={info} />
       </form>
-    </SettingsDialog>
+    </FormDialog>
   );
 };

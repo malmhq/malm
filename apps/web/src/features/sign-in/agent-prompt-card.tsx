@@ -1,9 +1,8 @@
-import { Button } from '@malmhq/design-system';
+import { Button, CopyButton, PanelCard } from '@malmhq/design-system';
 import { CopyIcon } from '@phosphor-icons/react';
 
 import { AgentMark } from '#/components/agent-icons';
-import { AuthCard } from '#/components/auth/auth-page';
-import { agentPrompt, CopyAgentPrompt } from '#/components/copy-agent-prompt';
+import { agentPrompt } from '#/components/agent-prompt';
 
 // In the order Figma draws them in each place.
 const pillKinds = ['claude', 'opencode', 'cursor', 'codex'];
@@ -29,7 +28,7 @@ export const AgentSignUpButton = ({ onClick }: { onClick: () => void }) => (
 
 /** The agent prompt card: the onboarding prompt with a copy button. */
 export const AgentPromptCard = ({ onSkip }: { onSkip: () => void }) => (
-  <AuthCard
+  <PanelCard
     className="max-w-140"
     description="Paste this into your coding agent."
     roomy
@@ -39,7 +38,18 @@ export const AgentPromptCard = ({ onSkip }: { onSkip: () => void }) => (
       {agentPrompt}
     </p>
     <div className="flex gap-2">
-      <CopyAgentPrompt icon={<CopyIcon />} label="Copy prompt" />
+      <CopyButton
+        copied={
+          <>
+            <CopyIcon />
+            Copied
+          </>
+        }
+        value={agentPrompt}
+      >
+        <CopyIcon />
+        Copy prompt
+      </CopyButton>
       <Button onClick={onSkip} type="button" variant="ghost">
         Skip, I will do it myself
       </Button>
@@ -56,5 +66,5 @@ export const AgentPromptCard = ({ onSkip }: { onSkip: () => void }) => (
         />
       ))}
     </div>
-  </AuthCard>
+  </PanelCard>
 );

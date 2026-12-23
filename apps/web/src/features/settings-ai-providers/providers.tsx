@@ -4,6 +4,7 @@ import type { ReactNode } from 'react';
 import type { components } from '#/lib/api-schema.gen';
 
 import {
+  anthropicButtonMark,
   anthropicLogo,
   chatGptMark,
   deepSeekLogo,
@@ -21,7 +22,7 @@ export interface Provider {
   keyPage: { label: string; href: string };
   /** Its plan can be signed in to here, so Connect first asks which to use. */
   signIn?: {
-    plan: 'opencode-go-plan' | 'chatgpt-plan';
+    plan: 'opencode-go-plan' | 'chatgpt-plan' | 'claude-plan';
     /** Who the person signs in with, and its mark for the link to its page. */
     service: string;
     mark: ReactNode;
@@ -39,6 +40,14 @@ export const providers: Provider[] = [
     name: 'Anthropic',
     logo: anthropicLogo,
     keyPage: { label: 'console.anthropic.com', href: 'https://console.anthropic.com' },
+    signIn: {
+      plan: 'claude-plan',
+      service: 'Claude',
+      mark: anthropicButtonMark,
+      label: 'Claude',
+      planNote: 'Pro or Max. No API bill.',
+      keyNote: 'Billed by usage.',
+    },
     plan: {
       label: 'Claude',
       icon: <BrandAsset asset={claudeColorAsset} className="size-3.5" decorative />,

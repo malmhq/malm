@@ -4,12 +4,10 @@ import { join } from 'node:path';
 import { sql } from 'drizzle-orm';
 import { ApiError, InvariantError } from '@malm/contracts';
 import { describe, expect, test, vi } from 'vitest';
-import { evaluationRuntimeNode } from '@malm/eval-contracts';
 import { readControllerSavedWork } from '../../../apps/api/src/evals/executions/controller/actions/saved.ts';
 import { enqueueAutomaticTrialAction } from '../../../apps/api/src/evals/executions/controller/capture/receipts.ts';
 import { controllerConfig } from '../../../apps/api/src/evals/executions/controller/config.fixture.ts';
 import { scopeControllerSecrets } from '../../../apps/api/src/evals/executions/controller/credential-gates.ts';
-import type { ControllerLoop } from '../../../apps/api/src/evals/executions/controller/loop-state.ts';
 import { claimNewParentAction } from '../../../apps/api/src/evals/executions/controller/parent-claims.ts';
 import { launchParentAction } from '../../../apps/api/src/evals/executions/controller/parent-jobs.ts';
 import type * as Saved from '../../../apps/api/src/evals/executions/controller/saved/main.ts';
@@ -17,6 +15,7 @@ import { planSavedReviewer } from '../../../apps/api/src/evals/executions/contro
 import { secretCipher } from '../../../apps/api/src/secrets/encryption.ts';
 import { dbUrl } from '../../support/disposable-postgres.fixture.ts';
 import { controller, id, org, trial, useActionsSuite } from './actions.fixture.ts';
+import { controllerLoop } from './controller-loop.fixture.ts';
 
 // The grading child needs a sealed release and a root-owned state directory; only the reviewer's
 // planning runs here, and the retry and closing code around it is real.
@@ -151,37 +150,9 @@ describe.skipIf(!dbUrl)('automatic review after a rerun', () => {
         });
       },
     );
-    const loop: ControllerLoop = {
-      config,
-      pool: suite.controllerDb,
-      store,
-      shutdown,
-      runtimeManifest: { node: evaluationRuntimeNode, files: {} },
-      retryAfter: new Map(),
-      captureFailures: new Map(),
-      automaticReviewFailures: new Map(),
-      startFailures: new Map(),
-      active: new Map(),
-      control: new Map(),
-      scopes: new Map(),
-      activeTrials: 0,
-      parentActions: new Set(),
-      parentJobs: new Map(),
-      ownAttemptsRequeued: false,
-      recoveryAfter: undefined,
-      replacedReleasesSettled: false,
-      counts: [],
-      analysisOldestWaitingSeconds: 0,
-      observedAt: 0,
-      countRetryAt: 0,
-      countsHealthy: false,
-      countJob: undefined,
-      running: () => false,
-      report: (error) => {
-        errors.push(error);
-        return Promise.resolve();
-      },
-    };
+    const loop = controllerLoop({ config, pool: suite.controllerDb, store }, (error) =>
+      errors.push(error),
+    );
 
     const states: unknown[] = [];
     while (states.length < 3) {
