@@ -198,6 +198,7 @@ describe.skipIf(!dbUrl)('organization suspension through HTTP and PostgreSQL', (
             analysis: { state: 'not_started', done: 0, total: 0, failed: 0 },
           },
           verdict: null,
+          mark: 'queued',
           failure: null,
           analysis: null,
         });
@@ -261,6 +262,7 @@ describe.skipIf(!dbUrl)('organization suspension through HTTP and PostgreSQL', (
             analysis: { state: 'not_started', done: 0, total: 0, failed: 0 },
           },
           verdict: null,
+          mark: 'running',
           failure: null,
           analysis: null,
         });
