@@ -11,7 +11,7 @@ import type { ReactNode } from 'react';
 
 import { agentName, AgentIcons } from '#/components/agent-icons';
 import { StatusChip } from '#/components/executions/execution-status';
-import { HeaderChip, PageHeader } from '#/components/page-header';
+import { PageHeader } from '#/components/page-header';
 import { titleKind } from '#/features/trial-detail/overview';
 import { cellOf } from '#/features/trial-detail/trial-data';
 import type { Cells, ExecutionConfig, ResultTrial } from '#/features/trial-detail/trial-data';
@@ -60,9 +60,15 @@ export const TrialHeader = ({
         <span className="flex items-center gap-2 text-sm font-medium">
           <AgentIcons decorative kinds={kinds} />
           {agentName(trial.coding_agent)}
-          <HeaderChip icon={modelMark(trial.model)}>{trial.model}</HeaderChip>
+          <Badge variant="chip">
+            {modelMark(trial.model)}
+            {trial.model}
+          </Badge>
         </span>
-        <HeaderChip icon={<TerminalIcon />}>{interfaceLabel(config)}</HeaderChip>
+        <Badge variant="chip">
+          <TerminalIcon />
+          {interfaceLabel(config)}
+        </Badge>
       </div>
     </PageHeader>
   );
@@ -77,13 +83,11 @@ const signedDelta = (delta: number, format: (value: number) => string) => {
 };
 
 // Lower is better for all four metrics.
-const deltaTint = (text: string) => {
+const deltaVariant = (text: string) => {
   if (text === '= median') {
-    return 'bg-muted text-foreground';
+    return 'neutral-tint';
   }
-  return text.startsWith('+')
-    ? 'bg-status-failure/16 text-status-failure'
-    : 'bg-status-success-icon/16 text-status-success-icon';
+  return text.startsWith('+') ? 'failure-tint' : 'success-tint';
 };
 
 const Metric = ({
@@ -112,14 +116,7 @@ const Metric = ({
       </span>
       <span className="flex items-center gap-2 text-lg font-medium whitespace-nowrap">
         {value === null ? unknown : format(value)}
-        {/* Badge owns its colours and takes no tint. */}
-        {chip === null ? null : (
-          <span
-            className={`shrink-0 rounded-full px-2 py-0.5 text-xs font-medium ${deltaTint(chip)}`}
-          >
-            {chip}
-          </span>
-        )}
+        {chip === null ? null : <Badge variant={deltaVariant(chip)}>{chip}</Badge>}
       </span>
     </div>
   );

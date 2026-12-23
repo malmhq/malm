@@ -1,11 +1,9 @@
-import { Button } from '@malmhq/design-system';
+import { Badge, Button, ErrorLine } from '@malmhq/design-system';
 import { ArrowSquareOutIcon, ClockIcon } from '@phosphor-icons/react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useRouteContext } from '@tanstack/react-router';
 import { useSyncExternalStore } from 'react';
 
-import { ErrorLine } from '#/components/settings/settings-errors';
-import { HeaderChip } from '#/components/page-header';
 import type { Provider } from '#/features/settings-ai-providers/providers';
 import { createFetchApiClient, aiProvidersQuery } from '#/lib/api-client';
 import { shortErrorMessage } from '#/lib/error-message';
@@ -183,9 +181,10 @@ const Code = ({
         </a>
       </Button>
       <span className="self-start">
-        <HeaderChip icon={<ClockIcon aria-hidden />}>
+        <Badge variant="chip">
+          <ClockIcon aria-hidden />
           Code expires in {Math.floor(left / 60)}:{String(left % 60).padStart(2, '0')}
-        </HeaderChip>
+        </Badge>
       </span>
     </>
   );

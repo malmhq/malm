@@ -1,12 +1,15 @@
-import { Button } from '@malmhq/design-system';
+import {
+  Badge,
+  Button,
+  ConfirmDialog,
+  ErrorLine,
+  FormDialog,
+  InputField,
+} from '@malmhq/design-system';
 import { ArrowsClockwiseIcon, LockKeyIcon } from '@phosphor-icons/react';
 import type { ChangeEvent, SubmitEvent } from 'react';
 import { useCallback, useId, useState } from 'react';
 
-import { ErrorLine } from '#/components/settings/settings-errors';
-import { HeaderChip } from '#/components/page-header';
-import { ConfirmDialog, SettingsDialog } from '#/components/settings/settings-dialog';
-import { SettingsField } from '#/components/settings/settings-field';
 import type { useSecrets } from '#/features/settings-secrets/use-secrets';
 import type { Secret } from '#/lib/api-client';
 import { formText } from '#/lib/format';
@@ -50,14 +53,8 @@ const useAddSecret = ({ store, onClose }: DialogProps, name: string) => {
 
 const ValueAndAddresses = () => (
   <>
-    <SettingsField
-      {...typed}
-      autoComplete="new-password"
-      label="Value"
-      name="value"
-      type="password"
-    />
-    <SettingsField
+    <InputField {...typed} autoComplete="new-password" label="Value" name="value" type="password" />
+    <InputField
       {...typed}
       autoComplete="off"
       label="Allowed addresses"
@@ -80,7 +77,7 @@ export const AddSecretDialog = ({ store, onClose }: DialogProps) => {
   );
   const submit = useAddSecret({ store, onClose }, name);
   return (
-    <SettingsDialog
+    <FormDialog
       action={
         <Button disabled={taken === true || create.isPending} form={form} size="sm" type="submit">
           Save secret
@@ -91,7 +88,7 @@ export const AddSecretDialog = ({ store, onClose }: DialogProps) => {
       title="Add secret"
     >
       <form className="flex flex-col gap-4" id={form} onSubmit={submit}>
-        <SettingsField
+        <InputField
           {...typed}
           autoComplete="off"
           error={taken === true ? `${name} exists. Edit it instead.` : undefined}
@@ -101,12 +98,13 @@ export const AddSecretDialog = ({ store, onClose }: DialogProps) => {
           value={name}
         />
         <ValueAndAddresses />
-        <HeaderChip className="w-fit" icon={<LockKeyIcon aria-hidden />}>
+        <Badge variant="chip">
+          <LockKeyIcon aria-hidden />
           Encrypted
-        </HeaderChip>
+        </Badge>
         <SaveError error={create.error} />
       </form>
-    </SettingsDialog>
+    </FormDialog>
   );
 };
 
@@ -124,7 +122,7 @@ export const EditSecretDialog = ({ store, secret, onClose }: DialogProps & { sec
     [replace, secret, onClose],
   );
   return (
-    <SettingsDialog
+    <FormDialog
       action={
         <Button disabled={replace.isPending} form={form} size="sm" type="submit">
           Save value
@@ -135,19 +133,20 @@ export const EditSecretDialog = ({ store, secret, onClose }: DialogProps & { sec
       title={`Edit ${secret.name}`}
     >
       <form className="flex flex-col gap-4" id={form} onSubmit={submit}>
-        <SettingsField
+        <InputField
           {...typed}
           autoComplete="new-password"
           label="New value"
           name="value"
           type="password"
         />
-        <HeaderChip className="w-fit" icon={<ArrowsClockwiseIcon aria-hidden />}>
+        <Badge variant="chip">
+          <ArrowsClockwiseIcon aria-hidden />
           Next trial uses the new value
-        </HeaderChip>
+        </Badge>
         <SaveError error={replace.error} />
       </form>
-    </SettingsDialog>
+    </FormDialog>
   );
 };
 

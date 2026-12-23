@@ -1,7 +1,8 @@
+import { CopyButton } from '@malmhq/design-system';
 import { CopyIcon, FlaskIcon } from '@phosphor-icons/react';
 
 import { AgentIcons } from '#/components/agent-icons';
-import { CopyAgentPrompt } from '#/components/copy-agent-prompt';
+import { agentPrompt } from '#/components/agent-prompt';
 import { EmptyIllustration } from '#/features/evaluations-list/empty-illustration';
 
 const setupAgents = ['claude', 'codex', 'cursor'];
@@ -20,14 +21,22 @@ export const EmptyState = () => (
           Evaluate every surface agents touch, then see which steps pass, fail or stall.
         </p>
       </div>
-      <CopyAgentPrompt
+      <CopyButton
         className="self-start"
-        icon={<CopyIcon aria-hidden />}
-        label="Set up evaluations with your agent"
+        copied={
+          <>
+            <CopyIcon aria-hidden />
+            Copied
+            <AgentIcons decorative kinds={setupAgents} />
+          </>
+        }
+        value={agentPrompt}
         variant="secondary"
       >
+        <CopyIcon aria-hidden />
+        Set up evaluations with your agent
         <AgentIcons decorative kinds={setupAgents} />
-      </CopyAgentPrompt>
+      </CopyButton>
     </div>
   </div>
 );

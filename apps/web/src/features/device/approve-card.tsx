@@ -1,5 +1,6 @@
 import {
   Button,
+  PanelCard,
   Select,
   SelectContent,
   SelectItem,
@@ -10,7 +11,6 @@ import { useMutation } from '@tanstack/react-query';
 import { useRouter } from '@tanstack/react-router';
 import { useCallback, useState } from 'react';
 
-import { AuthCard } from '#/components/auth/auth-page';
 import { SignedInAs } from '#/components/auth/signed-in-as';
 import type { DeviceDecision, DeviceOrganization } from '#/features/device/device-api';
 import { sendDecision, signInHref } from '#/features/device/device-api';
@@ -119,7 +119,7 @@ export const ApproveCard = (props: ApproveProps) => {
     return <StatusCard screen={decide.data} />;
   }
   return (
-    <AuthCard
+    <PanelCard
       description="Check that this code matches the one in your terminal."
       roomy
       title="Authorize Malm CLI"
@@ -139,6 +139,6 @@ export const ApproveCard = (props: ApproveProps) => {
         </p>
       ) : null}
       <DecisionButtons onApprove={approve} onDeny={deny} pending={decide.isPending} />
-    </AuthCard>
+    </PanelCard>
   );
 };

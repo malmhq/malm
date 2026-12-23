@@ -67,7 +67,7 @@ export const executionListItemSchema = z
     created_at: executionCursorSchema.shape.created_at,
     evaluation_name: z.string(),
     /** The version of the tested package or plugin; null when the source has none. */
-    evaluation_version: z.string().nullable(),
+    product_version: z.string().nullable(),
     agents: z.array(z.object({ kind: z.string(), model: z.string() }).strict()),
     trials_total: z.number().int().nonnegative(),
     /** Trials that ended, whatever the outcome. */

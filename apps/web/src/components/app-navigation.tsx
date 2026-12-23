@@ -4,6 +4,7 @@ import {
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuTrigger,
+  InitialsAvatar,
   cn,
   useTheme,
 } from '@malmhq/design-system';
@@ -19,7 +20,6 @@ import {
 import { Link, useMatchRoute } from '@tanstack/react-router';
 import { useCallback, useState } from 'react';
 
-import { InitialsAvatar } from '#/components/initials-avatar';
 import { OrganizationLogo } from '#/components/settings/organization-logo';
 
 interface AppNavigationProps {
@@ -103,11 +103,7 @@ const Account = ({ userName, userEmail, onSignOut }: AccountProps) => {
       <DropdownMenu>
         <DropdownMenuTrigger>
           <div className="flex items-center gap-2 p-2 text-left">
-            <InitialsAvatar
-              email={userEmail}
-              name={userName}
-              className="bg-muted text-sm! font-normal! text-muted-foreground"
-            />
+            <InitialsAvatar email={userEmail} name={userName} variant="muted" />
             <span className="min-w-0 flex-1 truncate text-sm text-sidebar-foreground">
               {shownName}
             </span>

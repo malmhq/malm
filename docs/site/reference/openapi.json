@@ -15475,7 +15475,7 @@
                 "evaluation_name": {
                   "type": "string"
                 },
-                "evaluation_version": {
+                "product_version": {
                   "type": [
                     "string",
                     "null"
@@ -15544,7 +15544,7 @@
                 "verdict",
                 "mark",
                 "evaluation_name",
-                "evaluation_version",
+                "product_version",
                 "agents",
                 "trials_total",
                 "trials_done",
@@ -27367,7 +27367,7 @@
                 "evaluation_name": {
                   "type": "string"
                 },
-                "evaluation_version": {
+                "product_version": {
                   "type": [
                     "string",
                     "null"
@@ -27436,7 +27436,7 @@
                 "verdict",
                 "mark",
                 "evaluation_name",
-                "evaluation_version",
+                "product_version",
                 "agents",
                 "trials_total",
                 "trials_done",
