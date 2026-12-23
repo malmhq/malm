@@ -85,7 +85,7 @@ jobs:
         run: pnpm exec vitest run apps/api/src/auth/lifecycle/lifecycle.test.ts
       - name: Verify model pricing, tenant isolation and the CLI
         run: |
-          pnpm exec vitest run --maxWorkers=1 tests/api/model-usage.integration.test.ts tests/api/oauth-profiles.integration.test.ts tests/api/evaluation-list.integration.test.ts
+          pnpm exec vitest run --maxWorkers=1 tests/api/model-usage.integration.test.ts tests/api/oauth-profiles.integration.test.ts tests/api/evaluation-list.integration.test.ts tests/api/trend.integration.test.ts
 
       - name: Verify packaged CLI setup over HTTP with PostgreSQL
         run: |

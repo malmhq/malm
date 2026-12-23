@@ -116,7 +116,7 @@ No arguments or options.
 
 Configure, submit and inspect server evaluations
 
-Subcommands: `malm eval execute`, `malm eval list`, `malm eval setup`, `malm eval show`.
+Subcommands: `malm eval execute`, `malm eval list`, `malm eval setup`, `malm eval show`, `malm eval trend`.
 
 ### `malm eval execute`
 
@@ -173,6 +173,17 @@ Options:
 | Option              | Required | Description   | Default |
 | ------------------- | -------- | ------------- | ------- |
 | `--evaluation <id>` | Yes      | Evaluation ID |         |
+
+### `malm eval trend`
+
+Compare the latest runs of one evaluation by scenario and agent
+
+Options:
+
+| Option              | Required | Description                                             | Default |
+| ------------------- | -------- | ------------------------------------------------------- | ------- |
+| `--evaluation <id>` | Yes      | Evaluation ID                                           |         |
+| `--limit <number>`  | No       | How many of the latest runs, from 1 to 30 (default: 10) |         |
 
 ## `malm execution`
 
