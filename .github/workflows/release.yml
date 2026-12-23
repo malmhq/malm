@@ -145,8 +145,167 @@ jobs:
           if-no-files-found: error
           retention-days: 7
 
+  # Packs the same commit as X.Y.Z-rc.N for the release check. Like `package`,
+  # this job holds no publish credentials.
+  package-rc:
+    needs: [release, server-images]
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    outputs:
+      # Empty when X.Y.Z is already on npm, which skips the rc and the check.
+      version: ${{ steps.version.outputs.version }}
+    env:
+      RELEASE_SHA: ${{ needs.release.outputs.release_sha }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ needs.release.outputs.release_sha }}
+          persist-credentials: false
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+        with:
+          version: 11.21.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22.23.5
+          cache: pnpm
+      - run: |
+          pnpm install --frozen-lockfile --ignore-scripts
+          pnpm rebuild @asamarts/alint
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: server-images
+          path: ${{ runner.temp }}/server-images
+      # N is one more than the highest rc of this version already on npm.
+      - id: version
+        run: |
+          set -euo pipefail
+          base="$(jq -r .version apps/cli/package.json)"
+          versions="$(npm view @malmhq/malm versions --json)"
+          if jq -e --arg base "$base" 'index($base) != null' <<< "$versions" > /dev/null; then
+            echo "::notice::$base is already on npm, so there is no release candidate to check."
+            exit 0
+          fi
+          n="$(jq --arg prefix "$base-rc." '[.[] | select(startswith($prefix)) | ltrimstr($prefix) | tonumber] | (max // 0) + 1' <<< "$versions")"
+          echo "version=$base-rc.$n" >> "$GITHUB_OUTPUT"
+      # The CLI only accepts an image manifest for its own version; the digests stay the release's.
+      - if: steps.version.outputs.version != ''
+        env:
+          RC_VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          set -euo pipefail
+          jq --arg v "$RC_VERSION" '.version = $v' apps/cli/package.json > "$RUNNER_TEMP/package.json"
+          cp "$RUNNER_TEMP/package.json" apps/cli/package.json
+          jq --arg v "$RC_VERSION" '.version = $v' "$RUNNER_TEMP/server-images/server-images.json" \
+            > "$RUNNER_TEMP/server-images-rc.json"
+          node --experimental-strip-types apps/cli/release/prepare-release.ts \
+            --contract .github/release-contract.json \
+            --tag "v$RC_VERSION" \
+            --server-images "$RUNNER_TEMP/server-images-rc.json" \
+            --commit "$RELEASE_SHA" \
+            --output-dir "$RUNNER_TEMP/malm-release-rc"
+      - if: steps.version.outputs.version != ''
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: malm-cli-release-rc
+          path: ${{ runner.temp }}/malm-release-rc
+          if-no-files-found: error
+          retention-days: 7
+
+  # Publishes the release candidate under the `rc` dist-tag, never `latest`,
+  # behind the same `release` environment approval as `publish`. Rejecting the
+  # approval skips the release check.
+  publish-rc:
+    # `package` is needed so nobody approves a candidate for a release that cannot ship.
+    needs: [release, verify-approval-gate, package, package-rc]
+    if: needs.package-rc.outputs.version != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    environment: release
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ needs.release.outputs.release_sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22.23.5
+          registry-url: https://registry.npmjs.org
+      - run: npm install --global npm@11.5.1
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: malm-cli-release-rc
+          path: ${{ runner.temp }}/malm-release-rc
+      - name: Publish or verify the release candidate
+        env:
+          VERSION: ${{ needs.package-rc.outputs.version }}
+        run: |
+          set -euo pipefail
+          TARBALL="$(find "$RUNNER_TEMP/malm-release-rc" -maxdepth 1 -name '*.tgz' -print -quit)"
+          if ! npm view "@malmhq/malm@$VERSION" dist.integrity >/dev/null 2>&1; then
+            npm publish "$TARBALL" --access public --tag rc
+          fi
+          node --experimental-strip-types apps/cli/tooling/verify-published-package.ts @malmhq/malm "$VERSION" "$TARBALL"
+
+  # Runs Malm on Malm against the release candidate and writes the numbers to the
+  # job summary. It only informs. The `release-check` environment holds
+  # MALM_API_KEY and has no reviewer.
+  release-check:
+    needs: [release, package-rc, publish-rc]
+    concurrency:
+      group: release-check
+      cancel-in-progress: false
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    environment: release-check
+    permissions:
+      contents: read
+    env:
+      EVALUATION_ID: 01a28e49-e71a-72c6-b678-5119597221c8
+      EVAL_CONFIG: tests/acceptance/malm-on-malm/eval.json
+      MALM_API_ORIGIN: https://api.malmhq.com
+      STATE_DIR: ${{ github.workspace }}/.release-check
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ needs.release.outputs.release_sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22.23.5
+      # The released CLI drives the server, which runs the last release. The
+      # release candidate is what the trials install.
+      - run: |
+          npm install --global @malmhq/malm@latest
+          mkdir -p "$STATE_DIR"
+      - name: Run Malm on Malm against the release candidate
+        timeout-minutes: 160
+        env:
+          MALM_API_KEY: ${{ secrets.MALM_API_KEY }}
+          VERSION: ${{ needs.package-rc.outputs.version }}
+        run: .github/scripts/release-check.sh run "$VERSION"
+      - name: Cancel an unfinished run
+        if: always()
+        env:
+          MALM_API_KEY: ${{ secrets.MALM_API_KEY }}
+        run: .github/scripts/release-check.sh cancel
+      - name: Write the job summary
+        if: always()
+        env:
+          MALM_API_KEY: ${{ secrets.MALM_API_KEY }}
+        run: .github/scripts/release-check.sh summary >> "$GITHUB_STEP_SUMMARY"
+
   publish:
-    needs: [release, verify-approval-gate, package]
+    needs: [release, verify-approval-gate, package, release-check]
+    # `release-check` only informs: publish waits for it, then asks for approval
+    # whether it passed, failed or was skipped.
+    if: >-
+      !cancelled() && needs.release.result == 'success' &&
+      needs.verify-approval-gate.result == 'success' && needs.package.result == 'success'
     concurrency:
       group: public-release
       cancel-in-progress: false

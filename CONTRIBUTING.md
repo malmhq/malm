@@ -214,9 +214,24 @@ builds and pushes the images, writes the image manifest, then publishes to npm.
    (Release Please PRs don't trigger it automatically.)
 2. Merge the release PR. Release Please creates the `vX.Y.Z` tag and a draft release,
    and starts the run.
-3. Approve the `publish` job when it asks. It never starts, and the run shows no npm
+3. Approve the `publish-rc` job to run the release check, or reject it to skip the check.
+   It publishes `X.Y.Z-rc.N` to npm under the `rc` tag. `release-check` then runs Malm on Malm
+   against it and writes the numbers next to the previous run's in the job summary. It only
+   informs. A re-run after `X.Y.Z` is on npm skips the candidate and the check.
+4. Approve the `publish` job when it asks, after the release check ends (about 1 to 1.5
+   hours). Read the numbers in the job summary first. A failed or skipped check does not block
+   `publish`. It never starts, and the run shows no npm
    step, until you approve; cancelling the run while it waits stops the release there.
-4. Check `npm view @malmhq/malm@X.Y.Z` and the GitHub release assets.
+5. Check `npm view @malmhq/malm@X.Y.Z` and the GitHub release assets.
+
+The release check needs a GitHub environment named `release-check`, limited to the `main`
+branch, with no required reviewer, holding the secret `MALM_API_KEY` for
+`https://api.malmhq.com`. Two things expire on that server, so renew them:
+
+- The API key is valid for 90 days.
+- The plan logins: ChatGPT lasts about 10 days and OpenCode Go about 30. Add them again with
+  `malm ai-providers add`. Until then their trials end with no verdict, which the job summary
+  says; they are not failures.
 
 The image build fails the run when a runtime image layer is uncompressed.
 

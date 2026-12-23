@@ -49,6 +49,10 @@ Docs pages (short questions a user would ask; the agent must find the right docs
 It installs `@malmhq/malm` from npm at the version in `apps/cli/package.json` (release-please bumps
 both), so it runs only once that version is published.
 
+Every release also runs it against the release candidate, by rewriting `source.version` on the
+server's saved eval (`.github/scripts/release-check.sh`; see "Releasing the CLI" in
+[CONTRIBUTING.md](../../../CONTRIBUTING.md)).
+
 ## Run it
 
 Every scenario runs once per agent, so the trial count is scenarios x 3 agents.
