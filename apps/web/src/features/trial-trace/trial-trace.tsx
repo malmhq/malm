@@ -1,15 +1,16 @@
 import { useQuery } from '@tanstack/react-query';
 import { useRouteContext } from '@tanstack/react-router';
 import { ChatTextIcon, TreeStructureIcon, XIcon } from '@phosphor-icons/react';
-import { useCallback, useMemo } from 'react';
+import { useMemo } from 'react';
 
 import { AgentIcons } from '#/components/agent-icons';
+import { ErrorScreen } from '#/components/error-screen';
 import { PageLoading } from '#/components/page-container';
 import type { Check } from '#/features/trial-detail/trial-data';
 import type { components } from '#/lib/api-schema.gen';
 
 import type { Entry } from '#/features/trial-trace/trace-steps';
-import { Steps, TraceError } from '#/features/trial-trace/trace-steps';
+import { Steps } from '#/features/trial-trace/trace-steps';
 
 type Trace = components['schemas']['executionTraceResponse'];
 type Step = Trace['steps'][number];
@@ -144,18 +145,20 @@ export const TrialTrace = ({
     }),
   );
 
-  const { refetch } = trace;
-  const retry = useCallback(() => {
-    void refetch();
-  }, [refetch]);
-
   const entries = useEntries(trace.data?.steps, agent, checks);
 
   if (trace.isPending) {
     return <PageLoading />;
   }
   if (trace.isError) {
-    return <TraceError onRetry={retry} trialNumber={trialNumber} />;
+    return (
+      <ErrorScreen
+        error={trace.error}
+        line={`The trace for trial ${String(trialNumber)} is saved but couldn't be shown.`}
+        retry={trace.refetch}
+        part="Trace"
+      />
+    );
   }
   return (
     <Steps

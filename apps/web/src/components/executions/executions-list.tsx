@@ -1,3 +1,4 @@
+import { ErrorScreen } from '#/components/error-screen';
 import { LoadOnScroll, buttonVariants } from '@malmhq/design-system';
 import { XIcon } from '@phosphor-icons/react';
 import { useQuery } from '@tanstack/react-query';
@@ -5,7 +6,6 @@ import { getRouteApi, Link } from '@tanstack/react-router';
 import { Fragment, useCallback, useState } from 'react';
 import { PageLoading } from '#/components/page-container';
 import type { ExecutionListItem } from '#/components/executions/execution-status';
-import { errorMessage } from '#/lib/error-message';
 import type { paths } from '#/lib/api-schema.gen';
 import { DesktopRow, MobileRow } from '#/components/executions/executions-columns';
 
@@ -150,27 +150,6 @@ const useExecutionsPage = ({
   );
 };
 
-/** A failed next page is asked for again when the user scrolls back to the end. */
-const PageError = ({
-  message,
-  refetch,
-  isNextPage,
-}: {
-  message: string;
-  refetch: () => Promise<object>;
-  isNextPage: boolean;
-}) => {
-  const retry = useCallback(() => {
-    void refetch();
-  }, [refetch]);
-  return (
-    <>
-      <p role="alert">{message}</p>
-      {isNextPage ? <LoadOnScroll onReach={retry} retry /> : null}
-    </>
-  );
-};
-
 /** One page of rows. Scrolling to the end mounts the next page below, so the first request has no cursor. */
 const ExecutionsPage = ({
   organizationId,
@@ -190,13 +169,7 @@ const ExecutionsPage = ({
     return <PageLoading />;
   }
   if (query.isError) {
-    return (
-      <PageError
-        message={errorMessage(query.error)}
-        refetch={query.refetch}
-        isNextPage={cursor !== undefined}
-      />
-    );
+    return <ErrorScreen error={query.error} retry={query.refetch} part="Executions" />;
   }
   const { items, next_cursor: next } = query.data;
   if (items.length === 0 && cursor === undefined) {

@@ -1,5 +1,6 @@
 import { createFileRoute, getRouteApi, Outlet, useMatchRoute } from '@tanstack/react-router';
 
+import { NotFound } from '#/components/error-screen';
 import { PageContainer } from '#/components/page-container';
 import { loadTrialData, useTrialData } from '#/features/trial-detail/trial-data';
 import { TrialHeader, TrialMetrics } from '#/features/trial-detail/trial-header';
@@ -16,7 +17,11 @@ const TrialLayout = () => {
   const trial = results.execution.trials.find((item) => item.trial_id === trialId);
   const onOverview = useMatchRoute()({ to: '/executions/$execution/trials/$trial' }) !== false;
   if (trial === undefined) {
-    return <p className="p-8">Trial not found.</p>;
+    return (
+      <PageContainer>
+        <NotFound />
+      </PageContainer>
+    );
   }
   return (
     <PageContainer>
@@ -56,8 +61,5 @@ export const Route = createFileRoute('/_authenticated/executions/$execution/tria
       orgId: context.organizationId,
       executionId: params.execution,
     }),
-  errorComponent: () => (
-    <div className="p-8 text-sm text-muted-foreground">This trial could not be loaded.</div>
-  ),
   component: TrialLayout,
 });

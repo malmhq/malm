@@ -2,14 +2,14 @@ import { ConfirmDialog, Section } from '@malmhq/design-system';
 import { useMutation } from '@tanstack/react-query';
 import { useCallback, useState } from 'react';
 
-import { LoadFailure } from '#/components/settings/settings-errors';
+import { ErrorScreen } from '#/components/error-screen';
 import { PageLoading } from '#/components/page-container';
 import { ViewOnlyChip } from '#/components/settings/settings-group';
 import { useApiKeys } from '#/features/settings-api-keys/api-keys';
 import type { ApiKey } from '#/features/settings-api-keys/api-keys';
 import { ApiKeysTable, NoApiKeys } from '#/features/settings-api-keys/api-keys-table';
 import { CreateKey } from '#/features/settings-api-keys/create-key';
-import { assertOk, errorMessage } from '#/lib/error-message';
+import { assertOk } from '#/lib/error-message';
 
 const useRevoke = ({ client, organizationId, reload }: ReturnType<typeof useApiKeys>) => {
   const [asking, setAsking] = useState<ApiKey>();
@@ -60,7 +60,11 @@ export const ApiKeysTab = () => {
     return <PageLoading />;
   }
   if (list.isError) {
-    return <LoadFailure>{errorMessage(list.error)}</LoadFailure>;
+    return (
+      <Section title="API keys">
+        <ErrorScreen error={list.error} retry={list.refetch} part="API keys" />
+      </Section>
+    );
   }
   return (
     <>

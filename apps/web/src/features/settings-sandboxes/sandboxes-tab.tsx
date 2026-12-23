@@ -3,7 +3,7 @@ import { useQuery } from '@tanstack/react-query';
 import { getRouteApi } from '@tanstack/react-router';
 import { useCallback, useState } from 'react';
 
-import { LoadFailure } from '#/components/settings/settings-errors';
+import { ErrorScreen } from '#/components/error-screen';
 import { PageLoading } from '#/components/page-container';
 import { ViewOnlyChip } from '#/components/settings/settings-group';
 import { KeyDialog } from '#/features/settings-sandboxes/key-dialog';
@@ -59,7 +59,11 @@ export const SandboxesTab = () => {
     return <PageLoading />;
   }
   if (settings.isError) {
-    return <LoadFailure>Sandboxes could not be loaded.</LoadFailure>;
+    return (
+      <Section title="Sandboxes">
+        <ErrorScreen error={settings.error} retry={settings.refetch} part="Sandboxes" />
+      </Section>
+    );
   }
   const { selection, providers: offered, rejected } = settings.data;
   const rejectedProvider = rejected ? selection.provider : undefined;

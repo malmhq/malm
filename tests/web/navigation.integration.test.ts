@@ -71,7 +71,7 @@ test.skipIf(!dbUrl)('a refusal the server calls final shows at once', async () =
     });
   });
   await page.goto(`${appOrigin}/executions/${run.executionId}`);
-  await page.getByText(/EXECUTION_RESULTS_NOT_FOUND/u).waitFor({ timeout: 2000 });
+  await page.getByText('This run saved no results.').waitFor({ timeout: 2000 });
   expect(requests).toBe(1);
   await page.context().close();
 });
@@ -139,7 +139,7 @@ test.skipIf(!dbUrl)('a failed session check does not send anyone to sign-in', as
     await route.fulfill({ status: 500, headers: cors, json: { message: 'Database is down.' } });
   });
   await page.goto(`${appOrigin}/settings`);
-  await page.getByText('Something went wrong!').waitFor();
+  await page.getByText("Page didn't load").waitFor();
   expect(new URL(page.url()).pathname).toBe('/settings');
   await page.context().close();
 });
