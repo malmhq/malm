@@ -245,6 +245,7 @@ export const executionStatus = (execution: z.infer<typeof executionSchema>) => (
   visibility: execution.visibility,
   failure: execution.failure ?? null,
   analysis: execution.analysis ?? null,
+  cancel_requested_at: execution.cancel_requested_at,
   created_at: execution.created_at,
   updated_at: execution.updated_at,
 });

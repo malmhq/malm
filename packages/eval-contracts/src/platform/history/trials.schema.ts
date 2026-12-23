@@ -13,6 +13,9 @@ export const executionTrialSummarySchema = trialSelectionSchema
   .extend({
     status: executionStatusSchema,
     is_retained: z.boolean(),
+    started_at: z.iso.datetime().nullable(),
+    /** When the attempt ended and its sandbox was released. */
+    finished_at: z.iso.datetime().nullable(),
     checkpoint: checkpointReferenceSchema.omit({ key: true }).nullable(),
   })
   .strict();

@@ -46,6 +46,8 @@ export const selection = (
 
 const trialResult = sql`to_jsonb(s)||jsonb_build_object('status',coalesce(a.status,'queued'),
   'is_retained',(a.controller_id IS NOT NULL AND a.released_at IS NULL),
+  'started_at',to_char(a.started_at AT TIME ZONE 'UTC','YYYY-MM-DD"T"HH24:MI:SS.MS"Z"'),
+  'finished_at',to_char(a.released_at AT TIME ZONE 'UTC','YYYY-MM-DD"T"HH24:MI:SS.MS"Z"'),
   'checkpoint',CASE WHEN a.checkpoint IS NULL THEN NULL ELSE jsonb_build_object('sha256',a.checkpoint->>'sha256','bytes',(a.checkpoint->>'bytes')::bigint) END)`;
 
 export const readExecutionTrial = async (

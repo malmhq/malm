@@ -175,6 +175,20 @@ export const cancelSchema = z.looseObject({
   analysis_cancel_requested: z.boolean(),
 });
 
+/** `execution show` after a cancel, and `execution trials` of a finished run. */
+export const cancelledShowSchema = z.looseObject({ cancel_requested_at: z.iso.datetime() });
+export const trialTimesSchema = z.looseObject({
+  items: z
+    .array(
+      z.looseObject({
+        status: z.literal('completed'),
+        started_at: z.iso.datetime(),
+        finished_at: z.iso.datetime(),
+      }),
+    )
+    .length(1),
+});
+
 /** `execution grade|rerun --dry-run`: the selection a real request would submit. */
 export const savedPreviewSchema = z.looseObject({
   dry_run: z.literal(true),

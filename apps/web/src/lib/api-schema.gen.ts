@@ -5142,6 +5142,8 @@ export interface components {
             /** @enum {string} */
             status: "queued" | "preparing" | "running" | "finalizing" | "completed" | "failed" | "stopping" | "cancelled" | "unknown";
             is_retained: boolean;
+            started_at: string | null;
+            finished_at: string | null;
             checkpoint: {
                 bytes: number;
                 sha256: string;
@@ -7845,6 +7847,8 @@ export interface components {
             /** @enum {string} */
             status: "queued" | "preparing" | "running" | "finalizing" | "completed" | "failed" | "stopping" | "cancelled" | "unknown";
             is_retained: boolean;
+            started_at: string | null;
+            finished_at: string | null;
             checkpoint: {
                 bytes: number;
                 sha256: string;
