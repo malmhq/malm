@@ -24,12 +24,14 @@ const reviewState = (review: Review): ReviewState => {
   return review.state;
 };
 
-const automaticReviewCounts = (
-  reviews: Review[],
-  workRequest: Execution['work_request'],
-  selected: Set<string>,
-) => {
-  const automaticRequest = ['execute', 'rerun'].includes(workRequest.action);
+/** Counts each selected attempt's latest review, whoever started it. */
+const latestReviewCounts = (reviews: Review[], selected: Set<string>) => {
+  // Rows arrive oldest request first, so a later review replaces an earlier one.
+  const latest = new Map(
+    reviews
+      .filter((review) => review.is_review)
+      .map((review) => [attemptKey(review.trial_id, review.attempt), review]),
+  );
   const counts: Record<ReviewState, number> & { total: number } = {
     total: 0,
     queued: 0,
@@ -39,21 +41,16 @@ const automaticReviewCounts = (
     cancelled: 0,
     unknown: 0,
   };
-  for (const review of reviews) {
-    if (
-      review.request_id !== workRequest.request_id ||
-      (!review.automatic && !automaticRequest) ||
-      !selected.has(attemptKey(review.trial_id, review.attempt))
-    ) {
-      continue;
+  for (const [key, review] of latest) {
+    if (selected.has(key)) {
+      counts[reviewState(review)] += 1;
+      counts.total += 1;
     }
-    counts[reviewState(review)] += 1;
-    counts.total += 1;
   }
   return counts;
 };
 
-/** Tallies the current request's reviews for the selected attempts. */
+/** Tallies the selected attempts' reviews; the times are the current request's. */
 export const countReviews = (input: {
   execution: Execution;
   attempts: ExecutionAttemptStatusRow[];
@@ -69,7 +66,7 @@ export const countReviews = (input: {
       selected.has(attemptKey(review.trial_id, review.attempt)),
   );
   return {
-    automatic_reviews: automaticReviewCounts(reviews, execution.work_request, selected),
+    automatic_reviews: latestReviewCounts(reviews, selected),
     times: {
       reviewClaimedAt: currentReviews.map((review) => review.claimed_at),
       reviewLaunchedAt: currentReviews.map((review) => review.launch_granted_at),
