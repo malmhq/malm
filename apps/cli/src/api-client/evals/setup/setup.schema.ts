@@ -20,7 +20,9 @@ const setupOptionFields = z
     evaluation: resourceIdSchema.optional(),
     resume: z.boolean().default(false),
     interface: z
-      .enum(['cli', 'mcp-http'], { error: 'Use --interface cli or mcp-http.' })
+      .enum(['cli', 'mcp-http', 'mcp-stdio', 'plugin'], {
+        error: 'Use --interface cli, mcp-http, mcp-stdio or plugin.',
+      })
       .optional(),
     source: z.string().optional(),
     command: z.string().optional(),

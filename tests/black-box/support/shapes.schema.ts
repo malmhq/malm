@@ -241,3 +241,8 @@ export const packageVersionSchema = z.object({ version: z.string() });
 
 /** `GET /v1/me`: the organization a credential acts in. */
 export const identitySchema = z.looseObject({ organization: z.looseObject({ id: z.string() }) });
+
+/** What an `eval setup --init` starter installs and tests. */
+export const starterSchema = z
+  .looseObject({ interface: z.looseObject({}), source: z.looseObject({}) })
+  .transform(({ interface: target, source }) => ({ interface: target, source }));
