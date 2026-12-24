@@ -28,14 +28,18 @@ test('the reviewer key is delivered only where the sandbox has no header proxy',
   expect(delivered).toHaveBeenLastCalledWith(expect.objectContaining({ delivery: 'proxy' }));
 });
 
-const childError = (body: object) =>
-  savedChildFailure(1, JSON.stringify({ error: 'CONTROLLER_SAVED_GRADE_FAILED', ...body }) + '\n');
+const childError = (code: string, automatic: boolean) =>
+  savedChildFailure(
+    {
+      code: 1,
+      stderr:
+        JSON.stringify({ error: 'CONTROLLER_SAVED_GRADE_FAILED', code, message: 'No.' }) + '\n',
+    },
+    { automatic },
+  );
 
-test('only a review refusal that no retry can fix keeps its code', () => {
-  const message = 'Assigned reviews require a verified sealed task snapshot.';
-  const code = 'EVAL_ASSIGNED_NEEDS_SEALED_SNAPSHOT';
-  expect(childError({ code, message })).toMatchObject({ code, message });
-  for (const body of [{ code: 'EVAL_REVIEW_ATTEMPT_NOT_PERSISTED', message }, { message }]) {
-    expect(childError(body)).toBeInstanceOf(InvariantError);
-  }
+// The black-box flow covers the automatic refusal; these two must keep being retried.
+test('a manual review and a refusal a retry can pass keep the generic failure', () => {
+  expect(childError('EVAL_ASSIGNED_NEEDS_SEALED_SNAPSHOT', false)).toBeInstanceOf(InvariantError);
+  expect(childError('EVAL_REVIEW_ATTEMPT_NOT_PERSISTED', true)).toBeInstanceOf(InvariantError);
 });

@@ -63,6 +63,18 @@ export const setupLongCanary = async (account: Account): Promise<Eval> => {
   return setupDirectory(account, directory);
 };
 
+/** A canary with an expectation that reads as a credential, so no reviewer may be given it. */
+export const setupHeldExpectationCanary = async (account: Account): Promise<Eval> => {
+  const directory = await scratchDirectory('malm-black-box-held-');
+  const text = await readFile(join(canaryEvals, 'claude-cli-npm', 'eval.json'), 'utf8');
+  const held = '[{ "id": "held", "text": "The config sets password=hunter2." }]';
+  await writeFile(
+    join(directory, 'eval.json'),
+    text.replace('"requirements":', `"expectations": ${held}, "requirements":`),
+  );
+  return setupDirectory(account, directory);
+};
+
 /**
  * A canary `eval.json` written with seven-space indentation and no final newline:
  * valid, but not what `malm format` writes. Returns the file's exact text.

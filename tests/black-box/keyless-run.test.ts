@@ -12,7 +12,7 @@ import { join } from 'node:path';
 
 import { afterAll, afterEach, describe, expect, test } from 'vitest';
 
-import { dataOf, malm } from './support/cli.ts';
+import { dataOf, malm, malmRaw } from './support/cli.ts';
 import {
   attemptsIn,
   cancelExecution,
@@ -28,6 +28,7 @@ import {
   resultsVerdict,
   serverLeftovers,
   setupCanary,
+  setupHeldExpectationCanary,
   setupWaitingCanary,
   trialSandboxes,
   waitFor,
@@ -262,6 +263,31 @@ describe('keyless end-to-end run', () => {
       projects: new Set(sandboxes.map(([, project]) => project)).size,
       watches: watches.map((watch) => watch.code),
     }).toStrictEqual({ projects: 2, watches: [0, 0] });
+  });
+
+  test('1.16 a review no retry can pass is attempted once and names its cause', async () => {
+    const evaluation = await setupHeldExpectationCanary(stack.account);
+    const execution = await executeEval(stack.account, evaluation);
+    await watchExecution(stack.account, execution);
+    const results = await malm(stack.account, ['execution', 'results', execution]);
+    const logs = await malmRaw(stack.account, ['server', 'logs', 'controller', '--tail', '100000']);
+    const reviews = logs.stdout
+      .split('\n')
+      .filter((line) => line.includes(execution) && line.includes('"controller_automatic_review"'));
+    const cause = 'The saved expectation contains credential material.';
+    expect({
+      resultsNameCause: results.stdout.includes(cause),
+      attempts: reviews.filter((line) => line.includes('"state":"started"')).length,
+      closedForCause: reviews.some(
+        (line) => line.includes('"state":"failed"') && line.includes(cause),
+      ),
+      exhausted: reviews.some((line) => line.includes('CONTROLLER_REVIEW_ATTEMPTS_EXHAUSTED')),
+    }).toStrictEqual({
+      resultsNameCause: true,
+      attempts: 1,
+      closedForCause: true,
+      exhausted: false,
+    });
   });
 
   test('1.14 server down removes the server and leaves no Malm containers or volumes', async () => {

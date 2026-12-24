@@ -19,18 +19,6 @@ export const savedChildFailureSchema = z.object({
   message: z.string(),
 });
 
-/** Review refusals that depend only on the sealed task inputs, so no retry can pass them. */
-export const reviewRefusalCodes = [
-  'EVAL_ASSIGNED_NEEDS_SEALED_SNAPSHOT',
-  'EVAL_ASSIGNED_FROZEN_CHECKS_CHANGED',
-  'EVAL_ASSIGNED_SNAPSHOT_OTHER_INPUTS',
-  'EVAL_ASSIGNED_NEEDS_SNAPSHOT_NAMESPACE',
-  'EVAL_ASSIGNED_NEEDS_EXACT_TRIALS',
-  'EVAL_ASSIGNED_NEEDS_NATIVE_EXECUTION',
-  'EVAL_NO_UNRESOLVED_REVIEWS',
-  'EVAL_SAVED_EXPECTATION_HOLDS_CREDENTIALS',
-] as const;
-
 /** One private fact per attempt: what ended its launch before any task could start. */
 export const controllerLaunchFailureSchema = z
   .object({

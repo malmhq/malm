@@ -238,17 +238,23 @@ const launchChildInput = (run: {
     : { ...base, entry: 'controller-grade.js' as const, invocation: inputs.invocation };
 };
 
-/** A refusal no retry can fix keeps its own code, so its action closes at once. */
-export const savedChildFailure = (exit: number | null, stderr: string) => {
+/**
+ * In an automatic review, a refusal no retry can fix keeps its own code, so that one trial's
+ * review closes at once. A manual action covers several trials, so it is not closed for one.
+ */
+export const savedChildFailure = (
+  { code, stderr }: { code: number | null; stderr: string },
+  { automatic }: { automatic: boolean },
+) => {
   // The diagnostic receipt redacts this; without it a failed review leaves no cause.
   const unexplained = new InvariantError(
-    `The saved grading child exited ${String(exit)}. ${stderr.slice(-1500)}`,
+    `The saved grading child exited ${String(code)}. ${stderr.slice(-1500)}`,
   );
   const line = stderr
     .split('\n')
     .find((text) => text.startsWith('{"error":"CONTROLLER_SAVED_GRADE_FAILED"'));
   const failure = line ? savedChildFailureSchema.parse(parseJson(line)) : undefined;
-  return failure?.code && isUnrecoverableControllerCode(failure.code)
+  return automatic && failure?.code && isUnrecoverableControllerCode(failure.code)
     ? new ControllerOperationError(failure.code, failure.message, { cause: unexplained })
     : unexplained;
 };
@@ -287,7 +293,7 @@ export const launchQueuedTrial = async (
       run.workSignal,
     );
     if (child.code !== 0) {
-      throw savedChildFailure(child.code, child.stderr);
+      throw savedChildFailure(child, { automatic: Boolean(run.action.automatic_trial_id) });
     }
   } finally {
     await cleanup();
