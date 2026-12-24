@@ -5,6 +5,7 @@ import type { ReviewRuntime } from '../review-runtime.schema.ts';
 import type { z } from 'zod';
 import { forwardedReviewModelSchema } from '../forwarding/model.schema.ts';
 import type { EvalAgent } from '@malm/eval-contracts';
+import { labelArguments } from '../docker-arguments.ts';
 import { reviewTimeouts } from '../limits.ts';
 import { EvaluationError } from '../../errors.ts';
 import { reviewFailures } from '../errors.ts';
@@ -49,8 +50,7 @@ export const openReviewNetwork = async (
   const network = `malm-review-${suffix}`;
   const proxy = `malm-review-proxy-${suffix}`;
   const hosts = reviewModelHosts(reviewer);
-  // The label lets `malm server down` find what a killed run left behind.
-  const label = executionId ? ['--label', `com.malm.evaluation-run=${executionId}`] : [];
+  const label = labelArguments(executionId);
   let networkCreated = false;
   let proxyCreated = false;
   const close = async (preserveNetwork = false) => {

@@ -25,6 +25,7 @@ import {
   firstTrialRecord,
   leftoverContainers,
   rerunExecution,
+  otherServerContainer,
   resultsVerdict,
   serverLeftovers,
   setupCanary,
@@ -261,8 +262,9 @@ describe('keyless end-to-end run', () => {
     );
     expect({
       projects: new Set(sandboxes.map(([, project]) => project)).size,
+      servers: [...new Set(sandboxes.map(([, , server]) => server))],
       watches: watches.map((watch) => watch.code),
-    }).toStrictEqual({ projects: 2, watches: [0, 0] });
+    }).toStrictEqual({ projects: 2, servers: [stack.account.project], watches: [0, 0] });
   });
 
   test('1.16 a review no retry can pass is attempted once and names its cause', async () => {
@@ -293,11 +295,16 @@ describe('keyless end-to-end run', () => {
   test('1.14 server down removes the server and leaves no Malm containers or volumes', async () => {
     // Positive control: the filter finds the server's containers before they are removed.
     expect((await serverLeftovers(stack.account.project)).length).toBeGreaterThan(0);
+    const other = await otherServerContainer();
     const down = await malm(stack.account, ['server', 'down'], { timeoutMs: 300_000 });
+    // Removed here, before the after-each check that no run container is left.
+    const otherServerKept = await other.exists();
+    await other.remove();
     expect({
+      otherServerKept,
       code: down.code,
       removed: dataOf(serverDownSchema, down).removed,
       leftovers: await serverLeftovers(stack.account.project),
-    }).toStrictEqual({ code: 0, removed: true, leftovers: [] });
+    }).toStrictEqual({ otherServerKept: true, code: 0, removed: true, leftovers: [] });
   });
 });

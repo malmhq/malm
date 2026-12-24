@@ -40,7 +40,8 @@ describe('the compose project the CLI renders', () => {
   });
 
   test('interpolates only values the CLI schema provides', async () => {
-    const provided = new Set(Object.keys(composeEnvSchema.shape));
+    // Compose itself provides the project name it was given.
+    const provided = new Set([...Object.keys(composeEnvSchema.shape), 'COMPOSE_PROJECT_NAME']);
     const missing = placeholders(await composeSource()).filter((name) => !provided.has(name));
     expect(missing).toStrictEqual([]);
   });

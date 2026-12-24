@@ -123,7 +123,7 @@ An admin who signed in with `malm login` in a browser creates keys with `malm ap
   credentials. Copy anything you need first.
 </Warning>
 
-`down` stops the Compose project with its volumes, so nothing keeps running and the data is gone. It removes only what Malm created: the project, the files under `~/.malm/server/`, and the saved API key.
+`down` stops the Compose project with its volumes, so nothing keeps running and the data is gone. It removes only what Malm created: the project, the files under `~/.malm/server/`, and the saved API key. It also removes the containers and review networks a killed evaluation of this server left behind, never those of another Malm server on the same Docker daemon.
 
 `down` keeps the Docker images `up` pulled, which can take several GB. `malm server down --remove-images` also deletes the images Malm pulled or built; the Postgres and object-store images stay, because other projects may use them. An image Docker still needs stays, with a warning.
 

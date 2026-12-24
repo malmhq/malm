@@ -1,3 +1,5 @@
+import { join } from 'node:path';
+import { parseJson, serverLabel } from '@malm/contracts';
 import { removeServerApiKey } from '../api-key-file.ts';
 import { CliError } from '../../errors.ts';
 import { redactToolOutput } from '../failures.ts';
@@ -11,7 +13,9 @@ import {
   serverDirectory,
   withServerMutationLock,
 } from '../state.ts';
-import { composeArgv, composeDirectory, composeFile } from './project.ts';
+import { composeArgv, composeDirectory, composeFile, composeProject } from './project.ts';
+import { executionContainersSchema } from './down.schema.ts';
+import type { ExecutionContainer } from './down.schema.ts';
 import { composeProcess } from './services.ts';
 
 type Run = typeof runProcessType;
@@ -104,23 +108,83 @@ const stopProject = async (run: Run, warnings: string[], recorded: boolean): Pro
 const evaluationLabel = 'label=com.malm.evaluation-run';
 
 /**
- * Remove the containers and networks the controller labeled for an evaluation run. A killed
- * run leaves them behind, and Compose does not know them.
+ * Whether a run container is this server's. An older version set no server label, so such a
+ * container is ours only when the files it runs from are under this server's controller state.
+ */
+const ownedHere = (container: ExecutionContainer): boolean => {
+  const owner = container.Config.Labels[serverLabel];
+  if (owner !== undefined) {
+    return owner === composeProject;
+  }
+  const state = `${join(serverDirectory(), 'controller')}/`;
+  return [
+    container.Config.Labels['com.docker.compose.project.working_dir'],
+    ...container.Mounts.map((mount) => mount.Source),
+  ].some((path) => path?.replace(/^\/host_mnt/u, '').startsWith(state));
+};
+
+const listLines = async (run: Run, argv: string[]): Promise<string[]> => {
+  const listed = await run(argv);
+  return listed.code === 0 ? listed.stdout.split('\n').filter(Boolean) : [];
+};
+
+const executionContainers = async (run: Run): Promise<ExecutionContainer[]> => {
+  const ids = await listLines(run, [
+    'docker',
+    'ps',
+    '--all',
+    '--quiet',
+    '--filter',
+    evaluationLabel,
+  ]);
+  if (ids.length === 0) {
+    return [];
+  }
+  // A container that ends between the two calls fails the exit code; the rest are still printed.
+  const inspected = await run(['docker', 'inspect', ...ids]);
+  return executionContainersSchema.parse(parseJson(inspected.stdout || '[]'));
+};
+
+/**
+ * Remove this server's run containers and networks. A killed run leaves them behind, and
+ * Compose does not know them. Other servers on the same daemon keep theirs.
  */
 const removeExecutionLeftovers = async (run: Run, warnings: string[]): Promise<void> => {
-  for (const [list, remove, kind] of [
-    [['ps', '--all'], ['rm', '--force'], 'containers'],
-    [['network', 'ls'], ['network', 'rm'], 'networks'],
+  const containers = await executionContainers(run);
+  const owned = containers.filter(ownedHere);
+  // An older review proxy mounts nothing; it is known by the review network it shares.
+  const reviewNetworks = new Set(
+    owned
+      .flatMap((container) => Object.keys(container.NetworkSettings.Networks))
+      .filter((name) => name.startsWith('malm-review-')),
+  );
+  const ids = containers
+    .filter(
+      (container) =>
+        owned.includes(container) ||
+        Object.keys(container.NetworkSettings.Networks).some((name) => reviewNetworks.has(name)),
+    )
+    .map((container) => container.Id);
+  const labelled = await listLines(run, [
+    'docker',
+    'network',
+    'ls',
+    '--format',
+    '{{.Name}}',
+    '--filter',
+    `label=${serverLabel}=${composeProject}`,
+  ]);
+  for (const [remove, targets, kind] of [
+    [['rm', '--force'], ids, 'containers'],
+    [['network', 'rm'], [...new Set([...labelled, ...reviewNetworks])], 'networks'],
   ] as const) {
-    const listed = await run(['docker', ...list, '--quiet', '--filter', evaluationLabel]);
-    const ids = listed.stdout.split('\n').filter(Boolean);
-    if (listed.code !== 0 || ids.length === 0) {
+    if (targets.length === 0) {
       continue;
     }
-    const removed = await run(['docker', ...remove, ...ids]);
+    const removed = await run(['docker', ...remove, ...targets]);
     if (removed.code !== 0) {
       warnings.push(
-        `Some leftover run ${kind} could not be removed${redactToolOutput(removed.stderr) ? `: ${redactToolOutput(removed.stderr)}` : ''}. Remove them with docker ${remove.join(' ')} ${ids.join(' ')}.`,
+        `Some leftover run ${kind} could not be removed${redactToolOutput(removed.stderr) ? `: ${redactToolOutput(removed.stderr)}` : ''}. Remove them with docker ${remove.join(' ')} ${targets.join(' ')}.`,
       );
     }
   }

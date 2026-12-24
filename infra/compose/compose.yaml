@@ -242,6 +242,8 @@ services:
     image: ${MALM_CONTROLLER_IMAGE}
     environment:
       CONTROLLER_ID: ${MALM_CONTROLLER_ID}
+      # Marks run containers as this server's; `server down` removes only those.
+      MALM_SERVER_PROJECT: ${COMPOSE_PROJECT_NAME}
       CONTROLLER_DATABASE_URL: postgresql://malm_controller:${MALM_CONTROLLER_DATABASE_PASSWORD}@postgresql:5432/malm
       # Empty keeps the default of 8 connections per pool.
       DATABASE_POOL_SIZE: ${DATABASE_POOL_SIZE:-}

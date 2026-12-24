@@ -178,3 +178,16 @@ export const sandboxProvidersWhere = (fact: (profile: SandboxProfile) => boolean
 /** Names as prose: `docker, e2b and slashinfra`. */
 export const sandboxProviderList = (providers: readonly string[] = sandboxProviderNames) =>
   new Intl.ListFormat('en', { style: 'long', type: 'conjunction' }).format(providers);
+
+/** Names the Malm server a run's containers and networks belong to, so its `down` removes no other's. */
+export const serverLabel = 'com.malm.server';
+
+/** The Compose controller hands its own project to its children in this variable. */
+export const serverProjectVariable = 'MALM_SERVER_PROJECT';
+
+export const serverContainerLabels = (
+  env: Record<string, string | undefined>,
+): Record<string, string> => {
+  const project = env[serverProjectVariable];
+  return project ? { [serverLabel]: project } : {};
+};

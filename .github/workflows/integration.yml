@@ -178,6 +178,10 @@ jobs:
         env:
           MALM_GRADING_CONTAINER_TEST: '1'
         run: pnpm exec vitest run apps/evals/src/execution/scenarios/scenario-preparation.integration.test.ts
+      - name: Verify server down leaves another server's runs on the daemon
+        env:
+          MALM_GRADING_CONTAINER_TEST: '1'
+        run: pnpm exec vitest run tests/server/compose-down.integration.test.ts
       - name: Verify a trial secret named like a provider credential reaches a Docker trial
         env:
           MALM_GRADING_CONTAINER_TEST: '1'
