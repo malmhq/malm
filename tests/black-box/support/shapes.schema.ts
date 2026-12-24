@@ -249,6 +249,7 @@ export const callCountsSchema = z.looseObject({
       trials: z.array(
         z.looseObject({
           scenario_id: z.string(),
+          result: z.string(),
           facts: z.looseObject({ actions: z.number() }),
           interface_calls: z.looseObject({ confirmed_calls: z.number(), coverage: z.string() }),
         }),

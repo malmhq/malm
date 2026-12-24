@@ -32,7 +32,7 @@ export const countInterfaceCalls = (observations: GradingObservations) => ({
   coverage: observations.call_coverage,
 });
 
-/** Grade the configured upper bound from confirmed task-phase interface calls. */
+/** Grade the upper bound from confirmed task-phase interface calls; no call at all is a fail. */
 export const checkInterfaceCallCount = (
   requirement: CallCountRequirement,
   observations: GradingObservations,
@@ -41,13 +41,16 @@ export const checkInterfaceCallCount = (
   const maxCalls = requirement.max_calls;
   const exceedsBudget = confirmedCalls > maxCalls;
   const complete = observations.call_coverage === 'complete';
-  const verdict = exceedsBudget ? 'fail' : complete ? 'pass' : 'ungradable';
+  const unused = complete && confirmedCalls === 0;
+  const verdict = exceedsBudget || unused ? 'fail' : complete ? 'pass' : 'ungradable';
   const evidence = uniqueEvidence(observations);
-  const explanation = exceedsBudget
-    ? `${String(confirmedCalls)} confirmed interface calls exceed the configured maximum of ${String(maxCalls)}.`
-    : complete
-      ? `${String(confirmedCalls)} confirmed interface calls are within the configured maximum of ${String(maxCalls)}.`
-      : `${String(confirmedCalls)} interface calls are confirmed, but ${coverage} call coverage cannot establish that the maximum of ${String(maxCalls)} was respected.`;
+  const explanation = unused
+    ? 'Product not used: the agent made no interface calls.'
+    : exceedsBudget
+      ? `${String(confirmedCalls)} confirmed interface calls exceed the configured maximum of ${String(maxCalls)}.`
+      : complete
+        ? `${String(confirmedCalls)} confirmed interface calls are within the configured maximum of ${String(maxCalls)}.`
+        : `${String(confirmedCalls)} interface calls are confirmed, but ${coverage} call coverage cannot establish that the maximum of ${String(maxCalls)} was respected.`;
   return {
     requirement_id: requirement.id,
     verdict,

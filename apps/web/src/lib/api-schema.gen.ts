@@ -3962,7 +3962,7 @@ export interface components {
                         description?: string;
                         /** @constant */
                         kind: "call-limit";
-                        /** @description Maximum task-phase calls to the evaluated CLI, MCP or plugin interface. Help calls and retries count; unrelated shell commands and debrief actions do not. */
+                        /** @description Maximum task-phase calls to the evaluated CLI, MCP or plugin interface. Help calls and retries count; unrelated shell commands and debrief actions do not. A trial with no interface calls fails as product not used. */
                         max_calls: number;
                     } | {
                         id: string;
@@ -4547,7 +4547,7 @@ export interface components {
                         description?: string;
                         /** @constant */
                         kind: "call-limit";
-                        /** @description Maximum task-phase calls to the evaluated CLI, MCP or plugin interface. Help calls and retries count; unrelated shell commands and debrief actions do not. */
+                        /** @description Maximum task-phase calls to the evaluated CLI, MCP or plugin interface. Help calls and retries count; unrelated shell commands and debrief actions do not. A trial with no interface calls fails as product not used. */
                         max_calls: number;
                     } | {
                         id: string;
@@ -5138,7 +5138,7 @@ export interface components {
                         description?: string;
                         /** @constant */
                         kind: "call-limit";
-                        /** @description Maximum task-phase calls to the evaluated CLI, MCP or plugin interface. Help calls and retries count; unrelated shell commands and debrief actions do not. */
+                        /** @description Maximum task-phase calls to the evaluated CLI, MCP or plugin interface. Help calls and retries count; unrelated shell commands and debrief actions do not. A trial with no interface calls fails as product not used. */
                         max_calls: number;
                     } | {
                         id: string;
@@ -6705,7 +6705,7 @@ export interface components {
                         description?: string;
                         /** @constant */
                         kind: "call-limit";
-                        /** @description Maximum task-phase calls to the evaluated CLI, MCP or plugin interface. Help calls and retries count; unrelated shell commands and debrief actions do not. */
+                        /** @description Maximum task-phase calls to the evaluated CLI, MCP or plugin interface. Help calls and retries count; unrelated shell commands and debrief actions do not. A trial with no interface calls fails as product not used. */
                         max_calls: number;
                     } | {
                         id: string;
@@ -7868,7 +7868,7 @@ export interface components {
                         description?: string;
                         /** @constant */
                         kind: "call-limit";
-                        /** @description Maximum task-phase calls to the evaluated CLI, MCP or plugin interface. Help calls and retries count; unrelated shell commands and debrief actions do not. */
+                        /** @description Maximum task-phase calls to the evaluated CLI, MCP or plugin interface. Help calls and retries count; unrelated shell commands and debrief actions do not. A trial with no interface calls fails as product not used. */
                         max_calls: number;
                     } | {
                         id: string;
@@ -9498,7 +9498,7 @@ export interface components {
                         description?: string;
                         /** @constant */
                         kind: "call-limit";
-                        /** @description Maximum task-phase calls to the evaluated CLI, MCP or plugin interface. Help calls and retries count; unrelated shell commands and debrief actions do not. */
+                        /** @description Maximum task-phase calls to the evaluated CLI, MCP or plugin interface. Help calls and retries count; unrelated shell commands and debrief actions do not. A trial with no interface calls fails as product not used. */
                         max_calls: number;
                     } | {
                         id: string;

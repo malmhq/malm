@@ -402,7 +402,7 @@ describe('keyless end-to-end run', () => {
     expect([stages.analysis.state, failure?.message]).toStrictEqual(['completed', undefined]);
   });
 
-  test('1.18 every trial reports tool and interface calls without a call limit', async () => {
+  test('1.18 every trial reports both call counts, and no interface call fails a call limit', async () => {
     const evaluation = await setupCallCountCanary(stack.account);
     const execution = await executeEval(stack.account, evaluation);
     await watchExecution(stack.account, execution);
@@ -410,7 +410,7 @@ describe('keyless end-to-end run', () => {
     const counted = new Map(
       dataOf(callCountsSchema, results).results.execution.trials.map((trial) => [
         trial.scenario_id,
-        { tool: trial.facts.actions, interface: trial.interface_calls },
+        { result: trial.result, tool: trial.facts.actions, interface: trial.interface_calls },
       ]),
     );
     const { output } = await downloadEvidence(stack.account, { evaluation, execution }, 'calls');
@@ -424,8 +424,17 @@ describe('keyless end-to-end run', () => {
     );
     expect({ counted: Object.fromEntries(counted), shown }).toStrictEqual({
       counted: {
-        'uses-product': { tool: 2, interface: { confirmed_calls: 1, coverage: 'complete' } },
-        'ignores-product': { tool: 1, interface: { confirmed_calls: 0, coverage: 'complete' } },
+        'uses-product': {
+          result: 'passed',
+          tool: 2,
+          interface: { confirmed_calls: 1, coverage: 'complete' },
+        },
+        // Within its limit, but it never used the product.
+        'ignores-product': {
+          result: 'failed',
+          tool: 1,
+          interface: { confirmed_calls: 0, coverage: 'complete' },
+        },
       },
       shown: [
         ['2', '1'],

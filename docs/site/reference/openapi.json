@@ -2908,7 +2908,7 @@
                                 "type": "integer",
                                 "minimum": 0,
                                 "maximum": 9007199254740991,
-                                "description": "Maximum task-phase calls to the evaluated CLI, MCP or plugin interface. Help calls and retries count; unrelated shell commands and debrief actions do not."
+                                "description": "Maximum task-phase calls to the evaluated CLI, MCP or plugin interface. Help calls and retries count; unrelated shell commands and debrief actions do not. A trial with no interface calls fails as product not used."
                               }
                             },
                             "required": [
@@ -5095,7 +5095,7 @@
                                     "type": "integer",
                                     "minimum": 0,
                                     "maximum": 9007199254740991,
-                                    "description": "Maximum task-phase calls to the evaluated CLI, MCP or plugin interface. Help calls and retries count; unrelated shell commands and debrief actions do not."
+                                    "description": "Maximum task-phase calls to the evaluated CLI, MCP or plugin interface. Help calls and retries count; unrelated shell commands and debrief actions do not. A trial with no interface calls fails as product not used."
                                   }
                                 },
                                 "required": [
@@ -7349,7 +7349,7 @@
                                 "type": "integer",
                                 "minimum": 0,
                                 "maximum": 9007199254740991,
-                                "description": "Maximum task-phase calls to the evaluated CLI, MCP or plugin interface. Help calls and retries count; unrelated shell commands and debrief actions do not."
+                                "description": "Maximum task-phase calls to the evaluated CLI, MCP or plugin interface. Help calls and retries count; unrelated shell commands and debrief actions do not. A trial with no interface calls fails as product not used."
                               }
                             },
                             "required": [
@@ -14566,7 +14566,7 @@
                                     "type": "integer",
                                     "minimum": 0,
                                     "maximum": 9007199254740991,
-                                    "description": "Maximum task-phase calls to the evaluated CLI, MCP or plugin interface. Help calls and retries count; unrelated shell commands and debrief actions do not."
+                                    "description": "Maximum task-phase calls to the evaluated CLI, MCP or plugin interface. Help calls and retries count; unrelated shell commands and debrief actions do not. A trial with no interface calls fails as product not used."
                                   }
                                 },
                                 "required": [
@@ -19443,7 +19443,7 @@
                                     "type": "integer",
                                     "minimum": 0,
                                     "maximum": 9007199254740991,
-                                    "description": "Maximum task-phase calls to the evaluated CLI, MCP or plugin interface. Help calls and retries count; unrelated shell commands and debrief actions do not."
+                                    "description": "Maximum task-phase calls to the evaluated CLI, MCP or plugin interface. Help calls and retries count; unrelated shell commands and debrief actions do not. A trial with no interface calls fails as product not used."
                                   }
                                 },
                                 "required": [
@@ -26989,7 +26989,7 @@
                                     "type": "integer",
                                     "minimum": 0,
                                     "maximum": 9007199254740991,
-                                    "description": "Maximum task-phase calls to the evaluated CLI, MCP or plugin interface. Help calls and retries count; unrelated shell commands and debrief actions do not."
+                                    "description": "Maximum task-phase calls to the evaluated CLI, MCP or plugin interface. Help calls and retries count; unrelated shell commands and debrief actions do not. A trial with no interface calls fails as product not used."
                                   }
                                 },
                                 "required": [

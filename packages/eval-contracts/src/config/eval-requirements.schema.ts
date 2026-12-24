@@ -157,7 +157,7 @@ const callLimitRequirementSchema = z
       .int()
       .nonnegative()
       .describe(
-        'Maximum task-phase calls to the evaluated CLI, MCP or plugin interface. Help calls and retries count; unrelated shell commands and debrief actions do not.',
+        'Maximum task-phase calls to the evaluated CLI, MCP or plugin interface. Help calls and retries count; unrelated shell commands and debrief actions do not. A trial with no interface calls fails as product not used.',
       ),
   })
   .strict();
