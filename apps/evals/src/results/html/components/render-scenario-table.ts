@@ -11,7 +11,6 @@ const resultIcons = {
 } as const;
 import {
   escapeHtml as html,
-  interfaceCallCount,
   type ReportExecution,
   type ReportTrial,
 } from '../state/html-format.ts';
@@ -91,7 +90,7 @@ const medianTaskSeconds = (trials: ReportTrial[]) =>
 // A partial call trace is a lower bound. Keep it in trial details only.
 const medianCompleteCalls = (trials: ReportTrial[]) => {
   const calls = trials.map((entry) => {
-    const count = interfaceCallCount(entry);
+    const count = entry.grade?.checks.interface_calls;
     return count?.coverage === 'complete' ? count.confirmed_calls : null;
   });
   return calls.every((value) => value !== null) ? median(calls) : null;

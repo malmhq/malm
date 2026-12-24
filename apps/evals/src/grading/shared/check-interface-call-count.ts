@@ -22,23 +22,27 @@ const uniqueEvidence = (observations: GradingObservations): CheckFinding['eviden
       ) === index,
   );
 
+export const countInterfaceCalls = (observations: GradingObservations) => ({
+  confirmed_calls:
+    observations.cli.filter(
+      (call) => call.source === 'recorder' || call.execution.status === 'known',
+    ).length +
+    observations.mcp.length +
+    (observations.native_tools?.length ?? 0),
+  coverage: observations.call_coverage,
+});
+
 /** Grade the configured upper bound from confirmed task-phase interface calls. */
 export const checkInterfaceCallCount = (
   requirement: CallCountRequirement,
   observations: GradingObservations,
 ): CheckFinding => {
-  const confirmedCalls =
-    observations.cli.filter(
-      (call) => call.source === 'recorder' || call.execution.status === 'known',
-    ).length +
-    observations.mcp.length +
-    (observations.native_tools?.length ?? 0);
+  const { confirmed_calls: confirmedCalls, coverage } = countInterfaceCalls(observations);
   const maxCalls = requirement.max_calls;
   const exceedsBudget = confirmedCalls > maxCalls;
   const complete = observations.call_coverage === 'complete';
   const verdict = exceedsBudget ? 'fail' : complete ? 'pass' : 'ungradable';
   const evidence = uniqueEvidence(observations);
-  const coverage = observations.call_coverage;
   const explanation = exceedsBudget
     ? `${String(confirmedCalls)} confirmed interface calls exceed the configured maximum of ${String(maxCalls)}.`
     : complete

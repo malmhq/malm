@@ -17,6 +17,7 @@ type TrialDetailContext = {
   harnessLogo: string;
   trace: string;
   retainedUsage?: RetainedTaskUsage;
+  toolCalls?: number;
   attempts?: ReportTrial[];
 };
 
@@ -125,7 +126,10 @@ export const renderTrialDetails = (
     <div class="task-prompt markdown">${renderMarkdown(entry.scenario.prompt)}</div></div>
     ${renderMetadata(entry, context)}
     ${renderRerun(entry, context)}
-    <div class="detail-columns">${renderTrialSummary(entry, context.retainedUsage)}
+    <div class="detail-columns">${renderTrialSummary(entry, {
+      ...(context.retainedUsage ? { usage: context.retainedUsage } : {}),
+      ...(context.toolCalls === undefined ? {} : { toolCalls: context.toolCalls }),
+    })}
       <div class="detail-content">
         <div class="detail-tabs" role="tablist" aria-label="Trial evidence">
           <button type="button" role="tab" data-tab="feedback" id="${html(trial.trial_id)}-feedback-tab" aria-controls="${html(trial.trial_id)}-feedback" aria-selected="true">${icon('ListBullets')} Feedback</button>

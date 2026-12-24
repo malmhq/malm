@@ -241,3 +241,21 @@ export const packageVersionSchema = z.object({ version: z.string() });
 
 /** `GET /v1/me`: the organization a credential acts in. */
 export const identitySchema = z.looseObject({ organization: z.looseObject({ id: z.string() }) });
+
+/** `execution results`: each trial's two call counts. */
+export const callCountsSchema = z.looseObject({
+  results: z.looseObject({
+    execution: z.looseObject({
+      trials: z.array(
+        z.looseObject({
+          scenario_id: z.string(),
+          facts: z.looseObject({ actions: z.number() }),
+          interface_calls: z.looseObject({ confirmed_calls: z.number(), coverage: z.string() }),
+        }),
+      ),
+    }),
+  }),
+});
+
+/** A canary `eval.json` with its one scenario, to copy it. */
+export const oneScenarioSchema = z.looseObject({ scenarios: z.tuple([z.looseObject({})]) });

@@ -5681,6 +5681,12 @@ export interface components {
                             repetitions?: number[];
                         };
                     }[];
+                    /** @description Task-phase calls to the interface under test, with or without a call-limit requirement. Unless coverage is complete, confirmed_calls is a lower bound. */
+                    interface_calls?: {
+                        confirmed_calls: number;
+                        /** @enum {string} */
+                        coverage: "complete" | "partial" | "unavailable";
+                    };
                     reviews: {
                         expectation_id: string;
                         /** @enum {string} */
@@ -8468,6 +8474,12 @@ export interface components {
                             repetitions?: number[];
                         };
                     }[];
+                    /** @description Task-phase calls to the interface under test, with or without a call-limit requirement. Unless coverage is complete, confirmed_calls is a lower bound. */
+                    interface_calls?: {
+                        confirmed_calls: number;
+                        /** @enum {string} */
+                        coverage: "complete" | "partial" | "unavailable";
+                    };
                     reviews: {
                         expectation_id: string;
                         /** @enum {string} */

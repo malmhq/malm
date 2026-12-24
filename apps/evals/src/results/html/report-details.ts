@@ -11,6 +11,7 @@ export interface ReportOptions {
   secrets?: string[];
   retainedTraces?: EvaluationTraceArtifact[];
   retainedUsage?: ReadonlyMap<string, RetainedTaskUsage>;
+  toolCalls?: ReadonlyMap<string, number>;
 }
 
 interface DetailContext {
@@ -54,12 +55,14 @@ const renderOneTrial = async (
 ): Promise<string> => {
   const { results, execution, agentLogos, options } = context;
   const retainedUsage = options.retainedUsage?.get(trial.trial.trial_id);
+  const toolCalls = options.toolCalls?.get(trial.trial.trial_id);
   const harnessLogo = clientLogo(agentLogos[trial.trial.coding_agent_index] ?? '');
   return renderTrialDetails(execution.directory, trial, {
     evaluationId: results.evaluation_id,
     candidateName: execution.candidate.name,
     interface: execution.interface,
     ...(retainedUsage ? { retainedUsage } : {}),
+    ...(toolCalls === undefined ? {} : { toolCalls }),
     harnessLogo,
     trace: await traceFor(context, trial, harnessLogo),
     attempts: group.trials,

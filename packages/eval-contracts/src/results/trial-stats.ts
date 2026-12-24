@@ -45,3 +45,12 @@ export const trialCounts = (trials: readonly { result: string; grade_status: str
           : ('partial' as const);
   return { trials_passed: passed, trials_total: trials.length, status };
 };
+
+/** Every tool call the agent made in a trajectory, the interface under test included. */
+export const countToolCalls = (
+  steps: readonly { source: string; tool_calls?: readonly unknown[] | null | undefined }[],
+) =>
+  steps.reduce(
+    (sum, step) => sum + (step.source === 'agent' ? (step.tool_calls?.length ?? 0) : 0),
+    0,
+  );

@@ -32,6 +32,7 @@ import {
   otherServerContainer,
   resultsVerdict,
   serverLeftovers,
+  setupCallCountCanary,
   setupCanary,
   setupHeldExpectationCanary,
   setupVenvCanary,
@@ -43,6 +44,7 @@ import {
 } from './support/runs.ts';
 import type { Eval } from './support/runs.ts';
 import {
+  callCountsSchema,
   cancelledShowSchema,
   downloadSchema,
   evaluationShowSchema,
@@ -398,6 +400,38 @@ describe('keyless end-to-end run', () => {
     const shown = await malm(stack.account, ['execution', 'show', execution]);
     const { stages, failure } = dataOf(statusSchema, shown);
     expect([stages.analysis.state, failure?.message]).toStrictEqual(['completed', undefined]);
+  });
+
+  test('1.18 every trial reports tool and interface calls without a call limit', async () => {
+    const evaluation = await setupCallCountCanary(stack.account);
+    const execution = await executeEval(stack.account, evaluation);
+    await watchExecution(stack.account, execution);
+    const results = await malm(stack.account, ['execution', 'results', execution]);
+    const counted = new Map(
+      dataOf(callCountsSchema, results).results.execution.trials.map((trial) => [
+        trial.scenario_id,
+        { tool: trial.facts.actions, interface: trial.interface_calls },
+      ]),
+    );
+    const { output } = await downloadEvidence(stack.account, { evaluation, execution }, 'calls');
+    const report = await readFile(join(output, 'report.html'), 'utf8');
+    // One hidden template per scenario cell, in the order the scenarios are configured.
+    const shown = [...report.matchAll(/<template id="case-\d-0"[\s\S]*?<\/template>/gu)].map(
+      ([trial]) =>
+        ['Tool calls', 'Interface calls'].map(
+          (label) => new RegExp(`<dt>${label}</dt><dd>(.*?)</dd>`, 'u').exec(trial)?.[1],
+        ),
+    );
+    expect({ counted: Object.fromEntries(counted), shown }).toStrictEqual({
+      counted: {
+        'uses-product': { tool: 2, interface: { confirmed_calls: 1, coverage: 'complete' } },
+        'ignores-product': { tool: 1, interface: { confirmed_calls: 0, coverage: 'complete' } },
+      },
+      shown: [
+        ['2', '1'],
+        ['1', '0'],
+      ],
+    });
   });
 
   test('1.14 server down removes the server and leaves no Malm containers or volumes', async () => {
