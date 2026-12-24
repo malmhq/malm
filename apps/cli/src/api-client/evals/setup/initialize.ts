@@ -164,7 +164,7 @@ const reviewNotes = (starter: ReturnType<typeof chooseStarter>) => {
     isCli
       ? 'Replace the placeholder company and product, then write the task and requirements for your CLI.'
       : 'Replace the placeholder company, MCP server and tool names with your own supported target, then review the task and requirements.',
-    `The starter runs Claude Code with ${starterAgent.model}; the server needs ${starterAgent.auth.key_env} set.${placeholders}`,
+    `The starter runs Claude Code with ${starterAgent.model} on a Claude plan: save the login with malm ai-providers add claude-plan, or set auth to api-key.${placeholders}`,
     'Initialization makes no model calls. Executing the evaluation may incur provider charges.',
   ];
 };
