@@ -138,3 +138,7 @@ export const analysisSourceQueryRowSchema = z.object({
   work_request: z.object({ request_id: z.uuid() }).loose(),
   result_head: z.object({ manifest_sha256: sha256Schema }).loose().nullable(),
 });
+
+/** Until an analysis ends its message column holds the current step, which is not a message. */
+export const analysisEndMessage = (row: { status: string; message: string | null }) =>
+  row.status === 'preparing' || row.status === 'running' ? null : row.message;

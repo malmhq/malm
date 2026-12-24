@@ -1,9 +1,11 @@
 import {
   analysisExecutionSchema,
+  analysisStepSchema,
   evalAgentDelivery,
   evalAgentPlan,
   type PlanAuth,
 } from '@malm/eval-contracts';
+import { recordAnalysisStep } from '../controller.ts';
 import { analysisOutputSchema } from './controller.schema.ts';
 import type { PreparedAnalysis } from './prepare.ts';
 import { analystChildInput, localAnalystPlanLogin } from './route.ts';
@@ -87,11 +89,25 @@ const executeAnalyst = async (
       ...(modelKey ? { model_key: modelKey } : {}),
     });
     job.analyst.launched = true;
+    // Recorded one at a time, in the order the child reports them.
+    let recorded: Promise<void> = Promise.resolve();
     const child = await runBoundedChild(
       job.runtime,
-      analystChildInput(job, { invocation }),
+      {
+        ...analystChildInput(job, { invocation }),
+        observe: (line) => {
+          const step = analysisStepSchema.safeParse(line);
+          if (step.success) {
+            recorded = recorded
+              .then(() => recordAnalysisStep(job.pool, job.scope, step.data))
+              // Progress is informational; a failed write must not fail the analysis.
+              .catch(() => undefined);
+          }
+        },
+      },
       job.workSignal,
     );
+    await recorded;
     controllerHostProof(job.config, { mode: 'local', unit: job.unit });
     const output = await runtimeRecord(job.directory, 'analysis-output.json', analysisOutputSchema);
     if (!output) {

@@ -2,7 +2,11 @@ import { and, eq, isNull, sql } from 'drizzle-orm';
 import type { Database, Transaction } from '../../database/connection.ts';
 import { ApiError, InvariantError, canonicalJson, toJsonValue } from '@malm/contracts';
 import type { z } from 'zod';
-import type { checkpointReferenceSchema, trialSelectionSchema } from '@malm/eval-contracts';
+import type {
+  analysisStepSchema,
+  checkpointReferenceSchema,
+  trialSelectionSchema,
+} from '@malm/eval-contracts';
 import { controllerActionClaimSchema, analysisSourceIdentity } from '@malm/eval-contracts';
 import { analyses } from '../database/tables/analyses.ts';
 import { analysisAnchorSchema, analysisRowSchema } from './analysis.schema.ts';
@@ -13,6 +17,8 @@ import {
   reservationRejected,
 } from './allowance.ts';
 import { scopeControllerSecrets } from '../executions/controller/credential-gates.ts';
+
+type AnalysisStep = z.infer<typeof analysisStepSchema>;
 
 export const analysisReaderUnsupportedMessage =
   'ANALYSIS_READER_UNSUPPORTED: install the release with ready-source readers and retry.';
@@ -130,6 +136,8 @@ export const claimAnalysis = async (
         artifact_sha256: claim.artifact,
         claimed_at: sql`COALESCE(claimed_at,clock_timestamp())`,
         status: 'preparing',
+        // The message column holds the step until the analysis ends; readers hide it as a message.
+        message: 'preparing_input' satisfies AnalysisStep,
         updated_at: new Date(),
       })
       .where(
@@ -143,6 +151,26 @@ export const claimAnalysis = async (
       )
       .returning();
     return claimed[0] ? analysisRowSchema.parse(claimed[0]) : null;
+  });
+
+/** Show what a claimed, unfinished analysis is doing. */
+export const recordAnalysisStep = (
+  pool: Database,
+  scope: z.infer<typeof controllerActionClaimSchema>,
+  step: AnalysisStep,
+) =>
+  withAnalysisController(pool, scope, async (client, row) => {
+    if (row.status !== 'preparing' && row.status !== 'running') {
+      return;
+    }
+    await client
+      .update(analyses)
+      .set({
+        status: step === 'running' ? 'running' : 'preparing',
+        message: step,
+        updated_at: new Date(),
+      })
+      .where(and(eq(analyses.org_id, row.org_id), eq(analyses.id, row.id)));
   });
 
 /**

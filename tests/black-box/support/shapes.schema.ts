@@ -143,6 +143,7 @@ export const statusSchema = z.looseObject({
   status: z.string(),
   stage: z.string(),
   stages: stagesSchema,
+  analysis: z.looseObject({ step: z.string().nullable(), updated_at: z.string() }).nullish(),
   verdict: z.string().nullable(),
   failure: z
     .looseObject({ stage: z.string(), code: z.string(), message: z.string(), next: z.string() })

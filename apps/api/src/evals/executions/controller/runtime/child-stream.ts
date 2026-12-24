@@ -168,6 +168,8 @@ const acceptRuntimeFrame = (stream: ChildStream, framing: ChildFraming, line: st
 const acceptLine = (stream: ChildStream, framing: ChildFraming, line: string) => {
   if (!stream.ready) {
     acceptGreeting(stream, framing, line);
+  } else if (framing.pod && framing.observe && runtimeFrameKind(stream, line) === 'telemetry') {
+    acceptRuntimeFrame(stream, framing, line);
   } else if (framing.pod) {
     if (stream.stdout.length + line.length + 1 > POD_STDOUT_LIMIT) {
       // Nothing is left half-framed, so the wait reports this error, not an incomplete frame.

@@ -104,6 +104,9 @@ const analysisFields = (analysis: StatusObject['analysis']): Array<readonly [str
   analysis
     ? [
         ['Analysis ID', analysis.id],
+        ...(analysis.step
+          ? [['Analysis step', `${analysis.step} since ${analysis.updated_at}`] as const]
+          : []),
         ...(analysis.error ? [['Analysis error', analysis.error] as const] : []),
         ...(analysis.last_success_id && analysis.last_success_id !== analysis.id
           ? [['Last successful analysis', analysis.last_success_id] as const]

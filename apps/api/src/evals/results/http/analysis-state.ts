@@ -1,5 +1,6 @@
 import type { analysisStatusSchema } from '@malm/eval-contracts';
 import type { z } from 'zod';
+import { analysisEndMessage } from '../../analysis/analysis.schema.ts';
 
 /** The stored ready-source counters the labels report without recomputing coverage. */
 type StoredSource = {
@@ -61,6 +62,6 @@ export const analysisStateLabels = (
   const labels =
     row.status === 'completed'
       ? completedLabels(current, newer)
-      : [`Analysis ${row.status}`, ...(row.message ? [row.message] : [])];
+      : [`Analysis ${row.status}`, analysisEndMessage(row)].filter((label) => label !== null);
   return [...labels, ...partialLabels(row.source)];
 };

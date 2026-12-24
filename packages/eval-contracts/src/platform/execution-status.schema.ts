@@ -217,6 +217,11 @@ export const executionFailureSchema = z
     next: z.string(),
   })
   .strict();
+/**
+ * What an unfinished analysis is doing: `preparing_input` stages and checks the captured
+ * evidence, `building_image` loads or builds the analyst's image, `running` runs the analyst.
+ */
+export const analysisStepSchema = z.enum(['preparing_input', 'building_image', 'running']);
 /** The execution's one analysis: its latest attempt, and the newest completed one (the latest itself once it completed). */
 export const executionAnalysisSchema = z
   .object({
@@ -224,5 +229,9 @@ export const executionAnalysisSchema = z
     state: z.enum(['queued', 'preparing', 'running', 'completed', 'error', 'cancelled']),
     error: z.string().nullable(),
     last_success_id: z.uuid().nullable(),
+    /** Null when the analysis is queued or has ended. */
+    step: analysisStepSchema.nullable(),
+    /** When the analysis last changed state or step. */
+    updated_at: z.iso.datetime(),
   })
   .strict();

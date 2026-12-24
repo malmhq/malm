@@ -89,5 +89,6 @@ export const executionLatestAnalysisSchema = z.object({
   id: z.uuid(),
   status: analysisStatusSchema.shape.status,
   message: z.string().nullable(),
+  updated_at: timestamp.pipe(z.string()),
 });
 export const executionAnalysisSuccessSchema = z.object({ id: z.uuid() });

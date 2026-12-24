@@ -1,5 +1,6 @@
 import { sql } from 'drizzle-orm';
 import type { z } from 'zod';
+import { analysisStepSchema } from '@malm/eval-contracts';
 import type {
   executionActiveStageSchema,
   executionFailureSchema,
@@ -44,7 +45,7 @@ const readAnalyses = async (client: Transaction, org: string, execution: string)
 const buildAnalysis = async (client: Transaction, org: string, execution: string) => {
   const [latest] = (
     await client.execute(
-      sql`SELECT id,status,message FROM malm.analyses WHERE org_id=${org} AND execution_id=${execution}
+      sql`SELECT id,status,message,updated_at FROM malm.analyses WHERE org_id=${org} AND execution_id=${execution}
         ORDER BY created_at DESC,id DESC LIMIT 1`,
     )
   ).rows.map((row) => executionLatestAnalysisSchema.parse(row));
@@ -62,6 +63,12 @@ const buildAnalysis = async (client: Transaction, org: string, execution: string
     state: latest.status,
     error: latest.status === 'error' ? (latest.message ?? 'The analysis failed.') : null,
     last_success_id: success ? executionAnalysisSuccessSchema.parse(success).id : null,
+    // An unfinished row's message is its step; see recordAnalysisStep.
+    step:
+      latest.status === 'preparing' || latest.status === 'running'
+        ? (analysisStepSchema.safeParse(latest.message).data ?? null)
+        : null,
+    updated_at: latest.updated_at,
   };
 };
 
