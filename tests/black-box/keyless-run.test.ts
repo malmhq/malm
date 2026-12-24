@@ -28,6 +28,8 @@ import {
   resultsVerdict,
   serverLeftovers,
   setupCanary,
+  setupWaitingCanary,
+  trialSandboxes,
   waitFor,
   waitForTrialRunning,
   watchExecution,
@@ -240,6 +242,26 @@ describe('keyless end-to-end run', () => {
       watch: 0,
       attempts: ['1'],
     });
+  });
+
+  test('1.15 two executions of one eval run side by side, each in its own sandbox', async () => {
+    const evaluation = await setupWaitingCanary(stack.account);
+    const executions = [
+      await executeEval(stack.account, evaluation),
+      await executeEval(stack.account, evaluation),
+    ];
+    const sandboxes = await waitFor('both trial sandboxes at once', async () => {
+      const running = await trialSandboxes();
+      const own = running.filter(([execution]) => executions.includes(execution));
+      return new Set(own.map(([execution]) => execution)).size === 2 ? own : undefined;
+    });
+    const watches = await Promise.all(
+      executions.map((execution) => watchExecution(stack.account, execution)),
+    );
+    expect({
+      projects: new Set(sandboxes.map(([, project]) => project)).size,
+      watches: watches.map((watch) => watch.code),
+    }).toStrictEqual({ projects: 2, watches: [0, 0] });
   });
 
   test('1.14 server down removes the server and leaves no Malm containers or volumes', async () => {

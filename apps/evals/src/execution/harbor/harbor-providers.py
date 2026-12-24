@@ -5,7 +5,9 @@ Every provider is a module beside this file that follows the contract in
 ``harbor-generic-environment.py``. Nothing else in the runtime names a provider.
 """
 
+import re
 import sys
+from hashlib import sha256
 from importlib.util import module_from_spec, spec_from_file_location
 from pathlib import Path
 
@@ -27,6 +29,16 @@ def _load(name, filename):
     sys.modules[name] = module
     spec.loader.exec_module(module)
     return module
+
+
+def compose_project(session_id, execution):
+    """The local Docker project of a Harbor session; executions share trial names, so theirs is added."""
+    if execution:
+        session_id = f'{session_id}-{sha256(execution.encode()).hexdigest()[:12]}'
+    name = session_id.lower()
+    if not re.match(r'^[a-z0-9]', name):
+        name = '0' + name
+    return re.sub(r'[^a-z0-9_-]', '-', name)
 
 
 def load_settings():

@@ -10,7 +10,6 @@ controller wrote; it is never an argument and never printed.
 import asyncio
 import json
 import os
-import re
 import subprocess
 import sys
 from importlib.util import module_from_spec, spec_from_file_location
@@ -41,13 +40,10 @@ def configure_key(credentials):
 
 
 def compose_project(labels):
-    """The docker project for this attempt, exactly as Harbor names it."""
+    """The docker project for this attempt, exactly as the launcher names it."""
     trial = labels.get('malm.io/trial', '')
     attempt = labels.get('malm.io/attempt', '')
-    name = f'{trial}__a{attempt}__env'.lower()
-    if not re.match(r'^[a-z0-9]', name):
-        name = '0' + name
-    return re.sub(r'[^a-z0-9_-]', '-', name)
+    return load_registry().compose_project(f'{trial}__a{attempt}__env', labels.get('malm.io/execution'))
 
 
 def docker_matches(request):
