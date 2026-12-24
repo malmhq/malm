@@ -14,6 +14,7 @@ import {
   runRecordSchema,
   sealTrialSelection,
   trialRecordSchema,
+  trialAt,
   trialSelectionSchema,
   trialSelectionBatch,
 } from '@malm/eval-contracts';
@@ -99,8 +100,8 @@ export interface FinishedExecutionInput {
   }) => Promise<void>;
   /** Settings over one repetition, which is two trials. */
   settings?: { repetitions: number };
-  /** Trial ids the run selected; the whole matrix by default. */
-  selected?: string[];
+  /** Matrix ordinals of the trials the run selected; the whole matrix by default. */
+  selected?: number[];
   /** Reviews to put on every trial in the stored results; the trials carry none by default. */
   reviews?: {
     expectation_id: string;
@@ -110,6 +111,12 @@ export interface FinishedExecutionInput {
   /** Changes a stored result trial, for states the controller cannot be driven into here. */
   adjustTrial?: (trial: Record<string, unknown>, index: number) => Record<string, unknown>;
 }
+
+const selectionOf = (config: Parameters<typeof sealTrialSelection>[0], ordinals?: number[]) =>
+  sealTrialSelection(
+    config,
+    ordinals?.map((ordinal) => trialAt('selection', config, ordinal).trial_id),
+  );
 
 const stageWith = (
   stage: FinishedExecutionInput['stage'],
@@ -184,7 +191,7 @@ export const createFinishedExecution = async ({
     scenarios: fixtureConfig.scenarios.slice(0, 1),
     settings: { repetitions: 1, concurrency: 1, ...settings },
   });
-  const selection = sealTrialSelection(config, selected);
+  const selection = selectionOf(config, selected);
   const trials = trialSelectionBatch(executionId, config, {
     manifest: selection,
     offset: 0,
