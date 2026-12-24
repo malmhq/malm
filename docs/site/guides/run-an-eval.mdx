@@ -62,7 +62,10 @@ malm eval execute --evaluation EVAL_ID --mcp-url https://staging.acme.dev/mcp
 ```
 
 Only the package or the address changes: the command, scenarios, agents and secrets come from the
-saved evaluation. A secret is sent only to the addresses listed on it, so an `--mcp-url` whose origin
+saved evaluation. `--package` may name any npm or PyPI package, not only another version of the saved
+one; an npm plugin takes an npm package only. An evaluation that installs through `setup` and has no
+`source` cannot use `--package`. The `--mcp-url` address must be HTTPS, with no query string or
+fragment. A secret is sent only to the addresses listed on it, so an `--mcp-url` whose origin
 is not listed is refused. An OAuth secret works at its exact authorized address only. The run records
 the package version as its product version.
 

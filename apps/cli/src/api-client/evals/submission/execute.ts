@@ -18,7 +18,7 @@ import {
 import type { Target } from './execute-request.ts';
 import type { PlanRole } from './plan-roles.ts';
 import { acceptExecution } from './execute-response.ts';
-import type { executeOptionsSchema } from './submission.schema.ts';
+import { unknownBuildFieldSchema, type executeOptionsSchema } from './submission.schema.ts';
 import { CliError } from '../../../errors.ts';
 import { ApiHttpError, apiClientError } from '../../client.ts';
 
@@ -37,9 +37,14 @@ const failOnBlocker = (preview: Awaited<ReturnType<typeof requestPreview>>) => {
   }
 };
 
+const lacksBuildField = (error: ApiHttpError) =>
+  unknownBuildFieldSchema
+    .safeParse(error.response?.details)
+    .data?.fields.some((field) => field.keys?.includes('build')) ?? false;
+
 /** A server without run builds refuses the unknown field; it never runs the saved build instead. */
-const refusedBuild = (error: unknown, { build }: { build?: unknown }) =>
-  build && error instanceof ApiHttpError && error.response?.code === 'INVALID_REQUEST'
+export const refusedBuild = (error: unknown, { build }: { build?: unknown }) =>
+  build && error instanceof ApiHttpError && lacksBuildField(error)
     ? new CliError({
         code: 'SERVER_TOO_OLD',
         message: 'The server is too old to take a build at run time. No execution was submitted.',

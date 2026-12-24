@@ -36,6 +36,10 @@ export const executeOptionsSchema = z
       context.addIssue({ code: 'custom', message: 'Give --package or --mcp-url, not both.' });
     }
   });
+/** How a server without run builds refuses a request that carries one. */
+export const unknownBuildFieldSchema = z.object({
+  fields: z.array(z.object({ keys: z.array(z.string()).optional() })),
+});
 /** A deleted fork has no head repository. */
 const repository = z.object({ full_name: z.string() }).nullish();
 /** The part of the GitHub Actions event payload that names a pull request head. */

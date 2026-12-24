@@ -6,6 +6,7 @@ import {
   evaluationSchema,
   executionListSchema,
   executionSchema,
+  inputReferenceSchema,
   inputUploadPlanSchema,
 } from '@malm/eval-contracts';
 import { eq } from 'drizzle-orm';
@@ -255,5 +256,44 @@ describe.skipIf(!dbUrl)('a build given for one run', () => {
       '--dry-run',
     ]);
     expect(refused.output['error']).toMatchObject({ code: 'EXECUTION_BUILD_INVALID' });
+  });
+
+  const submit = async (evaluationId: string, requestId: string, build: object) => {
+    const inputs = inputReferenceSchema.parse(
+      await api('GET', `/evaluations/${evaluationId}/inputs`),
+    );
+    const response = await fetch(`${origin}/v1/orgs/${org}/executions`, {
+      method: 'POST',
+      headers: { ...headers, 'content-type': 'application/json' },
+      body: JSON.stringify({
+        evaluation_id: evaluationId,
+        request_id: requestId,
+        expected_revision: inputs.revision,
+        input_sha256: inputs.sha256,
+        build,
+      }),
+    });
+    const json: unknown = await response.json();
+    return { status: response.status, body: jsonObjectSchema.parse(json) };
+  };
+
+  const release = (version: string) => ({ kind: 'npm', package: '@acme/cli', version });
+
+  test('the same request with a different build conflicts', async () => {
+    const requestId = uuid();
+    expect((await submit(cliEvaluation, requestId, release('3.0.0'))).status).toBe(202);
+    const second = await submit(cliEvaluation, requestId, release('3.0.1'));
+    expect(second.status).toBe(409);
+    expect(second.body['error']).toMatchObject({ code: 'EXECUTION_REQUEST_CONFLICT' });
+  });
+
+  test('a submit with a build that does not fit the evaluation is refused', async () => {
+    const count = (await database.admin.select({ id: executions.id }).from(executions)).length;
+    const refused = await submit(mcpEvaluation, uuid(), release('3.0.0'));
+    expect(refused.status).toBe(400);
+    expect(refused.body['error']).toMatchObject({ code: 'EXECUTION_BUILD_INVALID' });
+    expect((await database.admin.select({ id: executions.id }).from(executions)).length).toBe(
+      count,
+    );
   });
 });
