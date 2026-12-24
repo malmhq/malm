@@ -3,6 +3,8 @@ import { pino, type LoggerOptions } from 'pino';
 
 /** The release version, set by the bundle build; unset when running from source. */
 declare const MALM_VERSION: string | undefined;
+/** The commit of an image build; empty when the build was not told one. */
+declare const MALM_COMMIT: string | undefined;
 
 const severities: Record<string, string> = {
   trace: 'DEBUG',
@@ -14,10 +16,15 @@ const severities: Record<string, string> = {
 };
 
 export const serviceVersion = typeof MALM_VERSION === 'undefined' ? 'development' : MALM_VERSION;
+const serviceCommit = typeof MALM_COMMIT === 'undefined' ? '' : MALM_COMMIT;
 
 /** Pino options for the one log shape: timestamp, severity, service_name, service_version, then the event's fields. */
 export const loggerOptions = (serviceName: string): LoggerOptions => ({
-  base: { service_name: serviceName, service_version: serviceVersion },
+  base: {
+    service_name: serviceName,
+    service_version: serviceVersion,
+    ...(serviceCommit ? { service_commit: serviceCommit } : {}),
+  },
   timestamp: () => `,"timestamp":"${new Date().toISOString()}"`,
   formatters: { level: (label) => ({ severity: severities[label] ?? 'INFO' }) },
 });
