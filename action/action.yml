@@ -1,0 +1,102 @@
+name: Malm eval
+description: Run a Malm eval against a pull request's build and comment the numbers on the pull request.
+
+inputs:
+  api-url:
+    description: Address of the Malm server, for example https://api.malmhq.com
+    required: true
+  api-key:
+    description: Malm organization API key. Keep it in a repository secret.
+    required: true
+  evaluation:
+    description: Evaluation ID
+    required: true
+  package:
+    description: 'Test this published build: npm:<name>@<version> or pypi:<name>==<version>'
+  mcp-url:
+    description: Test the remote MCP server at this address
+  cli-version:
+    description: Version of @malmhq/malm to use
+    default: latest
+  timeout:
+    description: Minutes to wait for the run before cancelling it
+    default: '60'
+  base-branch:
+    description: Branch whose latest finished run is the base. Defaults to the pull request's base.
+  min-pass-rate:
+    description: Fail if this run passes less than this percentage of trials
+  max-drop:
+    description: Fail if the pass rate fell more than this many points from the base run
+  github-token:
+    description: Token that writes the pull request comment
+    default: ${{ github.token }}
+  web-url:
+    description: Address of the web app, for the report link. Defaults to api-url.
+
+outputs:
+  json:
+    description: The numbers of this run and its base, as JSON
+    value: ${{ steps.report.outputs.json }}
+  run-id:
+    description: ID of the run
+    value: ${{ steps.report.outputs.run-id }}
+  report-url:
+    description: Link to the full report
+    value: ${{ steps.report.outputs.report-url }}
+
+runs:
+  using: composite
+  steps:
+    # No step before this one, and not this one, reads a secret: fork pull requests stop here.
+    - id: setup
+      shell: bash
+      env:
+        EVALUATION: ${{ inputs.evaluation }}
+        TIMEOUT_MINUTES: ${{ inputs.timeout }}
+        MIN_PASS_RATE: ${{ inputs.min-pass-rate }}
+        MAX_DROP: ${{ inputs.max-drop }}
+      run: '"$GITHUB_ACTION_PATH/run.sh" setup'
+
+    - if: steps.setup.outputs.skip == 'false'
+      shell: bash
+      env:
+        STATE_DIR: ${{ steps.setup.outputs.state }}
+        CLI_VERSION: ${{ inputs.cli-version }}
+      run: '"$GITHUB_ACTION_PATH/run.sh" install'
+
+    - if: steps.setup.outputs.skip == 'false'
+      shell: bash
+      env:
+        STATE_DIR: ${{ steps.setup.outputs.state }}
+        MALM_API_ORIGIN: ${{ inputs.api-url }}
+        MALM_API_KEY: ${{ inputs.api-key }}
+        EVALUATION: ${{ inputs.evaluation }}
+        PACKAGE: ${{ inputs.package }}
+        MCP_URL: ${{ inputs.mcp-url }}
+        TIMEOUT_MINUTES: ${{ inputs.timeout }}
+      run: '"$GITHUB_ACTION_PATH/run.sh" run'
+
+    # A cancelled or timed-out job still runs this.
+    - if: always() && steps.setup.outputs.skip == 'false'
+      shell: bash
+      env:
+        STATE_DIR: ${{ steps.setup.outputs.state }}
+        MALM_API_ORIGIN: ${{ inputs.api-url }}
+        MALM_API_KEY: ${{ inputs.api-key }}
+      run: '"$GITHUB_ACTION_PATH/run.sh" cancel'
+
+    # Also after a failed run, so the comment never keeps an earlier push's numbers.
+    - id: report
+      if: ${{ !cancelled() && steps.setup.outputs.skip == 'false' }}
+      shell: bash
+      env:
+        STATE_DIR: ${{ steps.setup.outputs.state }}
+        MALM_API_ORIGIN: ${{ inputs.api-url }}
+        MALM_API_KEY: ${{ inputs.api-key }}
+        EVALUATION: ${{ inputs.evaluation }}
+        BASE_BRANCH: ${{ inputs.base-branch || github.base_ref }}
+        MIN_PASS_RATE: ${{ inputs.min-pass-rate }}
+        MAX_DROP: ${{ inputs.max-drop }}
+        WEB_URL: ${{ inputs.web-url }}
+        GH_TOKEN: ${{ inputs.github-token }}
+      run: '"$GITHUB_ACTION_PATH/run.sh" report'

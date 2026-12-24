@@ -31,6 +31,7 @@
 - [Write good scenarios](https://docs.malmhq.com/guides/write-scenarios.md): Pick tasks and checks that show how agents use your MCP server.
 - [Run a Malm eval](https://docs.malmhq.com/guides/run-an-eval.md): Preview, run and follow an eval.
 - [Check a release candidate before you publish](https://docs.malmhq.com/guides/check-a-release-candidate.md): Run your eval against a release candidate in CI and compare it with the previous run.
+- [Run your eval on every pull request](https://docs.malmhq.com/guides/github-action.md): Use the Malm GitHub Action to run your eval against a pull request and comment the numbers.
 - [Results and insights](https://docs.malmhq.com/guides/results-and-insights.md): Check the outcome, open the report and read the insights.
 - [Users and passwords](https://docs.malmhq.com/self-host/users-and-passwords.md): Invite people, reset passwords and unlock accounts on your server.
 - [Logs, health, traces and metrics](https://docs.malmhq.com/self-host/observability.md): Follow one execution in the logs, check service health, and turn on traces and metrics.
