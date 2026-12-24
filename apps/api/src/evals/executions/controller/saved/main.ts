@@ -2,7 +2,7 @@ import { mkdir, rm } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
 import { InvariantError, sha256 } from '@malm/contracts';
-import { controllerSavedIdentity } from '@malm/eval-contracts';
+import { controllerSavedIdentity, type ControllerFailureCause } from '@malm/eval-contracts';
 import type { Database } from '../../../../database/connection.ts';
 import { readControllerSavedWork, finishControllerSavedAction } from '../actions/saved.ts';
 import { closeControllerSavedGrade } from '../actions/saved-grade.ts';
@@ -29,10 +29,14 @@ const savedTrialUnit = (action: SavedAction) => (trial: string) => {
 };
 
 /**
- * Close an automatic review whose attempts ran out as failed, so its execution can report:
+ * Close a saved action whose attempts ran out as failed, so its execution can report:
  * every trial still open closes failed (or cancelled), then the action finishes.
  */
-export const failExhaustedSavedAction = async (pool: Database, action: SavedAction) => {
+export const failExhaustedSavedAction = async (
+  pool: Database,
+  action: SavedAction,
+  cause: ControllerFailureCause,
+) => {
   const { scope } = action;
   const work = await readControllerSavedWork(pool, scope, action.automatic_trial_id);
   for (const trial of work.trials) {
@@ -42,7 +46,7 @@ export const failExhaustedSavedAction = async (pool: Database, action: SavedActi
       work.cancelled ? 'cancelled' : 'failed',
     );
   }
-  await finishControllerSavedAction(pool, { scope, trial: action.automatic_trial_id });
+  await finishControllerSavedAction(pool, { scope, trial: action.automatic_trial_id }, cause);
 };
 
 /** Check the action every 15 s; a refused check aborts the work signal. */

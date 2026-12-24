@@ -3,6 +3,7 @@ import type { Database, Transaction } from '../../../../database/connection.ts';
 import { ApiError, toJsonValue } from '@malm/contracts';
 import {
   type controllerActionClaimSchema,
+  type ControllerFailureCause,
   controllerExecutionActionSchema,
   trialForId,
 } from '@malm/eval-contracts';
@@ -181,7 +182,24 @@ const savedFailure = async (client: Transaction, scope: Scope, cancelled: boolea
   return failed.rows.length ? ('saved_failed' as const) : undefined;
 };
 
-export const finishControllerSavedAction = (pool: Database, target: SavedActionTarget) =>
+const savedOutcome = async (
+  client: Transaction,
+  scope: Scope,
+  { cancelled, cause }: { cancelled: boolean; cause: ControllerFailureCause | undefined },
+) => {
+  if (cause && !cancelled) {
+    return { failure: 'saved_failed' as const, failure_cause: cause };
+  }
+  const failure = await savedFailure(client, scope, cancelled);
+  return failure ? { failure } : {};
+};
+
+/** `cause` closes a manual action as failed even with no trial to fail, as for a render. */
+export const finishControllerSavedAction = (
+  pool: Database,
+  target: SavedActionTarget,
+  cause?: ControllerFailureCause,
+) =>
   withSavedControllerAction(pool, target, async ({ client, row, action, owner }) => {
     const { scope } = target;
     if (action.phase !== 'saved') {
@@ -200,12 +218,11 @@ export const finishControllerSavedAction = (pool: Database, target: SavedActionT
       await persistSavedAction(client, scope, { owner, action: null });
       return;
     }
-    const failure = await savedFailure(client, scope, row.cancelled);
     const next = controllerExecutionActionSchema.parse({
       ...action,
       state: 'finished',
       saved: { active: false },
-      ...(failure ? { failure } : {}),
+      ...(await savedOutcome(client, scope, { cancelled: row.cancelled, cause })),
     });
     await client.execute(
       sql`UPDATE malm.execution_states SET action=${toJsonValue(next)}::jsonb,updated_at=clock_timestamp() WHERE org_id=${scope.org_id}::uuid AND execution_id=${scope.execution_id}::uuid`,
