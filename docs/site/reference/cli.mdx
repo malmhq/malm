@@ -84,7 +84,7 @@ Arguments:
 
 ## `malm api-keys`
 
-Manage organization API keys (valid 90 days); needs a browser sign-in, and an admin to create or delete
+Manage organization API keys (valid 90 days unless you choose otherwise); needs a browser sign-in, and an admin to create or delete
 
 Subcommands: `malm api-keys create`, `malm api-keys delete`, `malm api-keys list`.
 
@@ -97,6 +97,13 @@ Arguments:
 | Argument | Required | Description |
 | -------- | -------- | ----------- |
 | `<name>` | Yes      |             |
+
+Options:
+
+| Option                     | Required | Description                                     | Default |
+| -------------------------- | -------- | ----------------------------------------------- | ------- |
+| `--expires-in-days <days>` | No       | Days the key is valid, 1 to 365 (default: 90)   |         |
+| `--no-expiry`              | No       | Make a key that stays valid until you delete it |         |
 
 ### `malm api-keys delete`
 
