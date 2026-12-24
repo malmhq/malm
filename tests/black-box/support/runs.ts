@@ -84,6 +84,24 @@ export const setupCrowdedCanary = async (account: Account): Promise<Eval> => {
   return setupDirectory(account, directory);
 };
 
+/**
+ * A canary whose agent leaves a real virtual environment, trimmed to stay under the file limits, and
+ * two emoji files: the analyst's fixed-size cuts halve an emoji in one of them.
+ */
+export const setupVenvCanary = async (account: Account): Promise<Eval> => {
+  const directory = await scratchDirectory('malm-black-box-venv-');
+  const text = await readFile(join(canaryEvals, 'claude-cli-npm', 'eval.json'), 'utf8');
+  const venv = "python3 -m venv .venv && find .venv -name '*.py*' ! -path '*rich*' -delete";
+  const emoji = "e=$(printf '😀%.0s' $(seq 4000)); echo $e > a.txt; echo x$e > b.txt";
+  const fill = `fake-run: \`${venv}\` fake-run: \`${emoji}\` fake-run: \`semver 1.2.3\``;
+  // A function, so `$(` in the commands is not read as a replacement pattern.
+  await writeFile(
+    join(directory, 'eval.json'),
+    text.replace('Run exactly', () => `${fill} Run exactly`),
+  );
+  return setupDirectory(account, directory);
+};
+
 /** The passing CLI canary, testing another source. */
 export const writeSourced = async (directory: string, source: object) => {
   const text = await readFile(join(canaryEvals, 'claude-cli-npm', 'eval.json'), 'utf8');

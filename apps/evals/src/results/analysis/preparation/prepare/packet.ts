@@ -54,7 +54,8 @@ export const attachDocumentEvidence = (packet: Packet, documents: RetainedDocume
         locator: locator + '/chars/' + String(offset),
         support: 'recorded_result',
         source_sha256: sha256(Buffer.from(text)),
-        excerpt: text.slice(offset, offset + CHUNK_CHARS),
+        // A cut can halve a surrogate pair, which canonical JSON rejects.
+        excerpt: text.slice(offset, offset + CHUNK_CHARS).toWellFormed(),
         truncated: text.length > CHUNK_CHARS,
       });
     }
