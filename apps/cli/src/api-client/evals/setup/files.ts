@@ -4,7 +4,12 @@ import { createHash } from 'node:crypto';
 import { lstat, open, realpath } from 'node:fs/promises';
 import type { FileHandle } from 'node:fs/promises';
 import { join } from 'node:path';
-import { inputPathSchema, inputFileSchema, inputPlanRequestSchema } from '@malm/eval-contracts';
+import {
+  envTemplateNames,
+  inputPathSchema,
+  inputFileSchema,
+  inputPlanRequestSchema,
+} from '@malm/eval-contracts';
 import { CliError, cliErrors } from '../../../errors.ts';
 import { apiClientError } from '../../client.ts';
 
@@ -16,7 +21,7 @@ const envOrCredentialName =
 
 /** The narrow check for sample-project folders and globs: only names that are secret files. */
 export const realSecretFile = (name: string) =>
-  privateKeyName.test(name) || envOrCredentialName.test(name);
+  !envTemplateNames.has(name) && (privateKeyName.test(name) || envOrCredentialName.test(name));
 
 /** The broad check for plugin folders and single files: any name that reads as a credential. */
 export const secretFile = (value: string) =>

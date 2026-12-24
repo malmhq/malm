@@ -1,6 +1,11 @@
 import { glob, lstat, readdir, realpath } from 'node:fs/promises';
 import { join, sep } from 'node:path';
-import { excludedFromSnapshot, inputPathSchema, pluginDotNames } from '@malm/eval-contracts';
+import {
+  envTemplateNames,
+  excludedFromSnapshot,
+  inputPathSchema,
+  pluginDotNames,
+} from '@malm/eval-contracts';
 import { CliError } from '../../../errors.ts';
 import { realSecretFile, secretFile } from './files.ts';
 
@@ -24,7 +29,8 @@ const passedOver = async (root: string, path: string, kind: FolderKind) => {
   if (kind === 'Input' && realSecretFile(name) && !(await lstat(join(root, path))).isDirectory()) {
     throw refuseSecret(path);
   }
-  return skippedName(name);
+  // Env templates are hidden names that a sample project needs.
+  return skippedName(name) && !(kind === 'Input' && envTemplateNames.has(name));
 };
 
 /** Refuse a walked file whose name setup cannot upload, naming the file. */

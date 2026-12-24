@@ -108,12 +108,13 @@ describe('inside the sandbox', () => {
     expect(run.outcome).toStrictEqual(passed);
   });
 
-  test('2a.1 setup uploads src/auth.ts in a preparation folder and refuses a .env there', async () => {
+  test('2a.1 setup uploads src/auth.ts and .env.example in a preparation folder and refuses .env', async () => {
     let directory = '';
     const evaluation = await setupSandboxEval(stack.account, 'setup-script', async (copy) => {
       directory = copy;
       await mkdir(join(copy, 'files/src'));
       await writeFile(join(copy, 'files/src/auth.ts'), 'export {};\n');
+      await writeFile(join(copy, 'files/.env.example'), 'TOKEN=\n');
       return [];
     });
     await writeFile(join(directory, 'files/.env'), 'TOKEN=x\n');
@@ -121,10 +122,16 @@ describe('inside the sandbox', () => {
       cwd: directory,
     });
     expect({
-      uploaded: evaluation.setup.stdout.includes('files/src/auth.ts'),
+      uploaded: ['files/src/auth.ts', 'files/.env.example'].filter((path) =>
+        evaluation.setup.stdout.includes(path),
+      ),
       ok: refused.envelope.ok,
       error: refused.envelope.error?.code,
-    }).toStrictEqual({ uploaded: true, ok: false, error: 'INPUT_FORBIDDEN' });
+    }).toStrictEqual({
+      uploaded: ['files/src/auth.ts', 'files/.env.example'],
+      ok: false,
+      error: 'INPUT_FORBIDDEN',
+    });
   });
 
   test('2a.1 an eval.json setup script file runs as root and reads a file a glob uploaded', async () => {

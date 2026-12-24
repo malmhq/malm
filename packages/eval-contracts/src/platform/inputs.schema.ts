@@ -17,6 +17,8 @@ export const pluginDotNames = new Set([
   '.mcp.json',
   '.lsp.json',
 ]);
+/** Env templates hold no secrets by convention, so they upload although other .env names never do. */
+export const envTemplateNames = new Set(['.env.example', '.env.sample', '.env.template']);
 const excludedNames = new Set([
   '.git',
   '.malm',
@@ -38,7 +40,9 @@ const plainName = /^[A-Za-z0-9][A-Za-z0-9._-]*$/u;
 /** Wheel and tarball versions carry a "+" for local build metadata; no other input may. */
 const packageName = /^[A-Za-z0-9][A-Za-z0-9._+-]*\.(?:tgz|whl)$/u;
 const safeName = (part: string, isFile: boolean) =>
-  plainName.test(part) || pluginDotNames.has(part) || (isFile && packageName.test(part));
+  plainName.test(part) ||
+  pluginDotNames.has(part) ||
+  (isFile && (packageName.test(part) || envTemplateNames.has(part)));
 export const inputPathSchema = z
   .string()
   .min(1)
