@@ -24,6 +24,8 @@ only informs: it fails only when the run could not be started or finished.
 - A [plan login](/guides/run-an-eval#plan-logins) expires, and its trials then end with no verdict
   until you add it again.
 - The server must be reachable from GitHub.
+- The job needs a Linux runner, such as `ubuntu-latest`. The Action sets up Node.js 22 with
+  `actions/setup-node`, which later steps of the job also get.
 
 ## Malm Cloud
 
@@ -39,8 +41,7 @@ on:
     branches: [main]
 
 permissions:
-  contents: read
-  pull-requests: write
+  pull-requests: write # add contents: read if your job checks out the repository
 
 # A new push cancels the older run, and the run on the server with it.
 concurrency:
@@ -133,7 +134,10 @@ the comment says so. A broken rule is written in the comment, for example
 | `web-url`       | Web app address for the report link         | `api-url`               |
 
 Keep `timeout` below the job's `timeout-minutes`. A job that times out or is cancelled cancels its
-run. The runner needs Node.js 22.14 or newer, which `ubuntu-latest` has.
+run.
+
+A workflow that runs the same evaluation several times in one pull request, such as a matrix, shares
+one comment.
 
 ## Write your own rule
 

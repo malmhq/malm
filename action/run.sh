@@ -62,13 +62,16 @@ comment() {
     printf '%s\n' "$body"
     return 0
   fi
-  local marker="<!-- malm-eval:$EVALUATION -->" found
+  local marker="<!-- malm-eval:$EVALUATION -->" me found
   {
-    # Only a bot's or a collaborator's comment is ours; anyone can post the marker.
-    found="$(gh api --paginate "repos/$GITHUB_REPOSITORY/issues/$number/comments?per_page=100" |
-      jq -rs --arg marker "$marker" '[add[] | select((.body | startswith($marker)) and
-        (.user.type == "Bot" or (.author_association | IN("OWNER", "MEMBER", "COLLABORATOR"))))]
-        | first | .id // empty')" &&
+    # Anyone can post the marker, so only the token's own comment is updated. GraphQL names that
+    # identity for every kind of token; GET /user refuses the workflow token.
+    # shellcheck disable=SC2016
+    me="$(gh api graphql -f query='{viewer{login}}' --jq .data.viewer.login)" &&
+      found="$(gh api --paginate "repos/$GITHUB_REPOSITORY/issues/$number/comments?per_page=100" |
+        jq -rs --arg marker "$marker" --arg me "$me" '[add[]
+          | select((.body | startswith($marker)) and (.user.login == $me or .user.login == $me + "[bot]"))]
+          | first | .id // empty')" &&
       jq -n --arg body "$body" '{body: $body}' |
       if [ -n "$found" ]; then
         gh api -X PATCH "repos/$GITHUB_REPOSITORY/issues/comments/$found" --input - > /dev/null
@@ -110,11 +113,11 @@ numbers='
       ],
       failed_rules: [
         (select($min != "") | ($min | tonumber) as $limit
-          | select(100 * $now.passed < $limit * $now.total or ($now.total == 0 and $limit > 0))
+          | select($limit * $now.total - 100 * $now.passed > 0.000001 or ($now.total == 0 and $limit > 0))
           | "Failed: pass rate is \($now | rate | shown($limit; . < $limit))% (minimum \($limit)). Now \($now.passed)/\($now.total)."),
         (select($drop != "" and $base != null and $base.total > 0 and $now.total > 0) | ($drop | tonumber) as $limit
-          # Compared as whole numbers, so a drop equal to the limit never fails by rounding.
-          | select(100 * ($base.passed * $now.total - $now.passed * $base.total) > $limit * $base.total * $now.total)
+          # The left side is a whole number; the margin absorbs a decimal limit that has no exact float.
+          | select(100 * ($base.passed * $now.total - $now.passed * $base.total) - $limit * $base.total * $now.total > 0.000001)
           | "Failed: pass rate fell \(($base | rate) - ($now | rate) | shown($limit; . > $limit)) points (limit \($limit)). Base \($base.passed)/\($base.total), now \($now.passed)/\($now.total).")
       ]
     }'
@@ -135,6 +138,8 @@ body='
     | (if .base_branch then "No finished run on \(.base_branch | code) yet, so there is no base run."
        else "There is no base branch, so there is no base run." end)
       + (if $drop == "" then "" else " max-drop was skipped." end), ""),
+  (select($drop != "" and .base != null and (.base.total == 0 or .now.total == 0))
+    | "max-drop was skipped: a run has no trials.", ""),
   "[Full report](\(.report_url))"'
 
 report() {

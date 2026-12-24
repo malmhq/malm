@@ -29,6 +29,7 @@ cat > "$work/gh" <<'SH'
 echo "gh $*" >> "$WORK/calls"
 case "$*" in
   *'-X POST'* | *'-X PATCH'*) jq -r .body > "$WORK/comment.md" ;;
+  *graphql*) echo "${VIEWER:-github-actions[bot]}" ;;
   *) cat "$WORK/comments.json" ;;
 esac
 SH
@@ -93,14 +94,22 @@ json=$(sed -n 's/^json=//p' "$work/output")
   '["now","http://127.0.0.1:1/executions/now",24,36,30,1,[]]' ] || fail "outputs $json"
 grep -qx 'run-id=now' "$work/output" || fail 'run-id output'
 
-# shellcheck disable=SC2028
-echo '[{"id":3,"body":"<!-- malm-eval:e1 -->\nplanted","user":{"type":"User"},"author_association":"NONE"},
-  {"id":9,"body":"<!-- malm-eval:e1 -->\nold","user":{"type":"Bot"},"author_association":"NONE"}]' > "$work/comments.json"
+# comments AUTHOR_OF_9: a marker comment by someone else comes first.
+comments() {
+  jq -n --arg author "$1" '[[3, "mallory"], [9, $author]]
+    | map({id: .[0], body: "<!-- malm-eval:e1 -->\nold", user: {login: .[1]}})' > "$work/comments.json"
+}
+comments 'github-actions[bot]'
 MAX_DROP=10 MIN_PASS_RATE=80 WEB_URL=https://app.example.com/ report 'both rules broken fail the job' 1
 grep -q 'gh api -X PATCH repos/acme/app/issues/comments/9 ' "$work/calls" || fail 'the comment was not updated'
 has 'Failed: pass rate is 67% (minimum 80). Now 24/36.'
 has 'Failed: pass rate fell 17 points (limit 10). Base 30/36, now 24/36.'
 has '[Full report](https://app.example.com/executions/now)'
+comments ci-user
+VIEWER=ci-user report "a custom token's own comment is reused" 0
+grep -q 'gh api -X PATCH repos/acme/app/issues/comments/9 ' "$work/calls" || fail 'the comment was not updated'
+report "another identity's comment is not adopted" 0
+grep -q 'gh api -X POST ' "$work/calls" || fail 'no new comment'
 echo '[]' > "$work/comments.json"
 
 trend 30 27
@@ -110,6 +119,26 @@ trend 36 27
 MAX_DROP=25 report 'a drop equal to the limit passes' 0
 MAX_DROP=24.9 report 'a drop just over the limit fails' 1
 has 'Failed: pass rate fell 25 points (limit 24.9).'
+
+# 25% against 24.7% is a drop of exactly 0.3 points; 0.3 has no exact float.
+jq -c '.data.executions[0] |= . + {trials_passed: 9, trials_total: 36}
+  | .data.executions[1] |= . + {trials_passed: 247, trials_total: 1000}' "$work/trend.json" > "$work/exact.json"
+mv "$work/exact.json" "$work/trend.json"
+MAX_DROP=0.3 report 'a decimal limit passes at exactly the limit' 0
+MAX_DROP=0.29 report 'and fails just over it' 1
+# 33 of 750 is exactly 4.4%.
+jq -c '.data.executions[1] |= . + {trials_passed: 33, trials_total: 750}' "$work/trend.json" > "$work/exact.json"
+mv "$work/exact.json" "$work/trend.json"
+MIN_PASS_RATE=4.4 report 'a decimal minimum passes at exactly the minimum' 0
+trend 30 24
+for side in 0 1; do
+  jq -c ".data.executions[$side] |= . + {trials_passed: 0, trials_failed: 0, trials_total: 0}" "$work/trend.json" > "$work/empty.json"
+  cp "$work/trend.json" "$work/full.json"
+  mv "$work/empty.json" "$work/trend.json"
+  MAX_DROP=1 report "max-drop is skipped when run $side has no trials" 0
+  has 'max-drop was skipped: a run has no trials.'
+  mv "$work/full.json" "$work/trend.json"
+done
 
 trend 0 24 false
 MAX_DROP=1 report 'max-drop is skipped with no base run' 0
