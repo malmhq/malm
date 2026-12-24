@@ -47,6 +47,7 @@ test('snapshot inventory preserves capture gaps, sanitizes path metadata and ref
         access_token: 'known-secret',
         meaning: 'An API token value is required.',
         diagnostic: '--token local-temporary-value',
+        setup: 'export API_KEY=<your-key>\nexport API_TOKEN=local-temporary-value',
       }),
     );
     await writeFile(join(task, 'artifacts/oversized.bin'), '');
@@ -123,6 +124,7 @@ test('snapshot inventory preserves capture gaps, sanitizes path metadata and ref
       access_token: '[REDACTED]',
       meaning: 'An API token value is required.',
       diagnostic: '[REDACTED]',
+      setup: 'export API_KEY=<your-key>\nexport API_TOKEN=[REDACTED]',
     });
     expect.assert(redactedSource?.status === 'available');
     expect(

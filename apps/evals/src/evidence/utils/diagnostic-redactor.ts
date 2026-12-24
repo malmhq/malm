@@ -6,6 +6,22 @@ import {
 } from '@visulima/redact';
 import { EVALUATION_REDACTION_TEXT } from '../redaction.constants.ts';
 
+const credentialName = '(?:token|password|secret|api[_-]?key|credential|private[_-]?key|[_-]pat)';
+/** Everything before the value: `--flag `, or `name=`/`name:` with an optional shell `export`. */
+const assignmentPrefix = `(?:\\bexport\\s+)?(?:--(?!secret\\s)[\\w-]*${credentialName}\\s+|(?!["']?secret["']\\s*:)(?:--|["']?)[\\w-]*${credentialName}["']?\\s*[:=]\\s*)`;
+// Case-sensitive: empty quotes, `...`, `<name>` and `$NAME` hold no credential; anything else may.
+const placeholderValue =
+  /^(["']?)(?:\.\.\.|<[\w.-]+>|\$[A-Z_][A-Z0-9_]*|\$\{[A-Z_][A-Z0-9_]*\}|)\1`?$/u;
+
+const redactAssignment = (match: string): string => {
+  const prefix = new RegExp(`^${assignmentPrefix}`, 'iu').exec(match)?.[0] ?? '';
+  if (placeholderValue.test(match.slice(prefix.length))) {
+    return match;
+  }
+  // A shell export keeps its variable name, so a reader still knows what was set.
+  return (/^export\s+[\w-]+=/u.exec(match)?.[0] ?? '') + EVALUATION_REDACTION_TEXT;
+};
+
 const credentialRules: Rules = [
   {
     key: 'oauth-token',
@@ -26,9 +42,11 @@ const credentialRules: Rules = [
     // A `<placeholder>` such as `--secret <name>` names a value; it never holds one. `--secret NAME` and
     // eval.json `"secret": "NAME"` name a Malm secret, and an object after a key (`"API_KEY": {`) is structure.
     key: 'credential-assignment',
-    pattern:
-      /(?:--(?!secret\s)[\w-]*(?:token|password|secret|api[_-]?key|credential|private[_-]?key|[_-]pat)\s+|(?!["']?secret["']\s*:)(?:--|["']?)[\w-]*(?:token|password|secret|api[_-]?key|credential|private[_-]?key|[_-]pat)["']?\s*[:=]\s*)(?![{[])(?!<[\w.-]+>(?=[\s,;}`'"]|$))(?:"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|[^\s,;}]+)/giu,
-    replacement: EVALUATION_REDACTION_TEXT,
+    pattern: new RegExp(
+      `${assignmentPrefix}(?![{[])(?!<[\\w.-]+>(?=[\\s,;}\`'"]|$))(?:"(?:\\\\.|[^"\\\\])*"|'(?:\\\\.|[^'\\\\])*'|[^\\s,;}]+)`,
+      'giu',
+    ),
+    replacement: redactAssignment,
   },
 ];
 
