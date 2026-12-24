@@ -111,7 +111,9 @@ test.skipIf(!dbUrl)(
         env: cliEnv,
       });
       expect(result.code, result.stdout || result.stderr).toBe(0);
-      const output = jsonObjectSchema.parse(parseJson(result.stdout));
+      const output = jsonObjectSchema.parse(
+        parseJson(result.stdout.trim().split('\n').at(-1) ?? ''),
+      );
       const data = jsonObjectSchema.parse(output['data']);
       const reference = inputReferenceSchema.parse(data['input_reference']);
       const rows = await database.admin.select().from(evaluations);
