@@ -3,6 +3,7 @@ import type { z } from 'zod';
 import { createHttpClient, readHttpBody } from '@malm/http-client';
 import { parseJson } from '@malm/contracts';
 import { CliError, type CliErrorCode } from '../errors.ts';
+import { recordWrite } from '../presentation.ts';
 import { cliVersionHeaders } from './client.ts';
 import {
   builtInDeviceCodeSchema,
@@ -247,6 +248,7 @@ export const revokeDeviceTokens = async (
   apiOrigin: string,
   refreshToken: string,
 ): Promise<boolean> => {
+  recordWrite(apiOrigin);
   try {
     const response = await createHttpClient(apiOrigin)('/api/auth/cli/logout', {
       method: 'POST',

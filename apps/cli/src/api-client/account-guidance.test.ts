@@ -1,3 +1,6 @@
+import { join } from 'node:path';
+import { readFile } from 'node:fs/promises';
+import { parseJson } from '@malm/contracts';
 import {
   accountOptionArguments,
   loadAccount,
@@ -9,7 +12,14 @@ import {
 import { writeServerState } from '../server/state.ts';
 import { expect, test, vi } from 'vitest';
 import type * as Client from './client.ts';
-import { boundary, id, identity, useAccountBoundary, userIdentity } from './account.fixture.ts';
+import {
+  boundary,
+  id,
+  identity,
+  useAccountBoundary,
+  userIdentity,
+  home,
+} from './account.fixture.ts';
 vi.mock('./client.ts', async (original) => ({
   ...(await original<typeof Client>()),
   readIdentity: (await import('./account.fixture.ts')).boundary.identity,
@@ -130,12 +140,10 @@ test('MALM_API_ORIGIN wins over a recorded local server origin', async () => {
   expect(boundary.builtIn).toHaveBeenCalledExactlyOnceWith(origin, expect.any(Function), undefined);
   expect(boundary.save.mock.calls.map((call) => call[0])).toStrictEqual([
     profileEntryName(origin, 'local'),
-    'server:local',
   ]);
   const chosenAt: unknown = expect.any(String);
-  expect(JSON.parse(boundary.save.mock.calls[1]?.[1] ?? '')).toStrictEqual({
-    origin,
-    chosen_at: chosenAt,
+  expect(parseJson(await readFile(join(home, 'credentials/servers.json'), 'utf8'))).toStrictEqual({
+    local: { origin, chosen_at: chosenAt },
   });
   expect(JSON.parse(boundary.save.mock.calls[0]?.[1] ?? '')).toStrictEqual({
     schema_version: 3,
@@ -148,7 +156,6 @@ test('without the record the local profile has no origin and reaches no server',
   vi.stubEnv('MALM_API_KEY', undefined);
   await expect(loadAccount(localOptions)).rejects.toMatchObject({ code: 'ORIGIN_REQUIRED' });
   await expect(logoutAccount(localOptions)).rejects.toMatchObject({ code: 'ORIGIN_REQUIRED' });
-  // Only the remembered-server entry is read; no sign-in is.
-  expect(boundary.credential.mock.calls.every(([name]) => name === 'server:local')).toBe(true);
+  expect(boundary.credential).not.toHaveBeenCalled();
   expect(boundary.identity).not.toHaveBeenCalled();
 });

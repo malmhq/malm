@@ -27,7 +27,7 @@ const createProgram = () =>
     )
     .option(
       '--api-origin <origin>',
-      'API origin; overrides MALM_API_ORIGIN, then the server of the last login or the recorded local server, whichever was chosen most recently; with none of them, commands fail',
+      'API origin; overrides MALM_API_ORIGIN, then the server of the last login from this MALM_HOME or the recorded local server, whichever was chosen most recently; with none of them, commands fail',
     )
     .option(
       '--profile <name>',

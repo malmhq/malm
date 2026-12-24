@@ -203,9 +203,9 @@ test.skipIf(!dbUrl)(
       sql`SELECT id FROM malm.organizations WHERE id = ${owner.organization.id}::uuid`,
     );
     expect.assert(rows[0]);
-    const success = (data: object, next: string) => ({
+    const success = (data: object, next: string, server?: string) => ({
       code: 0,
-      output: { schema_version: '2.0.0', ok: true, data, next },
+      output: { schema_version: '2.0.0', ok: true, data, next, ...(server ? { server } : {}) },
     });
     const identity = {
       profile,
@@ -217,7 +217,7 @@ test.skipIf(!dbUrl)(
       organization: { id: rows[0].id, name, status: 'active' },
     };
     expect(await login).toStrictEqual(
-      success(identity, 'Run malm eval setup --init in an evaluation project.'),
+      success(identity, 'Run malm eval setup --init in an evaluation project.', origin),
     );
     expect(await run('whoami')).toStrictEqual(
       success(identity, 'Run malm eval list to see this organization’s evaluations.'),
@@ -235,6 +235,7 @@ test.skipIf(!dbUrl)(
       success(
         { profile, signed_out: true, server_revocation: 'revoked' },
         'Run malm login to sign in again.',
+        origin,
       ),
     );
     expect(await familyRevocation()).toStrictEqual([{ revoked: true }]);

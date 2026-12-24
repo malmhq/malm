@@ -9,7 +9,7 @@ import {
   whoAmI,
 } from './account.ts';
 import { CliError } from '../errors.ts';
-import { printResult, type OutputMode } from '../presentation.ts';
+import { printResult, recordWrite, type OutputMode } from '../presentation.ts';
 
 type AccountOptions = () => z.infer<typeof accountOptionsSchema>;
 
@@ -64,6 +64,8 @@ const browserLogin = async (options: AccountOptions, mode: () => OutputMode) => 
       },
       controller.signal,
     );
+    // Every login names its server, whether or not it had to write there.
+    recordWrite(identity.origin);
     printResult(identity, mode(), {
       title: 'Signed in to Malm',
       fields: identityFields(identity),
@@ -89,7 +91,7 @@ export const registerAccountCommands = (
   program
     .command('login')
     .description(
-      'Sign in to the selected Malm API and choose an organization\n\nAfter a successful sign-in, later commands use this server until you sign in to another one or run malm logout; --api-origin and MALM_API_ORIGIN still take priority. The CLI uses the server’s built-in device grant. Open the displayed URL, enter the code and approve the sign-in for one organization. With --api-key-env, it reads an organization API key from that environment variable instead. A server without built-in login refuses the browser flow; use an API key. The CLI saves the verified organization and the sign-in in the operating system credential store, and renews a browser sign-in by itself. On the local server, login only checks the API key file malm server up saved; with --api-key-env and --api-origin it replaces that file.',
+      'Sign in to the selected Malm API and choose an organization\n\nAfter a successful sign-in, later commands with the same MALM_HOME use this server until you sign in to another one or run malm logout; --api-origin and MALM_API_ORIGIN still take priority. The CLI uses the server’s built-in device grant. Open the displayed URL, enter the code and approve the sign-in for one organization. With --api-key-env, it reads an organization API key from that environment variable instead. A server without built-in login refuses the browser flow; use an API key. The CLI saves the verified organization and the sign-in in the operating system credential store, and renews a browser sign-in by itself. On the local server, login only checks the API key file malm server up saved; with --api-key-env and --api-origin it replaces that file.',
     )
     .option(
       '--api-key-env <name>',
@@ -101,6 +103,7 @@ export const registerAccountCommands = (
         return;
       }
       const identity = await saveAccount(options(), environmentKey(raw.apiKeyEnv), raw.apiKeyEnv);
+      recordWrite(identity.origin);
       printResult(identity, mode(), {
         title: 'Signed in to Malm with an API key',
         fields: identityFields(identity),
