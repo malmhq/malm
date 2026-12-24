@@ -1,16 +1,19 @@
-import { chromium, type Browser, type Page } from 'playwright';
+import { chromium, type Browser } from 'playwright';
 import { afterAll, beforeAll, expect, test, vi } from 'vitest';
 import { dbUrl } from '../support/disposable-postgres.fixture.ts';
 import {
   api,
+  asKey as keyCall,
+  createKey,
   nextPoll,
   plans,
   seen,
   signInsPath,
   start,
   storedValue,
+  watchTabs,
 } from './plan-sign-in.fixture.ts';
-import { createdKeySchema } from './plan-sign-in.schema.ts';
+import { startedSchema } from './plan-sign-in.schema.ts';
 import {
   chatgptAccess,
   deviceCode,
@@ -20,7 +23,12 @@ import {
   openaiAnswers,
   refreshToken,
 } from './openai-fake.fixture.ts';
-import { appOrigin, startWebAppStack, type WebAppStack } from './web-app-stack.fixture.ts';
+import {
+  apiOrigin,
+  appOrigin,
+  startWebAppStack,
+  type WebAppStack,
+} from './web-app-stack.fixture.ts';
 
 const accessToken = 'access-token-sentinel';
 
@@ -130,15 +138,9 @@ const reset = (answer = 'authorization_pending') => {
   opencode.requests = [];
 };
 
-/** Stands in for the provider's page and notes what each new tab sent and could reach. */
-const watchTabs = async (page: Page) => {
-  const tabs: { url: string; referrer: string | undefined }[] = [];
-  await page.context().route(/^https:\/\/(opencode\.ai|auth\.openai\.com)\//u, (route) => {
-    const request = route.request();
-    tabs.push({ url: request.url(), referrer: request.headers()['referer'] });
-    return route.fulfill({ contentType: 'text/html', body: 'provider page' });
-  });
-  return tabs;
+const asKey = async (key: string, path: string, body?: unknown) => {
+  expect.assert(stack);
+  return keyCall({ apiAddress: stack.apiAddress, key }, path, body);
 };
 
 const owner = async () => {
@@ -313,23 +315,49 @@ test.skipIf(!dbUrl)("nobody else can start or finish someone's sign-in", async (
   const plan = { body: { plan: 'opencode-go-plan' } };
   expect((await api(member, signInsPath(first.organizationId), plan)).status).toBe(403);
 
-  const created = await api(first.page, `/v1/orgs/${first.organizationId}/api-keys`, {
-    body: { name: 'ci' },
-  });
-  expect(created.status).toBe(201);
-  const { key: secret } = createdKeySchema.parse(created.body);
-  for (const path of [signInsPath(first.organizationId), signIn.check]) {
-    const response = await realFetch(`${stack.apiAddress}${path}`, {
-      method: 'POST',
-      headers: { authorization: `Bearer ${secret}`, 'content-type': 'application/json' },
-      body: JSON.stringify({ plan: 'opencode-go-plan' }),
-    });
-    expect(response.status).toBe(403);
-  }
+  const secret = await createKey(first.page, first.organizationId);
+  expect((await asKey(secret, signIn.check)).status).toBe(404);
 
   expect(opencode.requests).toStrictEqual([]);
   expect((await api(first.page, signIn.check)).body).toMatchObject({ status: 'approved' });
   for (const page of [first.page, second.page, admin, member]) {
+    await page.context().close();
+  }
+});
+
+test.skipIf(!dbUrl)('an API key starts and completes a sign-in, and no more', async () => {
+  reset('approve');
+  const first = await owner();
+  const { organizationId } = first;
+  const secret = await createKey(first.page, first.organizationId);
+  const root = signInsPath(organizationId);
+  const started = await asKey(secret, root, { plan: 'opencode-go-plan' });
+  expect(started.status).toBe(201);
+  const check = `${root}/${startedSchema.parse(started.body).id}/check`;
+  await nextPoll();
+  // Neither the person nor another key can finish it.
+  expect((await api(first.page, check)).status).toBe(404);
+  expect((await asKey(await createKey(first.page, first.organizationId), check)).status).toBe(404);
+  expect((await asKey(secret, check)).body).toStrictEqual({
+    status: 'approved',
+    interval_seconds: 1,
+  });
+  expect(await plans(first.page, organizationId)).toHaveLength(1);
+
+  const other = await owner();
+  expect(
+    (
+      await asKey(secret, signInsPath(other.organizationId), {
+        plan: 'opencode-go-plan',
+      })
+    ).status,
+  ).toBe(404);
+  expect(
+    await asKey(secret, `/v1/orgs/${organizationId}/api-keys`, {
+      name: 'another',
+    }),
+  ).toMatchObject({ status: 403, body: { error: { code: 'ORG_ADMIN_REQUIRED' } } });
+  for (const page of [first.page, other.page]) {
     await page.context().close();
   }
 });
@@ -358,6 +386,7 @@ test.skipIf(!dbUrl)('an admin signs in to the plan in the app', async () => {
 
   const dialog = page.getByRole('dialog', { name: 'Sign in with OpenCode' });
   await dialog.getByText('WDJB-MJHT').waitFor();
+  await dialog.getByText(`Connects your OpenCode Go plan to ${new URL(apiOrigin).host}`).waitFor();
   await expect
     .poll(() => dialog.getByRole('link', { name: 'Open opencode.ai/console/device' }).count())
     .toBe(1);
