@@ -10,8 +10,7 @@ import {
 } from '@malm/contracts';
 import {
   controllerSavedTrialCheckpointSchema,
-  controllerSavedStoredHeadSchema,
-  gradeSchema,
+  controllerSavedTrialHeadSchema,
   controllerActionClaimSchema,
   savedCheckpointLimits,
   trialForId,
@@ -125,27 +124,6 @@ const verifyGrade = async (site: SavedTrialSite, inputs: SavedInputs, manifest: 
   return { grade_sha256: outcome.grade_sha256, verdict: outcome.verdict };
 };
 
-export const hasErroredReview = (grade: { reviews: { grade: string }[] }) =>
-  grade.reviews.some((review) => review.grade === 'error');
-
-/** Whether the saved grade holds a review that ended in an error rather than a verdict. */
-const reviewErrored = async (site: SavedTrialSite, manifest: SavedManifest, hash: string) => {
-  const entry = manifest.files.find((file) => file.path === manifest.attempt.grade);
-  if (!entry || entry.sha256 !== hash) {
-    throw new InvariantError('Saved grading lacks a verified grade.');
-  }
-  const file = await openCaptureFile(site.target, entry.path, entry.bytes);
-  try {
-    const body = await file.readFile();
-    if (sha256(body) !== hash) {
-      throw new InvariantError('Saved grade changed during publication.');
-    }
-    return hasErroredReview(gradeSchema.parse(parseJson(body.toString('utf8'))));
-  } finally {
-    await file.close();
-  }
-};
-
 const publishCheckpoint = async (site: SavedTrialSite, manifest: SavedManifest) => {
   const { run, trial } = site;
   const body = canonicalJson(toJsonValue(manifest));
@@ -182,8 +160,7 @@ export const publishSavedGrade = async (site: SavedTrialSite, inputs: SavedInput
   await uploadNewFiles(site, inputs, manifest);
   const outcome = await verifyGrade(site, inputs, manifest);
   const checkpoint = await publishCheckpoint(site, manifest);
-  const errored = await reviewErrored(site, manifest, outcome.grade_sha256);
-  const head = controllerSavedStoredHeadSchema.parse({
+  const head = controllerSavedTrialHeadSchema.parse({
     ...run.scope,
     protocol: 'controller_saved_trial_head_v1',
     grade_id: trial.grade_id,
@@ -194,7 +171,6 @@ export const publishSavedGrade = async (site: SavedTrialSite, inputs: SavedInput
     grade_sha256: outcome.grade_sha256,
     verdict: outcome.verdict,
     ...(manifest.attempt.judge_state ? { judge_state: manifest.attempt.judge_state } : {}),
-    ...(errored ? { review_errored: true } : {}),
   });
   await recordSavedGrade(site, head);
 };
