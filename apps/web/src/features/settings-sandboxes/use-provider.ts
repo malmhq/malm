@@ -2,16 +2,14 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { getRouteApi } from '@tanstack/react-router';
 
 import type { ProviderInfo } from '#/features/settings-sandboxes/providers';
-import { createFetchApiClient } from '#/lib/api-client';
+import { createFetchApiClient, sandboxQuery } from '#/lib/api-client';
 import { assertOk } from '#/lib/error-message';
 
 const routeApi = getRouteApi('/_authenticated/settings/sandboxes');
 
 export const useSandboxSettings = () => {
   const { api, organizationId } = routeApi.useRouteContext();
-  return api.queryOptions('get', '/v1/orgs/{orgId}/sandbox', {
-    params: { path: { orgId: organizationId } },
-  });
+  return sandboxQuery(api, organizationId);
 };
 
 /** One plain value, or a JSON object for a provider with several variables. */

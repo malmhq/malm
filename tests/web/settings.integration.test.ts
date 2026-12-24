@@ -1,7 +1,12 @@
 import { chromium, type Browser, type Page } from 'playwright';
 import { afterAll, beforeAll, expect, test } from 'vitest';
 import { dbUrl } from '../support/disposable-postgres.fixture.ts';
-import { appOrigin, startWebAppStack, type WebAppStack } from './web-app-stack.fixture.ts';
+import {
+  apiOrigin,
+  appOrigin,
+  startWebAppStack,
+  type WebAppStack,
+} from './web-app-stack.fixture.ts';
 
 let stack: WebAppStack | undefined;
 let browser: Browser | undefined;
@@ -73,6 +78,109 @@ test.skipIf(!dbUrl)('Settings opens from the menu and each tab has its own addre
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto(`${appOrigin}/settings/billing`);
   await expectWholeTab(page, 'Billing');
+  await page.context().close();
+});
+
+const addSecret = async (page: Page, name: string) => {
+  await page.getByRole('button', { name: 'Add secret' }).click();
+  await page.getByLabel('Name').fill(name);
+  await page.getByLabel('Value').fill('synthetic-secret-value');
+  await page.getByLabel('Allowed addresses').fill('https://api.example.com');
+  await page.getByRole('button', { name: 'Save secret' }).click();
+  await expect.poll(() => page.getByRole('dialog').count()).toBe(0);
+  await expect.poll(() => page.getByText(name, { exact: true }).count()).toBe(1);
+};
+
+/** Records whether the page ever draws a matching state, however briefly. */
+const watchFor = async (page: Page, condition: string) => {
+  await page.evaluate(`
+    window.seen = false;
+    new MutationObserver(() => {
+      window.seen ||= ${condition};
+    }).observe(document.body, { childList: true, subtree: true, characterData: true });
+  `);
+  return async () => await page.evaluate('window.seen');
+};
+
+test.skipIf(!dbUrl)('a tab never shows the last organization’s cached data', async () => {
+  expect.assert(stack);
+  expect.assert(browser);
+  const first = await stack.createMember();
+  const second = await stack.createMember();
+  const other = await stack.signedInPage(browser, second.email);
+  await other.goto(`${appOrigin}/settings/secrets`);
+  await addSecret(other, 'second-only');
+  await other.context().close();
+
+  const page = await stack.signedInPage(browser, first.email);
+  await page.goto(`${appOrigin}/settings/secrets`);
+  await addSecret(page, 'first-only');
+  // Joined only now, so the session starts in the first organization.
+  await stack.join(first.userId, second.organizationId, 'member');
+  const mixed = await watchFor(
+    page,
+    `document.querySelector('h1')?.textContent === ${JSON.stringify(second.organizationName)} &&
+      document.body.textContent.includes('first-only')`,
+  );
+  await page.evaluate(
+    `fetch('${apiOrigin}/api/auth/organization/set-active', {
+      method: 'POST',
+      credentials: 'include',
+      headers: { 'content-type': 'application/json' },
+      body: ${JSON.stringify(JSON.stringify({ organizationId: second.organizationId }))},
+    }).then((response) => response.status)`,
+  );
+  // Each click reads the session again behind the screen; the next one shows what it found.
+  const click = async (tab: string) => {
+    const reread = page.waitForResponse((response) =>
+      response.url().endsWith('/organization/list'),
+    );
+    await page.getByRole('tab', { name: tab }).click();
+    await reread;
+  };
+  await click('General');
+  await expect
+    .poll(async () => {
+      await click('Secrets');
+      const heading = await page.getByRole('heading', { level: 1 }).textContent();
+      if (heading !== second.organizationName) {
+        await click('General');
+      }
+      return heading;
+    })
+    .toBe(second.organizationName);
+  await expect.poll(() => page.getByText('second-only').count()).toBe(1);
+  expect(await page.getByText('View only').count()).toBe(1);
+  expect(await mixed()).toBe(false);
+  await page.context().close();
+});
+
+test.skipIf(!dbUrl)('a tab opened again after a save shows what was saved', async () => {
+  expect.assert(stack);
+  expect.assert(browser);
+  const owner = await stack.createMember();
+  const admin = await stack.addMember(owner.organizationId, 'admin');
+  const page = await stack.signedInPage(browser, admin);
+  await page.goto(`${appOrigin}/settings/secrets`);
+  await expect.poll(() => page.getByText('No secrets yet').count()).toBe(1);
+  await addSecret(page, 'saved-key');
+  await page.getByRole('tab', { name: 'General' }).click();
+  const staleList = await watchFor(page, `document.body.textContent.includes('No secrets yet')`);
+  await page.getByRole('tab', { name: 'Secrets' }).click();
+  await expect.poll(() => page.getByText('saved-key').count()).toBe(1);
+  expect(await staleList()).toBe(false);
+
+  // Making oneself a member takes the admin actions away at once, on every tab.
+  await page.getByRole('tab', { name: 'Members' }).click();
+  await page.getByRole('button', { name: `Role of ${admin}` }).click();
+  await page.getByRole('menuitem', { name: 'Member' }).click();
+  await expect.poll(() => page.getByText('View only').count()).toBe(1);
+  await page.getByRole('tab', { name: 'Secrets' }).click();
+  await expect.poll(() => page.getByText('saved-key').count()).toBe(1);
+  expect({
+    viewOnly: await page.getByText('View only').count(),
+    add: await page.getByRole('button', { name: 'Add secret' }).count(),
+  }).toStrictEqual({ viewOnly: 1, add: 0 });
   await page.context().close();
 });
 

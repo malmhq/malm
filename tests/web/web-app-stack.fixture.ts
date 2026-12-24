@@ -279,6 +279,7 @@ export const startWebAppStack = async ({
       body: { name: `Web ${id}`, slug: `web-${id}`, userId: user.id },
     });
     return {
+      userId: user.id,
       email: user.email,
       name: user.name,
       organizationId: organization.id,
@@ -365,6 +366,10 @@ export const startWebAppStack = async ({
     ],
     createMember,
     addMember,
+    /** Puts an existing user in another organization too. */
+    join: async (userId: string, organizationId: string, role: 'member' | 'admin') => {
+      await builtInAuth.auth.api.addMember({ body: { userId, organizationId, role } });
+    },
     /** Gives the organization a company domain, as the sign-up rule does. */
     setDomain: async (orgId: string, domain: string) => {
       await admin.execute(sql`UPDATE auth.organization SET domain=${domain} WHERE id=${orgId}`);
