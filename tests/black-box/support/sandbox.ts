@@ -10,7 +10,7 @@ import { promisify } from 'node:util';
 
 import { malm, repoRoot } from './cli.ts';
 import { setupDirectory } from './runs.ts';
-import { evalFileSchema, executionRecordSchema } from './shapes.schema.ts';
+import { evalFileSchema, executionRecordSchema, matrixFileSchema } from './shapes.schema.ts';
 import { scratchDirectory } from './scratch.ts';
 import type { Account } from './cli.ts';
 
@@ -80,6 +80,33 @@ export const setupSandboxEval = async (
 ) => {
   const directory = await copyEval(name);
   return setupDirectory(account, directory, (await prepare?.(directory)) ?? []);
+};
+
+/** Two agents by two scenarios: `evals/setup-script-fails` plus a scenario with no setup script. */
+export const useSkippedAgentMatrix = async (directory: string) => {
+  const path = join(directory, 'eval.json');
+  const config = matrixFileSchema.parse(JSON.parse(await readFile(path, 'utf8')));
+  const [agent] = config.agents.trials;
+  const [failing] = config.scenarios;
+  const working = { ...failing, id: 'setup-script-works', preparation: undefined };
+  await writeFile(
+    path,
+    JSON.stringify({
+      ...config,
+      // One entry per kind and model; the fake answers any model name.
+      agents: { trials: [agent, { ...agent, model: 'claude-haiku-5-5' }] },
+      scenarios: [working, failing],
+    }),
+  );
+  return ['prepare.sh'];
+};
+
+/** What the server's controller logged, both streams. */
+export const controllerLog = async (account: Account) => {
+  const { stdout, stderr } = await exec('docker', ['logs', `${account.project}-controller-1`], {
+    maxBuffer: 64 * 1024 * 1024,
+  });
+  return stdout + stderr;
 };
 
 /** `evals/download-native` points at the build for this host's Docker platform. */

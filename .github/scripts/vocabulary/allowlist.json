@@ -710,6 +710,9 @@
   "tests/acceptance/malm-on-malm/eval.json": {
     "runs-identifier": 1
   },
+  "tests/black-box/in-sandbox.test.ts": {
+    "coding-agent": 2
+  },
   "tests/flows/analysis/analysis.fixture.ts": {
     "coding-agent": 3,
     "judge": 3
