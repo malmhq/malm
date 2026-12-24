@@ -75,6 +75,15 @@ export const setupHeldExpectationCanary = async (account: Account): Promise<Eval
   return setupDirectory(account, directory);
 };
 
+/** A canary whose agent leaves more text files behind than the analyst can read. */
+export const setupCrowdedCanary = async (account: Account): Promise<Eval> => {
+  const directory = await scratchDirectory('malm-black-box-crowded-');
+  const text = await readFile(join(canaryEvals, 'claude-cli-npm', 'eval.json'), 'utf8');
+  const fill = 'fake-run: `mkdir out && for n in $(seq 1 520); do echo x > out/$n.txt; done`';
+  await writeFile(join(directory, 'eval.json'), text.replace('Run exactly', `${fill} Run exactly`));
+  return setupDirectory(account, directory);
+};
+
 /**
  * A canary `eval.json` written with seven-space indentation and no final newline:
  * valid, but not what `malm format` writes. Returns the file's exact text.

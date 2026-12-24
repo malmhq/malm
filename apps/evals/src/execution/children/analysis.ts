@@ -28,6 +28,15 @@ import { readPlanLoginSecrets } from '../review/credentials.ts';
 import { executeReview } from '../review/execute-review.ts';
 import { EvaluationError } from '../errors.ts';
 import { childFailures } from './errors.ts';
+import { resultsErrors } from '../../results/errors.ts';
+
+const evidenceBudgetCodes = new Set(
+  [
+    resultsErrors.evidenceExceedsTransport,
+    resultsErrors.analysisEvidenceOversized,
+    resultsErrors.frozenArchiveOversized,
+  ].map((failure) => failure().code),
+);
 
 /** The controller records each step, so a user can see what a long analysis is doing. */
 const reportStep = (step: z.infer<typeof analysisStepSchema>) => {
@@ -204,7 +213,13 @@ try {
     );
   }
   process.stdout.write(JSON.stringify({ ok: true }) + '\n');
-} catch {
-  process.stderr.write(JSON.stringify({ error: 'CONTROLLER_ANALYSIS_FAILED' }) + '\n');
+} catch (error) {
+  // The controller owns the words a user reads; only this fixed code leaves the child.
+  const tooLarge = error instanceof EvaluationError && evidenceBudgetCodes.has(error.detail.code);
+  process.stderr.write(
+    JSON.stringify({
+      error: tooLarge ? 'ANALYSIS_EVIDENCE_TOO_LARGE' : 'CONTROLLER_ANALYSIS_FAILED',
+    }) + '\n',
+  );
   process.exitCode = 1;
 }
