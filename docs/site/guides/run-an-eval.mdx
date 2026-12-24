@@ -47,6 +47,27 @@ First [set up the eval](/guides/set-up-an-eval) and note its eval ID.
   </Step>
 </Steps>
 
+## Run it in CI
+
+On GitHub, use the [GitHub Action](/guides/github-action). On another CI system, set `MALM_API_ORIGIN` and `MALM_API_KEY`, install the CLI and `jq`, then start the run and watch it:
+
+```bash
+set -euo pipefail
+id="$(malm --json eval execute --evaluation "$EVALUATION_ID" | tail -n 1 | jq -r .data.execution.execution_id)"
+malm execution show "$id" --watch
+```
+
+The job passes or fails with the second command's exit code:
+
+| Exit code | Meaning                                                             |
+| --------- | ------------------------------------------------------------------- |
+| `0`       | Passed.                                                             |
+| `2`       | Failed checks.                                                      |
+| `3`       | No verdict: incomplete, failed, cancelled or changed.               |
+| `1`       | A timeout (`--timeout <seconds>`) or an error. The run keeps going. |
+
+After exit `1`, run the `show` command again with the same ID. Don't start a new run.
+
 ## Test another build in one run
 
 Give the build when you start the run. The saved evaluation stays as it is, so two runs with
