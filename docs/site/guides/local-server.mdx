@@ -116,6 +116,17 @@ malm whoami
 
 An admin who signed in with `malm login` in a browser creates keys with `malm api-keys create`, and manages them with `malm api-keys list` and `malm api-keys delete`. Keys last 90 days. The CLI that installed the local server never signs in with a browser, so `malm api-keys` fails there with `ORG_ADMIN_REQUIRED`. Run `malm server up` again to replace a local key that is no longer accepted.
 
+### What an API key can do
+
+A key belongs to the organization and has no role. It can do what an admin does with evals and settings, including adding and removing secrets and plan logins, switching the sandbox and making results public. Anyone who holds it has that access, so store it like an admin password. That includes the key `up` saves for the local CLI.
+
+A key cannot:
+
+- create, list or delete API keys,
+- start a plan sign-in in the browser (`malm ai-providers add` can still upload a plan login),
+- read or change the organization logo,
+- invite or manage members, which is done in the web app with your own account.
+
 ## Remove the server
 
 <Warning>
