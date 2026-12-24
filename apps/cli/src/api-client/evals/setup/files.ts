@@ -4,20 +4,34 @@ import { createHash } from 'node:crypto';
 import { lstat, open, realpath } from 'node:fs/promises';
 import type { FileHandle } from 'node:fs/promises';
 import { join } from 'node:path';
-import { inputPathSchema, inputFileSchema, inputPlanRequestSchema } from '@malm/eval-contracts';
+import {
+  envTemplateNames,
+  inputPathSchema,
+  inputFileSchema,
+  inputPlanRequestSchema,
+} from '@malm/eval-contracts';
 import { CliError, cliErrors } from '../../../errors.ts';
 import { apiClientError } from '../../client.ts';
 
+const privateKeyName = /^id_(?:rsa|ed25519|ecdsa|dsa)(?:\.|$)|\.(?:pem|key|p12|pfx)$/iu;
+const credentialWord =
+  /(?:^|[._-])(?:auth|credentials?|cookies?|secrets?|login|tokens?)(?:[._-]|$)/iu;
+const envOrCredentialName =
+  /^\.env(?:\.|$)|^\.?(?:credentials?(?:\.(?:json|ya?ml|toml|ini))?|(?:secrets?|token|auth|client_secrets?)\.(?:json|ya?ml|toml|ini)|cookies\.(?:json|txt))$/iu;
+
+/** The narrow check for sample-project folders and globs: only names that are secret files. */
+export const realSecretFile = (name: string) =>
+  !envTemplateNames.has(name) && (privateKeyName.test(name) || envOrCredentialName.test(name));
+
+/** The broad check for plugin folders and single files: any name that reads as a credential. */
 export const secretFile = (value: string) =>
-  value
-    .split('/')
-    .some((part) =>
-      /(?:^|[._-])(?:auth|credentials?|cookies?|secrets?|login|tokens?)(?:[._-]|$)|^id_(?:rsa|ed25519|ecdsa|dsa)(?:\.|$)|\.(?:pem|key|p12|pfx)$/iu.test(
-        part,
-      ),
-    );
+  value.split('/').some((part) => credentialWord.test(part) || privateKeyName.test(part));
 /** The one packed package the user named; its name may well say "auth" or "token". */
-type PackedFile = { packed: string | undefined };
+type NameExemptions = {
+  packed?: string | undefined;
+  /** Paths a folder or glob already held to the narrow secret-file check. */
+  vetted?: ReadonlySet<string>;
+};
 
 /** Refuse a parent directory that is missing, not a directory or a link. */
 const assertRealParents = async (root: string, path: string) => {
@@ -75,11 +89,15 @@ const hashOpenedInput = async (file: FileHandle, before: Stats) => {
   return { bytes, sha256: hash.digest('hex') };
 };
 
-const openInput = async (root: string, path: string, options?: PackedFile) => {
-  inputPathSchema.parse(path);
-  if (path !== options?.packed && secretFile(path)) {
+const assertUploadableName = (path: string, exempt?: NameExemptions) => {
+  if (path !== exempt?.packed && !exempt?.vetted?.has(path) && secretFile(path)) {
     throw apiClientError('INPUT_FORBIDDEN', 'Credential and login files cannot be uploaded.');
   }
+};
+
+const openInput = async (root: string, path: string, options?: NameExemptions) => {
+  inputPathSchema.parse(path);
+  assertUploadableName(path, options);
   await assertRealParents(root, path);
   const absolute = join(root, path);
   const file = await open(
@@ -109,7 +127,7 @@ const openInput = async (root: string, path: string, options?: PackedFile) => {
   }
 };
 
-export const openInputs = async (directory: string, paths: string[], options?: PackedFile) => {
+export const openInputs = async (directory: string, paths: string[], options?: NameExemptions) => {
   const root = await realpath(directory);
   const files: Awaited<ReturnType<typeof openInput>>[] = [];
   try {

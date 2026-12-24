@@ -139,10 +139,19 @@ export const uploadFileReplySchema = z
   .object({ uploaded: z.number().int().min(0), sha256: sha256Schema })
   .strict();
 
+/** A file, folder or glob: the same safe relative path, with glob characters allowed. */
+const inputEntrySchema = z
+  .string()
+  .refine(
+    (value) =>
+      inputPathSchema.safeParse(value.replace(/\/$/u, '').replaceAll(/[*?[\]{},]/gu, 'a')).success,
+    'Name a file, folder or glob by a safe path relative to eval.json.',
+  );
+
 export const inputInventorySchema = z
   .object({
     files: z
-      .array(inputPathSchema)
+      .array(inputEntrySchema)
       .refine((files) => new Set(files).size === files.length, 'Select each input once.'),
   })
   .strict();

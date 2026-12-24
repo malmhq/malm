@@ -1,4 +1,4 @@
-import { basename, dirname, join, resolve } from 'node:path';
+import { basename, dirname, join, posix, resolve } from 'node:path';
 import { realpath } from 'node:fs/promises';
 import { CliError } from '../../../errors.ts';
 import { evaluationSetupConfigSchema, evaluationWriteSchema } from '@malm/eval-contracts';
@@ -7,7 +7,7 @@ import { apiClientError } from '../../client.ts';
 import { readLocalJson } from '../../files/local.ts';
 import { setupOptionsSchema, inputInventorySchema } from './setup.schema.ts';
 import { evalLockPath, evalPendingPath } from './lock.ts';
-import { pluginFolderInputs } from './plugin-folder.ts';
+import { expandInput, folderInputs } from './plugin-folder.ts';
 
 export type SetupOptions = z.infer<typeof setupOptionsSchema>;
 export type SetupConfig = z.infer<typeof evaluationSetupConfigSchema>;
@@ -58,20 +58,56 @@ export const readSetupSource = async (options: SetupOptions) => {
   return { directory, path, configName, lock, pending, config, definition, declaredInputs };
 };
 
-/** The relative paths setup uploads: declared inputs plus a local source. */
-/** Declared inputs plus the local source: one executable, or every file of a plugin folder. */
+/** eval.json paths may be written as ./x or x/; input paths are plain. */
+const plainPath = (path: string) => posix.normalize(path).replace(/\/$/u, '');
+
+/** Preparation folders are sample projects, so their files are held to the narrow check only. */
+const preparationPaths = async (directory: string, config: SetupConfig) => {
+  const folders: string[] = [];
+  const scripts: string[] = [];
+  for (const { preparation } of config.scenarios) {
+    if (preparation?.directory) {
+      folders.push(...(await folderInputs(directory, plainPath(preparation.directory), 'Input')));
+    }
+    if (preparation?.script) {
+      scripts.push(plainPath(preparation.script));
+    }
+  }
+  return { folders, scripts };
+};
+
+const sourcePaths = async (directory: string, config: SetupConfig) => {
+  if (config.source?.kind !== 'local' && config.source?.kind !== 'package') {
+    return [];
+  }
+  return config.interface.kind === 'plugin'
+    ? await folderInputs(directory, config.source.path, 'Plugin')
+    : [config.source.path];
+};
+
+/**
+ * The relative paths setup uploads: what eval.json names (setup scripts, preparation folders and
+ * scripts, a local source) plus the declared inputs. `vetted` paths came from a folder or glob.
+ */
 export const inputPaths = async (
   directory: string,
   declaredInputs: string[],
   config: SetupConfig,
-) =>
-  [
-    ...new Set([
-      ...declaredInputs,
-      ...(config.source?.kind !== 'local' && config.source?.kind !== 'package'
-        ? []
-        : config.interface.kind === 'plugin'
-          ? await pluginFolderInputs(directory, config.source.path)
-          : [config.source.path]),
-    ]),
-  ].sort();
+) => {
+  const preparation = await preparationPaths(directory, config);
+  const paths = [
+    ...(config.setup ?? []).flatMap((step) => (typeof step === 'string' ? [] : [step.script])),
+    ...preparation.scripts,
+    ...(await sourcePaths(directory, config)),
+  ];
+  const vetted = [...preparation.folders];
+  for (const entry of declaredInputs.map(plainPath)) {
+    const expanded = await expandInput(directory, entry);
+    if (expanded) {
+      vetted.push(...expanded);
+    } else {
+      paths.push(entry);
+    }
+  }
+  return { paths: [...new Set([...paths, ...vetted])].sort(), vetted: new Set(vetted) };
+};

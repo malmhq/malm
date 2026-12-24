@@ -39,12 +39,21 @@ const printInitializedDraft = (
   });
 };
 
+const listFilesFor = (mode: OutputMode) =>
+  mode === 'human'
+    ? (paths: string[]) => {
+        if (paths.length) {
+          printProgress(mode, ['Files to upload:', ...paths].join('\n'));
+        }
+      }
+    : undefined;
+
 const synchronize = async (
   query: z.input<typeof setupOptionsSchema>,
   { account, mode, packageRoot }: EvaluationCommandContext,
 ) => {
   const result = await setupAfterSkillRepair(packageRoot, resolve(query.config ?? 'eval.json'), {
-    operation: () => setupEvaluation(account(), query, mode() === 'human'),
+    operation: () => setupEvaluation(account(), query, listFilesFor(mode())),
     account: account(),
   });
   printProgress(mode(), skillsInstalledNotice);
@@ -108,13 +117,13 @@ export const registerEvaluationSetup = (
     )
     .option(
       '--input <path>',
-      'Input-relative file to upload; repeat for each file',
+      'Input-relative file, folder or glob to upload; repeat for more',
       (value: string, previous: string[]) => [...previous, value],
       [],
     )
     .option(
       '--input-manifest <file>',
-      'JSON file with {files: [...]}; entries are relative to eval.json, manifest path to cwd',
+      'JSON file with {files: [...]} of files, folders or globs relative to eval.json; its own path is relative to cwd',
     )
     .option(
       '--refresh-secrets',

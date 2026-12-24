@@ -222,11 +222,22 @@ A `source` installs inside every trial, before the agent starts, from one shared
 Optional shell commands that install or configure your product inside every trial, after Malm installs `source` and before the agent starts:
 
 ```json
-"setup": ["npm install -g my-cli@1.4.2"]
+"setup": ["npm install -g my-cli@1.4.2", { "script": "setup/patch-cli.sh" }]
 ```
+
+An item is a command or `{"script": "..."}`, a Bash script beside `eval.json`. Setup uploads the script by itself. It runs from a root-only copy of the uploaded files, so it can read them: `"$(dirname "$0")/patch.diff"` is a file beside the script. Upload such a file with `--input`.
+
+Use `setup` or a scenario's `preparation.script`:
+
+|        | `setup`                              | `scenarios[].preparation.script`        |
+| ------ | ------------------------------------ | --------------------------------------- |
+| User   | root                                 | `malm`, the agent's user                |
+| Runs   | every trial, after `source` installs | that scenario's trials, before the task |
+| Use it | to install or change the product     | to prepare the task's workspace         |
 
 - Commands run in each trial, so the same setup always precedes the same task. Use them for an extra install step or a config file the interface needs.
 - They run as root in the sandbox and can see the trial's own `trial` secrets under the names in `env`. Never put a secret value in `setup`.
+- On the local Docker sandbox, a setup command or script can't install system packages with `apt-get`, because the container drops the privileges `apt` needs. `npm install -g` and other installs that need no extra privileges work.
 - A non-zero exit stops that trial as a setup failure with its log (`TRIAL_SETUP_FAILED`). It is never graded as a failed task.
 - There is no setup timeout: the sandbox's lifetime is the only limit. Setting up once and copying the result into every trial is not supported yet, so keep `setup` fast.
 - Before an execution's first trial, preparation runs the install and these commands once, in a container on the server's machine or in the selected provider's sandbox. A broken install stops the execution with `PREPARATION_FAILED` and the start of the log, before any trial runs.
@@ -450,7 +461,7 @@ See [Write good scenarios](/guides/write-scenarios) for how to choose them.
 - **`prompt`**: write it like a real user. Describe the goal, not the commands.
 - **`requirements`**: automatic checks against what the agent actually did.
 - **`expectations`**: statements a separate AI reviewer grades after the trial, for things evidence can't show. Prefer requirements when you can.
-- **`preparation`**: `script` runs a setup script before the task, and `directory` copies a folder into the working directory. Setup uploads only `source.path` by itself: pass the script and each file in the directory with `--input` or `--input-manifest`. A directory path is rejected.
+- **`preparation`**: `script` runs a setup script before the task as the `malm` user, and `directory` copies a folder into the working directory. Setup uploads both by itself. See [setup](#setup) for steps that need root.
 
 Requirements:
 
@@ -501,11 +512,13 @@ malm format --check ./eval.json
 Then upload it:
 
 ```bash
-malm eval setup --config ./eval.json --input fixtures/example.json
+malm eval setup --config ./eval.json --input 'fixtures/**'
 ```
 
 - This checks the file, uploads it and prints the eval ID. It runs nothing.
-- List each file with `--input`, or use `--input-manifest inputs.json` with `{ "files": [...] }`. Relative paths only.
+- Setup uploads what `eval.json` names by itself: `setup` scripts, `preparation.directory`, `preparation.script` and a `local` or `package` source. It prints the files before it uploads them.
+- Add other files with `--input`, or `--input-manifest inputs.json` with `{ "files": [...] }`. Each entry is a file, a folder or a glob relative to `eval.json`. Quote a glob so your shell leaves it alone.
+- A folder or glob skips dependency, Git and build folders (such as `node_modules`, `.git`, `target`, `venv`) and hidden files other than plugin manifests and those three env templates. Setup refuses links, names that don't start with a letter or digit or that use characters other than letters, digits, `.`, `_` and `-` (so a file such as `__init__.py` is refused), and secret files: `.env` and `.env.*` (`.env.example`, `.env.sample` and `.env.template` upload), private keys (`id_rsa`, `id_ed25519`, `*.pem`, `*.key`, `*.p12`) and credential files such as `credentials.json`. Source files such as `src/auth.ts` upload. Empty folders aren't uploaded. A single file given by its own path is refused if its name reads like a credential.
 - If setup stops with no clear answer, run it again with `--resume`.
 - Setup writes `.malm/eval.lock.json`. **Commit it**: the next `setup` uses it to update the same eval.
 
