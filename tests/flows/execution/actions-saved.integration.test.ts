@@ -1,6 +1,7 @@
 import { sql } from 'drizzle-orm';
 import { describe, expect, test, vi } from 'vitest';
 import {
+  controllerSavedStoredHeadSchema,
   controllerSavedTrialHeadSchema,
   executionSchema,
   reviewWorkRequestSchema,
@@ -114,6 +115,72 @@ describe.skipIf(!dbUrl)('saved execution actions through HTTP and PostgreSQL', (
       sql`UPDATE malm.executions SET status='completed' WHERE id=${execution}::uuid`,
     );
     expect(await reviewStage()).toStrictEqual({ state: 'cancelled', done: 0, total: 1, failed: 0 });
+  });
+  test.each([
+    [
+      'an errored review as failed',
+      { flag: { review_errored: true }, number: 31, counts: { done: 0, failed: 1 } },
+    ],
+    [
+      'an ungradable review, or a head saved without the field, as verified',
+      { flag: {}, number: 32, counts: { done: 1, failed: 0 } },
+    ],
+  ])('counts %s', async (_, { flag, number, counts }) => {
+    const execution = id(number),
+      request = id(number + 200);
+    await insertExecution({
+      execution,
+      request,
+      status: 'completed',
+      report: true,
+      state: 'finished',
+    });
+    const [attempt] = (
+      await suite.admin.execute(
+        sql`SELECT checkpoint FROM malm.attempts WHERE execution_id=${execution}::uuid`,
+      )
+    ).rows;
+    expect.assert(attempt);
+    const nativeRef = controllerSavedTrialHeadSchema.shape.checkpoint.parse(attempt['checkpoint']);
+    const scope = {
+      org_id: org,
+      evaluation_id: evaluation,
+      execution_id: execution,
+      request_id: request,
+      controller_id: controller,
+      action_revision: 1,
+    };
+    const hash = 'd'.repeat(64);
+    // An old head carries no flag at all, so it reads like the ungradable one.
+    const head = controllerSavedStoredHeadSchema.parse({
+      ...scope,
+      protocol: 'controller_saved_trial_head_v1',
+      grade_id: id(332),
+      trial_id: trial.trial_id,
+      attempt: 1,
+      source_sha256: nativeRef.sha256,
+      checkpoint: {
+        key: controllerSavedKey(scope, { trial_id: trial.trial_id, attempt: 1 }, hash),
+        sha256: hash,
+        bytes: 10,
+      },
+      grade_sha256: 'e'.repeat(64),
+      verdict: 'incomplete',
+      ...flag,
+    });
+    await suite.admin.execute(sql`INSERT INTO malm.trial_actions
+      (execution_id,request_id,trial_id,org_id,attempt,kind,state,grade_id,native_checkpoint,checkpoint,outcome)
+      VALUES (${execution}::uuid,${request}::uuid,${trial.trial_id},${org}::uuid,1,'review','verified',
+        ${head.grade_id}::uuid,${JSON.stringify(nativeRef)}::jsonb,${JSON.stringify(head.checkpoint)}::jsonb,${JSON.stringify(head)}::jsonb)`);
+
+    const response = await suite.get(`/v1/orgs/${org}/executions/${execution}`);
+
+    expect(response.statusCode, response.body).toBe(200);
+    const status = executionSchema.parse(response.json());
+    expect({ review: status.stages?.review, verdict: status.verdict }).toStrictEqual({
+      review: { state: counts.failed ? 'failed' : 'completed', total: 1, ...counts },
+      verdict: 'incomplete',
+    });
   });
   describe('saved actions', () => {
     const gradeBody = (baseline: string, request: string) => ({

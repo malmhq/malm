@@ -2,7 +2,7 @@ import { z } from 'zod';
 import {
   checkpointReferenceSchema,
   gradeWorkRequestSchema,
-  controllerSavedTrialHeadSchema,
+  controllerSavedStoredHeadSchema,
   sha256Schema,
   controllerActionClaimSchema,
   executionResourcesSchema,
@@ -22,6 +22,6 @@ export const controllerSavedWorkSchema = gradeWorkRequestSchema.shape.grading_re
     state: z.enum(['queued', 'requested', 'verified', 'failed', 'cancelled', 'unknown']),
     request_sha256: sha256Schema.nullable(),
     checkpoint: checkpointReferenceSchema.nullable(),
-    outcome: controllerSavedTrialHeadSchema.nullable(),
+    outcome: controllerSavedStoredHeadSchema.nullable(),
   })
   .strict();

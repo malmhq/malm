@@ -61,6 +61,7 @@ export const executionReviewStatusRowSchema = z.object({
   request_id: z.string(),
   state: z.enum(['queued', 'requested', 'verified', 'failed', 'cancelled', 'unknown']),
   is_review: z.boolean(),
+  review_errored: z.boolean(),
   action_state: z.string().nullable(),
   checkpoint_sha256: z.string().nullable(),
   claimed_at: timestamp,

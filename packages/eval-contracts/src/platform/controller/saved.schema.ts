@@ -25,6 +25,11 @@ export const controllerSavedTrialHeadSchema = controllerActionClaimSchema
   })
   .strict();
 
+/** The head as the database holds it; public responses never carry the extra field. */
+export const controllerSavedStoredHeadSchema = controllerSavedTrialHeadSchema.extend({
+  review_errored: z.literal(true).optional(),
+});
+
 export const controllerSavedGradeReplySchema = z
   .object({
     path: z.string().startsWith('/').max(4096),

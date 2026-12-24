@@ -9,6 +9,8 @@ import {
   workRequestSchema,
   trialSelectionManifestSchema,
   controllerResultEntrySchema,
+  controllerSavedStoredHeadSchema,
+  controllerSavedTrialHeadSchema,
   controllerTrialVerdictSchema,
 } from '@malm/eval-contracts';
 
@@ -33,7 +35,9 @@ export const controllerReportPageRowSchema = z.object({
   checkpoint: controllerResultEntrySchema.shape.checkpoint,
   ordinal: controllerResultEntrySchema.shape.ordinal,
   outcome: controllerTrialVerdictSchema.nullable(),
-  grading_revision: controllerResultEntrySchema.shape.grading_revision.nullable(),
+  grading_revision: controllerSavedStoredHeadSchema
+    .transform((head) => controllerSavedTrialHeadSchema.strip().parse(head))
+    .nullable(),
   evidence_lost: z.boolean(),
 });
 
