@@ -21,6 +21,7 @@ import type { CliResult } from './support/cli.ts';
 import { removeScratch } from './support/scratch.ts';
 import { dataOf, malm, malmRaw, readApiKey, repoRoot, startMalm } from './support/cli.ts';
 import {
+  checkoutCopy,
   emptyServer,
   fileMode,
   newerCheckout,
@@ -78,6 +79,18 @@ describe('no server is installed yet', () => {
     });
     expect(failure(up)).toStrictEqual({ code: 1, ok: false, error: 'DOCKER_UNAVAILABLE' });
     expect(up.envelope.error?.hint).toContain('start it');
+    expect((await serverState(machine)).state).toStrictEqual({ exists: false });
+  });
+
+  test('4.16 server up from a copy without Git says the source is not a checkout', async () => {
+    const machine = await server;
+    const source = await checkoutCopy();
+    const up = await malm(machine, ['server', 'up', '--port', String(await freePort())], {
+      cwd: source,
+    });
+    expect(failure(up)).toStrictEqual({ code: 1, ok: false, error: 'IMAGE_BUILD_FAILED' });
+    expect(up.envelope.error?.message).toContain('not a Git checkout');
+    expect(up.envelope.error?.hint).toContain('git clone');
     expect((await serverState(machine)).state).toStrictEqual({ exists: false });
   });
 

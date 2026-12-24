@@ -57,7 +57,7 @@ checkout_git_dir() {
 }
 if ! git_dir=$(checkout_git_dir); then
   echo "error: build from a Malm Git checkout with a populated index." >&2
-  exit 1
+  exit 4 # The CLI names this cause from the status.
 fi
 dockerfile=apps/api/scripts/local-artifacts.Dockerfile
 # The pinned Go image the runtime tool builds in.

@@ -60,18 +60,24 @@ export const serviceContainer = async (project: string, service: string): Promis
 /** The permission bits of a file, for "owner-only" checks. */
 export const fileMode = async (path: string) => ((await stat(path)).mode & 0o777).toString(8);
 
-/**
- * A copy of this checkout, uncommitted edits included, with one changed file that
- * the sealed controller release holds: what a user has after pulling a newer Malm.
- */
-export const newerCheckout = async (): Promise<string> => {
-  const directory = await scratchDirectory('malm-black-box-newer-');
+/** The tracked files of this checkout, uncommitted edits included, without its Git folder. */
+export const checkoutCopy = async (): Promise<string> => {
+  const directory = await scratchDirectory('malm-black-box-copy-');
   const { stdout } = await git('git', ['-C', repoRoot, 'ls-files', '-z'], {
     maxBuffer: 16 * 1024 * 1024,
   });
   for (const path of stdout.split('\0').filter((name) => name !== '')) {
     await cp(join(repoRoot, path), join(directory, path));
   }
+  return directory;
+};
+
+/**
+ * A copy of this checkout with one changed file that the sealed controller
+ * release holds: what a user has after pulling a newer Malm.
+ */
+export const newerCheckout = async (): Promise<string> => {
+  const directory = await checkoutCopy();
   await appendFile(
     join(directory, 'apps/evals/src/results/html/report.css'),
     '\n/* A newer release. */\n',
