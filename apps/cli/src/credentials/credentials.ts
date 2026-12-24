@@ -1,17 +1,13 @@
 import type { AsyncEntry } from '@napi-rs/keyring';
 import { randomUUID } from 'node:crypto';
-import { readFile } from 'node:fs/promises';
-import { join } from 'node:path';
 import type { z } from 'zod';
-import { parseJson } from '@malm/contracts';
 import { errorCode } from '@malm/os-compat';
 
 import { cliErrors } from '../errors.ts';
 import { writeFileAtomic } from '../files.ts';
 import { formatJson } from '../json.ts';
-import { malmHome } from '../home.ts';
 import type { codingClientCredentialSchema } from './credentials.schema.ts';
-import { profileIndexSchema } from './credentials.schema.ts';
+import { profileIndexPath, profileNames } from './profile-index.ts';
 
 const profileEntry = async (profile: string): Promise<AsyncEntry> => {
   if (!profile) {
@@ -19,16 +15,6 @@ const profileEntry = async (profile: string): Promise<AsyncEntry> => {
   }
   const { AsyncEntry } = await import('@napi-rs/keyring');
   return new AsyncEntry('malm-cli-profile', profile);
-};
-
-const profileIndexPath = () => join(malmHome(), 'credentials/profiles.json');
-
-const profileNames = async (): Promise<string[]> => {
-  return readFile(profileIndexPath(), 'utf8')
-    .then(parseJson)
-    .then((value) => profileIndexSchema.safeParse(value))
-    .then((result) => (result.success ? result.data : []))
-    .catch(() => []);
 };
 
 const saveProfileNames = async (names: string[]): Promise<void> => {

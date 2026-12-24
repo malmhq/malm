@@ -1,4 +1,5 @@
 import { CliError } from '../errors.ts';
+import { recordWrite } from '../presentation.ts';
 import { ZodError, type z } from 'zod';
 import { createHttpClient, readHttpBody } from '@malm/http-client';
 import {
@@ -283,10 +284,12 @@ export const requestApiJson = async <T extends z.ZodType>(
       options.stream?.destroy();
     }
   };
+  const isRead = (options.method ?? 'GET') === 'GET';
+  if (!isRead) {
+    recordWrite(origin);
+  }
   const send = (active: string) =>
-    (options.method ?? 'GET') === 'GET'
-      ? retryApiRead(() => read(active), options.signal)
-      : read(active);
+    isRead ? retryApiRead(() => read(active), options.signal) : read(active);
   // A streamed body is consumed by the first send, so it cannot be sent again.
   return options.stream ? send(currentApiKey(key)) : withFreshKey(key, send, options.signal);
 };

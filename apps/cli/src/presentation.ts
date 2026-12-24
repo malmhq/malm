@@ -55,17 +55,35 @@ const withActor = (key: string, value: unknown): unknown => {
   return { ...action.data, actor: user ? 'user' : 'agent' };
 };
 
+let writtenServer: string | undefined;
+
+/** Called before every request that writes, so the command's result or error names the server. */
+export const recordWrite = (origin: string) => {
+  writtenServer = origin;
+};
+
+const takeWrittenServer = () => {
+  const server = writtenServer;
+  writtenServer = undefined;
+  return server;
+};
+
 export const printResult = (data: RuntimeValue, mode: OutputMode, human: HumanResult): void => {
+  const server = takeWrittenServer();
   if (mode === 'json') {
     process.stdout.write(
-      `${JSON.stringify({ schema_version: '2.0.0', ok: true, data, next: human.next }, withActor)}\n`,
+      `${JSON.stringify({ schema_version: '2.0.0', ok: true, data, next: human.next, server }, withActor)}\n`,
     );
     return;
   }
 
   log[human.tone ?? 'success'](human.title, { output: process.stdout });
-  if (human.fields?.length) {
-    log.message(human.fields.map(([label, value]) => `${label.padEnd(14)} ${value}`).join('\n'), {
+  const fields = [...(human.fields ?? [])];
+  if (server !== undefined && !fields.some(([label]) => label === 'Server')) {
+    fields.unshift(['Server', server]);
+  }
+  if (fields.length) {
+    log.message(fields.map(([label, value]) => `${label.padEnd(14)} ${value}`).join('\n'), {
       output: process.stdout,
     });
   }
@@ -95,6 +113,7 @@ export const shellArgument = (value: string): string => {
 
 export const printError = (error: Error | RuntimeValue, mode: OutputMode): void => {
   const value = error instanceof CliError ? error : cliErrors.internal();
+  const server = takeWrittenServer();
 
   if (mode === 'json') {
     process.stdout.write(
@@ -102,6 +121,7 @@ export const printError = (error: Error | RuntimeValue, mode: OutputMode): void 
         {
           schema_version: '2.0.0',
           ok: false,
+          server,
           error: {
             code: value.code,
             message: value.message,
@@ -115,6 +135,9 @@ export const printError = (error: Error | RuntimeValue, mode: OutputMode): void 
     );
   } else {
     log.error(`${value.message} (${value.code})`, { output: process.stderr });
+    if (server !== undefined) {
+      log.message(`${'Server'.padEnd(16)} ${server}`, { output: process.stderr });
+    }
     const details = Object.entries(value.details ?? {}).filter(([key]) => key !== 'source');
     if (details.length) {
       log.message(

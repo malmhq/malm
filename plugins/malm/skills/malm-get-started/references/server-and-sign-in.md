@@ -3,7 +3,7 @@
 ## Which server
 
 - Local: `malm server up` starts it on Docker and signs the CLI in. Run it again to upgrade; data is kept. `malm server status` shows whether the API answers and `malm server logs api` (also `controller`, `postgresql`, `object-store`, `report-publisher`) shows why something failed.
-- Another server or Malm Cloud: `malm login --api-origin <origin>`. Later commands use that server. Keep the same origin and organization in every follow-up command.
+- Another server or Malm Cloud: `malm login --api-origin <origin>`. Later commands with the same `MALM_HOME` use that server. Keep the same origin and organization in every follow-up command.
 - Unattended or CI: an organization admin gives an organization API key through an approved secret environment, and `malm login --api-key-env NAME` verifies and saves it. On a host with no credential store, the user sets `MALM_API_KEY` and `MALM_API_ORIGIN` in their own shell (a local `http` server also needs `--allow-loopback-http`).
 - `malm logout` removes a sign-in from this machine and revokes a browser one. A saved API key is revoked with `malm api-keys delete`.
 

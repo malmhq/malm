@@ -185,6 +185,17 @@ const readRememberedServer = async (profile: string) => {
 };
 
 /**
+ * The last login's server, only for a MALM_HOME that signed in: the credential store is
+ * shared by every home, so a fresh home must not reach the server of another one's login.
+ */
+const readHomeServer = async (profile: string) => {
+  const { profileNames } = await import('../credentials/profile-index.ts');
+  return (await profileNames()).includes(rememberedServerEntry(profile))
+    ? readRememberedServer(profile)
+    : undefined;
+};
+
+/**
  * The server Malm may use without being told: the last login's, unless the local
  * server was recorded after it; otherwise the recorded local server.
  * A local record that is not ready is an error, never a reason to pick another server.
@@ -192,7 +203,7 @@ const readRememberedServer = async (profile: string) => {
 export const impliedServerOrigin = async (
   profile = defaultProfile,
 ): Promise<{ origin: string; implied: 'login' | 'local' } | undefined> => {
-  const remembered = await readRememberedServer(profile);
+  const remembered = await readHomeServer(profile);
   if (remembered !== undefined) {
     const recordedAt = await serverStateChangedAt();
     if (recordedAt === undefined || remembered.chosenAt > recordedAt) {
