@@ -78,7 +78,7 @@ Behind a proxy, the API sees every visitor at the proxy's address, so they share
 TRUSTED_PROXY=<address> malm server up
 ```
 
-For a proxy on the same Linux machine that address is usually the gateway of the Compose network, which `docker network inspect malm-server_default` shows, not `127.0.0.1`. The API takes the visitor's address from `X-Forwarded-For` on requests from it, so your proxy must replace or append to that header. Caddy and Tailscale do.
+For a proxy on the same machine that address is usually the gateway of the Compose network, which `docker network inspect malm-server_default` shows, not `127.0.0.1`. The API takes the visitor's address from `X-Forwarded-For` on requests from it, so your proxy must replace or append to that header, as Caddy does. Every other program on the server machine reaches the API from the gateway too, so it can set that header as well.
 
 <Warning>
   A wrong `TRUSTED_PROXY` lets whoever connects from that address claim to be any visitor. They can
