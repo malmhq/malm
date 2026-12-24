@@ -238,6 +238,7 @@ Use `setup` or a scenario's `preparation.script`:
 
 - Commands run in each trial, so the same setup always precedes the same task. Use them for an extra install step or a config file the interface needs.
 - They run as root in the sandbox and can see the trial's own `trial` secrets under the names in `env`. Never put a secret value in `setup`.
+- On the local Docker sandbox, a setup command or script can't install system packages with `apt-get`, because the container drops the privileges `apt` needs. `npm install -g` and other installs that need no extra privileges work.
 - A non-zero exit stops that trial as a setup failure with its log (`TRIAL_SETUP_FAILED`). It is never graded as a failed task.
 - There is no setup timeout: the sandbox's lifetime is the only limit. Setting up once and copying the result into every trial is not supported yet, so keep `setup` fast.
 - Before an execution's first trial, preparation runs the install and these commands once, in a container on the server's machine or in the selected provider's sandbox. A broken install stops the execution with `PREPARATION_FAILED` and the start of the log, before any trial runs.
