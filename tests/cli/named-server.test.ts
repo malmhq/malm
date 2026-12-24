@@ -11,7 +11,7 @@ import { promisify } from 'node:util';
 import { afterAll, beforeAll, expect, test } from 'vitest';
 import { jsonObjectSchema, parseJson } from '@malm/contracts';
 import { buildCliArtifact } from '../../apps/cli/build.ts';
-import { cliRunSchema } from './named-server.schema.ts';
+import { childOutputSchema } from './named-server.schema.ts';
 
 const organization = '20000000-0000-4000-8000-000000000001';
 const keyId = '20000000-0000-4000-8000-000000000002';
@@ -73,7 +73,7 @@ const malm = async (home: string, args: string[]) => {
       },
     },
   ).catch((error: unknown) => error);
-  const { stdout } = cliRunSchema.parse(run);
+  const { stdout } = childOutputSchema.parse(run);
   return jsonObjectSchema.parse(parseJson(stdout.trim().split('\n').at(-1) ?? ''));
 };
 
