@@ -15,6 +15,7 @@ const recordSummary = (state: ComposeServerState | undefined): Pick<ComposeStatu
           phase: state.status === 'ready' ? 'complete' : 'in_progress',
           port: state.port,
           origin: state.origin,
+          ...(state.public_origin ? { public_origin: state.public_origin } : {}),
           profile: state.profile,
         },
       };

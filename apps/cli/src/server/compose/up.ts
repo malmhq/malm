@@ -17,6 +17,7 @@ import { secretsFor } from './settings.ts';
 
 export type ComposeUpResult = {
   origin: string;
+  public_origin?: string;
   port: number;
   runtime: 'compose';
   directory: string;
@@ -47,7 +48,7 @@ export const environmentFor = (context: ComposeContext, images: ComposeImages): 
     MALM_POSTGRES_IMAGE: images.postgres,
     MALM_OBJECT_STORE_IMAGE: images.objectStore,
     MALM_PORT: context.port,
-    MALM_ORIGIN: context.origin,
+    MALM_ORIGIN: context.publicOrigin ?? context.origin,
     MALM_HOME: malmHome(),
     MALM_DOCKER_SOCKET: context.socket.path,
     // The image runs as its own user by default; the key file it mounts is 0600
@@ -101,6 +102,7 @@ const recordFor = (options: {
     status,
     port: context.port,
     origin: context.origin,
+    ...(context.publicOrigin ? { public_origin: context.publicOrigin } : {}),
     profile: 'local',
     images: { api: images.api, controller: images.controller, compute: images.compute },
     ...(admin ? { admin } : {}),
@@ -168,6 +170,7 @@ export const composeUp = async (
   ];
   return {
     origin: context.origin,
+    ...(context.publicOrigin ? { public_origin: context.publicOrigin } : {}),
     port: context.port,
     runtime: 'compose',
     directory: composeDirectory(),

@@ -70,6 +70,7 @@ export const composeStatusSchema = z.strictObject({
       phase: z.enum(['in_progress', 'complete']),
       port: z.number().int(),
       origin: z.url(),
+      public_origin: z.url().optional(),
       profile: z.literal('local'),
     }),
   ]),

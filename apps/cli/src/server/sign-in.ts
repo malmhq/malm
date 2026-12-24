@@ -1,7 +1,7 @@
 import { apiKeySchema } from '../api-client/account.schema.ts';
 import { ApiHttpError, readIdentity } from '../api-client/client.ts';
 import { readServerApiKey } from './api-key-file.ts';
-import { serverOrigin } from './lifecycle/names.ts';
+import { localOrigin } from './address.ts';
 
 export type SavedKeyState = 'accepted' | 'refused' | 'inactive';
 
@@ -16,7 +16,7 @@ export const savedKeyState = async (port: number): Promise<SavedKeyState> => {
     return 'refused';
   }
   try {
-    await readIdentity(serverOrigin(port), key);
+    await readIdentity(localOrigin(port), key);
     return 'accepted';
   } catch (error) {
     if (error instanceof ApiHttpError && error.status === 401) {

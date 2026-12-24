@@ -30,6 +30,8 @@ export const composeServerStateSchema = z.strictObject({
   status: z.enum(['in_progress', 'ready']),
   port: z.number().int().min(1024).max(65535),
   origin: z.url(),
+  // Set only when the operator gave the server an address other than `origin`.
+  public_origin: z.url().optional(),
   profile: z.literal('local'),
   admin: serverAdminSchema.optional(),
   // The images this install runs, so `down --remove-images` deletes what it
@@ -52,6 +54,7 @@ export const serverUpOptionsSchema = z.object({
   source: z.string().min(1).optional(),
   port: z.coerce.number().int().min(1024).max(65535).default(3100),
   portExplicit: z.boolean().default(false),
+  publicOrigin: z.string().min(1).optional(),
 });
 
 /** The one JSON line `create-admin` prints. `passwordSet` is false when the admin already had a sign-in. */
