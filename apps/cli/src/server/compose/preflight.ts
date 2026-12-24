@@ -1,6 +1,7 @@
 import { setTimeout as delay } from 'node:timers/promises';
 import type { z } from 'zod';
 import { CliError } from '../../errors.ts';
+import { localOrigin, publicOriginFor } from '../address.ts';
 import { minimumDockerMemoryBytes } from '../lifecycle/names.ts';
 import { dockerMemoryBytes } from '../lifecycle/docker.ts';
 import { isLoopbackPortInUse } from '../ports.ts';
@@ -12,7 +13,7 @@ import type { ComposeEnv } from './compose.schema.ts';
 import type { ComposeInstall } from './images.ts';
 import { resolveComposeInstall } from './images.ts';
 import { probeApi } from './services.ts';
-import { composeOrigin, composeProject } from './project.ts';
+import { composeProject } from './project.ts';
 import { readComposeEnv } from './settings.ts';
 import type { DockerSocket } from './socket.ts';
 import { detectDockerSocket } from './socket.ts';
@@ -30,7 +31,9 @@ export type ComposeContext = {
   previousEnv: ComposeEnv | undefined;
   socket: DockerSocket;
   port: number;
+  /** The loopback address; see `publicOrigin` for the one the server gives out. */
   origin: string;
+  publicOrigin: string | undefined;
   install: ComposeInstall;
 };
 
@@ -198,6 +201,9 @@ export const preflight = async (
     requested: options,
     portInUse: seams.portInUse,
   });
+  const requestedOrigin = options.publicOrigin ?? existing?.public_origin;
+  const publicOrigin =
+    requestedOrigin === undefined ? undefined : publicOriginFor(requestedOrigin, port);
   const install = await resolveComposeInstall({
     run: seams.run,
     packageRoot: dependencies.packageRoot,
@@ -212,7 +218,8 @@ export const preflight = async (
     previousEnv,
     socket,
     port,
-    origin: composeOrigin(port),
+    origin: localOrigin(port),
+    publicOrigin,
     install,
   };
 };

@@ -62,7 +62,11 @@ const registerUp = (server: Command, mode: () => OutputMode, packageRoot: string
       'Loopback API port, 1024 to 65535. Without it, an existing server keeps its port; a running server cannot change port',
       '3100',
     )
-    .action(async (raw: { source?: string; port?: string }) => {
+    .option(
+      '--public-origin <origin>',
+      'HTTPS address people reach the server at, through your own proxy. Sign-in pages, invite links and device login use it. It is kept; pass http://127.0.0.1:<port> to drop it',
+    )
+    .action(async (raw: { source?: string; port?: string; publicOrigin?: string }) => {
       const selectedMode = mode();
       const result = await serverUp(
         {
@@ -85,6 +89,7 @@ const registerUp = (server: Command, mode: () => OutputMode, packageRoot: string
         title: 'Local Malm server is running',
         fields: [
           ['API', result.origin],
+          ...(result.public_origin ? [['Public address', result.public_origin] as const] : []),
           ['Runtime', 'Docker Compose'],
           ['Compose', result.directory],
           ['Profile', result.profile],
