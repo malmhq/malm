@@ -166,7 +166,7 @@ class _Api:
     async def request(self, method, url, *, vm=None, ok=(), retry=None, **kwargs):
         """Call the API (`url` is a path) or a VM (`vm` is its https origin and `url` a full URL).
 
-        GET and DELETE are retried; `retry` marks another request that is safe to repeat.
+        GET and DELETE are retried; `retry` marks another request that is safe to repeat, such as a file upload.
         """
         if vm is None:
             url = self.base + url
@@ -505,11 +505,11 @@ class SlashInfraEnvironment(BaseEnvironment):
         temporary = f'{STAGING}/{uuid.uuid4().hex}'
         with open(source, 'rb') as handle:
             if source.stat().st_size <= TRANSFER_LIMIT:
-                await self._vm_request('PUT', temporary, content=handle.read())
+                await self._vm_request('PUT', temporary, content=handle.read(), retry=True)
                 return temporary
             number = 0
             while chunk := handle.read(TRANSFER_LIMIT):
-                await self._vm_request('PUT', f'{temporary}.part{number:05d}', content=chunk)
+                await self._vm_request('PUT', f'{temporary}.part{number:05d}', content=chunk, retry=True)
                 number += 1
         await self._run_ok(f'cat {shlex.quote(temporary)}.part* >{shlex.quote(temporary)} && rm -f {shlex.quote(temporary)}.part*', user='user')
         return temporary
