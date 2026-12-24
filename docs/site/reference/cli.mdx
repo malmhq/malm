@@ -421,19 +421,19 @@ Arguments:
 
 ## `malm format`
 
-Validate eval.json offline and rewrite it formatted in place
+Validate eval.json files offline and rewrite them formatted in place
 
 Arguments:
 
-| Argument | Required | Description           |
-| -------- | -------- | --------------------- |
-| `<file>` | Yes      | Path to the eval file |
+| Argument     | Required | Description                                                                                 |
+| ------------ | -------- | ------------------------------------------------------------------------------------------- |
+| `[paths...]` | No       | Eval files, folders (every eval.json inside) or quoted globs; --check defaults to eval.json |
 
 Options:
 
-| Option    | Required | Description                         | Default |
-| --------- | -------- | ----------------------------------- | ------- |
-| `--check` | No       | Validate only; never write the file |         |
+| Option    | Required | Description                       | Default |
+| --------- | -------- | --------------------------------- | ------- |
+| `--check` | No       | Validate only; never write a file |         |
 
 ## `malm login`
 

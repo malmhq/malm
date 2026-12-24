@@ -480,6 +480,16 @@ A `sequence` lists at least two different `cli`, `mcp` or `tool` requirements, a
 
 What the agent says about its own work never counts.
 
+## Check it offline
+
+`malm format --check` validates `eval.json` with no server or sign-in. It also takes several files, a folder (every `eval.json` inside it) or a quoted glob, so one command checks a whole repository in CI:
+
+```bash
+malm format --check evaluations/
+```
+
+Without `--check`, it also rewrites each valid file formatted. `node_modules` is skipped.
+
 ## Upload it
 
 Check the file first. This needs no server or sign-in:
