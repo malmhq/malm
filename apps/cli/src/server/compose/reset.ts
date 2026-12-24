@@ -7,7 +7,7 @@ import { readServerState, withServerMutationLock } from '../state.ts';
 import { removeLocalServer } from './down.ts';
 import { preflight } from './preflight.ts';
 import type { ComposeUpResult } from './up.ts';
-import { installProject } from './up.ts';
+import { composeUp } from './up.ts';
 
 type ResetDependencies = {
   stdinIsTty?: boolean;
@@ -41,8 +41,8 @@ const confirmSeams = (dependencies: ResetDependencies) => {
 
 /**
  * `malm server reset`: remove the local server with its data and credentials,
- * then install it again through the same path `up` uses. The confirmation and
- * everything `up` checks or builds come before anything is deleted.
+ * then install it again through the same path `up` uses. The confirmation comes
+ * before anything is deleted.
  */
 export const composeReset = async (
   raw: z.input<typeof serverResetOptionsSchema>,
@@ -52,14 +52,13 @@ export const composeReset = async (
     const options = serverResetOptionsSchema.parse(raw);
     await confirmReset(confirmSeams(dependencies), options.yes);
     const port = (await readServerState())?.port;
-    const context = await preflight(
-      {
-        ...(options.source === undefined ? {} : { source: options.source }),
-        // The server comes back on the port it published, so an eval's recorded origin still works.
-        ...(port === undefined ? {} : { port, portExplicit: true }),
-      },
-      { ...upDependencies(dependencies), discardValues: true },
-    );
+    const request = {
+      ...(options.source === undefined ? {} : { source: options.source }),
+      // The server comes back on the port it published, so an eval's recorded origin still works.
+      ...(port === undefined ? {} : { port, portExplicit: true }),
+    };
+    // Everything `up` checks or builds must pass while the server still exists.
+    await preflight(request, { ...upDependencies(dependencies), discardValues: true });
     await removeLocalServer({}, dependencies.run ?? runProcess);
-    return installProject({ ...context, existing: undefined });
+    return composeUp(request, upDependencies(dependencies));
   });

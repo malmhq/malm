@@ -119,10 +119,15 @@ const assertValuesPresent = (context: ComposeContext): void => {
 };
 
 /**
- * Install what `preflight` resolved: render the compose project, start it,
+ * Install or upgrade the local server: render the compose project, start it,
  * wait for its API, create the first admin, then record it as ready.
  */
-export const installProject = async (context: ComposeContext): Promise<ComposeUpResult> => {
+export const composeUp = async (
+  raw: z.input<typeof serverUpOptionsSchema>,
+  dependencies: Parameters<typeof preflight>[1] = {},
+): Promise<ComposeUpResult> => {
+  const context = await preflight(raw, dependencies);
+  assertValuesPresent(context);
   context.progress('images');
   const env = environmentFor(context, context.install.images);
   await writeComposeProject({
@@ -176,16 +181,6 @@ export const installProject = async (context: ComposeContext): Promise<ComposeUp
   };
 };
 
-/** Install or upgrade the local server. */
-export const composeUp = async (
-  raw: z.input<typeof serverUpOptionsSchema>,
-  dependencies: Parameters<typeof preflight>[1] = {},
-): Promise<ComposeUpResult> => {
-  const context = await preflight(raw, dependencies);
-  assertValuesPresent(context);
-  return installProject(context);
-};
-
-/** The caller holds the local server mutation lock. */
+/** The caller holds the local server mutation lock, including during reset. */
 export const serverUp = (...args: Parameters<typeof composeUp>): ReturnType<typeof composeUp> =>
   withServerMutationLock(() => composeUp(...args));
