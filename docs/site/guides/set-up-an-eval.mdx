@@ -17,7 +17,7 @@ An eval is a folder with one `eval.json` and any files the agent needs. Run this
 malm eval setup --init
 ```
 
-`--init` writes a starter `eval.json` for a remote HTTP MCP server and installs the Malm Skills in the project. Add `--url <url>` to set the server. For a CLI, run `malm eval setup --init --interface cli --source npm:<package>@<exact-version>` instead, with `--command <name>` if the executable has another name. `--init` never overwrites an existing `eval.json`. Edit the file, then [upload it](#upload-it).
+`--init` writes a starter `eval.json` for a remote HTTP MCP server and installs the Malm Skills in the project. Add `--url <url>` to set the server. For a CLI, run `malm eval setup --init --interface cli --source npm:<package>@<exact-version>` instead; use `--interface mcp-stdio` for a local MCP server or `--interface plugin` for a plugin, with the same `--source`. Add `--command <name>` if a CLI or local server's executable has another name. `--init` never overwrites an existing `eval.json`. Edit the file, then [upload it](#upload-it).
 
 ## Full examples
 

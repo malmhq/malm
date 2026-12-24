@@ -39,6 +39,8 @@ const createProgram = () =>
       '--allow-loopback-http',
       'Allow synthetic HTTP on a literal loopback origin only; the recorded local server needs no flag',
     )
+    // The root action below would otherwise remove the implicit `help [command]`.
+    .helpCommand(true)
     .exitOverride()
     .configureOutput({
       writeErr: () => {},
@@ -106,16 +108,19 @@ const editDistance = (a: string, b: string) => {
   return row[b.length] ?? 0;
 };
 
-/** The subcommand within 2 edits (or a third of the word) of the unknown word, if any. */
+/** The first argument, or the command `help` was asked about. */
+const unknownWord = ({ args }: Command) => (args[0] === 'help' ? args[1] : args[0]);
+
+/** The subcommand within 2 edits (or a third of the word) of the unknown word, or that begins it. */
 const closestCommand = (selected: Command) => {
-  const word = selected.args[0];
+  const word = unknownWord(selected);
   if (word === undefined || word.startsWith('-') || selected.commands.length === 0) {
     return undefined;
   }
   const limit = Math.max(2, Math.floor(word.length / 3));
   return selected.commands
     .map((command) => ({ name: command.name(), distance: editDistance(word, command.name()) }))
-    .filter(({ name, distance }) => name !== 'help' && distance <= limit)
+    .filter(({ name, distance }) => name !== 'help' && (distance <= limit || word.startsWith(name)))
     .sort((a, b) => a.distance - b.distance)[0]?.name;
 };
 
@@ -124,7 +129,7 @@ const inputErrorMessage = (selected: Command, missing?: string) => {
     return `Missing required input: ${missing}.`;
   }
   // The loop stops at the first argument that names no subcommand of a command that has some.
-  const next = selected.args[0];
+  const next = unknownWord(selected);
   if (selected.commands.length > 0 && next !== undefined && !next.startsWith('-')) {
     const commands = selected.commands
       .map((command) => command.name())
