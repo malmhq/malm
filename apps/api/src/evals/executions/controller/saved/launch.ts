@@ -240,7 +240,7 @@ const launchChildInput = (run: {
 
 /**
  * In an automatic review, a refusal no retry can fix keeps its own code, so that one trial's
- * review closes at once. A manual action covers several trials, so it is not closed for one.
+ * review closes at once. A manual action covers several trials, so one does not close it at once.
  */
 export const savedChildFailure = (
   { code, stderr }: { code: number | null; stderr: string },
