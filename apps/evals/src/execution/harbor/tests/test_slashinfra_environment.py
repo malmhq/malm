@@ -38,7 +38,13 @@ spec.loader.exec_module(module)
 
 WAIT_CAP_SEC = 0.5
 SHIMS = {
-    'sudo': 'while :; do case "$1" in -u) shift 2;; -H|-E) shift;; *) break;; esac; done\nexec "$@"\n',
+    'sudo': 'echo "$*" >>"$(dirname "$0")/sudo.log"\n'
+    'while :; do case "$1" in -u) shift 2;; -H|-E) shift;; *) break;; esac; done\n'
+    # The job directory belongs to the job's user: another user cannot write or delete in it.
+    'for a; do case "$a" in /tmp/harbor-job-*/*) d=$(dirname "$a"); chmod a-w "$d";; esac; done\n'
+    'export SUDO_COMMAND="$*"\n'
+    '[ -n "$d" ] || exec "$@"\n'
+    '"$@"; code=$?; chmod u+w "$d"; exit $code\n',
     'chown': 'exit 0\n',
 }
 
@@ -268,6 +274,19 @@ class SlashInfraTest(unittest.IsolatedAsyncioTestCase):
         self.assertFalse([path for _, path, _ in self.fake.requests if 's3cr3t' in path or 's3cr3t' in unquote(path)])
         self.assertGreaterEqual(len(self.fake.waits), 2)
         self.assertEqual(set(self.fake.waits), {'30'})
+
+    async def test_exec_keeps_the_command_and_env_out_of_sudo(self):
+        # sudo copies its arguments into SUDO_COMMAND, which a plain `env` in the agent prints.
+        result = await self.environment().exec(
+            "env | grep -E '^(SUDO_COMMAND|OPENAI_API_KEY)=|launch-marker'",
+            user='malm', cwd=str(self.tmp), env={'OPENAI_API_KEY': 's3cr3t-key'},
+        )
+        self.assertEqual(
+            (result.stdout, result.stderr, result.return_code), ('OPENAI_API_KEY=s3cr3t-key\n', '', 0)
+        )
+        sudo = (self.tmp / 'shims/sudo.log').read_text()
+        self.assertNotIn('s3cr3t-key', sudo)
+        self.assertNotIn('grep', sudo)
 
     async def test_files_over_the_limit_move_in_parts(self):
         environment = self.environment()

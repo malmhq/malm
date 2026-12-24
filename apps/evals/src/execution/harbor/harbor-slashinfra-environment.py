@@ -436,22 +436,26 @@ class SlashInfraEnvironment(BaseEnvironment):
     async def _run(self, command, *, user, cwd=None, env=None, timeout_sec=None):
         """Run a command as a background job; return (exit code, stdout, stderr)."""
         directory = f'{JOB_ROOT}/harbor-job-{uuid.uuid4().hex}'
-        # Env values go in the script body, never in the URL: they can carry credentials.
-        assignments = []
+        # sudo copies its arguments into SUDO_COMMAND, which a plain `env` in the agent prints,
+        # so the command and env values are piped to it. No file holds them: the agent's user
+        # could not delete one from the job's directory.
+        lines = []
         for key, value in (env or {}).items():
             if not ENV_NAME.fullmatch(key):
                 raise ValueError(f'{key!r} is not a valid environment variable name.')
-            assignments.append(shlex.quote(f'{key}={value}'))
+            lines.append(f'export {key}={shlex.quote(value)}')
+        lines += ['unset SUDO_COMMAND', 'exec </dev/null', f'exec bash -c {shlex.quote(command)}']
         if user is None or str(user) == 'root' or str(user) == '0':
             prefix = 'sudo'
         else:
             prefix = f'sudo -u {shlex.quote(str(user))} -H'
-        prefix = ' '.join([prefix, 'env', *assignments])
         quoted = shlex.quote(directory)
         # A job reports the exit code of its last line, so the command writes its own result files.
+        # `printf` is a shell builtin, so the piped text is in no process's arguments.
         script = (
             f'mkdir -p {quoted}\n'
-            f'{prefix} bash -c {shlex.quote(command)} >{quoted}/stdout 2>{quoted}/stderr\n'
+            f'printf %s {shlex.quote(chr(10).join(lines))} | '
+            f'{prefix} bash -c \'eval "$(cat)"\' >{quoted}/stdout 2>{quoted}/stderr\n'
             f'echo $? >{quoted}/code.tmp; mv {quoted}/code.tmp {quoted}/code\n'
         )
         params = []
