@@ -5,6 +5,7 @@ import { confirmReset } from '../reset-confirm.ts';
 import { serverResetOptionsSchema } from '../server.schema.ts';
 import { readServerState, withServerMutationLock } from '../state.ts';
 import { removeLocalServer } from './down.ts';
+import { preflight } from './preflight.ts';
 import type { ComposeUpResult } from './up.ts';
 import { composeUp } from './up.ts';
 
@@ -51,13 +52,13 @@ export const composeReset = async (
     const options = serverResetOptionsSchema.parse(raw);
     await confirmReset(confirmSeams(dependencies), options.yes);
     const port = (await readServerState())?.port;
+    const request = {
+      ...(options.source === undefined ? {} : { source: options.source }),
+      // The server comes back on the port it published, so an eval's recorded origin still works.
+      ...(port === undefined ? {} : { port, portExplicit: true }),
+    };
+    // Everything `up` checks or builds must pass while the server still exists.
+    await preflight(request, { ...upDependencies(dependencies), discardValues: true });
     await removeLocalServer({}, dependencies.run ?? runProcess);
-    return composeUp(
-      {
-        ...(options.source === undefined ? {} : { source: options.source }),
-        // The server comes back on the port it published, so an eval's recorded origin still works.
-        ...(port === undefined ? {} : { port, portExplicit: true }),
-      },
-      upDependencies(dependencies),
-    );
+    return composeUp(request, upDependencies(dependencies));
   });
