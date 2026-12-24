@@ -1,7 +1,11 @@
 import { sql } from 'drizzle-orm';
 import type { Database, Transaction } from '../../../../database/connection.ts';
 import { ApiError, toJsonValue } from '@malm/contracts';
-import { controllerActionClaimSchema, controllerExecutionActionSchema } from '@malm/eval-contracts';
+import {
+  controllerActionClaimSchema,
+  controllerExecutionActionSchema,
+  type ControllerFailureCause,
+} from '@malm/eval-contracts';
 import type { z } from 'zod';
 import { withControllerAction, lockControllerActionWork } from './ownership.ts';
 import { ensureControllerExecutionState } from '../execution-state.ts';
@@ -79,22 +83,29 @@ export const controllerReportFailureIsPermanent = (error: unknown) =>
   error.code === 'TRIAL_CHECKPOINT_UNAVAILABLE' &&
   !isControllerResultShapeUnavailable(error);
 
+type GivingUp = { exhausted: boolean; cause: ControllerFailureCause };
+
+/** A failure the safety net saw early, on a run nobody cancelled, is retried. */
+const staysOpen = (row: WorkRow, givingUp: GivingUp | undefined) =>
+  givingUp !== undefined && !givingUp.exhausted && !row.cancelled;
+
 /**
  * Record a frozen-evidence failure once and settle the execution. The action stays `unknown`
  * because the report cursor constraint requires a final checkpoint for `finished`.
  */
-const settleControllerReportUnavailable = (pool: Database, scope: Scope) =>
+const settleControllerReportUnavailable = (pool: Database, scope: Scope, givingUp?: GivingUp) =>
   withControllerAction(pool, scope, async (client, row, action) => {
     if (action.phase !== 'report') {
       throw conflict();
     }
-    if (action.state === 'finished') {
-      return;
+    if (action.state === 'finished' || staysOpen(row, givingUp)) {
+      return false;
     }
     const next = controllerExecutionActionSchema.parse({
       ...action,
       state: 'unknown',
       failure: 'report_evidence_unavailable',
+      ...(givingUp && !row.cancelled ? { failure_cause: givingUp.cause } : {}),
     });
     const status = row.cancelled ? 'cancelled' : 'failed';
     await ensureControllerExecutionState(client, scope);
@@ -104,6 +115,27 @@ const settleControllerReportUnavailable = (pool: Database, scope: Scope) =>
     await client.execute(
       sql`UPDATE malm.executions SET status=${status},updated_at=clock_timestamp() WHERE org_id=${scope.org_id}::uuid AND id=${scope.execution_id}::uuid`,
     );
+    return true;
+  });
+
+// About five minutes of retries, so a short database or storage outage still ends in a report.
+const reportAttempts = 30;
+
+/**
+ * The safety net behind every report failure: end a run whose report keeps failing, or fails
+ * after the user cancelled. True when it settled.
+ */
+export const settleFailingControllerReport = (
+  pool: Database,
+  scope: Scope,
+  { failures, cause }: { failures: number; cause: ControllerFailureCause },
+) =>
+  settleControllerReportUnavailable(pool, scope, {
+    exhausted: failures >= reportAttempts,
+    cause: {
+      ...cause,
+      next: 'Run the evaluation again with malm eval execute. If it fails again, ask the server operator for the controller diagnostic receipt.',
+    },
   });
 
 /** The report action's catch: settle permanent evidence loss once; every other failure reruns the report. */

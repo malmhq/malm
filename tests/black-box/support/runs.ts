@@ -132,6 +132,29 @@ export const executeEval = async (account: Account, evaluation: Eval): Promise<s
   return dataOf(executeSchema, run).execution.execution_id;
 };
 
+/** Execute only the named trials of the matrix. */
+export const executeSelectedTrials = async (
+  account: Account,
+  evaluation: Eval,
+  trials: readonly string[],
+): Promise<string> => {
+  const run = await malm(
+    account,
+    [
+      'eval',
+      'execute',
+      '--evaluation',
+      evaluation.id,
+      ...trials.flatMap((trial) => ['--trial', trial]),
+    ],
+    { cwd: evaluation.directory },
+  );
+  if (!run.envelope.ok) {
+    throw new Error(`eval execute failed: ${run.stdout}`);
+  }
+  return dataOf(executeSchema, run).execution.execution_id;
+};
+
 /**
  * Block until the execution is terminal; exits as `results --check` would, and
  * never cancels. After a rerun pass its request ID, or the watch could end on

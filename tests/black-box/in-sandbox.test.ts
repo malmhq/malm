@@ -13,6 +13,7 @@ import {
   downloadEvidence,
   evidenceProblems,
   executeEval,
+  executeSelectedTrials,
   leftoverContainers,
   resultsVerdict,
   serverLeftovers,
@@ -22,6 +23,7 @@ import {
 import type { Eval } from './support/runs.ts';
 import {
   addTrialSecret,
+  controllerLog,
   filesContaining,
   recordedSecrets,
   setupSandboxEval,
@@ -30,8 +32,9 @@ import {
   useDownloadedJq,
   useLocalJq,
   usePluginFolder,
+  useSkippedAgentMatrix,
 } from './support/sandbox.ts';
-import { serverDownSchema } from './support/shapes.schema.ts';
+import { serverDownSchema, showSchema } from './support/shapes.schema.ts';
 import {
   addPlaceholderModelSecret,
   addPlaceholderOpenAiSecret,
@@ -112,6 +115,37 @@ describe('inside the sandbox', () => {
     expect(watch.code).not.toBe(0);
     expect(watch.stdout).toContain('Scenario setup failed');
     expect(watch.stdout).toContain('was not found in the sandbox');
+  });
+
+  test('2a.2 a selection that skips the first agent and holds a failing trial ends with results', async () => {
+    const evaluation = await setupSandboxEval(
+      stack.account,
+      'setup-script-fails',
+      useSkippedAgentMatrix,
+    );
+    const execution = await executeSelectedTrials(stack.account, evaluation, [
+      'scenario-0-coding-agent-1-repeat-1',
+      'scenario-1-coding-agent-1-repeat-1',
+    ]);
+    const watch = await watchExecution(stack.account, execution);
+    // A failed setup leaves the run `unknown`, where the watch exits while analysis still runs.
+    await waitFor(
+      'the run to end',
+      async () => {
+        const shown = await malm(stack.account, ['execution', 'show', execution]);
+        return dataOf(showSchema, shown).stage === 'done' ? true : undefined;
+      },
+      600_000,
+    );
+    const results = await checkResults(stack.account, execution);
+    const download = await downloadEvidence(stack.account, { evaluation, execution }, 'subset');
+    expect({
+      // The failed trial never gets a grade, so the run ends with an incomplete verdict.
+      verdict: resultsVerdict(results),
+      download: download.run.code,
+      conflicts: (await controllerLog(stack.account)).includes('EXECUTION_REPORT_CONFLICT'),
+    }).toStrictEqual({ verdict: 'incomplete', download: 0, conflicts: false });
+    expect(watch.stdout).toContain('Scenario setup failed');
   });
 
   test('2a.3 a CLI eval from a downloaded native executable passes on local Docker', async () => {

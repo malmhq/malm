@@ -214,6 +214,12 @@ export const jsonObjectSchema = z.record(z.string(), z.unknown());
 /** An `eval.json` read only to replace one field. */
 export const evalFileSchema = z.record(z.string(), z.unknown());
 
+/** An `eval.json` read to grow its agents and scenarios. */
+export const matrixFileSchema = z.looseObject({
+  agents: z.looseObject({ trials: z.array(z.looseObject({})) }),
+  scenarios: z.array(z.looseObject({ preparation: z.unknown().optional() })),
+});
+
 /** The execution record a download keeps: the eval's env entries, secrets by name. */
 export const executionRecordSchema = z.looseObject({
   config: z.looseObject({

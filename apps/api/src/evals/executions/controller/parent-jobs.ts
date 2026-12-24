@@ -6,6 +6,7 @@ import type { controllerExecutionActionSchema } from '@malm/eval-contracts';
 import type { ControllerLoop } from './loop-state.ts';
 import { runControllerPreparation } from './preparation/main.ts';
 import { runControllerReport } from './report/main.ts';
+import { settleFailingControllerReport } from './actions/report.ts';
 import { describeControllerFailure, isUnrecoverableControllerError } from './diagnostics.ts';
 import { requeueAction } from './requeue.ts';
 import { activeAutomaticReviews, automaticReviewKey } from './reviews.ts';
@@ -59,20 +60,36 @@ const closes = (action: ParentAction, error: unknown, failures: number) =>
   action.phase === 'saved' &&
   (isUnrecoverableControllerError(error) || failures >= savedActionAttempts);
 
-/** Count this failure against the saved action's attempts; an outage never counts for a manual one. */
+/**
+ * Count this failure against the action's attempts; an outage never counts for a manual saved one.
+ * A report counts every failure, outages too, against its own longer limit.
+ */
 const countFailure = (
   loop: ControllerLoop,
   { action, error, key }: { action: ParentAction; error: unknown; key: string },
 ) => {
-  const manualExempt =
-    !action.automatic_trial_id && (isOutage(error) || loop.shutdown.signal.aborted);
-  if (action.phase !== 'saved' || manualExempt) {
+  const manualExempt = action.phase === 'saved' && !action.automatic_trial_id && isOutage(error);
+  // A job stopped by this controller's shutdown did not fail; the next controller reruns it.
+  const stopped = !action.automatic_trial_id && loop.shutdown.signal.aborted;
+  if (action.phase === 'preparation' || manualExempt || stopped) {
     return 0;
   }
   const failures = (loop.automaticReviewFailures.get(key) ?? 0) + 1;
   loop.automaticReviewFailures.set(key, failures);
   return failures;
 };
+
+/** True when a failed report ended its run instead of running again. */
+const endFailingReport = async (
+  { config, pool }: ControllerLoop,
+  { action, error, failures }: { action: ParentAction; error: unknown; failures: number },
+) =>
+  action.phase === 'report' &&
+  failures > 0 &&
+  (await settleFailingControllerReport(pool, action.scope, {
+    failures,
+    cause: describeControllerFailure(config, error),
+  }));
 
 /**
  * A failed job runs again from the start: reset it in place. A saved action (grade, review,
@@ -91,6 +108,10 @@ const settleFailedParentAction = async (
   const { config, pool, automaticReviewFailures, report } = loop;
   const failures = countFailure(loop, { action, error, key });
   try {
+    if (await endFailingReport(loop, { action, error, failures })) {
+      automaticReviewFailures.delete(key);
+      return;
+    }
     if (closes(action, error, failures)) {
       const cause = describeControllerFailure(config, error);
       await failExhaustedSavedAction(pool, action, cause);
