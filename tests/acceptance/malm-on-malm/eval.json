@@ -572,7 +572,7 @@
         },
         {
           "id": "admin-only",
-          "text": "the answer says only an organization admin can publish a run."
+          "text": "the answer says an organization admin can publish a run."
         },
         {
           "id": "make-private",
@@ -601,7 +601,7 @@
         },
         {
           "id": "public-anyone",
-          "text": "the answer says that once a run is published, anyone with the link can read it without signing in."
+          "text": "the answer says that once a run is published, anyone with the link can read it."
         },
         {
           "id": "check-visibility",
