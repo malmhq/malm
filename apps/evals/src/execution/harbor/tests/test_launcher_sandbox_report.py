@@ -3,6 +3,7 @@
 import unittest
 from importlib.util import module_from_spec, spec_from_file_location
 from pathlib import Path
+from unittest.mock import patch
 
 from harbor.models.job.config import JobConfig
 
@@ -12,6 +13,12 @@ spec = spec_from_file_location(
 )
 module = module_from_spec(spec)
 spec.loader.exec_module(module)
+
+control_spec = spec_from_file_location(
+    'sandbox_control_for_report', Path(__file__).parent.parent / 'harbor-sandbox-control.py'
+)
+control = module_from_spec(control_spec)
+control_spec.loader.exec_module(control)
 
 
 def docker_job_config(labels):
@@ -77,7 +84,7 @@ class SandboxReportTest(unittest.TestCase):
             report,
             {
                 'kind': 'docker',
-                'id': module._sanitize_compose_project('trial-1__a1__env'),
+                'id': 'trial-1__a1__env',
                 'labels': {'malm.io/org': 'org'},
             },
         )
@@ -94,6 +101,24 @@ class SandboxReportTest(unittest.TestCase):
                 'labels': {'malm.io/attempt': '2'},
             },
         )
+
+
+class DockerProjectNameTest(unittest.TestCase):
+    def test_harbor_names_its_project_as_reported_and_as_looked_up_per_execution(self):
+        from harbor.environments.docker import docker
+
+        def project(execution):
+            labels = {'malm.io/trial': 'Trial-1', 'malm.io/attempt': '1', 'malm.io/execution': execution}
+            with patch.object(docker, '_sanitize_docker_compose_project_name'):
+                module.name_docker_projects(labels)
+                named = docker._sanitize_docker_compose_project_name('Trial-1__a1__env')
+            reported = module.trial_sandbox_report('docker', 'Trial-1__a1', {'labels': labels})['id']
+            self.assertEqual([named, control.compose_project(labels)], [reported, reported])
+            return named
+
+        first = project('00000000-0000-4000-8000-000000000001')
+        self.assertRegex(first, r'^trial-1__a1__env-[0-9a-f]{12}$')
+        self.assertNotEqual(first, project('00000000-0000-4000-8000-000000000002'))
 
 
 class SandboxReportMessageTest(unittest.TestCase):

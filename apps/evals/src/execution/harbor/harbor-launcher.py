@@ -137,14 +137,12 @@ def _raise_keyboard_interrupt(_signum, _frame):
     raise KeyboardInterrupt
 
 
-def _sanitize_compose_project(name):
-    """Harbor names its docker project exactly like this; find the sandbox by it."""
-    import re
+def name_docker_projects(labels):
+    """Harbor 0.22.0 names a docker project by the trial alone, which two executions share."""
+    from harbor.environments.docker import docker
 
-    name = name.lower()
-    if not re.match(r'^[a-z0-9]', name):
-        name = '0' + name
-    return re.sub(r'[^a-z0-9_-]', '-', name)
+    execution = labels.get('malm.io/execution')
+    docker._sanitize_docker_compose_project_name = lambda session_id: registry.compose_project(session_id, execution)
 
 
 def stock_docker_settings(config, kind):
@@ -163,10 +161,11 @@ def trial_sandbox_report(kind, trial_name, provider_settings):
     session_id = f'{trial_name}__env'
     if kind in ('docker', 'local'):
         settings = provider_settings or {'labels': {}}
+        labels = settings.get('labels', {})
         return {
             'kind': 'docker',
-            'id': _sanitize_compose_project(session_id),
-            'labels': settings.get('labels', {}),
+            'id': registry.compose_project(session_id, labels.get('malm.io/execution')),
+            'labels': labels,
         }
     return None
 
@@ -245,6 +244,7 @@ async def main():
             os.environ[SANDBOX_PROXY_KEY_ENV] = SANDBOX_PROXY_KEY
     elif kind in ('docker', 'local'):
         provider_settings = stock_docker_settings(config, kind)
+        name_docker_projects(provider_settings['labels'])
     selected, names, bindings_required = assignment_module.read_assignment(assignment)
     if proxied:
         require_provider_model_rule(provider_settings, assigned_agents(config.agents, selected))

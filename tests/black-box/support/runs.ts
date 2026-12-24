@@ -74,6 +74,32 @@ export const writeIndentedCanary = async (directory: string, name = 'claude-cli-
   return text;
 };
 
+/** A canary whose agent waits long enough for a second execution's trial to start beside it. */
+export const setupWaitingCanary = async (account: Account): Promise<Eval> => {
+  const directory = await scratchDirectory('malm-black-box-waiting-');
+  const text = await readFile(join(canaryEvals, 'claude-cli-npm', 'eval.json'), 'utf8');
+  // Once a prompt scripts the fake agent, the graded command has to be scripted too.
+  const run = 'fake-run: `timeout 90 tail -f /dev/null` fake-run: `semver 1.2.3`';
+  await writeFile(join(directory, 'eval.json'), text.replace('Run exactly', `${run} Run exactly`));
+  return setupDirectory(account, directory);
+};
+
+/** The running trial sandboxes as `[execution, Compose project]`. */
+export const trialSandboxes = async (): Promise<[string, string][]> => {
+  const format = '{{.Label "com.malm.evaluation-run"}} {{.Label "com.docker.compose.project"}}';
+  const listed = await docker('docker', [
+    'ps',
+    '--filter',
+    'label=com.malm.evaluation-run',
+    '--format',
+    format,
+  ]);
+  return names(listed.stdout).map((line) => {
+    const [execution = '', project = ''] = line.split(' ');
+    return [execution, project];
+  });
+};
+
 export const executeEval = async (account: Account, evaluation: Eval): Promise<string> => {
   const run = await malm(account, ['eval', 'execute', '--evaluation', evaluation.id], {
     cwd: evaluation.directory,
