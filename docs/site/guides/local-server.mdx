@@ -38,6 +38,8 @@ To upgrade, run `malm update` (it updates the npm-installed CLI), then `malm ser
 
 The API listens on `http://127.0.0.1:3100`, or on the port you gave `--port`.
 
+If other machines reach the server through your own HTTPS proxy, tell it that address with `malm server up --public-origin https://malm.example.com`. Sign-in pages, invite links and device login then use it, and browser sign-in works only there. The CLI on the server itself keeps using the local address. The option is kept by later runs; pass the local address again to drop it. It must be `https`, unless the host is `localhost`, `127.0.0.1` or `[::1]`, because plain `http` would send passwords, cookies and API keys unencrypted.
+
 To follow logs, check health or turn on traces and metrics, see [Logs, health, traces and metrics](/self-host/observability).
 
 ## What `up` writes

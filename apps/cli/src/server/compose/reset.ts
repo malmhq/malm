@@ -51,11 +51,13 @@ export const composeReset = async (
   withServerMutationLock(async () => {
     const options = serverResetOptionsSchema.parse(raw);
     await confirmReset(confirmSeams(dependencies), options.yes);
-    const port = (await readServerState())?.port;
+    const recorded = await readServerState();
+    const port = recorded?.port;
     const request = {
       ...(options.source === undefined ? {} : { source: options.source }),
       // The server comes back on the port it published, so an eval's recorded origin still works.
       ...(port === undefined ? {} : { port, portExplicit: true }),
+      ...(recorded?.public_origin === undefined ? {} : { publicOrigin: recorded.public_origin }),
     };
     // Everything `up` checks or builds must pass while the server still exists.
     await preflight(request, { ...upDependencies(dependencies), discardValues: true });

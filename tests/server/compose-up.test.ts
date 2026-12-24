@@ -164,6 +164,65 @@ describe('server up on Docker Compose', () => {
     expect((await readEnvFile(composeEnvFile()))['MALM_PORT']).toBe('3200');
   });
 
+  const upWith = async (request: { publicOrigin?: string }) => {
+    const recorded = await readServerState();
+    // An unfinished record runs the whole install again without asking a real API about the key.
+    if (recorded) {
+      await writeServerState({ ...recorded, status: 'in_progress' });
+    }
+    return serverUp(request, {
+      run: runner(respond()).run,
+      probe: probeReady,
+      portInUse: () => Promise.resolve(false),
+      socket: { path: '/var/run/docker.sock', runtime: 'engine' as const },
+      packageRoot,
+      sleep: () => Promise.resolve(),
+    });
+  };
+  const addresses = async () => {
+    const record = await readServerState();
+    return {
+      given: (await readEnvFile(composeEnvFile()))['MALM_ORIGIN'],
+      local: record?.origin,
+      public: record?.public_origin,
+    };
+  };
+
+  test('gives out the public address, keeps it, and drops it for the local one', async () => {
+    const local = 'http://127.0.0.1:3100';
+    await upWith({});
+    expect(await addresses()).toStrictEqual({ given: local, local, public: undefined });
+
+    const set = {
+      given: 'https://malm.example.com',
+      local,
+      public: 'https://malm.example.com',
+    };
+    const first = await upWith({ publicOrigin: 'https://malm.example.com/' });
+    expect(first.origin).toBe(local);
+    expect(await addresses()).toStrictEqual(set);
+    await upWith({});
+    expect(await addresses()).toStrictEqual(set);
+
+    await upWith({ publicOrigin: local });
+    expect(await addresses()).toStrictEqual({ given: local, local, public: undefined });
+  });
+
+  const whyRefused: unknown = expect.stringContaining('https');
+
+  test.each([
+    'http://malm.example.com',
+    'http://192.168.1.20:3100',
+    'https://malm.example.com/app',
+    'malm.example.com',
+  ])('refuses the public address %s and writes nothing', async (publicOrigin) => {
+    await expect(upWith({ publicOrigin })).rejects.toMatchObject({
+      code: 'ORIGIN_INVALID',
+      message: whyRefused,
+    });
+    expect(await readServerState()).toBeUndefined();
+  });
+
   test('reports an API that never answers', async () => {
     await expect(
       up({ run: runner(respond()).run, probe: () => Promise.reject(new Error('refused')) }),

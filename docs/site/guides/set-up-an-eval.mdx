@@ -11,10 +11,9 @@ import { AgentPrompt } from '/snippets/agent-prompt.jsx';
   prompt="Set up a Malm eval for my product. First study the product: its repo, docs, specs and README, and the interface's real commands, flags or tools from its help or tool list. Propose scenarios a real user would ask, covering main jobs, multi-step tasks, failures and sign-in, each with a way to tell it succeeded. Ask me only what you could not find out: which agents and models to compare and how the product authenticates (nothing, an API key or OAuth: for the last two I type the secret myself, as /reference/secrets shows). Write eval.json, upload it with malm eval setup and tell me the eval ID."
 />
 
-An eval is a folder with one `eval.json` and any files the agent needs.
+An eval is a folder with one `eval.json` and any files the agent needs. Run this in the folder that should hold it, usually your project root:
 
 ```bash
-mkdir my-eval && cd my-eval
 malm eval setup --init
 ```
 
@@ -492,6 +491,14 @@ malm format --check evaluations/
 Without `--check`, it also rewrites each valid file formatted. `node_modules` is skipped.
 
 ## Upload it
+
+Check the file first. This needs no server or sign-in:
+
+```bash
+malm format --check ./eval.json
+```
+
+Then upload it:
 
 ```bash
 malm eval setup --config ./eval.json --input fixtures/example.json
