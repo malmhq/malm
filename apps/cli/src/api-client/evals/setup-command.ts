@@ -52,8 +52,8 @@ const fileReportFor = (mode: OutputMode) => ({
           ...(left.length ? ['Skipped, not uploaded:', ...left] : []),
         ].join('\n'),
       );
-    } else if (skipped.length) {
-      console.log(JSON.stringify({ event: 'progress', stage: 'inputs', skipped }));
+    } else if (paths.length || skipped.length) {
+      console.log(JSON.stringify({ event: 'progress', stage: 'inputs', files: paths, skipped }));
     }
   },
 });

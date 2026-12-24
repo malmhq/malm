@@ -73,7 +73,7 @@ const removeHint =
   'Rename or remove the file, or load the plugin from a git-repository source, then repeat setup.';
 
 test.each([
-  ['lib/a\tb.js', 'INPUT_PATH_INVALID', renameHint],
+  ['lib/a"b.js', 'INPUT_PATH_INVALID', renameHint],
   ['certs/prod.env', 'INPUT_FORBIDDEN', removeHint],
   ['skills/login/SKILL.md', 'INPUT_FORBIDDEN', removeHint],
   ['hooks/auth-check.sh', 'INPUT_FORBIDDEN', removeHint],

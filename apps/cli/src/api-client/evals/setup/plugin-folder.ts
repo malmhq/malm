@@ -7,14 +7,38 @@ import {
   pluginDotNames,
 } from '@malm/eval-contracts';
 import { CliError } from '../../../errors.ts';
-import { realSecretFile, refusedSecrets, secretFile } from './files.ts';
+import { printable, realSecretFile, refusedSecrets, secretFile } from './files.ts';
+import { gitStatusUnder } from './git.ts';
 
 type FolderKind = 'Plugin' | 'Input';
 
 /** Something a folder or glob held and left out, with the reason the file list shows. */
 export type Skipped = { path: string; reason: string };
-type Found = { kind: FolderKind; files: string[]; skipped: Skipped[]; refused: string[] };
-const nothingFound = (kind: FolderKind): Found => ({ kind, files: [], skipped: [], refused: [] });
+type Found = {
+  kind: FolderKind;
+  git: ReturnType<typeof gitStatusUnder>;
+  files: string[];
+  skipped: Skipped[];
+  refused: string[];
+};
+const nothingFound = (kind: FolderKind, root: string): Found => ({
+  kind,
+  git: gitStatusUnder(root),
+  files: [],
+  skipped: [],
+  refused: [],
+});
+
+/** Hidden names that are plainly safe to upload where no ignore rules say what is private. */
+const safeHiddenNames = new Set([
+  '.gitignore',
+  '.gitattributes',
+  '.github',
+  '.editorconfig',
+  '.dockerignore',
+  '.nvmrc',
+  '.python-version',
+]);
 
 const credentialStores = new Set(['.npmrc', '.pypirc', '.netrc', '.ssh', '.aws']);
 const ownReasons = new Map([
@@ -34,31 +58,70 @@ const excludedReason = (name: string) => {
   return secretExtension.test(name) ? 'secret file' : 'dependencies or build output';
 };
 
-/** Why a folder or glob leaves this name out, or null when it uploads. */
-const skipReason = (name: string, kind: FolderKind) => {
+/** A plugin keeps only its own hidden files; a sample folder outside Git keeps the safe ones. */
+const hiddenReason = (name: string, kind: FolderKind, inGit: boolean) => {
+  if (!name.startsWith('.') || pluginDotNames.has(name)) {
+    return null;
+  }
+  if (kind === 'Plugin') {
+    return 'hidden, and not part of a plugin';
+  }
+  return inGit || safeHiddenNames.has(name) ? null : 'hidden, outside a Git repository';
+};
+
+type Entry = { path: string; name: string; isDirectory: boolean };
+
+/** Git ignores the path. It lists no empty folder, which is nothing left out. */
+const ignored = async (root: string, entry: Entry, git: string) =>
+  git === 'ignored' && !(entry.isDirectory && !(await readdir(join(root, entry.path))).length);
+
+/** What the name alone decides about an entry Git does not ignore. */
+const nameVerdict = (entry: Entry, kind: FolderKind, inGit: boolean) => {
+  const { path, name, isDirectory } = entry;
   if (kind === 'Input' && envTemplateNames.has(name)) {
     return null;
   }
-  const reason = ownReasons.get(name) ?? excludedReason(name);
-  const hidden = kind === 'Plugin' && name.startsWith('.') && !pluginDotNames.has(name);
-  return reason ?? (hidden ? 'hidden, and not part of a plugin' : null);
+  // Checked before skipping: .env and key files are also names a snapshot leaves out.
+  if (kind === 'Input' && !isDirectory && realSecretFile(path)) {
+    return 'refused';
+  }
+  return excludedReason(name) ?? hiddenReason(name, kind, inGit);
+};
+
+/** Why the walk leaves this entry out, null when it uploads, or 'refused' for a secret file. */
+const verdict = async (root: string, entry: Entry, found: Found) => {
+  const own = ownReasons.get(entry.name);
+  if (own) {
+    return own;
+  }
+  const git = await found.git(entry.path);
+  if (await ignored(root, entry, git)) {
+    return 'ignored by Git';
+  }
+  return nameVerdict(entry, found.kind, git !== 'outside');
 };
 
 /** Whether a walk passes over this path: skipped with a reason, or refused as a secret file. */
 const passedOver = async (root: string, path: string, found: Found) => {
   const name = path.slice(path.lastIndexOf('/') + 1);
   const isDirectory = (await lstat(join(root, path))).isDirectory();
-  // Checked before skipping: .env and key files are also names a snapshot leaves out.
-  if (found.kind === 'Input' && !isDirectory && realSecretFile(name)) {
+  const reason = await verdict(root, { path, name, isDirectory }, found);
+  if (reason === 'refused') {
     found.refused.push(path);
-    return true;
-  }
-  const reason = skipReason(name, found.kind);
-  if (reason) {
-    found.skipped.push({ path: isDirectory ? `${path}/` : path, reason });
+  } else if (reason) {
+    found.skipped.push({ path: printable(isDirectory ? `${path}/` : path), reason });
   }
   return reason !== null;
 };
+
+/** For an error about nothing to upload: what was left out, and why. */
+const leftOut = (skipped: Skipped[]) =>
+  skipped.length
+    ? ` Left out: ${skipped
+        .slice(0, 5)
+        .map((item) => `${item.path} (${item.reason})`)
+        .join(', ')}.`
+    : '';
 
 /** Refuse a walked file whose name setup cannot upload, naming the file. */
 const uploadablePath = (path: string, kind: FolderKind) => {
@@ -66,14 +129,14 @@ const uploadablePath = (path: string, kind: FolderKind) => {
   if (!inputPathSchema.safeParse(path).success) {
     throw new CliError({
       code: 'INPUT_PATH_INVALID',
-      message: `${kind} file ${path} has a name setup cannot upload: a control character, a backslash, more than 240 characters or a reserved name.`,
+      message: `${kind} file ${printable(path)} has a name setup cannot upload: a double quote, a backslash, a control or text-direction character, more than 240 characters or a reserved name.`,
       hint: `Rename the file or directory${instead} then repeat setup.`,
     });
   }
   if (kind === 'Plugin' && secretFile(path)) {
     throw new CliError({
       code: 'INPUT_FORBIDDEN',
-      message: `${kind} file ${path} has a credential-like name (auth, login, token, secret, cookie, credential or a key file), and setup never uploads those.`,
+      message: `${kind} file ${printable(path)} has a credential-like name (auth, login, token, secret, cookie, credential or a key file), and setup never uploads those.`,
       hint: `Rename or remove the file${instead} then repeat setup.`,
     });
   }
@@ -89,7 +152,7 @@ export const folderInputs = async (directory: string, path: string, kind: Folder
   const invalid = () =>
     new CliError({
       code: 'INPUT_PATH_INVALID',
-      message: `${kind} folder ${path} must be a real directory inside the configuration directory, without links.`,
+      message: `${kind} folder ${printable(path)} must be a real directory inside the configuration directory, without links.`,
       hint:
         kind === 'Plugin'
           ? 'Set source.path to the plugin folder relative to eval.json, then repeat setup.'
@@ -109,7 +172,7 @@ export const folderInputs = async (directory: string, path: string, kind: Folder
       throw invalid();
     }
   }
-  const found = nothingFound(kind);
+  const found = nothingFound(kind, root);
   const walk = async (relative: string): Promise<void> => {
     for (const name of (await readdir(join(root, relative))).sort()) {
       const child = `${relative}/${name}`;
@@ -120,7 +183,7 @@ export const folderInputs = async (directory: string, path: string, kind: Folder
       if (info.isSymbolicLink()) {
         throw new CliError({
           code: 'INPUT_PATH_INVALID',
-          message: `${kind} file ${child} is a link, which setup does not follow.`,
+          message: `${kind} file ${printable(child)} is a link, which setup does not follow.`,
           hint: 'Replace the link with the real file or directory, then repeat setup.',
         });
       }
@@ -138,7 +201,7 @@ export const folderInputs = async (directory: string, path: string, kind: Folder
   if (!found.files.length) {
     throw new CliError({
       code: 'INPUT_PATH_INVALID',
-      message: `${kind} folder ${path} holds no file setup can upload.`,
+      message: `${kind} folder ${printable(path)} holds no file setup can upload.${leftOut(found.skipped)}`,
       hint: 'Add a file to the folder or remove it from the configuration, then repeat setup.',
     });
   }
@@ -146,16 +209,19 @@ export const folderInputs = async (directory: string, path: string, kind: Folder
 };
 
 const globFiles = async (directory: string, pattern: string) => {
-  const found = nothingFound('Input');
+  const found = nothingFound('Input', await realpath(directory));
   for await (const match of glob(pattern, { cwd: directory })) {
     const parts = match.split(sep);
     const path = parts.join('/');
     if ((await lstat(join(directory, path))).isDirectory()) {
       continue;
     }
-    const folder = parts.slice(0, -1).findIndex((part) => skipReason(part, 'Input') !== null);
-    const left = folder === -1 ? path : parts.slice(0, folder + 1).join('/');
-    if (!(await passedOver(directory, left, found))) {
+    // A folder above the file may be the thing left out, so check from the top down.
+    let passed = false;
+    for (let depth = 1; !passed && depth <= parts.length; depth += 1) {
+      passed = await passedOver(directory, parts.slice(0, depth).join('/'), found);
+    }
+    if (!passed) {
       found.files.push(path);
     }
   }
@@ -188,7 +254,7 @@ export const expandInput = async (directory: string, entry: string) => {
   if (!matches.files.length) {
     throw new CliError({
       code: 'INPUT_PATH_INVALID',
-      message: `Input pattern ${entry} matches no file.`,
+      message: `Input pattern ${printable(entry)} matches no file.${leftOut(matches.skipped)}`,
       hint: 'Write the pattern relative to eval.json, then repeat setup.',
     });
   }

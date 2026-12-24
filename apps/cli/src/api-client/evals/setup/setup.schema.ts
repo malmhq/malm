@@ -155,3 +155,6 @@ export const inputInventorySchema = z
       .refine((files) => new Set(files).size === files.length, 'Select each input once.'),
   })
   .strict();
+
+/** What a failed `git` run says on stderr. */
+export const gitFailureSchema = z.object({ stderr: z.string() });

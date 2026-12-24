@@ -49,9 +49,10 @@ const refusedParts = new Set([
   'credentials.json',
   'auth.json',
 ]);
-// No traversal, absolute or empty segment, control character or backslash; any other name is a file.
+// No traversal, absolute or empty segment, backslash, control or text-direction character, and no
+// double quote (an E2B upload renames it); any other name is a file.
 const safeName = (part: string) =>
-  part !== '' && part !== '.' && part !== '..' && !/[\p{Cc}\\]/u.test(part);
+  part !== '' && part !== '.' && part !== '..' && !/[\p{Cc}\p{Bidi_Control}\\"]/u.test(part);
 const refusedEnv = (part: string) => /^\.env(?:\.|$)/u.test(part) && !envTemplateNames.has(part);
 export const inputPathSchema = z
   .string()
