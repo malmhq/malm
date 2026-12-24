@@ -58,7 +58,12 @@ describe.skipIf(!dbUrl)('a run with a trial that has no evidence', () => {
   });
 
   const finish = async (
-    seed: { neverStarted?: number; evidenceLost?: number } = { neverStarted: 1 },
+    seed: {
+      neverStarted?: number;
+      evidenceLost?: number;
+      settings?: { repetitions: number };
+      selected?: number[];
+    } = { neverStarted: 1 },
     tamper?: (
       key: string,
       input: Parameters<typeof stageControllerReportEvidence>[0],
@@ -189,6 +194,28 @@ describe.skipIf(!dbUrl)('a run with a trial that has no evidence', () => {
       evaluationResultsArtifactSchema,
     );
     expect(copy).toStrictEqual(stored);
+  });
+
+  test('finishes a run that selected trials past the start of the matrix', async () => {
+    // Two agents by two repetitions: each agent's second repetition, skipping both first ones.
+    const run = await finish({
+      settings: { repetitions: 2 },
+      selected: [1, 3],
+      neverStarted: 1,
+    });
+    const manifest = await s3.store.readJson(
+      { bucket, key: run.manifest.key },
+      controllerExecutionCheckpointSchema,
+    );
+    const [, resultsFile] = manifest.files;
+    expect.assert(resultsFile);
+    const stored = await s3.store.readJson(
+      { bucket, key: `${run.prefix}/objects/${resultsFile.sha256}` },
+      evaluationResultsArtifactSchema,
+    );
+    expect(
+      stored.execution.trials.map(({ trial_id, repetition }) => ({ trial_id, repetition })),
+    ).toStrictEqual(run.trialIds.map((trial_id) => ({ trial_id, repetition: 2 })));
   });
 
   test('lists a trial that started and lost its evidence with its own status', async () => {
