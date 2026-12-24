@@ -46,6 +46,7 @@ SHIMS = {
     '[ -n "$d" ] || exec "$@"\n'
     '"$@"; code=$?; chmod u+w "$d"; exit $code\n',
     'chown': 'exit 0\n',
+    'useradd': 'exit 0\n',
 }
 
 
@@ -61,6 +62,8 @@ class Fake(ThreadingHTTPServer):
         self.waits = []
         self.transfers = []
         self.jobs = []
+        self.direct = []  # the scripts run in one request
+        self.direct_timeout = False
         self.full = False
         self.full_times = 0  # refuse this many creates, then have room
         self.creates = 0
@@ -121,6 +124,8 @@ class Handler(BaseHTTPRequestHandler):
             return self.secrets(parts, body)
         if url.path == '/usr/bin/job':
             return self.job(query, body)
+        if url.path == '/bin/bash':
+            return self.shell(query, body)
         return self.file(url.path, body)
 
     def secrets(self, parts, body):
@@ -203,6 +208,17 @@ class Handler(BaseHTTPRequestHandler):
         except subprocess.TimeoutExpired:
             return self.reply(200, headers={'X-Timeout': '1', 'X-Exit-Code': '124'})
         return self.reply(200, headers={'X-Exit-Code': str(code)})
+
+    def shell(self, query, body):
+        # The direct exec: stderr arrives with stdout, and a command over the limit is killed.
+        server = self.server
+        assert query == {'user': ['root']}, query
+        server.direct.append(body.decode())
+        if server.direct_timeout:
+            return self.reply(200, headers={'X-Timeout': '1', 'X-Exit-Code': '124'})
+        env = {**os.environ, 'PATH': f'{server.shims}:{os.environ["PATH"]}'}
+        done = subprocess.run(['bash', '-c', body.decode()], env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+        return self.reply(200, done.stdout, {'X-Exit-Code': str(done.returncode)})
 
     def file(self, path, body):
         server = self.server
@@ -316,6 +332,30 @@ class SlashInfraTest(unittest.IsolatedAsyncioTestCase):
             with patch.object(module, 'TRANSFER_LIMIT', limit):
                 await environment.upload_file(source, str(target))
             self.assertEqual((target.read_bytes(), self.fake.failures), (payload, []))
+
+    async def test_short_driver_commands_run_in_one_request_and_the_rest_as_jobs(self):
+        environment = self.environment()
+        source = self.tmp / 'source.bin'
+        source.write_bytes(bytes(range(25)))
+        # A path with a space and a quote, through the direct shell.
+        target = self.tmp / "a 'dir'" / 'target.bin'
+        await environment._wait_ready()
+        await environment.upload_file(source, str(target))
+        self.assertEqual(target.read_bytes(), source.read_bytes())
+        self.assertEqual((len(self.fake.direct), self.fake.jobs), (3, []))  # ready, staging, move
+        # A file over one transfer may take long to move, and caller commands always may.
+        with patch.object(module, 'TRANSFER_LIMIT', 10):
+            await environment.upload_file(source, str(target))
+        await environment.exec('true', cwd=str(self.tmp))
+        self.assertEqual((len(self.fake.direct), len(self.fake.jobs)), (3, 3))  # join, move, exec
+
+    async def test_a_failed_or_cut_short_command_is_an_error(self):
+        environment = self.environment()
+        with self.assertRaisesRegex(settings.ProviderError, 'exit code 3: why'):
+            await environment._run_short('echo why >&2; exit 3')
+        self.fake.direct_timeout = True
+        with self.assertRaisesRegex(settings.ProviderError, 'exit code 124'):
+            await environment._run_short('true')
 
     async def test_find_and_kill_by_label_and_id(self):
         self.fake.vms['a1'] = {'id': 'a1', 'labels': {'x': '1', 'y': '2'}}
@@ -471,7 +511,7 @@ class SlashInfraTest(unittest.IsolatedAsyncioTestCase):
         environment = self.environment(module.Environment)
         with patch.object(settings, 'SANDBOX_REPORTER', report), \
                 patch.object(environment, '_ensure_snapshot', return_value='snap'), \
-                patch.object(environment, '_run_ok', return_value=''):
+                patch.object(environment, '_run_short'):
             await environment.start(force_build=False)
         self.assertEqual((self.fake.creates, len(self.fake.created), reports), (4, 1, ['vm1']))
         self.assertGreater(settings.ROOM_WAITED[environment.session_id], 0)

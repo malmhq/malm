@@ -3,8 +3,9 @@
 The first part, `SlashInfraEnvironment`, knows nothing about Malm so that Harbor's
 own SlashInfra class can replace it. It talks to SlashInfra over raw HTTP (no SDK):
 a Dockerfile limited to FROM, COPY, RUN, ENV, WORKDIR and USER is replayed once on a
-build VM and snapshotted, and each trial VM starts from that snapshot. Every command
-runs as a background job because one request may last 30 seconds at most.
+build VM and snapshotted, and each trial VM starts from that snapshot. One request may
+last 30 seconds at most, so commands run as background jobs; only the driver's own
+short ones run directly in a single request.
 
 The second part adds what only Malm needs: the lifetime cap, labels, the `malm`
 agent user, the key-proxy rule for the model host and the sandbox report.
@@ -316,7 +317,7 @@ class SlashInfraEnvironment(BaseEnvironment):
         deadline = time.monotonic() + READY_TIMEOUT_SEC
         while True:
             try:
-                await self._run_ok('true')
+                await self._run_short('true')
                 return
             except (httpx.HTTPError, settings.ProviderError) as error:
                 if isinstance(error, settings.ProviderKeyRejected) or time.monotonic() > deadline:
@@ -377,7 +378,7 @@ class SlashInfraEnvironment(BaseEnvironment):
                 )
             elif instruction == 'WORKDIR':
                 path = os.path.normpath(os.path.join(state['workdir'] or '/', args))
-                await self._run_ok(f'mkdir -p {shlex.quote(path)}')
+                await self._run_short(f'mkdir -p {shlex.quote(path)}')
             elif instruction == 'COPY':
                 await self._replay_copy(args, state['workdir'])
 
@@ -489,6 +490,18 @@ class SlashInfraEnvironment(BaseEnvironment):
             raise settings.ProviderError(f'SlashInfra command failed with exit code {code}: {(stderr or stdout)[-500:]}')
         return stdout
 
+    async def _run_short(self, command, **variables):
+        """Run one of the driver's own commands as root in a single request.
+
+        Only for commands that end well within 30 seconds: SlashInfra kills a direct
+        one there, and merges its stderr into stdout. Everything else runs as a job.
+        """
+        script = ''.join(f'{name}={shlex.quote(value)}\n' for name, value in variables.items()) + command
+        response = await self._vm_request('POST', '/bin/bash', query='?user=root', content=script.encode())
+        code = int(response.headers.get('X-Exit-Code', 1))
+        if code != 0:
+            raise settings.ProviderError(f'SlashInfra command failed with exit code {code}: {response.text[-500:]}')
+
     async def exec(self, command, cwd=None, env=None, timeout_sec=None, user=None):
         user = self._resolve_user(user)
         env = {**self._image_env, **(self._merge_env(env) or {})}
@@ -500,7 +513,7 @@ class SlashInfraEnvironment(BaseEnvironment):
 
     async def _stage(self):
         if not self._staging_ready:
-            await self._run_ok(f'mkdir -p {shlex.quote(STAGING)} && chown user: {shlex.quote(STAGING)}')
+            await self._run_short(f'mkdir -p {shlex.quote(STAGING)} && chown user: {shlex.quote(STAGING)}')
             self._staging_ready = True
 
     async def _send(self, source):
@@ -540,15 +553,18 @@ class SlashInfraEnvironment(BaseEnvironment):
                 for name in names:
                     handle.write((await self._vm_request('GET', name)).content)
         finally:
-            await self._run_ok(f'rm -f {quoted} {quoted}.part*')
+            await self._run_short(f'rm -f {quoted} {quoted}.part*')
 
     async def _upload_file(self, source, target, owner):
         temporary = await self._send(Path(source))
-        await self._run_ok(
-            f'mkdir -p "$(dirname "$target")" && mv "$temporary" "$target"'
-            + (f' && chown {shlex.quote(str(owner))}: "$target"' if owner is not None else ''),
-            env={'temporary': temporary, 'target': target},
+        command = 'mkdir -p "$(dirname "$target")" && mv "$temporary" "$target"' + (
+            f' && chown {shlex.quote(str(owner))}: "$target"' if owner is not None else ''
         )
+        # The move copies when the target is on another filesystem; only one transfer's worth is surely quick.
+        if Path(source).stat().st_size <= TRANSFER_LIMIT:
+            await self._run_short(command, temporary=temporary, target=target)
+        else:
+            await self._run_ok(command, env={'temporary': temporary, 'target': target})
 
     async def _upload_dir(self, source, target, owner):
         with tempfile.NamedTemporaryFile(suffix='.tar') as archive:
@@ -592,7 +608,7 @@ class SlashInfraEnvironment(BaseEnvironment):
                             skipped.add(member.name)
                     tar.extractall(target, members, filter='data')
         finally:
-            await self._run_ok(f'rm -f {shlex.quote(temporary)}')
+            await self._run_short(f'rm -f {shlex.quote(temporary)}')
         # Grading reads this beside the copy: a path at or under a skipped entry is unknown, not absent.
         sidecar = target.with_name(f'{target.name}.skipped.json')
         sidecar.unlink(missing_ok=True)
@@ -667,7 +683,7 @@ class Environment(SlashInfraEnvironment):
         """Create the VM, then report its identity before the agent may run."""
         self._injections = await self._model_key_rules()
         await super().start(force_build)
-        await self._run_ok('id malm >/dev/null 2>&1 || useradd -m -s /bin/bash malm')
+        await self._run_short('id malm >/dev/null 2>&1 || useradd -m -s /bin/bash malm')
         # A denial raises here: Harbor records the trial failure and its
         # finalization stops (deletes) the VM this call created.
         await settings.report_sandbox(
