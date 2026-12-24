@@ -63,13 +63,24 @@ describe('the Docker socket the controller mounts', () => {
     });
   });
 
-  test('uses Colima’s socket when only Colima is installed', async () => {
+  test('mounts the VM’s own socket when only Colima is installed', async () => {
     await expect(
       detect({ present: [join(home, '.colima/default/docker.sock')] }),
-    ).resolves.toStrictEqual({
-      path: join(home, '.colima/default/docker.sock'),
-      runtime: 'colima',
-    });
+    ).resolves.toStrictEqual({ path: '/var/run/docker.sock', runtime: 'colima' });
+  });
+
+  test('mounts the VM’s own socket when the context or DOCKER_HOST names Colima', async () => {
+    const inVm = { path: '/var/run/docker.sock', runtime: 'colima' };
+    await expect(
+      detectDockerSocket({
+        environment: {},
+        home,
+        contextHost: 'unix:///Users/person/.colima/default/docker.sock',
+      }),
+    ).resolves.toStrictEqual(inVm);
+    await expect(
+      detect({ environment: { DOCKER_HOST: 'unix:///Users/person/.config/colima/x/docker.sock' } }),
+    ).resolves.toStrictEqual(inVm);
   });
 
   test('falls back to the default socket for Docker Desktop and Docker Engine', async () => {
@@ -88,11 +99,11 @@ describe('the Docker socket the controller mounts', () => {
       detectDockerSocket({
         environment: {},
         home,
-        contextHost: 'unix:///Users/person/.colima/default/docker.sock',
+        contextHost: 'unix:///Users/person/.docker/run/docker.sock',
         exists: (path) => Promise.resolve(path === join(home, '.orbstack/run/docker.sock')),
       }),
     ).resolves.toStrictEqual({
-      path: '/Users/person/.colima/default/docker.sock',
+      path: '/Users/person/.docker/run/docker.sock',
       runtime: 'environment',
     });
   });

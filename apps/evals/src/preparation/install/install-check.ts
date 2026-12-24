@@ -35,6 +35,9 @@ const CHECK_LIMITS = [
   'CHOWN',
   '--cap-add',
   'DAC_OVERRIDE',
+  // The staging mount can keep the host user's ownership, and the script chmods it.
+  '--cap-add',
+  'FOWNER',
   '--security-opt',
   'no-new-privileges:true',
   '--pids-limit',
