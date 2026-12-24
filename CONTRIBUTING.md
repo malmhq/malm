@@ -228,7 +228,7 @@ The release check needs a GitHub environment named `release-check`, limited to t
 branch, with no required reviewer, holding the secret `MALM_API_KEY` for
 `https://api.malmhq.com`. Two things expire on that server, so renew them:
 
-- The API key is valid for 90 days.
+- The API key is valid for 90 days by default.
 - The plan logins: ChatGPT lasts about 10 days and OpenCode Go about 30. Add them again with
   `malm ai-providers add`. Until then their trials end with no verdict, which the job summary
   says; they are not failures.

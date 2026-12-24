@@ -3418,6 +3418,7 @@ export interface components {
         };
         apiKeyCreateInput: {
             name: string;
+            expires_in_days?: number | null;
         };
         apiKeyCreatedInput: {
             id: string;
@@ -3426,8 +3427,7 @@ export interface components {
             key: string;
             /** Format: date-time */
             created_at: string;
-            /** Format: date-time */
-            expires_at: string;
+            expires_at: string | null;
         };
         apiKeyListInput: {
             items: {
@@ -3436,8 +3436,7 @@ export interface components {
                 start: string;
                 /** Format: date-time */
                 created_at: string;
-                /** Format: date-time */
-                expires_at: string;
+                expires_at: string | null;
                 last_used_at: string | null;
                 created_by: string | null;
             }[];
@@ -7260,6 +7259,7 @@ export interface components {
         };
         apiKeyCreate: {
             name: string;
+            expires_in_days?: number | null;
         };
         apiKeyCreated: {
             id: string;
@@ -7268,8 +7268,7 @@ export interface components {
             key: string;
             /** Format: date-time */
             created_at: string;
-            /** Format: date-time */
-            expires_at: string;
+            expires_at: string | null;
         };
         apiKeyList: {
             items: {
@@ -7278,8 +7277,7 @@ export interface components {
                 start: string;
                 /** Format: date-time */
                 created_at: string;
-                /** Format: date-time */
-                expires_at: string;
+                expires_at: string | null;
                 last_used_at: string | null;
                 created_by: string | null;
             }[];

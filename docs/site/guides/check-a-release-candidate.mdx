@@ -23,7 +23,7 @@ To run your eval on every pull request and see the numbers in a comment, use the
 - Save your eval once with `malm eval setup` and note its eval ID. Commit `eval.json`, but not
   `.malm/` or `.agents/`.
 - Create an organization API key with `malm api-keys create ci` and store it as the CI secret
-  `MALM_API_KEY`. It is valid for 90 days.
+  `MALM_API_KEY`. It is valid for 90 days unless you chose another lifetime when you created it.
 - A [plan login](/guides/run-an-eval#plan-logins) expires. A ChatGPT login lasts about 10 days and
   an OpenCode Go login about 30. Trials then end with no verdict until you add it again.
 - The server must be reachable from your CI. The examples use Malm Cloud.
