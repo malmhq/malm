@@ -12,6 +12,10 @@ type ReviewState = ExecutionReviewState;
 type Execution = z.infer<typeof statusDetailExecutionSchema>;
 
 const reviewState = (review: Review): ReviewState => {
+  // The grade is saved and keeps its cause, but no reviewer verdict stands behind it.
+  if (review.state === 'verified' && review.review_errored) {
+    return 'failed';
+  }
   if (review.state === 'verified' || review.state === 'failed' || review.state === 'cancelled') {
     return review.state;
   }

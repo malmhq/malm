@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import {
-  controllerSavedTrialHeadSchema,
+  controllerSavedStoredHeadSchema,
   checkpointReferenceSchema,
   hostedEvalConfigSchema,
   preparedEvalCandidateSchema,
@@ -13,7 +13,7 @@ export const controllerSavedResultRowSchema = z.object({
   input_manifest: inputReferenceSchema,
   native_checkpoint: checkpointReferenceSchema,
   checkpoint: checkpointReferenceSchema,
-  outcome: controllerSavedTrialHeadSchema,
+  outcome: controllerSavedStoredHeadSchema,
   grade_id: z.uuid(),
 });
 

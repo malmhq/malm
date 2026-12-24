@@ -1,7 +1,7 @@
 import {
   controllerLaunchAbandonedCause,
   controllerNoStartProofSchema,
-  controllerSavedTrialHeadSchema,
+  controllerSavedStoredHeadSchema,
   controllerTrialExecutionFailureSchema,
   controllerTrialFailureSchema,
   controllerTrialVerdictSchema,
@@ -240,7 +240,7 @@ export const verdictCounts = (attempts: Attempt[], total: number) => {
     const outcome =
       attempt.saved_outcome === null
         ? controllerTrialVerdictSchema.safeParse(attempt.capture_outcome)
-        : controllerSavedTrialHeadSchema.safeParse(attempt.saved_outcome);
+        : controllerSavedStoredHeadSchema.safeParse(attempt.saved_outcome);
     if (!outcome.success) {
       continue;
     }

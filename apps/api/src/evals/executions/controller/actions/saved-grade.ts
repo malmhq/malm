@@ -4,7 +4,7 @@ import { canonicalJson, sameJson, toJsonValue } from '@malm/contracts';
 import {
   controllerActionClaimSchema,
   type controllerExecutionActionSchema,
-  controllerSavedTrialHeadSchema,
+  controllerSavedStoredHeadSchema,
 } from '@malm/eval-contracts';
 import type { z } from 'zod';
 import {
@@ -19,7 +19,7 @@ import { staleSavedAction as stale } from './saved.ts';
 
 type Scope = z.infer<typeof controllerActionClaimSchema>;
 type Action = z.infer<typeof controllerExecutionActionSchema>;
-type Head = z.infer<typeof controllerSavedTrialHeadSchema>;
+type Head = z.infer<typeof controllerSavedStoredHeadSchema>;
 type Charge = { bytes: number; operations: number };
 
 const chargeInRange = ({ bytes, operations }: Charge) =>
@@ -145,7 +145,7 @@ const commitSavedHead = async (client: Transaction, scope: Scope, head: Head) =>
   }
   const prior = existing.rows[0]?.['outcome'];
   if (prior) {
-    if (!sameJson(controllerSavedTrialHeadSchema.parse(prior), head)) {
+    if (!sameJson(controllerSavedStoredHeadSchema.parse(prior), head)) {
       throw stale();
     }
     return;
@@ -163,7 +163,7 @@ export const commitControllerSavedGrade = (pool: Database, scope: Scope, input: 
     pool,
     { scope, trial: input.trial_id },
     async ({ client, action, eligible, owner }) => {
-      const head = controllerSavedTrialHeadSchema.parse(input);
+      const head = controllerSavedStoredHeadSchema.parse(input);
       if (
         (action.automatic_trial_id &&
           (action.automatic_trial_id !== head.trial_id ||

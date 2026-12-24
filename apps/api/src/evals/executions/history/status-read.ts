@@ -53,6 +53,7 @@ const readReviews = async (client: Transaction, scope: StatusScope) => {
       -- A saved grade or render is not a review; a run's own automatic grade is.
       (t.kind='review' OR r.kind IN ('submit','rerun')) AS is_review,
       t.automatic_action->>'state' AS action_state,
+      COALESCE((t.outcome->>'review_errored')::boolean,false) AS review_errored,
       t.checkpoint->>'sha256' AS checkpoint_sha256,
       to_char(claimed_at AT TIME ZONE 'UTC','YYYY-MM-DD"T"HH24:MI:SS.MS"Z"') AS claimed_at,
       to_char(launch_granted_at AT TIME ZONE 'UTC','YYYY-MM-DD"T"HH24:MI:SS.MS"Z"') AS launch_granted_at,
