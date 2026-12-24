@@ -313,13 +313,10 @@ describe('analysis as part of the execution', () => {
     const evaluation = await setupCrowdedCanary(stack.account);
     const execution = await executeEval(stack.account, evaluation);
     await watchExecution(stack.account, execution);
-    const status = await show(execution);
-    expect({
-      stages: [status.stages.trials.state, status.stages.analysis.state],
-      failure: status.failure?.stage,
-    }).toStrictEqual({ stages: ['completed', 'failed'], failure: 'analysis' });
-    expect(status.failure?.message).toContain('ANALYSIS_SELECTION_TOO_LARGE');
-    expect(status.failure?.message).toContain('outside the workspace');
+    const { stages, failure } = await show(execution);
+    const ended = [stages.trials.state, stages.analysis.state, failure?.stage];
+    expect(ended).toStrictEqual(['completed', 'failed', 'analysis']);
+    expect(failure?.message).toMatch(/^ANALYSIS_SELECTION_TOO_LARGE.*outside the workspace/u);
   });
 
   test('execution download holds the finished analysis and the current grades', async () => {
