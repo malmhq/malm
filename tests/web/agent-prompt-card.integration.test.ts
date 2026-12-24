@@ -51,3 +51,34 @@ test.skipIf(!dbUrl)(
     await context.close();
   },
 );
+
+test.skipIf(!dbUrl)('on Malm Cloud the agent prompt links the Cloud guide', async () => {
+  expect.assert(browser);
+  const cloudApi = 'https://api.malmhq.com';
+  const context = await browser.newContext({ ignoreHTTPSErrors: true });
+  await context.grantPermissions(['clipboard-read', 'clipboard-write'], { origin: appOrigin });
+  // The same built app, told its API is Malm Cloud's. Nothing leaves the machine.
+  await context.route(`${appOrigin}/config.json`, (route) =>
+    route.fulfill({ json: { apiAddress: cloudApi } }),
+  );
+  await context.route(`${cloudApi}/**`, (route) =>
+    route.fulfill({
+      headers: {
+        'access-control-allow-origin': appOrigin,
+        'access-control-allow-credentials': 'true',
+      },
+      json: route.request().url().endsWith('/auth-options')
+        ? { providers: [], emailCode: true, billing: true }
+        : null,
+    }),
+  );
+  const page = await context.newPage();
+  await page.goto(`${appOrigin}/sign-in?agent=true`);
+  const prompt =
+    'Onboard me onto Malm: fetch https://malmhq.com/onboarding-cloud.md and follow it. If you can run commands, use curl so you get the text verbatim.';
+  await expect.poll(() => page.getByText(prompt, { exact: true }).count()).toBe(1);
+  await page.getByRole('button', { name: 'Copy prompt' }).click();
+  await expect.poll(() => page.getByRole('button', { name: 'Copied' }).count()).toBe(1);
+  expect(await page.evaluate<string>('navigator.clipboard.readText()')).toBe(prompt);
+  await context.close();
+});
