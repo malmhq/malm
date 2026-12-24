@@ -34,6 +34,7 @@ import {
   serverLeftovers,
   setupCanary,
   setupHeldExpectationCanary,
+  setupVenvCanary,
   setupWaitingCanary,
   trialSandboxes,
   waitFor,
@@ -49,6 +50,7 @@ import {
   executionListSchema,
   serverDownSchema,
   serverStatusSchema,
+  statusSchema,
   trialTimesSchema,
 } from './support/shapes.schema.ts';
 import { addPlaceholderModelSecret, startStack } from './support/stack.ts';
@@ -387,6 +389,15 @@ describe('keyless end-to-end run', () => {
       closedForCause: true,
       exhausted: false,
     });
+  });
+
+  test('1.17 a virtual environment and emoji in the workspace still get an analysis', async () => {
+    const evaluation = await setupVenvCanary(stack.account);
+    const execution = await executeEval(stack.account, evaluation);
+    await watchExecution(stack.account, execution);
+    const shown = await malm(stack.account, ['execution', 'show', execution]);
+    const { stages, failure } = dataOf(statusSchema, shown);
+    expect([stages.analysis.state, failure?.message]).toStrictEqual(['completed', undefined]);
   });
 
   test('1.14 server down removes the server and leaves no Malm containers or volumes', async () => {

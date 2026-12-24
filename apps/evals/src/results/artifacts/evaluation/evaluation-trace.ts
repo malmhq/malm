@@ -31,7 +31,7 @@ type Budget = { remaining: number; truncated: boolean; itemChars: number };
 
 const contentOf = (safe: string, kind: 'markdown' | 'plain', budget: Budget) => {
   const limit = Math.min(budget.remaining, budget.itemChars);
-  const visible = safe.slice(0, limit);
+  const visible = safe.slice(0, limit).toWellFormed();
   const wasTruncated = visible.length < safe.length;
   budget.remaining -= visible.length;
   budget.truncated ||= wasTruncated;
@@ -63,7 +63,7 @@ const callLabel = (call: ToolCall, redact: StepRenderer['redact']) => {
     redact(recordedLabel ?? call.function_name)
       .trim()
       .split('\n')[0] || call.function_name;
-  return label.slice(0, 120);
+  return label.slice(0, 120).toWellFormed();
 };
 
 const renderCall = (call: ToolCall, renderer: StepRenderer) => {

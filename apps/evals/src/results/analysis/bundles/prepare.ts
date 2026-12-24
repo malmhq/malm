@@ -62,7 +62,7 @@ const evidenceAdder =
         locator: full.length > 3800 ? `${locator}/chars/${String(offset)}` : locator,
         support,
         source_sha256: analysisHash(full),
-        excerpt: full.slice(offset, offset + 3800),
+        excerpt: full.slice(offset, offset + 3800).toWellFormed(),
         truncated: full.length > 3800,
       });
     }
