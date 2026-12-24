@@ -11,14 +11,13 @@ import { AgentPrompt } from '/snippets/agent-prompt.jsx';
   prompt="Set up a Malm eval for my product. First study the product: its repo, docs, specs and README, and the interface's real commands, flags or tools from its help or tool list. Propose scenarios a real user would ask, covering main jobs, multi-step tasks, failures and sign-in, each with a way to tell it succeeded. Ask me only what you could not find out: which agents and models to compare and how the product authenticates (nothing, an API key or OAuth: for the last two I type the secret myself, as /reference/secrets shows). Write eval.json, upload it with malm eval setup and tell me the eval ID."
 />
 
-An eval is a folder with one `eval.json` and any files the agent needs.
+An eval is a folder with one `eval.json` and any files the agent needs. Run this in the folder that should hold it, usually your project root:
 
 ```bash
-mkdir my-eval && cd my-eval
 malm eval setup --init
 ```
 
-`--init` writes a starter `eval.json` for a remote HTTP MCP server and installs the Malm Skills in the project. Add `--url <url>` to set the server. For a CLI, run `malm eval setup --init --interface cli --source npm:<package>@<exact-version>` instead, with `--command <name>` if the executable has another name. `--init` never overwrites an existing `eval.json`. Edit the file, then [upload it](#upload-it).
+`--init` writes a starter `eval.json` for a remote HTTP MCP server and installs the Malm Skills in the project. Add `--url <url>` to set the server. For a CLI, run `malm eval setup --init --interface cli --source npm:<package>@<exact-version>` instead; use `--interface mcp-stdio` for a local MCP server or `--interface plugin` for a plugin, with the same `--source`. Add `--command <name>` if a CLI or local server's executable has another name. `--init` never overwrites an existing `eval.json`. Edit the file, then [upload it](#upload-it).
 
 ## Full examples
 
@@ -492,7 +491,25 @@ A `sequence` lists at least two different `cli`, `mcp` or `tool` requirements, a
 
 What the agent says about its own work never counts.
 
+## Check it offline
+
+`malm format --check` validates `eval.json` with no server or sign-in. It also takes several files, a folder (every `eval.json` inside it) or a quoted glob, so one command checks a whole repository in CI:
+
+```bash
+malm format --check evaluations/
+```
+
+Without `--check`, it also rewrites each valid file formatted. `node_modules` is skipped.
+
 ## Upload it
+
+Check the file first. This needs no server or sign-in:
+
+```bash
+malm format --check ./eval.json
+```
+
+Then upload it:
 
 ```bash
 malm eval setup --config ./eval.json --input 'fixtures/**'
@@ -501,7 +518,7 @@ malm eval setup --config ./eval.json --input 'fixtures/**'
 - This checks the file, uploads it and prints the eval ID. It runs nothing.
 - Setup uploads what `eval.json` names by itself: `setup` scripts, `preparation.directory`, `preparation.script` and a `local` or `package` source. It prints the files before it uploads them.
 - Add other files with `--input`, or `--input-manifest inputs.json` with `{ "files": [...] }`. Each entry is a file, a folder or a glob relative to `eval.json`. Quote a glob so your shell leaves it alone.
-- A folder or glob skips dependency, Git and build folders (such as `node_modules`, `.git`, `target`, `venv`) and hidden files other than plugin manifests and those three env templates. Setup refuses links, names that aren't letters, digits, `.`, `_` and `-`, and secret files: `.env` and `.env.*` (`.env.example`, `.env.sample` and `.env.template` upload), private keys (`id_rsa`, `id_ed25519`, `*.pem`, `*.key`, `*.p12`) and credential files such as `credentials.json`. Source files such as `src/auth.ts` upload. Empty folders aren't uploaded. A single file given by its own path is refused if its name reads like a credential.
+- A folder or glob skips dependency, Git and build folders (such as `node_modules`, `.git`, `target`, `venv`) and hidden files other than plugin manifests and those three env templates. Setup refuses links, names that don't start with a letter or digit or that use characters other than letters, digits, `.`, `_` and `-` (so a file such as `__init__.py` is refused), and secret files: `.env` and `.env.*` (`.env.example`, `.env.sample` and `.env.template` upload), private keys (`id_rsa`, `id_ed25519`, `*.pem`, `*.key`, `*.p12`) and credential files such as `credentials.json`. Source files such as `src/auth.ts` upload. Empty folders aren't uploaded. A single file given by its own path is refused if its name reads like a credential.
 - If setup stops with no clear answer, run it again with `--resume`.
 - Setup writes `.malm/eval.lock.json`. **Commit it**: the next `setup` uses it to update the same eval.
 

@@ -86,6 +86,25 @@ const copyTemplate = async (template: string): Promise<void> => {
   }
 };
 
+const loopbackPort = '127.0.0.1:${MALM_PORT}:3100';
+
+/**
+ * Loopback stays published for the CLI and health checks. 0.0.0.0 includes it,
+ * and a second binding of the same port would clash, so it replaces the line.
+ */
+const publishOn = async (address: string): Promise<void> => {
+  const binding = `${address}:\${MALM_PORT}:3100`;
+  const template = await readFile(composeFile(), 'utf8');
+  await writeFileAtomic(
+    composeFile(),
+    template.replace(
+      `- ${loopbackPort}`,
+      address === '0.0.0.0' ? `- ${binding}` : `- ${loopbackPort}\n      - ${binding}`,
+    ),
+    0o644,
+  );
+};
+
 /**
  * Render the project the daemon reads: the compose file and its SQL from the
  * package, the values the installer generated, and the API's key file.
@@ -93,11 +112,15 @@ const copyTemplate = async (template: string): Promise<void> => {
 export const writeComposeProject = async (options: {
   templateDirectory: string;
   env: ComposeEnv;
+  publishAddress: string | undefined;
   firstInstall: boolean;
 }): Promise<void> => {
   // The Postgres entrypoint lists this directory as the postgres user.
   await mkdir(composePostgresInitDirectory(), { recursive: true, mode: 0o755 });
   await copyTemplate(options.templateDirectory);
+  if (options.publishAddress) {
+    await publishOn(options.publishAddress);
+  }
   await prepareSecretKeys({ firstInstall: options.firstInstall });
   await writeComposeEnv(options.env);
 };

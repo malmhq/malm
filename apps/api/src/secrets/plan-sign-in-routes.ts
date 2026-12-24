@@ -10,33 +10,24 @@ import type { ZodApp } from '../openapi/openapi.ts';
 import type { evaluationRoutes } from '../evals/definitions/routes.ts';
 import type { SecretCipher } from './encryption.ts';
 import type { ClaudeClient } from './claude-client.schema.ts';
-import type { OAuthActor } from './oauth-consent.ts';
 import { checkSignIn, startSignIn } from './plan-sign-in.ts';
 
 type Tenant = Parameters<typeof evaluationRoutes>[1];
 type Options = {
   cipher?: SecretCipher | undefined;
   claudeClient?: ClaudeClient | undefined;
-  /** The signed-in person; an organization API key is none. */
-  actor?: ((request: FastifyRequest) => OAuthActor | undefined) | undefined;
 };
 const root = '/v1/orgs/:orgId/plan-sign-ins';
 
 export const planSignInRoutes = (
   api: ZodApp,
   tenant: Tenant,
-  { cipher, actor, claudeClient }: Options,
+  { cipher, claudeClient }: Options,
 ) => {
   /** Refuses before any call to the provider: the role is checked inside the tenant transaction. */
   const signIn = async (request: FastifyRequest) => {
-    const userId = await tenant(request, () => Promise.resolve(actor?.(request)?.id));
-    if (userId === undefined) {
-      throw new ApiError({
-        status: 403,
-        code: 'ORG_ADMIN_REQUIRED',
-        message: 'An organization admin must sign in to a plan, not an API key.',
-      });
-    }
+    // The person or the API key that asks; only the same one can check the sign-in.
+    const userId = await tenant(request, (_db, _org, actor) => Promise.resolve(actor.id));
     if (!cipher) {
       throw new ApiError({
         status: 503,

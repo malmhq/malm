@@ -127,6 +127,9 @@ export const formatSchema = z.looseObject({
   formatted: z.literal(true).optional(),
 });
 
+/** The files one `malm format` run checked. */
+export const filesSchema = z.looseObject({ files: z.array(z.string()) });
+
 /** The paths `malm format` lists for a file that fails the schema. */
 export const formatDetailsSchema = z.looseObject({
   fields: z.array(z.looseObject({ path: z.array(z.union([z.string(), z.number()])) })),
@@ -241,3 +244,8 @@ export const packageVersionSchema = z.object({ version: z.string() });
 
 /** `GET /v1/me`: the organization a credential acts in. */
 export const identitySchema = z.looseObject({ organization: z.looseObject({ id: z.string() }) });
+
+/** What an `eval setup --init` starter installs and tests. */
+export const starterSchema = z
+  .looseObject({ interface: z.looseObject({}), source: z.looseObject({}) })
+  .transform(({ interface: target, source }) => ({ interface: target, source }));

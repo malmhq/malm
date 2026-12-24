@@ -176,18 +176,29 @@ const renderEvalJsonReference = async (filePath: string): Promise<string> => {
     '',
     'The schema accepts `claude`, `codex` and `opencode` agents. The local server runs all three. Its model keys are in [Run the local server](/guides/local-server#model-keys).',
     '',
+    'To check that an agent used a Skill, see [Check that a Skill was used](/guides/write-scenarios#check-that-a-skill-was-used).',
+    '',
     '## Fields',
     '',
-    ...table(
-      ['Path', 'Type', 'Required', 'Description'],
-      rows.map((row) => [
-        code(row.path),
-        code(row.type),
-        row.required ? 'Yes' : 'No',
-        [row.description, ...row.rules].filter(Boolean).join(' '),
-      ]),
-    ),
   ];
+  // One short table per top-level field, so a reader or a truncated tool output can find its section.
+  const sections = Map.groupBy(rows, (row) => row.path.split(/[.[]/u)[0] ?? row.path);
+  for (const [field, fieldRows] of sections) {
+    lines.push(
+      `### ${code(field)}`,
+      '',
+      ...table(
+        ['Path', 'Type', 'Required', 'Description'],
+        fieldRows.map((row) => [
+          code(row.path),
+          code(row.type),
+          row.required ? 'Yes' : 'No',
+          [row.description, ...row.rules].filter(Boolean).join(' '),
+        ]),
+      ),
+      '',
+    );
+  }
   return formatMdx(filePath, lines.join('\n'));
 };
 

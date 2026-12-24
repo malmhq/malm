@@ -18,7 +18,7 @@ const createProgram = () =>
   new Command()
     .name('malm')
     .description(
-      'Malm runs agents on real tasks against your product’s CLI, MCP server or plugin, and grades what they did.\n\nDocs for agents: https://docs.malmhq.com/llms.txt\nMalm Skills install by themselves; repair: malm skills install --global\nStart in an evaluation project: malm eval setup --init\nInspect local progress: malm status',
+      'Malm runs agents on real tasks against your product’s CLI, MCP server or plugin, and grades what they did.\n\nDocs for agents: https://docs.malmhq.com/llms.txt\nMalm Skills install by themselves; repair: malm skills install --global\nStart in an evaluation project: malm eval setup --init\nCheck eval.json offline: malm format --check ./eval.json\nInspect local progress: malm status',
     )
     .version(MALM_CLI_VERSION)
     .option(
@@ -39,6 +39,8 @@ const createProgram = () =>
       '--allow-loopback-http',
       'Allow synthetic HTTP on a literal loopback origin only; the recorded local server needs no flag',
     )
+    // The root action below would otherwise remove the implicit `help [command]`.
+    .helpCommand(true)
     .exitOverride()
     .configureOutput({
       writeErr: () => {},
@@ -67,6 +69,14 @@ export const createCli = (packageRoot: string): Command => {
   };
   program.action(() => {
     program.outputHelp();
+  });
+  // Commander prints help for `--help` before it rejects an unknown command.
+  program.addHelpText('beforeAll', ({ command }) => {
+    const word = unknownWord(command);
+    if (command.commands.length > 0 && word !== undefined && !word.startsWith('-')) {
+      command.error(`error: unknown command '${word}'`, { code: 'commander.unknownCommand' });
+    }
+    return '';
   });
   registerAccountCommands(program, options, mode);
   registerStatusCommand(program, { options, mode, packageRoot });
@@ -106,16 +116,36 @@ const editDistance = (a: string, b: string) => {
   return row[b.length] ?? 0;
 };
 
-/** The subcommand within 2 edits (or a third of the word) of the unknown word, if any. */
+/** The first argument, or the command `help` was asked about. */
+const unknownWord = ({ args }: Command) => (args[0] === 'help' ? args[1] : args[0]);
+
+/** Words people try at the top level that name no command and resemble none. */
+const intendedCommands: Record<string, string[]> = {
+  init: ['eval', 'setup', '--init'],
+  auth: ['login'],
+  mcp: ['eval', 'setup', '--init'],
+};
+
+/** What the unknown word most likely meant, as the arguments to run instead. */
+const suggestedCommand = (selected: Command) => {
+  const intended = selected.parent ? undefined : intendedCommands[unknownWord(selected) ?? ''];
+  if (intended) {
+    return intended;
+  }
+  const closest = closestCommand(selected);
+  return closest === undefined ? undefined : [closest];
+};
+
+/** The subcommand within 2 edits (or a third of the word) of the unknown word, or that begins it. */
 const closestCommand = (selected: Command) => {
-  const word = selected.args[0];
+  const word = unknownWord(selected);
   if (word === undefined || word.startsWith('-') || selected.commands.length === 0) {
     return undefined;
   }
   const limit = Math.max(2, Math.floor(word.length / 3));
   return selected.commands
     .map((command) => ({ name: command.name(), distance: editDistance(word, command.name()) }))
-    .filter(({ name, distance }) => name !== 'help' && distance <= limit)
+    .filter(({ name, distance }) => name !== 'help' && (distance <= limit || word.startsWith(name)))
     .sort((a, b) => a.distance - b.distance)[0]?.name;
 };
 
@@ -124,7 +154,7 @@ const inputErrorMessage = (selected: Command, missing?: string) => {
     return `Missing required input: ${missing}.`;
   }
   // The loop stops at the first argument that names no subcommand of a command that has some.
-  const next = selected.args[0];
+  const next = unknownWord(selected);
   if (selected.commands.length > 0 && next !== undefined && !next.startsWith('-')) {
     const commands = selected.commands
       .map((command) => command.name())
@@ -139,8 +169,8 @@ export const commandInputError = (program: Command, error: CommanderError) => {
   const missing = error.message.match(
     /(?:required option|missing required argument) '([^']+)'/u,
   )?.[1];
-  const suggestion = missing ? undefined : closestCommand(selected);
-  const next = suggestion ? [...argv, suggestion] : [...argv, '--help'];
+  const suggestion = missing ? undefined : suggestedCommand(selected);
+  const next = [...argv, ...(suggestion ?? ['--help'])];
   return new CliError({
     code: 'INVALID_ARGUMENTS',
     message: inputErrorMessage(selected, missing),
