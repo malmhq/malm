@@ -40,3 +40,5 @@ export const rememberedServerSchema = z.strictObject({
   origin: z.string(),
   chosen_at: z.iso.datetime(),
 });
+/** `$MALM_HOME/credentials/servers.json`: the remembered server of each profile. */
+export const rememberedServersSchema = z.record(z.string(), rememberedServerSchema);

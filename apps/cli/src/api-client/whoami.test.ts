@@ -215,9 +215,7 @@ test('login replaces a retired v2 profile with the built-in sign-in', async () =
   ]);
   expect(boundary.credential).toHaveBeenCalledExactlyOnceWith(name);
   const written: unknown = expect.any(String);
-  expect(boundary.save).toHaveBeenCalledTimes(2);
-  expect(boundary.save).toHaveBeenNthCalledWith(1, name, written);
-  expect(boundary.save).toHaveBeenNthCalledWith(2, 'server:migration', written);
+  expect(boundary.save).toHaveBeenCalledExactlyOnceWith(name, written);
   expect(boundary.builtIn).toHaveBeenCalledExactlyOnceWith(
     origin,
     expect.any(Function),

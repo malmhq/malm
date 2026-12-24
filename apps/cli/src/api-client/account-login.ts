@@ -18,7 +18,8 @@ import {
   whoAmI,
   type SavedAccount,
 } from './saved-account.ts';
-import { forgetServer, localServerProfile, rememberServer } from './origin.ts';
+import { localServerProfile } from './origin.ts';
+import { forgetServer, rememberServer } from './remembered-server.ts';
 import { removeServerApiKey, writeServerApiKey } from '../server/api-key-file.ts';
 
 export const saveAccount = async (

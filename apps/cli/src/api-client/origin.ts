@@ -1,8 +1,8 @@
-import { parseJson } from '@malm/contracts';
 import { CliError } from '../errors.ts';
 import { readServerState, serverStateChangedAt } from '../server/state.ts';
 import { apiOrigin } from './client.ts';
-import { defaultProfile, rememberedServerSchema } from './account.schema.ts';
+import { defaultProfile } from './account.schema.ts';
+import { readRememberedServer } from './remembered-server.ts';
 
 /** No origin was named and no local server is recorded: Malm never guesses a hosted API. */
 export const originRequired = () =>
@@ -146,55 +146,6 @@ export const chosenLocalServerOrigin = async (): Promise<string | undefined> => 
   return localServerOrigin();
 };
 
-const rememberedServerEntry = (profile: string) => `server:${profile}`;
-
-/** Remember the server a successful login chose, in the same credential store as the sign-in. */
-export const rememberServer = async (profile: string, origin: string): Promise<void> => {
-  const { writeCredentialProfile } = await import('../credentials/credentials.ts');
-  await writeCredentialProfile(
-    rememberedServerEntry(profile),
-    JSON.stringify({ origin, chosen_at: new Date().toISOString() }),
-  );
-};
-
-/** Forget the remembered server, but only when it is `origin`: another login's choice stays. */
-export const forgetServer = async (profile: string, origin?: string): Promise<void> => {
-  const remembered = await readRememberedServer(profile);
-  if (remembered !== undefined && (origin === undefined || remembered.origin === origin)) {
-    const { removeCredentialProfile } = await import('../credentials/credentials.ts');
-    await removeCredentialProfile(rememberedServerEntry(profile));
-  }
-};
-
-/** The server of the last successful login for this profile; an unreadable entry is no choice. */
-const readRememberedServer = async (profile: string) => {
-  const { readCredentialProfile } = await import('../credentials/credentials.ts');
-  const stored = await readCredentialProfile(rememberedServerEntry(profile));
-  if (stored.status !== 'available' || typeof stored.value !== 'string') {
-    return undefined;
-  }
-  try {
-    const remembered = rememberedServerSchema.parse(parseJson(stored.value));
-    return {
-      origin: apiOrigin(remembered.origin, true),
-      chosenAt: Date.parse(remembered.chosen_at),
-    };
-  } catch {
-    return undefined;
-  }
-};
-
-/**
- * The last login's server, only for a MALM_HOME that signed in: the credential store is
- * shared by every home, so a fresh home must not reach the server of another one's login.
- */
-const readHomeServer = async (profile: string) => {
-  const { profileNames } = await import('../credentials/profile-index.ts');
-  return (await profileNames()).includes(rememberedServerEntry(profile))
-    ? readRememberedServer(profile)
-    : undefined;
-};
-
 /**
  * The server Malm may use without being told: the last login's, unless the local
  * server was recorded after it; otherwise the recorded local server.
@@ -203,7 +154,7 @@ const readHomeServer = async (profile: string) => {
 export const impliedServerOrigin = async (
   profile = defaultProfile,
 ): Promise<{ origin: string; implied: 'login' | 'local' } | undefined> => {
-  const remembered = await readHomeServer(profile);
+  const remembered = await readRememberedServer(profile);
   if (remembered !== undefined) {
     const recordedAt = await serverStateChangedAt();
     if (recordedAt === undefined || remembered.chosenAt > recordedAt) {

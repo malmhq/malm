@@ -9,7 +9,7 @@ import {
   whoAmI,
 } from './account.ts';
 import { CliError } from '../errors.ts';
-import { printResult, type OutputMode } from '../presentation.ts';
+import { printResult, recordWrite, type OutputMode } from '../presentation.ts';
 
 type AccountOptions = () => z.infer<typeof accountOptionsSchema>;
 
@@ -64,6 +64,8 @@ const browserLogin = async (options: AccountOptions, mode: () => OutputMode) => 
       },
       controller.signal,
     );
+    // Every login names its server, whether or not it had to write there.
+    recordWrite(identity.origin);
     printResult(identity, mode(), {
       title: 'Signed in to Malm',
       fields: identityFields(identity),
@@ -101,6 +103,7 @@ export const registerAccountCommands = (
         return;
       }
       const identity = await saveAccount(options(), environmentKey(raw.apiKeyEnv), raw.apiKeyEnv);
+      recordWrite(identity.origin);
       printResult(identity, mode(), {
         title: 'Signed in to Malm with an API key',
         fields: identityFields(identity),

@@ -4,10 +4,8 @@ import type { z } from 'zod';
 import { errorCode } from '@malm/os-compat';
 
 import { cliErrors } from '../errors.ts';
-import { writeFileAtomic } from '../files.ts';
-import { formatJson } from '../json.ts';
 import type { codingClientCredentialSchema } from './credentials.schema.ts';
-import { profileIndexPath, profileNames } from './profile-index.ts';
+import { profileNames, saveProfileNames } from './profile-index.ts';
 
 const profileEntry = async (profile: string): Promise<AsyncEntry> => {
   if (!profile) {
@@ -15,10 +13,6 @@ const profileEntry = async (profile: string): Promise<AsyncEntry> => {
   }
   const { AsyncEntry } = await import('@napi-rs/keyring');
   return new AsyncEntry('malm-cli-profile', profile);
-};
-
-const saveProfileNames = async (names: string[]): Promise<void> => {
-  await writeFileAtomic(profileIndexPath(), formatJson([...new Set(names)].sort()));
 };
 
 const boundedStore = async <T>(operation: (signal: AbortSignal) => Promise<T>): Promise<T> => {

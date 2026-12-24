@@ -28,8 +28,10 @@ It is an envelope with its own `schema_version`:
 `{"schema_version": "2.0.0", "ok": true, "data": ..., "next": "..."}` on success and
 `{"schema_version": "2.0.0", "ok": false, "error": ...}` on failure. `next` is
 the follow-up step in prose, and an error's `hint` says how to recover. A command
-that wrote, or tried to write, to a server also has `server`, the API origin it
-used.
+that sent a server anything but a read also has `server`, the API origin it used,
+on success and on failure. That includes a preview that the API takes as a
+`POST`, such as `eval execute --dry-run`. Every successful `login` has it too.
+Commands that only read do not.
 
 Breaking: removing or renaming a command or flag, changing the values a flag
 accepts, making an optional flag required, changing the exit code for the same

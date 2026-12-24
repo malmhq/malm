@@ -37,3 +37,9 @@ registerHooks({
       ? { format: 'module', source: keyring, shortCircuit: true }
       : next(url, context),
 });
+
+// Piped output is read as --json, so a test asks for the person's view this way.
+if (process.env['FAKE_TTY'] !== undefined) {
+  process.stdin.isTTY = true;
+  process.stdout.isTTY = true;
+}
