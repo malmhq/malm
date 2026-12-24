@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { inputPathSchema } from '../platform/inputs.schema.ts';
 import { text, evalSourceSchema } from './eval-source.schema.ts';
 import {
   evalAgentSchema,
@@ -161,11 +162,20 @@ const evalConfigBaseSchema = z
     company: evaluationCompanySchema,
     source: evalSourceSchema.optional(),
     setup: z
-      .array(z.string().trim().min(1).max(4096))
+      .array(
+        z.union([
+          z.string().trim().min(1).max(4096),
+          z.strictObject({
+            script: inputPathSchema.describe(
+              'Path relative to eval.json of a Bash script. Setup uploads it by itself.',
+            ),
+          }),
+        ]),
+      )
       .max(32)
       .optional()
       .describe(
-        'Shell commands that install or configure the interface inside every trial sandbox, after Malm installs source and before the agent starts. Run as root with the trial secrets; a non-zero exit stops that trial as a setup failure. Never put secret values here. Each command is at most 4096 characters.',
+        'Shell commands, or {"script": "setup/x.sh"} files beside eval.json, that install or configure the interface inside every trial sandbox, after Malm installs source and before the agent starts. Run as root with the trial secrets; a non-zero exit stops that trial as a setup failure. A script file runs with bash from a root-only copy of the uploaded inputs, so it can read the files beside it. Never put secret values here. Each command is at most 4096 characters.',
       ),
     interface: evalInterfaceSchema,
     connection_check: z

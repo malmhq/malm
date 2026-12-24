@@ -101,8 +101,13 @@ describe('inside the sandbox', () => {
     }).toStrictEqual({ up: 0, model: 0, openai: 0, secret: 0 });
   });
 
-  test('2a.1 a scenario setup script that writes a file the requirement checks passes', async () => {
-    const run = await runEval('setup-script', () => Promise.resolve(['prepare.sh']));
+  test('2a.1 a preparation folder and script are uploaded unlisted and reach the trial', async () => {
+    const run = await runEval('setup-script');
+    expect(run.outcome).toStrictEqual(passed);
+  });
+
+  test('2a.1 an eval.json setup script file runs as root and reads a file a glob uploaded', async () => {
+    const run = await runEval('setup-file', () => Promise.resolve(['data/**']));
     expect(run.outcome).toStrictEqual(passed);
   });
 

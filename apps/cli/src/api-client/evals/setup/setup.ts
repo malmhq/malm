@@ -96,7 +96,8 @@ type AccountOptions = z.infer<typeof accountOptionsSchema>;
 const configureEvaluation = async (
   accountOptions: AccountOptions,
   raw: z.input<typeof setupOptionsSchema>,
-  interactive = false,
+  /** Set for a person at the terminal: it may prompt, and is shown the files before upload. */
+  listFiles?: (paths: string[]) => void,
 ) => {
   const options = parseSetupOptions(raw);
   const source = await readSetupSource(options);
@@ -106,11 +107,12 @@ const configureEvaluation = async (
     await inputPaths(source.directory, source.declaredInputs, source.config),
     { packed: saved?.kind === 'package' ? saved.path : undefined },
   );
+  listFiles?.(files.map((item) => item.descriptor.path));
   const context: SetupContext = {
     options,
     source,
     files,
-    interactive,
+    interactive: listFiles !== undefined,
     progress: {
       continuationOptions: await accountOptionArguments(accountOptions),
       stage: 'authenticate',

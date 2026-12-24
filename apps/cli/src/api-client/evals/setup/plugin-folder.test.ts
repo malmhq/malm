@@ -2,7 +2,7 @@ import { mkdir, mkdtemp, rm, symlink, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { expect, test } from 'vitest';
-import { pluginFolderInputs } from './plugin-folder.ts';
+import { folderInputs } from './plugin-folder.ts';
 
 const folder = async () => {
   const root = await mkdtemp(join(tmpdir(), 'malm-plugin-folder-'));
@@ -27,7 +27,7 @@ const folder = async () => {
 test('a plugin folder uploads its plugin files, without dependencies, Git data or other hidden files', async () => {
   const root = await folder();
   try {
-    expect(await pluginFolderInputs(root, 'plugin')).toStrictEqual([
+    expect(await folderInputs(root, 'plugin', 'Plugin')).toStrictEqual([
       'plugin/.claude-plugin/plugin.json',
       'plugin/.lsp.json',
       'plugin/.mcp.json',
@@ -43,7 +43,7 @@ test('a link inside a plugin folder is refused', async () => {
   const outside = await mkdtemp(join(tmpdir(), 'malm-outside-'));
   try {
     await symlink(outside, join(root, 'plugin/skills/escape'));
-    await expect(pluginFolderInputs(root, 'plugin')).rejects.toMatchObject({
+    await expect(folderInputs(root, 'plugin', 'Plugin')).rejects.toMatchObject({
       code: 'INPUT_PATH_INVALID',
     });
   } finally {
@@ -58,7 +58,7 @@ test.each(['../plugin', '/tmp', 'plugin/../plugin', 'linked', 'missing'])(
     const root = await folder();
     try {
       await symlink(join(root, 'plugin'), join(root, 'linked'));
-      await expect(pluginFolderInputs(root, path)).rejects.toMatchObject({
+      await expect(folderInputs(root, path, 'Plugin')).rejects.toMatchObject({
         code: 'INPUT_PATH_INVALID',
       });
     } finally {
@@ -82,7 +82,7 @@ test.each([
   try {
     await mkdir(join(root, 'plugin', file, '..'), { recursive: true });
     await writeFile(join(root, 'plugin', file), 'x');
-    const error: unknown = await pluginFolderInputs(root, 'plugin').catch(
+    const error: unknown = await folderInputs(root, 'plugin', 'Plugin').catch(
       (caught: unknown) => caught,
     );
     expect(error).toMatchObject({ code, hint });

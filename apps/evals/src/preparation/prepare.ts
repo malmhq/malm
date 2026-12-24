@@ -7,6 +7,8 @@ import type {
   ProviderPreparationSandbox,
 } from '@malm/eval-contracts';
 
+import { cp } from 'node:fs/promises';
+import { basename, join } from 'node:path';
 import { loadEvaluationEnvironment } from '../credentials.ts';
 import { createPreparationDirectory, savePreparedEvalCandidate } from '../storage/preparations.ts';
 import { withPreparationDocker } from './docker/context.ts';
@@ -34,6 +36,24 @@ type PreparationSettings = {
 };
 
 type Scoped = ReturnType<typeof preparationOptionsSchema.parse> | undefined;
+
+/** Setup script files may read any uploaded input, so the sandbox gets them all. */
+const stageSetupInputs = async (
+  evaluationDirectory: string,
+  config: EvalConfig,
+  preparationDirectory: string,
+) => {
+  if (!config.setup?.some((step) => typeof step !== 'string')) {
+    return undefined;
+  }
+  const inputs = join(preparationDirectory, 'inputs');
+  await cp(evaluationDirectory, inputs, {
+    recursive: true,
+    // The controller's own records sit beside the inputs.
+    filter: (source) => !basename(source).startsWith('.manifest'),
+  });
+  return inputs;
+};
 
 const saveCandidate = async (
   config: EvalConfig,
@@ -79,8 +99,10 @@ export const prepareEvaluation = async (
       provider,
       signal,
     });
+    const inputs = await stageSetupInputs(evaluationDirectory, config, preparationDirectory);
     const plan = buildInstallPlan({
       config,
+      inputs,
       ...(staged.executable ? { executable: staged.executable } : {}),
       ...(staged.project ? { project: staged.project } : {}),
     });

@@ -18,7 +18,7 @@ const evalConfigRefineInputSchema = z.object({
     .optional(),
   settings: z.object({ repetitions: z.number() }),
   interface: z.object({ kind: z.string(), commands: z.array(z.string()).optional() }),
-  setup: z.array(z.string()).optional(),
+  setup: z.array(z.unknown()).optional(),
   source: z
     .object({ kind: z.string(), build: z.unknown().optional(), include: z.unknown().optional() })
     .optional(),

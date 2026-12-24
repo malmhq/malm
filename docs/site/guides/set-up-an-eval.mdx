@@ -223,8 +223,18 @@ A `source` installs inside every trial, before the agent starts, from one shared
 Optional shell commands that install or configure your product inside every trial, after Malm installs `source` and before the agent starts:
 
 ```json
-"setup": ["npm install -g my-cli@1.4.2"]
+"setup": ["npm install -g my-cli@1.4.2", { "script": "setup/patch-cli.sh" }]
 ```
+
+An item is a command or `{"script": "..."}`, a Bash script beside `eval.json`. Setup uploads the script by itself. It runs from a root-only copy of the uploaded files, so it can read them: `"$(dirname "$0")/patch.diff"` is a file beside the script. Upload such a file with `--input`.
+
+Use `setup` or a scenario's `preparation.script`:
+
+|        | `setup`                              | `scenarios[].preparation.script`        |
+| ------ | ------------------------------------ | --------------------------------------- |
+| User   | root                                 | `malm`, the agent's user                |
+| Runs   | every trial, after `source` installs | that scenario's trials, before the task |
+| Use it | to install or change the product     | to prepare the task's workspace         |
 
 - Commands run in each trial, so the same setup always precedes the same task. Use them for an extra install step or a config file the interface needs.
 - They run as root in the sandbox and can see the trial's own `trial` secrets under the names in `env`. Never put a secret value in `setup`.
@@ -451,7 +461,7 @@ See [Write good scenarios](/guides/write-scenarios) for how to choose them.
 - **`prompt`**: write it like a real user. Describe the goal, not the commands.
 - **`requirements`**: automatic checks against what the agent actually did.
 - **`expectations`**: statements a separate AI reviewer grades after the trial, for things evidence can't show. Prefer requirements when you can.
-- **`preparation`**: `script` runs a setup script before the task, and `directory` copies a folder into the working directory. Setup uploads only `source.path` by itself: pass the script and each file in the directory with `--input` or `--input-manifest`. A directory path is rejected.
+- **`preparation`**: `script` runs a setup script before the task as the `malm` user, and `directory` copies a folder into the working directory. Setup uploads both by itself. See [setup](#setup) for steps that need root.
 
 Requirements:
 
@@ -484,11 +494,13 @@ What the agent says about its own work never counts.
 ## Upload it
 
 ```bash
-malm eval setup --config ./eval.json --input fixtures/example.json
+malm eval setup --config ./eval.json --input 'fixtures/**'
 ```
 
 - This checks the file, uploads it and prints the eval ID. It runs nothing.
-- List each file with `--input`, or use `--input-manifest inputs.json` with `{ "files": [...] }`. Relative paths only.
+- Setup uploads what `eval.json` names by itself: `setup` scripts, `preparation.directory`, `preparation.script` and a `local` or `package` source. It prints the files before it uploads them.
+- Add other files with `--input`, or `--input-manifest inputs.json` with `{ "files": [...] }`. Each entry is a file, a folder or a glob relative to `eval.json`. Quote a glob so your shell leaves it alone.
+- A folder or glob skips dependency, Git and build folders (such as `node_modules`, `.git`, `target`, `venv`) and hidden files other than plugin manifests. Setup refuses links, names that aren't letters, digits, `.`, `_` and `-`, and credential-like names (`auth`, `login`, `token`, `secret`, `cookie`, `credential` or key files). Empty folders aren't uploaded.
 - If setup stops with no clear answer, run it again with `--resume`.
 - Setup writes `.malm/eval.lock.json`. **Commit it**: the next `setup` uses it to update the same eval.
 
