@@ -231,6 +231,7 @@
           "guides/check-a-release-candidate",
           "guides/github-action",
           "guides/results-and-insights",
+          "self-host/shared-server",
           "self-host/users-and-passwords",
           "self-host/observability"
         ]
