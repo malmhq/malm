@@ -1,11 +1,13 @@
 ---
 name: malm-design-eval
-description: Decide what to test when measuring how AI agents use a product, and write the scenarios. Use when the user asks "what should we test?", "write scenarios for my product", "what would a real user ask an agent to do with this?", or wants an eval for a CLI, MCP server, plugin, docs or Skill. Researches the product itself first, then proposes a broad case list and asks only what research could not answer. Hand the finished cases to malm-run-eval to write and run.
+description: Decide what to test when measuring how AI agents use a product, and write the scenarios. Use when the user asks "what should we test?", "write scenarios for my product", "what would a real user ask an agent to do with this?", or wants an eval for a CLI, MCP server, plugin, docs or Skill, or gives only a docs link, package name or MCP server to test. Researches the product itself first, suggests about five tasks and lets the user approve, edit or remove them. Hand the approved cases to malm-run-eval to write and run.
 ---
 
 # Design an eval
 
 A scenario is a task a real user would give their agent, plus an observable way to tell it succeeded. Weak scenarios come from guessing at the product; strong ones come from knowing it. Do not ask the user anything until you have researched.
+
+A docs link, package name or MCP server is enough to start; no repo is needed. If it leads to more than one CLI or MCP server, name them and ask which to test. Never pick one silently. That question is the one exception to researching first. If you run non-interactively, stop there: say you stopped because there are several and you do not pick one, and tell the user to run again naming the product.
 
 1. Research the product before any question. Read everything you can reach: the repo you are in and the code it runs, specs and ADRs, the docs site, README, `llms.txt`, API, CLI and MCP reference, changelog, existing tests and examples, open issues. Then use the interface itself: `<command> --help` and every subcommand (`npx <package> --help` if it is not installed), the MCP server's real tool list with its descriptions and input schemas, or the plugin's manifest, commands and Skills. Run read-only commands freely; change no real account or data.
 2. Map what real users do with it: who they are, the jobs they come for (the quickstart and the most used commands or tools show these), what each job needs first (an account, data, a key, a running service) and where users usually get stuck.
@@ -16,11 +18,25 @@ A scenario is a task a real user would give their agent, plus an observable way 
    - sign-in paths: no authentication, a missing or wrong key, an expired credential, OAuth;
    - discovery: does the agent find the right command or tool, or the right docs page, without being told its name.
 4. Check each case can be graded. Every case needs a prompt written as a goal, not a tool name, the data or state it starts from, the valid ways to do it, and what you can observe afterwards: a command that ran with an exit code, a tool called with certain arguments, a file, an answer that must say something specific. The checks are in https://docs.malmhq.com/guides/write-scenarios.md. Drop or reshape what Malm cannot check or reach, such as a browser-only sign-in.
-5. Run `malm ai-providers list` first. Then ask the user once, in one message with the proposed case list: only what research could not answer or a choice only they can make (which jobs matter most, how the product signs in), each with a default. State these defaults: agents are those the list shows ready; repetitions 3; a test account or test data, so cases that write or delete are dropped if the key points at real data. If a key or plan login is missing, put its exact command in the same message (see Secrets in `malm-get-started`). If you run non-interactively, continue on the defaults; otherwise wait for this one reply, the only stop before results.
-6. Write the case list to `eval-cases.md`: for each case its id, the prompt, the starting state, how to tell it succeeded, and what it covers (job, multi-step, failure or sign-in).
-7. Continue into `malm-run-eval` in the same turn; it writes `eval.json` from these cases and runs it. Stop here only if the user asked only for ideas.
+5. Pick the best five cases, or fewer if the product does not support five. Where they apply, include at least one multi-step task and one failure case; do not fill the list with simple "list" or "create" tasks. Write them to `eval-cases.md`, without the approval line of step 7: for each case its id, the prompt, the starting state, how to tell it succeeded, and what it covers (job, multi-step, failure or sign-in).
+6. Run `malm ai-providers list`. Then send one message that shows every case in full, in this form, and ends with "Approve, edit or remove?":
 
-Done when a case list exists and every case says how to tell it succeeded.
+   > **1. Create and pay an invoice**
+   > Task: "Create an invoice for our new customer Ada Lovelace for €200, then mark it as paid."
+   > Starts from: a test account with no customer named Ada Lovelace.
+   > Done when: the invoice exists, is for €200 and is marked as paid.
+
+   Say you can suggest more, and that extra cases go through the same approve, edit or remove step. State these defaults: agents are those the list shows ready; repetitions 3; a test account or test data, so cases that write or delete are dropped if the key points at real data. Ask nothing else in this message.
+7. Wait for the reply. Approval is per case:
+   - Only the cases the user approved or edited stay. Delete every other case from `eval-cases.md`, and from `eval.json` if it is there, before anything runs. "Approve all", "looks good" or an equally clear yes to the whole list approves all of it.
+   - A reply that only answers something else, such as how sign-in works, approves nothing: ask "Approve, edit or remove?" again, on its own. So does a reply that leaves it unclear which cases to keep.
+   - Once approved, make the first line of `eval-cases.md` exactly `Approved by the user.` Write it at no other time. If you later add or change a case, delete the line and ask again.
+
+   If you run non-interactively and the user did not say up front to run, stop after step 6: show the suggestions, say that nothing ran and that they can reply or run again with their approval. If they did say up front to run (such as "suggest and run"), that instruction approves the list: write the line, say in your output that the list was approved by that instruction, and go on with the defaults. If the user asked only for ideas or a draft `eval.json`, give that, without the line, and run nothing.
+8. After approval, ask only what research could not answer or a choice only they can make (such as how the product signs in), each with a default, in one message; put there too the exact command for a missing key or plan login (see Secrets in `malm-get-started`). With nothing to ask, or non-interactively on the defaults, skip the question.
+9. Continue into `malm-run-eval` in the same turn; it writes `eval.json` from the approved cases only and runs it.
+
+Done when every case says what it starts from and how to tell it succeeded, and the list is either approved and carries the line, or is waiting for approval without it.
 
 ## A strong case next to a weak one
 
