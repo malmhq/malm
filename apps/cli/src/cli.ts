@@ -70,6 +70,14 @@ export const createCli = (packageRoot: string): Command => {
   program.action(() => {
     program.outputHelp();
   });
+  // Commander prints help for `--help` before it rejects an unknown command.
+  program.addHelpText('beforeAll', ({ command }) => {
+    const word = unknownWord(command);
+    if (command.commands.length > 0 && word !== undefined && !word.startsWith('-')) {
+      command.error(`error: unknown command '${word}'`, { code: 'commander.unknownCommand' });
+    }
+    return '';
+  });
   registerAccountCommands(program, options, mode);
   registerStatusCommand(program, { options, mode, packageRoot });
   registerSecretCommands(program, options, mode);
@@ -111,6 +119,23 @@ const editDistance = (a: string, b: string) => {
 /** The first argument, or the command `help` was asked about. */
 const unknownWord = ({ args }: Command) => (args[0] === 'help' ? args[1] : args[0]);
 
+/** Words people try at the top level that name no command and resemble none. */
+const intendedCommands: Record<string, string[]> = {
+  init: ['eval', 'setup', '--init'],
+  auth: ['login'],
+  mcp: ['eval', 'setup', '--init'],
+};
+
+/** What the unknown word most likely meant, as the arguments to run instead. */
+const suggestedCommand = (selected: Command) => {
+  const intended = selected.parent ? undefined : intendedCommands[unknownWord(selected) ?? ''];
+  if (intended) {
+    return intended;
+  }
+  const closest = closestCommand(selected);
+  return closest === undefined ? undefined : [closest];
+};
+
 /** The subcommand within 2 edits (or a third of the word) of the unknown word, or that begins it. */
 const closestCommand = (selected: Command) => {
   const word = unknownWord(selected);
@@ -144,8 +169,8 @@ export const commandInputError = (program: Command, error: CommanderError) => {
   const missing = error.message.match(
     /(?:required option|missing required argument) '([^']+)'/u,
   )?.[1];
-  const suggestion = missing ? undefined : closestCommand(selected);
-  const next = suggestion ? [...argv, suggestion] : [...argv, '--help'];
+  const suggestion = missing ? undefined : suggestedCommand(selected);
+  const next = [...argv, ...(suggestion ?? ['--help'])];
   return new CliError({
     code: 'INVALID_ARGUMENTS',
     message: inputErrorMessage(selected, missing),

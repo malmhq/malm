@@ -27,9 +27,13 @@ describe('unknown commands', () => {
   test.each([
     { args: ['evaluations'], next: ['malm', 'eval'] },
     { args: ['secret', 'list'], next: ['malm', 'secrets'] },
-    { args: ['init'], next: ['malm', '--help'] },
-    { args: ['auth'], next: ['malm', '--help'] },
-    { args: ['mcp'], next: ['malm', '--help'] },
+    { args: ['init'], next: ['malm', 'eval', 'setup', '--init'] },
+    { args: ['auth'], next: ['malm', 'login'] },
+    { args: ['mcp'], next: ['malm', 'eval', 'setup', '--init'] },
+    { args: ['init', '--help'], next: ['malm', 'eval', 'setup', '--init'] },
+    { args: ['evaluations', '--help'], next: ['malm', 'eval'] },
+    { args: ['eval', 'sho', '--help'], next: ['malm', 'eval', 'show'] },
+    { args: ['nonsense', '-h'], next: ['malm', '--help'] },
     { args: ['eval', 'sho'], next: ['malm', 'eval', 'show'] },
     { args: ['help', 'secret'], next: ['malm', 'secrets'] },
   ])('$args fails with a recovery command', async ({ args, next }) => {
@@ -39,6 +43,13 @@ describe('unknown commands', () => {
       error: run.envelope.error?.code,
       next: nextActionDetailsSchema.parse(run.envelope.error?.['details']).next_action.argv,
     }).toStrictEqual({ code: 2, error: 'INVALID_ARGUMENTS', next });
+  });
+
+  test('--help still works on real commands', async () => {
+    for (const args of [['--help'], ['eval', '--help'], ['eval', 'show', '--help'], ['help']]) {
+      const run = await malmRaw(account, args);
+      expect({ args, code: run.code }).toStrictEqual({ args, code: 0 });
+    }
   });
 
   test('help <command> prints that command’s help', async () => {
