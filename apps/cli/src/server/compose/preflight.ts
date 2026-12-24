@@ -180,6 +180,8 @@ export const preflight = async (
     cwd?: string | undefined;
     progress?: (message: string) => void;
     log?: (message: string) => void;
+    /** `reset` replaces the stored values, so a broken file must not stop it. */
+    discardValues?: boolean;
   },
 ): Promise<ComposeContext> => {
   const seams = resolved(dependencies);
@@ -189,7 +191,7 @@ export const preflight = async (
   const socket =
     dependencies.socket ??
     (await detectDockerSocket({ contextHost: await activeContextHost(seams.run) }));
-  const previousEnv = await readComposeEnv();
+  const previousEnv = dependencies.discardValues ? undefined : await readComposeEnv();
   const port = await resolvePort({
     run: seams.run,
     existing,

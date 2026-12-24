@@ -1,12 +1,14 @@
 import { describe, expect, test } from 'vitest';
 import { pathExists } from '../../apps/cli/src/files.ts';
 import { serverDown } from '../../apps/cli/src/server/compose/down.ts';
+import { composeReset } from '../../apps/cli/src/server/compose/reset.ts';
 import { composeEnvFile, composeFile } from '../../apps/cli/src/server/compose/project.ts';
 import { serverUp } from '../../apps/cli/src/server/compose/up.ts';
 import { serverStatePath } from '../../apps/cli/src/server/state.ts';
 import {
   adminLine,
   dockerInfo,
+  home,
   packageRoot,
   releaseDigests,
   runner,
@@ -108,5 +110,23 @@ describe('server down on Docker Compose', () => {
     const stopped = calls[0] ?? [];
     expect(stopped).toContain('down');
     expect(stopped).not.toContain('--env-file');
+  });
+});
+
+describe('server reset on Docker Compose', () => {
+  test('refuses before removing anything when there is no source to install from', async () => {
+    await installed();
+    // A running project keeps its port, so no real port is probed.
+    const { calls, run } = runner(
+      (argv) => dockerInfo(argv) ?? (argv[1] === 'ps' ? { stdout: 'abc123\n' } : {}),
+    );
+    // No release manifest and no checkout above `cwd`: a source-built server, reset from elsewhere.
+    await expect(composeReset({ yes: true }, { run, cwd: home })).rejects.toMatchObject({
+      code: 'SOURCE_NOT_FOUND',
+    });
+    expect(calls.filter((argv) => argv.includes('down'))).toStrictEqual([]);
+    expect(await pathExists(serverStatePath())).toBe(true);
+    expect(await pathExists(composeFile())).toBe(true);
+    expect(await pathExists(composeEnvFile())).toBe(true);
   });
 });
