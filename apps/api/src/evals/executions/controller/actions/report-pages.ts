@@ -59,17 +59,16 @@ const reportPageEntry = async (
     evidence_lost: evidenceLost,
     ...item
   } = controllerReportPageRowSchema.parse(source.raw);
-  const trial = trialAt(
-    scope.execution_id,
-    source.row.config,
-    source.selection.ordinals?.[item.ordinal] ?? item.ordinal,
-  );
+  // The row carries its matrix ordinal; pages number trials by their place in the selection.
+  const position = source.selection.ordinals?.indexOf(item.ordinal) ?? item.ordinal;
+  const trial = trialAt(scope.execution_id, source.row.config, item.ordinal);
   if (trial.trial_id !== item.trial_id) {
     throw conflict();
   }
   await requireEntryCheckpoint(client, scope, { ...item, evidenceLost });
   return controllerResultEntrySchema.parse({
     ...item,
+    ordinal: position,
     // A saved grade replaces the capture's own verdict, which predates the review.
     ...(gradingRevision
       ? { grading_revision: gradingRevision }
@@ -93,6 +92,12 @@ const fitReportPage = (page: z.infer<typeof controllerResultPageSchema>) => {
   return page;
 };
 
+/** The cursor counts selected trials; the page query filters matrix ordinals. */
+const matrixBound = (
+  { ordinals, matrix_size }: NonNullable<WorkRow['selection_manifest']>,
+  position: number,
+) => (ordinals ? (ordinals[position] ?? matrix_size) : position);
+
 /** Read immutable selected attempts in reverse batches so pages can be linked without a giant manifest. */
 export const readControllerReportPage = (pool: Database, scope: Scope) =>
   withControllerAction(pool, scope, async (client, row, action) => {
@@ -104,9 +109,10 @@ export const readControllerReportPage = (pool: Database, scope: Scope) =>
     if (cursor.before_ordinal === 0) {
       return null;
     }
+    const before = matrixBound(selection, cursor.before_ordinal);
     const result = await client.execute(
       sql`SELECT a.trial_id,a.attempt,a.status,a.task_may_have_started,a.checkpoint,a.capture->'outcome' AS outcome,a.ordinal::float8 AS ordinal,g.outcome AS grading_revision,a.retention_state='lost' AS evidence_lost
-        FROM (SELECT DISTINCT ON (scenario_index,agent_index,repetition) scenario_index,agent_index,repetition,attempt,org_id,execution_id,trial_id,status,may_have_started AS task_may_have_started,checkpoint,capture,retention_state,((scenario_index*${row.config.agents.trials.length}+agent_index)*${row.config.settings.repetitions}+repetition-1) AS ordinal FROM malm.attempts WHERE org_id=${scope.org_id}::uuid AND execution_id=${scope.execution_id}::uuid AND ((scenario_index*${row.config.agents.trials.length}+agent_index)*${row.config.settings.repetitions}+repetition-1)<${cursor.before_ordinal} ORDER BY scenario_index DESC,agent_index DESC,repetition DESC,attempt DESC LIMIT 100) a
+        FROM (SELECT DISTINCT ON (scenario_index,agent_index,repetition) scenario_index,agent_index,repetition,attempt,org_id,execution_id,trial_id,status,may_have_started AS task_may_have_started,checkpoint,capture,retention_state,((scenario_index*${row.config.agents.trials.length}+agent_index)*${row.config.settings.repetitions}+repetition-1) AS ordinal FROM malm.attempts WHERE org_id=${scope.org_id}::uuid AND execution_id=${scope.execution_id}::uuid AND ((scenario_index*${row.config.agents.trials.length}+agent_index)*${row.config.settings.repetitions}+repetition-1)<${before} ORDER BY scenario_index DESC,agent_index DESC,repetition DESC,attempt DESC LIMIT 100) a
         ${latestSavedGrade(scope.action_revision)} ORDER BY a.ordinal DESC`,
     );
     const entries = [];

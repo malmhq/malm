@@ -99,6 +99,8 @@ export interface FinishedExecutionInput {
   }) => Promise<void>;
   /** Settings over one repetition, which is two trials. */
   settings?: { repetitions: number };
+  /** Trial ids the run selected; the whole matrix by default. */
+  selected?: string[];
   /** Reviews to put on every trial in the stored results; the trials carry none by default. */
   reviews?: {
     expectation_id: string;
@@ -167,6 +169,7 @@ export const createFinishedExecution = async ({
   withResults = true,
   reviews = [],
   settings,
+  selected,
   stage,
   adjustTrial,
   ...rest
@@ -181,7 +184,7 @@ export const createFinishedExecution = async ({
     scenarios: fixtureConfig.scenarios.slice(0, 1),
     settings: { repetitions: 1, concurrency: 1, ...settings },
   });
-  const selection = sealTrialSelection(config);
+  const selection = sealTrialSelection(config, selected);
   const trials = trialSelectionBatch(executionId, config, {
     manifest: selection,
     offset: 0,
