@@ -1,4 +1,4 @@
-import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { queryOptions, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useRouter } from '@tanstack/react-router';
 import { useCallback } from 'react';
 import { z } from 'zod';
@@ -45,11 +45,14 @@ export type Member = Awaited<ReturnType<typeof fetchMembers>>['members'][number]
 
 const membersKey = (organizationId: string) => ['settings-members', organizationId];
 
-export const useMembers = (authClient: AuthClient, organizationId: string) =>
-  useQuery({
+export const membersQuery = (authClient: AuthClient, organizationId: string) =>
+  queryOptions({
     queryKey: membersKey(organizationId),
     queryFn: async () => await fetchMembers(authClient, organizationId),
   });
+
+export const useMembers = (authClient: AuthClient, organizationId: string) =>
+  useQuery(membersQuery(authClient, organizationId));
 
 /** Accounts made with an emailed code have no name. */
 export const displayName = ({ name, email }: { name: string; email: string }) =>

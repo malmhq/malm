@@ -51,12 +51,33 @@ export const sessionContextQuery = (authClient: ReturnType<typeof createAuthClie
     },
   });
 
+const memberRoleKey = ['member-role'];
+
+/** The viewer's role in the organization, cached as the session context is. */
+export const memberRoleQuery = (
+  authClient: ReturnType<typeof createAuthClient>,
+  organizationId: string,
+) =>
+  queryOptions({
+    queryKey: [...memberRoleKey, organizationId],
+    queryFn: async () => {
+      const { data, error } = await authClient.organization.getActiveMemberRole({
+        query: { organizationId },
+      });
+      if (error !== null) {
+        throw loadError(error);
+      }
+      return data.role;
+    },
+  });
+
 export const hasSessionContext = (queryClient: QueryClient) =>
   queryClient.getQueryData(sessionContextKey) !== undefined;
 
-/** After signing in as someone, or leaving: the next screen reads the session again. */
+/** After signing in as someone, or leaving: the next screen reads the session and role again. */
 export const forgetSessionContext = (queryClient: QueryClient) => {
   queryClient.removeQueries({ queryKey: sessionContextKey });
+  queryClient.removeQueries({ queryKey: memberRoleKey });
 };
 
 /** After a change to the organization: waits for the new one before the screen shows again. */

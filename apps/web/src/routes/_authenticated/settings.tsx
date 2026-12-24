@@ -2,8 +2,8 @@ import { createFileRoute, getRouteApi, Outlet } from '@tanstack/react-router';
 
 import { organizationLogoUrl } from '#/components/settings/organization-logo';
 import { SettingsShell } from '#/components/settings/settings-shell';
+import { memberRoleQuery } from '#/lib/active-organization';
 import { authOptionsQuery } from '#/lib/auth-options-query';
-import { loadError } from '#/lib/error-message';
 
 const routeApi = getRouteApi('/_authenticated/settings');
 
@@ -25,15 +25,19 @@ const SettingsLayout = () => {
 export const Route = createFileRoute('/_authenticated/settings')({
   // Every tab reads this: admins and owners manage, members get "View only". Cloud shows Billing.
   beforeLoad: async ({ context }) => {
-    const { data, error } = await context.authClient.organization.getActiveMemberRole();
-    if (error !== null) {
-      throw loadError(error);
+    // As the session context: read once, then refreshed behind the screen.
+    const options = memberRoleQuery(context.authClient, context.organizationId);
+    let role = context.queryClient.getQueryData(options.queryKey);
+    if (role === undefined) {
+      role = await context.queryClient.query(options);
+    } else {
+      void context.queryClient.refetchQueries({ queryKey: options.queryKey });
     }
     const { billing } = await context.queryClient.query({
       ...authOptionsQuery(context.api),
       staleTime: 'static',
     });
-    return { canManage: data.role !== 'member', billingTab: billing };
+    return { canManage: role !== 'member', billingTab: billing };
   },
   component: SettingsLayout,
 });

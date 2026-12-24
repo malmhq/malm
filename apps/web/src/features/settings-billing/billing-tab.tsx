@@ -14,16 +14,13 @@ import type { ReactNode } from 'react';
 import { ErrorScreen } from '#/components/error-screen';
 import { PageLoading } from '#/components/page-container';
 import { ViewOnlyChip } from '#/components/settings/settings-group';
+import { usageQuery } from '#/lib/api-client';
 
 const routeApi = getRouteApi('/_authenticated/settings/billing');
 
 const TrialsThisMonth = () => {
   const { api, organizationId } = routeApi.useRouteContext();
-  const usage = useQuery(
-    api.queryOptions('get', '/v1/orgs/{orgId}/usage', {
-      params: { path: { orgId: organizationId } },
-    }),
-  );
+  const usage = useQuery(usageQuery(api, organizationId));
   if (usage.isError) {
     return <ErrorScreen error={usage.error} retry={usage.refetch} part="Usage" />;
   }

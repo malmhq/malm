@@ -21,6 +21,15 @@ export const secretsQuery = (api: ReturnType<typeof createApiClient>, orgId: str
 export const aiProvidersQuery = (api: ReturnType<typeof createApiClient>, orgId: string) =>
   api.queryOptions('get', '/v1/orgs/{orgId}/ai-providers', { params: { path: { orgId } } });
 
+export const apiKeysQuery = (api: ReturnType<typeof createApiClient>, orgId: string) =>
+  api.queryOptions('get', '/v1/orgs/{orgId}/api-keys', { params: { path: { orgId } } });
+
+export const sandboxQuery = (api: ReturnType<typeof createApiClient>, orgId: string) =>
+  api.queryOptions('get', '/v1/orgs/{orgId}/sandbox', { params: { path: { orgId } } });
+
+export const usageQuery = (api: ReturnType<typeof createApiClient>, orgId: string) =>
+  api.queryOptions('get', '/v1/orgs/{orgId}/usage', { params: { path: { orgId } } });
+
 export const removeSecret = async (
   client: ReturnType<typeof createFetchApiClient>,
   orgId: string,
