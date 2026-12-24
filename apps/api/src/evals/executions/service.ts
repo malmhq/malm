@@ -15,7 +15,7 @@ import {
   executionResourcesFor,
   executionCredentialReadiness,
 } from './admission.ts';
-import { applyExecutionBuild } from './execution-build.ts';
+import { applyExecutionBuild, readBuildUpload } from './execution-build.ts';
 import type { executionParamsSchema } from './records.schema.ts';
 
 import type { Actor, Organization, SandboxProvider } from '@malm/contracts';
@@ -188,9 +188,11 @@ export const previewExecution = async (
 
   const saved = await readEvaluationDefinition(client, org, evaluationId);
   const blockers: PreviewBlocker[] = [];
+  const uploaded = await readBuildUpload(client, { orgId: org.id, evaluationId }, body.build);
   const config =
-    recordApiErrorBlocker(blockers, () => applyExecutionBuild(saved.config, body.build)) ??
-    saved.config;
+    recordApiErrorBlocker(blockers, () =>
+      applyExecutionBuild(saved.config, body.build, uploaded),
+    ) ?? saved.config;
   const row = { ...saved, config };
   const selection = sealPreviewSelection(row.config, body.trials);
   const trials = trialSelectionBatch('preview', row.config, {

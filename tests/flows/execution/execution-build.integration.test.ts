@@ -1,4 +1,6 @@
-import { mkdtemp, realpath, rm } from 'node:fs/promises';
+import { execFile } from 'node:child_process';
+import { mkdtemp, realpath, rm, writeFile } from 'node:fs/promises';
+import { promisify } from 'node:util';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { jsonObjectSchema, parseJson } from '@malm/contracts';
@@ -6,6 +8,7 @@ import {
   evaluationSchema,
   executionListSchema,
   executionSchema,
+  inputManifestSchema,
   inputReferenceSchema,
   inputUploadPlanSchema,
 } from '@malm/eval-contracts';
@@ -15,6 +18,7 @@ import { afterAll, beforeAll, describe, expect, test } from 'vitest';
 import { unusedBuiltIn } from '../../../apps/api/src/auth/built-in/unused.fixture.ts';
 import { evaluations } from '../../../apps/api/src/evals/database/tables/evaluations.ts';
 import { executions } from '../../../apps/api/src/evals/database/tables/executions.ts';
+import { uploads } from '../../../apps/api/src/evals/database/tables/uploads.ts';
 import { secretCipher } from '../../../apps/api/src/secrets/encryption.ts';
 import { buildServers } from '../../../apps/api/src/server.ts';
 import {
@@ -295,5 +299,109 @@ describe.skipIf(!dbUrl)('a build given for one run', () => {
     expect((await database.admin.select({ id: executions.id }).from(executions)).length).toBe(
       count,
     );
+  });
+
+  /** A real npm tarball, packed by npm itself. */
+  const tarball = async (version: string) => {
+    await writeFile(
+      join(directory, 'package.json'),
+      JSON.stringify({ name: 'acme-auth-cli', version }),
+    );
+    await promisify(execFile)('npm', ['pack', '--silent'], { cwd: directory });
+    return `./acme-auth-cli-${version}.tgz`;
+  };
+
+  const wheel = async (version: string) => {
+    const name = `acme-${version}-py3-none-any.whl`;
+    await writeFile(join(directory, name), 'wheel bytes');
+    return name;
+  };
+
+  const executeFile = (evaluationId: string, file: string, ...flags: string[]) =>
+    cli(['eval', 'execute', '--evaluation', evaluationId, '--package-file', file, ...flags]);
+
+  const runInputs = async (executionId: string) => {
+    const [row] = await database.admin
+      .select({ inputs: executions.inputs })
+      .from(executions)
+      .where(eq(executions.id, executionId));
+    expect.assert(row?.inputs);
+    return inputManifestSchema.parse(
+      await storage.store.readJson({ bucket, key: row.inputs.key }, inputManifestSchema),
+    );
+  };
+
+  test('an uploaded tarball and wheel each run once and never become the saved inputs', async () => {
+    const before = await savedRow(cliEvaluation);
+    // A setup upload left open must neither block a build upload nor be blocked by one.
+    const open = inputUploadPlanSchema.parse(
+      await api('POST', `/evaluations/${cliEvaluation}/uploads`, {
+        expected_revision: before?.revision,
+        files: [],
+      }),
+    );
+    const files = [await tarball('2.1.0-rc.1'), await wheel('2.1.0+local.1')];
+    const results = await Promise.all(files.map((file) => executeFile(cliEvaluation, file)));
+    const ids = results.map((result) => submitted(result));
+
+    expect((await Promise.all(ids.map(frozen))).map((config) => config.source)).toStrictEqual([
+      { kind: 'package', path: 'acme-auth-cli-2.1.0-rc.1.tgz', version: '2.1.0-rc.1' },
+      { kind: 'package', path: 'acme-2.1.0+local.1-py3-none-any.whl', version: '2.1.0+local.1' },
+    ]);
+    expect(
+      (await Promise.all(ids.map(runInputs))).map((manifest) => manifest.files.map((f) => f.path)),
+    ).toStrictEqual([['acme-auth-cli-2.1.0-rc.1.tgz'], ['acme-2.1.0+local.1-py3-none-any.whl']]);
+    expect(await savedRow(cliEvaluation)).toStrictEqual(before);
+    await api('POST', `/uploads/${open.id}/complete`);
+  });
+
+  test('a build upload is accepted only by the organization and evaluation that sealed it', async () => {
+    const other = await save({
+      ...shared,
+      name: 'Acme other CLI',
+      interface: { kind: 'cli', command: 'acme' },
+      source: savedSource,
+      env: modelEnv,
+    });
+    const executionId = submitted(await executeFile(other, await tarball('4.0.0')));
+    const [, , , , , uploadId] = (await runInputs(executionId)).files[0]?.key.split('/') ?? [];
+    expect.assert(uploadId);
+    const build = { kind: 'upload', upload_id: uploadId, version: '4.0.0' };
+
+    const elsewhere = await submit(cliEvaluation, uuid(), build);
+    expect(elsewhere.status).toBe(400);
+    expect(elsewhere.body['error']).toMatchObject({ code: 'EXECUTION_BUILD_INVALID' });
+
+    // The same upload row, owned by another organization, is not visible to this one.
+    const foreignOrg = '75800000-0000-4000-8000-000000000002';
+    await enrollOrganization(database.admin, foreignOrg, 'Other');
+    const saved = await savedRow(other);
+    expect.assert(saved);
+    const foreignEvaluation = uuid();
+    await database.admin
+      .insert(evaluations)
+      .values({ ...saved, id: foreignEvaluation, org_id: foreignOrg });
+    const [upload] = await database.admin.select().from(uploads).where(eq(uploads.id, uploadId));
+    expect.assert(upload);
+    const foreignUpload = uuid();
+    await database.admin.insert(uploads).values({
+      ...upload,
+      id: foreignUpload,
+      org_id: foreignOrg,
+      evaluation_id: foreignEvaluation,
+    });
+    const foreign = await submit(other, uuid(), { ...build, upload_id: foreignUpload });
+    expect(foreign.status).toBe(400);
+    expect(foreign.body['error']).toMatchObject({ code: 'EXECUTION_BUILD_INVALID' });
+    expect((await submit(other, uuid(), build)).status).toBe(202);
+  });
+
+  test.each([
+    { name: 'with --dry-run', file: 'acme-1.0.0-py3-none-any.whl', flags: ['--dry-run'] },
+    { name: 'that is not a package', file: 'package.json', flags: [] },
+    { name: 'that does not exist', file: 'missing.tgz', flags: [] },
+  ])('--package-file is refused $name', async ({ file, flags }) => {
+    const refused = await executeFile(cliEvaluation, file, ...flags);
+    expect(refused.output['error']).toMatchObject({ code: 'INVALID_ARGUMENTS' });
   });
 });

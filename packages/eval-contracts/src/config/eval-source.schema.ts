@@ -136,6 +136,23 @@ export const localSourceSchema = z
     ),
   })
   .strict();
+/** A packed package's file name ends with what installs it. */
+export const packageFilePattern = /\.(?:tgz|whl)$/u;
+export const packageSourceSchema = z
+  .object({
+    kind: z.literal('package'),
+    path: relativePath
+      .refine((value) => packageFilePattern.test(value), 'Use an npm .tgz or a Python .whl file.')
+      .describe(
+        'Path relative to eval.json of a packed npm package (.tgz) or Python wheel (.whl). CLI and stdio MCP only.',
+      ),
+    version: z
+      .string()
+      .max(128)
+      .regex(/^[0-9A-Za-z][0-9A-Za-z.+!_-]*$/u, 'Use the version the package was packed with.')
+      .describe('Version the package was packed with, recorded as the version under test.'),
+  })
+  .strict();
 export const downloadSourceSchema = z
   .object({
     kind: z.literal('download'),
@@ -195,6 +212,7 @@ export const evalSourceSchema = z.discriminatedUnion('kind', [
   goSourceSchema,
   cargoSourceSchema,
   localSourceSchema,
+  packageSourceSchema,
   downloadSourceSchema,
   gitRepositorySourceSchema,
   marketplaceSourceSchema,

@@ -103,6 +103,25 @@
         {
           "type": "object",
           "properties": {
+            "kind": { "type": "string", "const": "package" },
+            "path": {
+              "type": "string",
+              "minLength": 1,
+              "description": "Path relative to eval.json of a packed npm package (.tgz) or Python wheel (.whl). CLI and stdio MCP only."
+            },
+            "version": {
+              "type": "string",
+              "maxLength": 128,
+              "pattern": "^[0-9A-Za-z][0-9A-Za-z.+!_-]*$",
+              "description": "Version the package was packed with, recorded as the version under test."
+            }
+          },
+          "required": ["kind", "path", "version"],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
             "kind": { "type": "string", "const": "download" },
             "url": {
               "type": "string",

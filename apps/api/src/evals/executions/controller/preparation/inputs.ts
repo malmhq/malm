@@ -127,15 +127,17 @@ const ownsManifest = (
   scope: Pick<Scope, 'org_id' | 'evaluation_id' | 'execution_id'>,
   ref: z.infer<typeof inputReferenceSchema>,
 ) => {
-  const prefix = `orgs/${scope.org_id}/evaluations/${scope.evaluation_id}/inputs/${manifest.upload_id}`;
+  const inputs = `orgs/${scope.org_id}/evaluations/${scope.evaluation_id}/inputs/`;
+  // A run manifest names files of other uploads, but only of this organization and evaluation.
+  const ownsFile = ({ key, sha256 }: (typeof manifest.files)[number]) =>
+    key.startsWith(inputs) &&
+    new RegExp(`^[0-9a-f-]{36}/files/\\d+-${sha256}$`, 'u').test(key.slice(inputs.length));
   return (
     manifest.org_id === scope.org_id &&
     manifest.evaluation_id === scope.evaluation_id &&
     manifest.revision === ref.revision &&
-    ref.key === `${prefix}/manifest.json` &&
-    manifest.files.every(
-      (file, index) => file.key === `${prefix}/files/${String(index)}-${file.sha256}`,
-    )
+    ref.key === `${inputs}${manifest.upload_id}/manifest.json` &&
+    manifest.files.every(ownsFile)
   );
 };
 

@@ -82,7 +82,7 @@ const createPlan = async (account: Account, root: string, request: PlanRequest) 
   }
 };
 
-const uploadMissingFiles = async (
+export const uploadMissingFiles = async (
   account: Account,
   plan: UploadPlan,
   upload: { files: Awaited<ReturnType<typeof openInputs>>; progress?: Progress | undefined },
@@ -115,7 +115,7 @@ const uploadMissingFiles = async (
   }
 };
 
-const sealInputs = async (account: Account, planId: string, expectedRevision: number) => {
+export const sealInputs = async (account: Account, planId: string, expectedRevision: number) => {
   const reference = await requestApiJson(
     {
       origin: account.origin,

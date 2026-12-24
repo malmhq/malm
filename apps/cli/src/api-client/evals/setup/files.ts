@@ -72,9 +72,10 @@ const hashOpenedInput = async (file: FileHandle, before: Stats) => {
   return { bytes, sha256: hash.digest('hex') };
 };
 
-const openInput = async (root: string, path: string) => {
+const openInput = async (root: string, path: string, options?: { packed: boolean }) => {
   inputPathSchema.parse(path);
-  if (secretFile(path)) {
+  // A packed package is one explicit build artifact; its name may well say "auth" or "token".
+  if (!options?.packed && secretFile(path)) {
     throw apiClientError('INPUT_FORBIDDEN', 'Credential and login files cannot be uploaded.');
   }
   await assertRealParents(root, path);
@@ -106,7 +107,11 @@ const openInput = async (root: string, path: string) => {
   }
 };
 
-export const openInputs = async (directory: string, paths: string[]) => {
+export const openInputs = async (
+  directory: string,
+  paths: string[],
+  options?: { packed: boolean },
+) => {
   const root = await realpath(directory);
   const files: Awaited<ReturnType<typeof openInput>>[] = [];
   try {
@@ -116,7 +121,7 @@ export const openInputs = async (directory: string, paths: string[]) => {
     }
     for (const path of paths) {
       try {
-        files.push(await openInput(root, path));
+        files.push(await openInput(root, path, options));
       } catch (error) {
         const definition = {
           message:

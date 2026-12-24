@@ -16,7 +16,7 @@ import {
 } from './admission.ts';
 import { readInitialSubmissionReplay } from './history/replay.ts';
 import { definitionRowSchema, inputVersionRowSchema } from './records.schema.ts';
-import { applyExecutionBuild } from './execution-build.ts';
+import { applyExecutionBuild, readBuildUpload } from './execution-build.ts';
 import { recordAdmittedExecution } from './records.ts';
 import { v4 as randomUUID } from 'uuid';
 
@@ -30,7 +30,7 @@ type InputRef = NonNullable<Definition['input_manifest']>;
 
 export type SubmissionRequest = {
   tenant: TenantTransaction;
-  store: Pick<ObjectStore, 'verify' | 'readJson'>;
+  store: Pick<ObjectStore, 'verify' | 'readJson' | 'putJson'>;
   bucket: string;
   orgId: string;
   evaluationId: string;
@@ -97,11 +97,7 @@ const requireAdmissible = async (request: SubmissionRequest, definition: Definit
   }
 };
 
-const requireVerifiedManifest = async (
-  request: SubmissionRequest,
-  definition: Definition,
-  ref: InputRef,
-) => {
+const requireVerifiedManifest = async (request: SubmissionRequest, ref: InputRef) => {
   const { store, bucket, orgId, evaluationId, body } = request;
   await store.verify({ bucket, ...ref });
   const manifest = await store.readJson({ bucket, key: ref.key }, inputManifestSchema);
@@ -112,8 +108,36 @@ const requireVerifiedManifest = async (
   ) {
     throw staleInputs('Input manifest does not match the evaluation.');
   }
-  requireDeclaredSource(definition.config, manifest);
+  return manifest;
 };
+
+type Manifest = z.infer<typeof inputManifestSchema>;
+
+/** A run with an uploaded build freezes its own manifest: the saved files plus that package. */
+const runInputs = async (
+  { store, bucket, orgId, evaluationId }: SubmissionRequest,
+  { manifest, ref }: { manifest: Manifest; ref: InputRef },
+  uploaded: Manifest['files'][number] | undefined,
+): Promise<InputRef> => {
+  if (!uploaded) {
+    return ref;
+  }
+  const id = randomUUID();
+  const object = await store.putJson(
+    { bucket, key: `orgs/${orgId}/evaluations/${evaluationId}/inputs/${id}/manifest.json` },
+    toJsonValue({ ...manifest, upload_id: id }),
+    { maxBytes: 262144 },
+  );
+  return { key: object.key, sha256: object.sha256, bytes: object.bytes, revision: ref.revision };
+};
+
+const withUploaded = (manifest: Manifest, uploaded: Manifest['files'][number] | undefined) =>
+  uploaded
+    ? {
+        ...manifest,
+        files: [...manifest.files.filter((file) => file.path !== uploaded.path), uploaded],
+      }
+    : manifest;
 
 const selectTrials = (
   id: string,
@@ -149,7 +173,9 @@ type Admission = {
   id: string;
   hash: string;
   definition: Definition;
+  /** The saved inputs the request named, and the inputs this run freezes. */
   ref: InputRef;
+  inputs: InputRef;
   selection: ReturnType<typeof sealTrialSelection>;
   trials: ReturnType<typeof selectTrials>['trials'];
 };
@@ -160,7 +186,7 @@ const storedGit = ({ commit, branch }: SubmissionBody) =>
 
 const insertAdmission = (request: SubmissionRequest, admission: Admission) => {
   const { tenant, evaluationId, body, acceptedTrace, refusedSandboxProviders } = request;
-  const { id, hash, definition, ref, selection, trials } = admission;
+  const { id, hash, definition, ref, inputs, selection, trials } = admission;
   return tenant(async (client, org, actor) => {
     const result = await client
       .select({ revision: evaluations.revision, input_manifest: evaluations.inputs })
@@ -216,7 +242,7 @@ const insertAdmission = (request: SubmissionRequest, admission: Admission) => {
       (id, org_id, evaluation_id, config, inputs, selection, status,
        current_request_id, created_by_kind, created_by_id, is_materialized, materialized_count, git)
       VALUES (${id}::uuid, ${org.id}::uuid, ${evaluationId}::uuid,
-        ${JSON.stringify(definition.config)}::jsonb, ${JSON.stringify(ref)}::jsonb,
+        ${JSON.stringify(definition.config)}::jsonb, ${JSON.stringify(inputs)}::jsonb,
         ${JSON.stringify(storedSelection)}::jsonb, 'queued',
         ${body.request_id}::uuid, ${actor.kind}, ${actor.id}, false, 0, ${storedGit(body)}::jsonb)`);
     await client.execute(sql`INSERT INTO malm.execution_requests
@@ -247,10 +273,14 @@ export const submitExecution = async (request: SubmissionRequest) => {
   }
   const saved = await readDefinition(tenant, evaluationId);
   const ref = requireSealedInputs(saved, body);
+  const uploaded = await tenant((client, org) =>
+    readBuildUpload(client, { orgId: org.id, evaluationId }, body.build),
+  );
   // Every check below and the run itself see the build given for this run only.
-  const definition = { ...saved, config: applyExecutionBuild(saved.config, body.build) };
+  const definition = { ...saved, config: applyExecutionBuild(saved.config, body.build, uploaded) };
   await requireAdmissible(request, definition);
-  await requireVerifiedManifest(request, definition, ref);
+  const manifest = withUploaded(await requireVerifiedManifest(request, ref), uploaded);
+  requireDeclaredSource(definition.config, manifest);
   const id = randomUUID();
   const { selection, trials } = selectTrials(id, definition.config, body.trials);
   return insertAdmission(request, {
@@ -258,6 +288,7 @@ export const submitExecution = async (request: SubmissionRequest) => {
     hash,
     definition,
     ref,
+    inputs: await runInputs(request, { manifest, ref }, uploaded),
     selection,
     trials,
   });

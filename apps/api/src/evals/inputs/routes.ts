@@ -185,7 +185,9 @@ const completeUploadRoute = ({ api, withTenant, store, bucket }: InputRoutes) =>
         readUploadPlan(client, org, params.planId),
       );
       const plan = row.plan;
-      if (plan.state === 'sealed') {
+      // Sealing writes the same objects again, so a repeated build seal returns its reference.
+      const sealedBuild = plan.state === 'sealed' && plan.build;
+      if (plan.state === 'sealed' && !plan.build) {
         const current = await withTenant(request, (client, org) =>
           readCurrentInputs(client, org, { evaluationId: params.evaluationId }),
         );
@@ -225,9 +227,11 @@ const completeUploadRoute = ({ api, withTenant, store, bucket }: InputRoutes) =>
           plan,
           signal: cancelled.signal,
         });
-        return await withTenant(request, (client, org) =>
-          commitInputManifest(client, org, { params, plan, reference, transfer }),
-        );
+        return sealedBuild
+          ? reference
+          : await withTenant(request, (client, org) =>
+              commitInputManifest(client, org, { params, plan, reference, transfer }),
+            );
       } finally {
         cancelled.close();
       }

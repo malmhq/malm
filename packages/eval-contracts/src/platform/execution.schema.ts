@@ -3,7 +3,12 @@ import { actorSchema, resourceIdSchema, traceparentSchema } from '@malm/contract
 import { trialSelectionManifestSchema } from './selection/manifest.schema.ts';
 import { executionVisibilitySchema } from './publication/publication.schema.ts';
 import { executionIssues } from './execution-issues.ts';
-import { npmSourceSchema, pypiSourceSchema, remoteUrl } from '../config/eval-source.schema.ts';
+import {
+  npmSourceSchema,
+  packageSourceSchema,
+  pypiSourceSchema,
+  remoteUrl,
+} from '../config/eval-source.schema.ts';
 import { hostedEvalConfigSchema } from './evaluation.schema.ts';
 import { runGitSchema } from './run-git.schema.ts';
 import {
@@ -27,11 +32,20 @@ import {
 } from './execution-status.schema.ts';
 
 const mcpUrlBuildSchema = z.object({ kind: z.literal('mcp-url'), url: remoteUrl }).strict();
+/** A packed package uploaded for one run with a build upload plan. */
+const uploadBuildSchema = z
+  .object({
+    kind: z.literal('upload'),
+    upload_id: resourceIdSchema,
+    version: packageSourceSchema.shape.version,
+  })
+  .strict();
 /** A build tested by this run only; the saved evaluation keeps its own. */
 export const executionBuildSchema = z.discriminatedUnion('kind', [
   npmSourceSchema,
   pypiSourceSchema,
   mcpUrlBuildSchema,
+  uploadBuildSchema,
 ]);
 export type ExecutionBuild = z.infer<typeof executionBuildSchema>;
 export const executionSelectionSchema = z

@@ -149,7 +149,9 @@ const resultFields = (
           'Build',
           result.build.kind === 'mcp-url'
             ? result.build.url
-            : `${result.build.kind} ${result.build.package} ${result.build.version}`,
+            : result.build.kind === 'upload'
+              ? `uploaded package ${result.build.version}`
+              : `${result.build.kind} ${result.build.package} ${result.build.version}`,
         ] as const,
       ]
     : []),
@@ -185,6 +187,10 @@ export const registerEvaluationExecute = (
     .option(
       '--package <spec>',
       'Test this published build in this run only: npm:<name>@<version> or pypi:<name>==<version>',
+    )
+    .option(
+      '--package-file <path>',
+      'Upload a packed npm package (.tgz) or Python wheel (.whl) and test it in this run only',
     )
     .option('--mcp-url <url>', 'Test the remote MCP server at this address in this run only')
     .option('--receipt <file>', 'New private submission receipt destination')

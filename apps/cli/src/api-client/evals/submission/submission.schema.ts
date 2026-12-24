@@ -14,6 +14,7 @@ export const executeOptionsSchema = z
     dryRun: z.boolean().default(false),
     trial: z.array(z.string().min(1).max(120)).default([]),
     package: z.string().min(1).optional(),
+    packageFile: z.string().min(1).optional(),
     mcpUrl: z.string().min(1).optional(),
     receipt: z.string().min(1).optional(),
     resume: z.string().min(1).optional(),
@@ -21,8 +22,8 @@ export const executeOptionsSchema = z
   })
   .strict()
   .superRefine((value, context) => {
-    const { receipt, dryRun, trial, commit, branch, package: spec, mcpUrl } = value;
-    const changes = [receipt, dryRun, trial.length, commit, branch, spec, mcpUrl];
+    const { receipt, dryRun, trial, commit, branch, package: spec, packageFile, mcpUrl } = value;
+    const changes = [receipt, dryRun, trial.length, commit, branch, spec, packageFile, mcpUrl];
     if (value.resume && changes.some(Boolean)) {
       context.addIssue({
         code: 'custom',
@@ -32,14 +33,25 @@ export const executeOptionsSchema = z
     }
   })
   .superRefine((value, context) => {
-    if (value.package && value.mcpUrl) {
-      context.addIssue({ code: 'custom', message: 'Give --package or --mcp-url, not both.' });
+    if ([value.package, value.packageFile, value.mcpUrl].filter(Boolean).length > 1) {
+      context.addIssue({
+        code: 'custom',
+        message: 'Give only one of --package, --package-file or --mcp-url.',
+      });
+    }
+    if (value.packageFile && value.dryRun) {
+      context.addIssue({
+        code: 'custom',
+        message: '--package-file uploads the file, so it cannot be used with --dry-run.',
+      });
     }
   });
 /** How a server without run builds refuses a request that carries one. */
 export const unknownBuildFieldSchema = z.object({
   fields: z.array(z.object({ keys: z.array(z.string()).optional() })),
 });
+/** The only part of a packed package.json the CLI reads. */
+export const packedManifestSchema = z.object({ version: z.string().min(1) });
 /** A deleted fork has no head repository. */
 const repository = z.object({ full_name: z.string() }).nullish();
 /** The part of the GitHub Actions event payload that names a pull request head. */

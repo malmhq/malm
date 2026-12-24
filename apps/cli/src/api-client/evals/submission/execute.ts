@@ -15,12 +15,14 @@ import {
   requestPreview,
   selectionFor,
 } from './execute-request.ts';
+import { readPackageFile, uploadPackage } from './package-upload.ts';
 import type { Target } from './execute-request.ts';
 import type { PlanRole } from './plan-roles.ts';
 import { acceptExecution } from './execute-response.ts';
-import { unknownBuildFieldSchema, type executeOptionsSchema } from './submission.schema.ts';
+import type { executeOptionsSchema } from './submission.schema.ts';
+import { refusedBuild } from './refused-build.ts';
 import { CliError } from '../../../errors.ts';
-import { ApiHttpError, apiClientError } from '../../client.ts';
+import { apiClientError } from '../../client.ts';
 
 /** The first blocker the server preview reports, as the error the run stops with. */
 const failOnBlocker = (preview: Awaited<ReturnType<typeof requestPreview>>) => {
@@ -36,21 +38,6 @@ const failOnBlocker = (preview: Awaited<ReturnType<typeof requestPreview>>) => {
     );
   }
 };
-
-const lacksBuildField = (error: ApiHttpError) =>
-  unknownBuildFieldSchema
-    .safeParse(error.response?.details)
-    .data?.fields.some((field) => field.keys?.includes('build')) ?? false;
-
-/** A server without run builds refuses the unknown field; it never runs the saved build instead. */
-export const refusedBuild = (error: unknown, { build }: { build?: unknown }) =>
-  build && error instanceof ApiHttpError && lacksBuildField(error)
-    ? new CliError({
-        code: 'SERVER_TOO_OLD',
-        message: 'The server is too old to take a build at run time. No execution was submitted.',
-        hint: 'Upgrade the server, or run without --package and --mcp-url.',
-      })
-    : undefined;
 
 /** The saved receipt a resume names, if this is a resume at all. */
 const savedReceipt = (
@@ -112,17 +99,24 @@ const submitEvaluation = async (
   } = {},
 ) => {
   const options = parseExecuteOptions(raw);
+  const build = buildFor(options);
+  // Read before any request, so a wrong file is refused without touching the server.
+  const packed =
+    options.packageFile === undefined ? undefined : await readPackageFile(options.packageFile);
   const account = await loadAccount(accountOptions);
   const target = { account, binding: scopeFor(account), id: options.evaluation };
-  const selection = selectionFor(options.trial, buildFor(options));
   const saved = await savedReceipt(options, target);
-  const { config } = await readDefinition(account, options.evaluation);
+  const { config, revision } = await readDefinition(account, options.evaluation);
   const roles = planRoles(config);
   const plans = [...new Set(roles.map(({ plan }) => plan))];
   const modelKey = evalModelAgents(config).some(
     (agent) => evalAgentCredentialEnv(agent) !== undefined,
   );
   await dependencies.onWarnings?.(plans, modelKey);
+  const selection = selectionFor(
+    options.trial,
+    packed ? await uploadPackage(target, packed, revision) : build,
+  );
   if (options.dryRun) {
     return previewEvaluation(target, selection, {
       roles,

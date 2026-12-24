@@ -13,6 +13,8 @@ import { join } from 'node:path';
 import { afterAll, afterEach, describe, expect, test } from 'vitest';
 
 import { dataOf, malm, malmRaw } from './support/cli.ts';
+import { buildWheel, packTarball } from './support/packages.ts';
+import { scratchDirectory } from './support/scratch.ts';
 import {
   attemptsIn,
   cancelExecution,
@@ -22,6 +24,8 @@ import {
   dryRunEval,
   evidenceProblems,
   executeEval,
+  setupDirectory,
+  writeSourced,
   firstTrialRecord,
   leftoverContainers,
   rerunExecution,
@@ -167,6 +171,51 @@ describe('keyless end-to-end run', () => {
     expect({ outcomes, recorded, after: await show() }).toStrictEqual({
       outcomes: [{ watch: 0 }, { watch: 0 }],
       recorded: versions,
+      after: before,
+    });
+  });
+
+  test('1.4c a packed tarball and wheel install in the sandbox and record their versions', async () => {
+    const show = async () =>
+      dataOf(
+        evaluationShowSchema,
+        await malm(stack.account, ['eval', 'show', '--evaluation', passing.evaluation.id]),
+      );
+    const before = await show();
+    const directory = await scratchDirectory('malm-black-box-package-');
+    // Saved in eval.json: setup uploads the tarball as one of the evaluation's inputs.
+    const saved = await packTarball(directory, '1.0.0');
+    await writeSourced(directory, { kind: 'package', path: saved, version: '1.0.0' });
+    const packed = await setupDirectory(stack.account, directory);
+    const savedExecution = await executeEval(stack.account, packed);
+    // Given for one run: the npm evaluation's own source stays as it is.
+    const files = [
+      await packTarball(directory, '2.0.0-rc.1'),
+      await buildWheel(directory, '3.0.0+local.1'),
+    ];
+    const uploaded = await Promise.all(
+      files.map(async (file) => {
+        const run = await malm(
+          stack.account,
+          ['eval', 'execute', '--evaluation', passing.evaluation.id, '--package-file', file],
+          { cwd: directory },
+        );
+        return dataOf(executeSchema, run).execution.execution_id;
+      }),
+    );
+    const executed = [savedExecution, ...uploaded];
+    const outcomes = await Promise.all(
+      executed.map(async (execution) => ({
+        watch: (await watchExecution(stack.account, execution)).code,
+      })),
+    );
+    const list = dataOf(executionListSchema, await malm(stack.account, ['execution', 'list']));
+    const recorded = executed.map(
+      (execution) => list.items.find((item) => item.id === execution)?.product_version,
+    );
+    expect({ outcomes, recorded, after: await show() }).toStrictEqual({
+      outcomes: [{ watch: 0 }, { watch: 0 }, { watch: 0 }],
+      recorded: ['1.0.0', '2.0.0-rc.1', '3.0.0+local.1'],
       after: before,
     });
   });

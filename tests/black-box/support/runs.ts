@@ -84,6 +84,15 @@ export const setupCrowdedCanary = async (account: Account): Promise<Eval> => {
   return setupDirectory(account, directory);
 };
 
+/** The passing CLI canary, testing another source. */
+export const writeSourced = async (directory: string, source: object) => {
+  const text = await readFile(join(canaryEvals, 'claude-cli-npm', 'eval.json'), 'utf8');
+  await writeFile(
+    join(directory, 'eval.json'),
+    text.replace(/"source": \{[^}]*\}/u, `"source": ${JSON.stringify(source)}`),
+  );
+};
+
 /**
  * A canary `eval.json` written with seven-space indentation and no final newline:
  * valid, but not what `malm format` writes. Returns the file's exact text.

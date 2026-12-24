@@ -124,17 +124,18 @@ Submit one durable server execution; does not wait or run locally
 
 Options:
 
-| Option              | Required | Description                                                                                                        | Default |
-| ------------------- | -------- | ------------------------------------------------------------------------------------------------------------------ | ------- |
-| `--evaluation <id>` | Yes      | Evaluation ID                                                                                                      |         |
-| `--dry-run`         | No       | Preview the saved revision without creating an execution or receipt                                                |         |
-| `--trial <id>`      | No       | Select this configured trial; repeat for more                                                                      | `[]`    |
-| `--commit <sha>`    | No       | Commit this run is for; detected in GitHub Actions                                                                 |         |
-| `--branch <name>`   | No       | Branch this run is for; detected in GitHub Actions                                                                 |         |
-| `--package <spec>`  | No       | Test this published build in this run only: npm:&lt;name&gt;@&lt;version&gt; or pypi:&lt;name&gt;==&lt;version&gt; |         |
-| `--mcp-url <url>`   | No       | Test the remote MCP server at this address in this run only                                                        |         |
-| `--receipt <file>`  | No       | New private submission receipt destination                                                                         |         |
-| `--resume <file>`   | No       | Reuse this saved request after an uncertain response                                                               |         |
+| Option                  | Required | Description                                                                                                        | Default |
+| ----------------------- | -------- | ------------------------------------------------------------------------------------------------------------------ | ------- |
+| `--evaluation <id>`     | Yes      | Evaluation ID                                                                                                      |         |
+| `--dry-run`             | No       | Preview the saved revision without creating an execution or receipt                                                |         |
+| `--trial <id>`          | No       | Select this configured trial; repeat for more                                                                      | `[]`    |
+| `--commit <sha>`        | No       | Commit this run is for; detected in GitHub Actions                                                                 |         |
+| `--branch <name>`       | No       | Branch this run is for; detected in GitHub Actions                                                                 |         |
+| `--package <spec>`      | No       | Test this published build in this run only: npm:&lt;name&gt;@&lt;version&gt; or pypi:&lt;name&gt;==&lt;version&gt; |         |
+| `--package-file <path>` | No       | Upload a packed npm package (.tgz) or Python wheel (.whl) and test it in this run only                             |         |
+| `--mcp-url <url>`       | No       | Test the remote MCP server at this address in this run only                                                        |         |
+| `--receipt <file>`      | No       | New private submission receipt destination                                                                         |         |
+| `--resume <file>`       | No       | Reuse this saved request after an uncertain response                                                               |         |
 
 ### `malm eval list`
 
