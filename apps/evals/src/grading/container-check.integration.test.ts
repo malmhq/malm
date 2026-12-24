@@ -315,6 +315,7 @@ test(
         reviews: [],
         checks: {
           requirements: scenario.requirements,
+          interface_calls: { confirmed_calls: 2, coverage: 'complete' },
           findings: [
             {
               requirement_id: 'cli-exit-fails',
