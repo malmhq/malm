@@ -7,16 +7,16 @@ import { serverError } from '../failures.ts';
 export type DockerRuntime = 'docker-desktop' | 'orbstack' | 'colima' | 'engine' | 'environment';
 
 export type DockerSocket = {
-  /** The host path compose mounts at /var/run/docker.sock inside the controller. */
+  /** The daemon-side path compose mounts at /var/run/docker.sock inside the controller. */
   path: string;
   runtime: DockerRuntime;
 };
 
 /**
- * Where Docker listens for the chosen runtime. OrbStack and Colima keep their
- * socket under the home directory they share with their VM, so the same path
- * resolves for the daemon; Docker Desktop and Docker Engine answer on
- * /var/run/docker.sock inside their own environment.
+ * Where Docker listens for the chosen runtime. OrbStack keeps its socket under
+ * the home directory it shares with its VM, so the same path resolves for the
+ * daemon; Docker Desktop and Docker Engine answer on /var/run/docker.sock
+ * inside their own environment.
  */
 const candidates = (home: string): ReadonlyArray<{ path: string; runtime: DockerRuntime }> => [
   { path: join(home, '.orbstack/run/docker.sock'), runtime: 'orbstack' },
@@ -71,6 +71,15 @@ const installedRuntime = async (
 };
 
 /**
+ * Colima's host socket is a forward its VM cannot mount over virtiofs; inside
+ * the VM the daemon listens on the default path.
+ */
+const daemonSide = (socket: DockerSocket): DockerSocket =>
+  /\/\.?colima\/(?:[^/]+\/)?docker\.sock$/.test(socket.path)
+    ? { path: '/var/run/docker.sock', runtime: 'colima' }
+    : socket;
+
+/**
  * The socket the controller mounts. DOCKER_HOST wins, because that is the
  * daemon every other Docker command in this shell reaches; otherwise the first
  * installed runtime's socket wins, then Docker's own default.
@@ -84,16 +93,14 @@ export const detectDockerSocket = async (
     contextHost?: string | undefined;
   } = {},
 ): Promise<DockerSocket> => {
-  const fromEnvironment = socketFromEnvironment(options.environment ?? process.env);
-  if (fromEnvironment !== undefined) {
-    return fromEnvironment;
-  }
-  const fromContext = socketFromContext(options.contextHost);
-  if (fromContext !== undefined) {
-    return fromContext;
+  const named =
+    socketFromEnvironment(options.environment ?? process.env) ??
+    socketFromContext(options.contextHost);
+  if (named !== undefined) {
+    return daemonSide(named);
   }
   const installed = await installedRuntime(options.home ?? homedir(), options.exists ?? pathExists);
   // No socket is visible here; the Docker daemon resolves the bind source inside
   // its own environment, where the default path always exists.
-  return installed ?? { path: '/var/run/docker.sock', runtime: 'engine' };
+  return daemonSide(installed ?? { path: '/var/run/docker.sock', runtime: 'engine' });
 };
