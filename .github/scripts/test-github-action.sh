@@ -11,7 +11,7 @@ trap 'rm -rf -- "$work"' EXIT
 export PATH="$work:$PATH" WORK=$work STATE_DIR=$work EVALUATION=e1 RETRY_SECONDS=0
 export MALM_API_ORIGIN=http://127.0.0.1:1 MALM_API_KEY=k GH_TOKEN=t
 export GITHUB_REPOSITORY=acme/app GITHUB_EVENT_PATH=$work/event.json GITHUB_OUTPUT=$work/output
-export BASE_BRANCH=main WEB_URL='' MIN_PASS_RATE='' MAX_DROP='' PACKAGE='' MCP_URL='' TIMEOUT_MINUTES=1
+export BASE_BRANCH=main WEB_URL='' MIN_PASS_RATE='' MAX_DROP='' PACKAGE='' MCP_URL='' PACKAGE_FILE='' TIMEOUT_MINUTES=1
 
 cat > "$work/malm" <<'SH'
 #!/usr/bin/env bash
@@ -73,6 +73,17 @@ $(cat "$work/log")"
 echo '{"pull_request":{"number":7}}' > "$work/event.json"
 echo '[]' > "$work/comments.json"
 echo now > "$work/execution-id"
+
+# run NAME EXPECTED_ARGS: what `run` passes to `eval execute`.
+run() {
+  : > "$work/calls"
+  "$action" run > "$work/log" || fail "$1: $(cat "$work/log")"
+  grep -qxF -- "malm --json eval execute --evaluation e1$2" "$work/calls" || fail "$1: $(cat "$work/calls")"
+  printf 'ok: %s\n' "$1"
+}
+run 'the saved build runs with no build flag' ''
+PACKAGE_FILE=dist/app.tgz run 'a packed file is named from the job directory' " --package-file $PWD/dist/app.tgz"
+PACKAGE_FILE=/tmp/app.whl run 'an absolute path stays as it is' ' --package-file /tmp/app.whl'
 
 trend 30 24
 report 'with no rule a lower pass rate only informs' 0

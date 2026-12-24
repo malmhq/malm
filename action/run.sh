@@ -45,6 +45,8 @@ start() {
   local args=(eval execute --evaluation "$EVALUATION") out
   [ -z "$PACKAGE" ] || args+=(--package "$PACKAGE")
   [ -z "$MCP_URL" ] || args+=(--mcp-url "$MCP_URL")
+  # The run starts from the state directory, so a path in the checkout is made absolute first.
+  [ -z "$PACKAGE_FILE" ] || args+=(--package-file "$([[ "$PACKAGE_FILE" == /* ]] || printf '%s/' "$PWD")$PACKAGE_FILE")
   # The CLI keeps a receipt beside its working directory; keep it out of the checkout.
   cd "$state"
   out="$(malm --json "${args[@]}")" || { printf '%s\n' "$out"; return 1; }

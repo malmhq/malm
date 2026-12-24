@@ -13,6 +13,8 @@ inputs:
     required: true
   package:
     description: 'Test this published build: npm:<name>@<version> or pypi:<name>==<version>'
+  package-file:
+    description: Upload this packed npm package (.tgz) or Python wheel and test it
   mcp-url:
     description: Test the remote MCP server at this address
   cli-version:
@@ -81,6 +83,7 @@ runs:
         EVALUATION: ${{ inputs.evaluation }}
         PACKAGE: ${{ inputs.package }}
         MCP_URL: ${{ inputs.mcp-url }}
+        PACKAGE_FILE: ${{ inputs.package-file }}
         TIMEOUT_MINUTES: ${{ inputs.timeout }}
       run: '"$GITHUB_ACTION_PATH/run.sh" run'
 

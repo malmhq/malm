@@ -233,6 +233,12 @@ branch, with no required reviewer, holding the secret `MALM_API_KEY` for
   `malm ai-providers add`. Until then their trials end with no verdict, which the job summary
   says; they are not failures.
 
+Before a release, the same Malm on Malm eval can run on a pull request: add the label
+`malm-eval`. `.github/workflows/malm-eval.yml` then packs the pull request's CLI, runs the eval in
+the repository variable `MALM_PR_EVALUATION_ID` against it with the repository secret
+`MALM_API_KEY`, and comments the numbers. Each new push runs it again and cancels the older run.
+Pull requests from forks never run it. It only informs.
+
 The image build fails the run when a runtime image layer is uncompressed.
 
 If a release fails before `publish`, don't reuse or move the tag: fix `main` and release

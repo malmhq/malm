@@ -10,10 +10,11 @@ import { join } from 'node:path';
 import { afterAll, afterEach, beforeAll, describe, expect, test } from 'vitest';
 
 import { dataOf, malm, repoRoot } from './support/cli.ts';
+import { packTarball } from './support/packages.ts';
 import { setupCanary, setupWaitingCanary, waitFor } from './support/runs.ts';
 import type { Eval } from './support/runs.ts';
 import { scratchDirectory } from './support/scratch.ts';
-import { executeSchema, showSchema } from './support/shapes.schema.ts';
+import { executeSchema, executionListSchema, showSchema } from './support/shapes.schema.ts';
 import { addPlaceholderModelSecret, startStack } from './support/stack.ts';
 import type { Stack } from './support/stack.ts';
 
@@ -75,6 +76,7 @@ const job = async (evaluation: Eval, settings: NodeJS.ProcessEnv = {}): Promise<
       MALM_API_KEY: stack.account.apiKey ?? '',
       EVALUATION: evaluation.id,
       PACKAGE: '',
+      PACKAGE_FILE: '',
       MCP_URL: '',
       TIMEOUT_MINUTES: '15',
       BASE_BRANCH: 'main',
@@ -93,9 +95,9 @@ const job = async (evaluation: Eval, settings: NodeJS.ProcessEnv = {}): Promise<
   };
 };
 
-const startStep = (current: Job, step: string) => {
+const startStep = (current: Job, step: string, cwd?: string) => {
   // Its own process group, so a test can end the step as a cancelled job does.
-  const child = spawn(script, [step], { env: current.env, detached: true });
+  const child = spawn(script, [step], { cwd, env: current.env, detached: true });
   let output = '';
   child.stdout.on('data', (chunk: Buffer) => (output += chunk.toString()));
   child.stderr.on('data', (chunk: Buffer) => (output += chunk.toString()));
@@ -108,7 +110,7 @@ const startStep = (current: Job, step: string) => {
   return { pid: child.pid, ended };
 };
 
-const step = (current: Job, name: string) => startStep(current, name).ended;
+const step = (current: Job, name: string, cwd?: string) => startStep(current, name, cwd).ended;
 
 const read = (current: Job, file: string) => readFile(join(current.state, file), 'utf8');
 
@@ -176,6 +178,22 @@ describe('GitHub Action script', () => {
     const comment = await read(current, 'comment.md');
     expect(comment).toContain('| Base (`main`) | Now |');
     expect(comment).toContain('| **Total** |  | 1/1 | 1/1 |');
+  });
+
+  test('uploads a packed package named from the job directory', async () => {
+    const evaluation = await setupCanary(stack.account, 'claude-cli-npm');
+    const checkout = await scratchDirectory('malm-black-box-checkout-');
+    const current = await job(evaluation, {
+      PACKAGE_FILE: await packTarball(checkout, '2.0.0-rc.1'),
+    });
+    const run = await step(current, 'run', checkout);
+    expect(run.code, run.output).toBe(0);
+    const report = await step(current, 'report');
+    expect(report.code, report.output).toBe(0);
+    const execution = (await read(current, 'execution-id')).trim();
+    const list = dataOf(executionListSchema, await malm(stack.account, ['execution', 'list']));
+    expect(list.items.find((item) => item.id === execution)?.product_version).toBe('2.0.0-rc.1');
+    expect(await outputsOf(current)).toMatchObject({ now: { passed: 1, total: 1 } });
   });
 
   test('a run past the timeout is cancelled and the job fails', async () => {

@@ -79,10 +79,14 @@ Use the same workflow with your server's address. Leave `web-url` out: the repor
 
 ## Test the pull request's build
 
-Without `package` or `mcp-url` the run tests the build saved in your eval, not your change. Give one:
+Without `package`, `package-file` or `mcp-url` the run tests the build saved in your eval, not your
+change. Give one; the CLI refuses more than one:
 
 - `package: npm:your-cli@1.4.0-pr.12` or `package: pypi:your-cli==1.4.0.dev12`, published by an
   earlier step of your job. It needs a CLI release newer than 0.6.2.
+- `package-file`, an npm tarball (`npm pack`) or Python wheel your job built, so you publish nothing.
+  It needs a CLI release newer than 0.6.3, and a server that has the feature. A packed package's
+  [install scripts run in the sandbox](/guides/run-an-eval#test-another-build-in-one-run).
 - `mcp-url`, the address where your job deployed this change. It needs a CLI release newer than
   0.6.2, and [secrets](/reference/secrets) are sent only to the addresses listed on them.
 
@@ -124,6 +128,7 @@ the comment says so. A broken rule is written in the comment, for example
 | `api-key`       | Organization API key                        | required                |
 | `evaluation`    | Eval ID                                     | required                |
 | `package`       | Published package to test                   | the saved build         |
+| `package-file`  | Packed `.tgz` or `.whl` to upload and test  | the saved build         |
 | `mcp-url`       | Remote MCP server address to test           | the saved address       |
 | `cli-version`   | Version of `@malmhq/malm`                   | `latest`                |
 | `timeout`       | Minutes to wait before the run is cancelled | `60`                    |
