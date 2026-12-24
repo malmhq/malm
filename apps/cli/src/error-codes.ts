@@ -111,7 +111,8 @@ export const cliErrorCodes = {
   ORGANIZATION_UNAVAILABLE: 'The organization is not active.',
   ORIGIN_INVALID: 'The API origin is not a valid HTTPS origin.',
   ORIGIN_MISMATCH: 'The saved credential belongs to a different API origin.',
-  ORIGIN_REQUIRED: 'No API origin was chosen and no local server is recorded.',
+  ORIGIN_REQUIRED:
+    'No API origin was chosen and no local server is recorded. Run malm server up, or malm login --api-origin <origin>.',
   PORT_IN_USE: 'A port the local server needs is already in use.',
   PORT_MISMATCH: 'The running local server publishes a different port than requested.',
   PUBLISH_CANCELLED: 'Publishing was cancelled and the run stays private.',

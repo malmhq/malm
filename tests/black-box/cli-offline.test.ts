@@ -179,6 +179,11 @@ describe('malm format', () => {
 });
 
 describe('commands that fail before they reach a server', () => {
+  test('--help names the offline check for eval.json', async () => {
+    const run = await malm(account, ['--help']);
+    expect(run.stdout).toContain('malm format --check ./eval.json');
+  });
+
   test('3.10 show --timeout without --watch is EXECUTION_OPTIONS_INVALID, not silently ignored', async () => {
     const run = await malm(account, [
       'execution',
