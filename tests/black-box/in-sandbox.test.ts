@@ -236,7 +236,8 @@ describe('inside the sandbox', () => {
         cwd: directory,
         env,
       });
-      const cause = broken ? 'not a git repository' : 'git is not on PATH';
+      // Git versions word a broken .git differently, so look for Malm's own words.
+      const cause = broken ? 'Git could not list the files to upload' : 'git is not on PATH';
       return { error: run.envelope.error?.code, told: run.envelope.error?.message.includes(cause) };
     };
     expect([await stopped(true, {}), await stopped(false, { PATH: '/nowhere' })]).toStrictEqual([
