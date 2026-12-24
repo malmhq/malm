@@ -14,8 +14,9 @@ export const registerFormatCommand = (program: Command, mode: () => OutputMode):
     .option('--check', 'Validate only; never write the file')
     .action(async (file: string, options: { check?: true }) => {
       const path = resolve(file);
+      let secrets: string[];
       try {
-        await formatWorkflowJson(path, options.check === true);
+        secrets = await formatWorkflowJson(path, options.check === true);
       } catch (error) {
         if (error instanceof CliError) {
           throw error;
@@ -28,7 +29,11 @@ export const registerFormatCommand = (program: Command, mode: () => OutputMode):
               : 'The workflow file could not be formatted.',
         );
       }
-      const next = 'Run malm eval setup --config <file> to save the evaluation.';
+      const save = 'run malm eval setup --config <file> to save the evaluation.';
+      const next =
+        secrets.length === 0
+          ? `R${save.slice(1)}`
+          : `The file names trial secrets (${secrets.join(', ')}). For each one malm secrets list does not show, the user runs malm secrets add <name> --use trial --destination <product origin> in their own terminal and types the value there; when you hand the file over, give them that command. Then ${save}`;
       if (options.check === true) {
         printResult({ path, valid: true }, mode(), {
           title: 'Workflow JSON is valid',

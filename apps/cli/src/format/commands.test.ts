@@ -39,7 +39,7 @@ test('an invalid eval.json lists each problem with its path and stays unchanged'
 test('--check passes a valid eval.json without changing it', async () => {
   const text = JSON.stringify(evaluationStarter);
   const path = await fileWith(text);
-  await expect(formatWorkflowJson(path, true)).resolves.toBeUndefined();
+  await expect(formatWorkflowJson(path, true)).resolves.toStrictEqual([]);
   expect(await readFile(path, 'utf8')).toStrictEqual(text);
 });
 
@@ -49,4 +49,16 @@ test('format rewrites a valid eval.json in place', async () => {
   expect(await readFile(path, 'utf8')).toStrictEqual(
     `${JSON.stringify(evaluationStarter, null, 2)}\n`,
   );
+});
+
+test('--check names each trial secret the file references, once', async () => {
+  const env = {
+    FIRST: { secret: 'example-api' },
+    SECOND: { secret: 'example-api' },
+    OTHER: { secret: 'other-api' },
+  };
+  const path = await fileWith(
+    JSON.stringify({ ...evaluationStarter, env: { ...evaluationStarter.env, ...env } }),
+  );
+  await expect(formatWorkflowJson(path, true)).resolves.toStrictEqual(['example-api', 'other-api']);
 });
