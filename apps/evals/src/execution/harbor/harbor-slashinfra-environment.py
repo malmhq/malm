@@ -437,25 +437,25 @@ class SlashInfraEnvironment(BaseEnvironment):
         """Run a command as a background job; return (exit code, stdout, stderr)."""
         directory = f'{JOB_ROOT}/harbor-job-{uuid.uuid4().hex}'
         # sudo copies its arguments into SUDO_COMMAND, which a plain `env` in the agent prints,
-        # so the command and env values travel in a private file that removes itself.
-        lines = ['rm -f -- "$0"']
+        # so the command and env values are piped to it. No file holds them: the agent's user
+        # could not delete one from the job's directory.
+        lines = []
         for key, value in (env or {}).items():
             if not ENV_NAME.fullmatch(key):
                 raise ValueError(f'{key!r} is not a valid environment variable name.')
             lines.append(f'export {key}={shlex.quote(value)}')
-        lines += ['unset SUDO_COMMAND', f'exec bash -c {shlex.quote(command)}']
+        lines += ['unset SUDO_COMMAND', 'exec </dev/null', f'exec bash -c {shlex.quote(command)}']
         if user is None or str(user) == 'root' or str(user) == '0':
-            prefix, owner = 'sudo', None
+            prefix = 'sudo'
         else:
             prefix = f'sudo -u {shlex.quote(str(user))} -H'
-            owner = shlex.quote(str(user))
         quoted = shlex.quote(directory)
         # A job reports the exit code of its last line, so the command writes its own result files.
+        # `printf` is a shell builtin, so the piped text is in no process's arguments.
         script = (
             f'mkdir -p {quoted}\n'
-            f'(umask 077 && printf %s {shlex.quote(chr(10).join(lines))} >{quoted}/run)\n'
-            + (f'sudo chown {owner} {quoted}/run\n' if owner else '')
-            + f'{prefix} bash {quoted}/run >{quoted}/stdout 2>{quoted}/stderr\n'
+            f'printf %s {shlex.quote(chr(10).join(lines))} | '
+            f'{prefix} bash -c \'eval "$(cat)"\' >{quoted}/stdout 2>{quoted}/stderr\n'
             f'echo $? >{quoted}/code.tmp; mv {quoted}/code.tmp {quoted}/code\n'
         )
         params = []

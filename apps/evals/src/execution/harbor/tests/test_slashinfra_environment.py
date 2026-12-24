@@ -40,7 +40,11 @@ WAIT_CAP_SEC = 0.5
 SHIMS = {
     'sudo': 'echo "$*" >>"$(dirname "$0")/sudo.log"\n'
     'while :; do case "$1" in -u) shift 2;; -H|-E) shift;; *) break;; esac; done\n'
-    'export SUDO_COMMAND="$*"\nexec "$@"\n',
+    # The job directory belongs to the job's user: another user cannot write or delete in it.
+    'for a; do case "$a" in /tmp/harbor-job-*/*) d=$(dirname "$a"); chmod a-w "$d";; esac; done\n'
+    'export SUDO_COMMAND="$*"\n'
+    '[ -n "$d" ] || exec "$@"\n'
+    '"$@"; code=$?; chmod u+w "$d"; exit $code\n',
     'chown': 'exit 0\n',
 }
 
@@ -277,13 +281,12 @@ class SlashInfraTest(unittest.IsolatedAsyncioTestCase):
             "env | grep -E '^(SUDO_COMMAND|OPENAI_API_KEY)=|launch-marker'",
             user='malm', cwd=str(self.tmp), env={'OPENAI_API_KEY': 's3cr3t-key'},
         )
-        self.assertEqual(result.return_code, 0, result.stderr)
-        self.assertEqual(result.stdout, 'OPENAI_API_KEY=s3cr3t-key\n')
+        self.assertEqual(
+            (result.stdout, result.stderr, result.return_code), ('OPENAI_API_KEY=s3cr3t-key\n', '', 0)
+        )
         sudo = (self.tmp / 'shims/sudo.log').read_text()
         self.assertNotIn('s3cr3t-key', sudo)
         self.assertNotIn('grep', sudo)
-        # The file that carried them is removed before the command starts.
-        self.assertFalse(Path(sudo.split()[-1]).exists())
 
     async def test_files_over_the_limit_move_in_parts(self):
         environment = self.environment()
