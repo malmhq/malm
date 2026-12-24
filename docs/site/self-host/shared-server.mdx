@@ -1,0 +1,90 @@
+---
+title: 'Run a shared server'
+sidebarTitle: 'Shared server'
+description: 'Put HTTPS in front of your Malm server, invite people and sign in from other machines.'
+---
+
+This guide is for the person who runs the server. Teammates you invite follow [Use a shared server](/guides/shared-server).
+
+Below, `https://malm.example.com` stands for your server's address.
+
+<Warning>
+  Everyone who can reach the address can try to sign in. Prefer a private network, such as a VPN,
+  over the public internet. The trial controller also controls the server machine's Docker, so use a
+  machine you keep for Malm and run trials on a hosted [sandbox](/reference/sandboxes).
+</Warning>
+
+## 1. Put HTTPS in front
+
+`malm server up` publishes the API on `127.0.0.1:3100` only, in plain `http`. Run something on the same machine that serves HTTPS and passes requests to that port. Two common choices:
+
+- **A private address with [Tailscale](https://tailscale.com/kb/1312/serve).** `tailscale serve --bg 3100` serves the port at `https://<machine>.<tailnet>.ts.net`, reachable only from your tailnet.
+- **Your own domain with [Caddy](https://caddyserver.com/docs/quick-starts/reverse-proxy).** Point the domain at the machine, then run `caddy reverse-proxy --from malm.example.com --to 127.0.0.1:3100`. Caddy gets the certificate itself.
+
+If the proxy runs on another machine, also publish the port on a private interface; see [Other addresses and proxies](#other-addresses-and-proxies).
+
+## 2. Tell the server its address
+
+```bash
+malm server up --public-origin https://malm.example.com
+```
+
+Sign-in pages, invite links and device login now use that address, and browser sign-in works only there. Later `up` runs keep it. It must be `https`; plain `http` is accepted only for `localhost`, `127.0.0.1` and `[::1]`.
+
+The CLI on the server itself keeps using `http://127.0.0.1:3100`. Report links it prints start with that; open them at your server's address instead.
+
+## 3. Sign in and invite people
+
+Open `https://malm.example.com` and sign in as `admin@malm.local`. The password is in `~/.malm/server/admin-password` on the server machine.
+
+To invite someone, open `https://malm.example.com/members`, type their email, choose `member` or `admin` and select **Invite**. Without [email settings](/self-host/users-and-passwords#send-email) the page shows the link once: send it to them yourself. It works for 48 hours. You can also invite from the server's terminal with the [admin command](/self-host/users-and-passwords).
+
+## 4. Sign in from another machine
+
+On the other machine, with Node.js 22.14 or newer:
+
+```bash
+npm install -g @malmhq/malm
+malm login --api-origin https://malm.example.com
+malm whoami
+```
+
+`login` prints an address and a code. Open the address, sign in and approve. `whoami` then names your organization and the server.
+
+## 5. Give CI a key
+
+An admin who signed in with `malm login` creates one:
+
+```bash
+malm api-keys create ci --expires-in-days 90
+```
+
+Store the key as a secret in your CI system and set two variables in the job:
+
+```bash
+export MALM_API_ORIGIN=https://malm.example.com
+export MALM_API_KEY=<the key>
+```
+
+A key can also be made in the web app under **Settings**, **API keys**. It lives 90 days unless you choose 1 to 365 days, or no expiry. Treat it like an admin password, and revoke it with `malm api-keys delete` when you no longer use it.
+
+## Other addresses and proxies
+
+`malm server up --publish-address <ipv4>` also publishes the API port on one network interface of the server machine, or on all of them with `0.0.0.0`. Use it only for a proxy on another machine or a private network: traffic to that interface is not encrypted, and on Linux Docker opens the port past `ufw`. Later `up` runs keep it; pass `127.0.0.1` to drop it.
+
+Behind a proxy, the API sees every visitor at the proxy's address, so they share one sign-in limit and one lockout. To count each visitor alone, set `TRUSTED_PROXY` to the address the API sees your proxy at, on every `up` run (it is not kept):
+
+```bash
+TRUSTED_PROXY=<address> malm server up
+```
+
+For a proxy on the same Linux machine that address is usually the gateway of the Compose network, which `docker network inspect malm-server_default` shows, not `127.0.0.1`. The API takes the visitor's address from `X-Forwarded-For` on requests from it, so your proxy must replace or append to that header. Caddy and Tailscale do.
+
+<Warning>
+  A wrong `TRUSTED_PROXY` lets whoever connects from that address claim to be any visitor. They can
+  then dodge the per-address sign-in limit and lockout while guessing passwords, lock a chosen
+  person out from their own address, and put false addresses in the logs. Never list a range that
+  holds your users. Do not combine it with `--publish-address` unless a firewall lets only your
+  proxy reach that port, and on Docker Desktop do not combine them at all: every caller reaches the
+  container from one address.
+</Warning>
