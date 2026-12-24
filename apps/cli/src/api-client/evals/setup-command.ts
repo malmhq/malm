@@ -8,6 +8,7 @@ import { printProgress, printResult, shellArgument, type OutputMode } from '../.
 import { setupAfterSkillRepair, skillsInstalledNotice } from '../management/lifecycle.ts';
 import { initializeEvaluation } from './setup/initialize.ts';
 import { setupEvaluation } from './setup/setup.ts';
+import type { Skipped } from './setup/plugin-folder.ts';
 import { setupOptionsSchema } from './setup/setup.schema.ts';
 import type { EvaluationCommandContext } from './command-context.ts';
 
@@ -39,21 +40,30 @@ const printInitializedDraft = (
   });
 };
 
-const listFilesFor = (mode: OutputMode) =>
-  mode === 'human'
-    ? (paths: string[]) => {
-        if (paths.length) {
-          printProgress(mode, ['Files to upload:', ...paths].join('\n'));
-        }
-      }
-    : undefined;
+const fileReportFor = (mode: OutputMode) => ({
+  interactive: mode === 'human',
+  list: (paths: string[], skipped: Skipped[]) => {
+    if (mode === 'human') {
+      const left = skipped.map((item) => `${item.path} (${item.reason})`);
+      printProgress(
+        mode,
+        [
+          ...(paths.length ? ['Files to upload:', ...paths] : []),
+          ...(left.length ? ['Skipped, not uploaded:', ...left] : []),
+        ].join('\n'),
+      );
+    } else if (skipped.length) {
+      console.log(JSON.stringify({ event: 'progress', stage: 'inputs', skipped }));
+    }
+  },
+});
 
 const synchronize = async (
   query: z.input<typeof setupOptionsSchema>,
   { account, mode, packageRoot }: EvaluationCommandContext,
 ) => {
   const result = await setupAfterSkillRepair(packageRoot, resolve(query.config ?? 'eval.json'), {
-    operation: () => setupEvaluation(account(), query, listFilesFor(mode())),
+    operation: () => setupEvaluation(account(), query, fileReportFor(mode())),
     account: account(),
   });
   printProgress(mode(), skillsInstalledNotice);

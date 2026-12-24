@@ -8,7 +8,7 @@ import type {
 } from '@malm/eval-contracts';
 
 import { cp } from 'node:fs/promises';
-import { basename, join } from 'node:path';
+import { join, relative } from 'node:path';
 import { loadEvaluationEnvironment } from '../credentials.ts';
 import { createPreparationDirectory, savePreparedEvalCandidate } from '../storage/preparations.ts';
 import { withPreparationDocker } from './docker/context.ts';
@@ -49,8 +49,8 @@ const stageSetupInputs = async (
   const inputs = join(preparationDirectory, 'inputs');
   await cp(evaluationDirectory, inputs, {
     recursive: true,
-    // The controller's own records sit beside the inputs.
-    filter: (source) => !basename(source).startsWith('.manifest'),
+    // The controller's own records sit at the root of the inputs.
+    filter: (source) => !relative(evaluationDirectory, source).startsWith('.manifest'),
   });
   return inputs;
 };

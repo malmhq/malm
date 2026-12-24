@@ -36,28 +36,35 @@ const excludedNames = new Set([
 /** Names no plugin or project snapshot loads: dependencies, generated storage and credentials. */
 export const excludedFromSnapshot = (name: string) =>
   excludedNames.has(name) || /^\.env(?:\.|$)/u.test(name) || /\.(?:pem|key|p12|pfx)$/iu.test(name);
-const plainName = /^[A-Za-z0-9][A-Za-z0-9._-]*$/u;
-/** Wheel and tarball versions carry a "+" for local build metadata; no other input may. */
-const packageName = /^[A-Za-z0-9][A-Za-z0-9._+-]*\.(?:tgz|whl)$/u;
-const safeName = (part: string, isFile: boolean) =>
-  plainName.test(part) ||
-  pluginDotNames.has(part) ||
-  (isFile && (packageName.test(part) || envTemplateNames.has(part)));
+/** Names no input may hold: dependencies, Git and Malm data, and credential stores. */
+const refusedParts = new Set([
+  'node_modules',
+  '.git',
+  '.malm',
+  '.npmrc',
+  '.pypirc',
+  '.netrc',
+  '.ssh',
+  '.aws',
+  'credentials.json',
+  'auth.json',
+]);
+// No traversal, absolute or empty segment, control character or backslash; any other name is a file.
+const safeName = (part: string) =>
+  part !== '' && part !== '.' && part !== '..' && !/[\p{Cc}\\]/u.test(part);
+const refusedEnv = (part: string) => /^\.env(?:\.|$)/u.test(part) && !envTemplateNames.has(part);
 export const inputPathSchema = z
   .string()
   .min(1)
   .max(240)
-  .refine(
-    (value) =>
-      value
-        .split('/')
-        .every(
-          (part, index, parts) =>
-            safeName(part, index === parts.length - 1) &&
-            !['node_modules', '.git', '.env', 'credentials.json', 'auth.json'].includes(part),
-        ),
-    'Only regular declared files with safe relative paths are accepted.',
-  );
+  .refine((value) => {
+    const parts = value.split('/');
+    return (
+      // The controller writes its own .manifest records at the root of the inputs.
+      !parts[0]?.startsWith('.manifest') &&
+      parts.every((part) => safeName(part) && !refusedParts.has(part) && !refusedEnv(part))
+    );
+  }, 'Only regular declared files with safe relative paths are accepted.');
 export const inputFileSchema = z
   .object({
     path: inputPathSchema,

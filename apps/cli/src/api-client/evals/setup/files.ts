@@ -16,15 +16,22 @@ import { apiClientError } from '../../client.ts';
 const privateKeyName = /^id_(?:rsa|ed25519|ecdsa|dsa)(?:\.|$)|\.(?:pem|key|p12|pfx)$/iu;
 const credentialWord =
   /(?:^|[._-])(?:auth|credentials?|cookies?|secrets?|login|tokens?)(?:[._-]|$)/iu;
-const envOrCredentialName =
-  /^\.env(?:\.|$)|^\.?(?:credentials?(?:\.(?:json|ya?ml|toml|ini))?|(?:secrets?|token|auth|client_secrets?)\.(?:json|ya?ml|toml|ini)|cookies\.(?:json|txt))$/iu;
+/** Env files, credential stores and the usual names of downloaded cloud keys. */
+const secretNames = [
+  /^\.env(?:\.|$)|\.env$/iu,
+  /^\.?(?:credentials?(?:\.(?:json|ya?ml|toml|ini))?|(?:secrets?|token|auth|client_secrets?)\.(?:json|ya?ml|toml|ini)|cookies\.(?:json|txt))$/iu,
+  /(?:credentials|firebase-adminsdk).*\.json$|^(?:service[-_]?account|client_secret).*\.json$/iu,
+  /^(?:\.netrc|\.git-credentials|\.pgpass|\.htpasswd|\.envrc|\.dev\.vars|kubeconfig)$|\.(?:jks|keystore|ppk)$/iu,
+];
 
 /** The narrow check for sample-project folders and globs: only names that are secret files. */
 export const realSecretFile = (name: string) =>
-  !envTemplateNames.has(name) && (privateKeyName.test(name) || envOrCredentialName.test(name));
+  !envTemplateNames.has(name) &&
+  (privateKeyName.test(name) || secretNames.some((pattern) => pattern.test(name)));
 
 /** The broad check for plugin folders and single files: any name that reads as a credential. */
 export const secretFile = (value: string) =>
+  realSecretFile(value.slice(value.lastIndexOf('/') + 1)) ||
   value.split('/').some((part) => credentialWord.test(part) || privateKeyName.test(part));
 /** The one packed package the user named; its name may well say "auth" or "token". */
 type NameExemptions = {
@@ -89,15 +96,27 @@ const hashOpenedInput = async (file: FileHandle, before: Stats) => {
   return { bytes, sha256: hash.digest('hex') };
 };
 
+export const refusedSecrets = (paths: string[]) =>
+  new CliError({
+    code: 'INPUT_FORBIDDEN',
+    message: `${paths.length > 1 ? `Input files ${paths.join(', ')} are secret files` : `Input file ${paths.join('')} is a secret file`} (.env, a private key or a credentials file), and setup never uploads those.`,
+    hint: 'Move or remove the file, then repeat setup.',
+  });
+
 const assertUploadableName = (path: string, exempt?: NameExemptions) => {
-  if (path !== exempt?.packed && !exempt?.vetted?.has(path) && secretFile(path)) {
-    throw apiClientError('INPUT_FORBIDDEN', 'Credential and login files cannot be uploaded.');
+  if (path === exempt?.packed) {
+    return;
+  }
+  const name = path.slice(path.lastIndexOf('/') + 1);
+  if (realSecretFile(name) || (!exempt?.vetted?.has(path) && secretFile(path))) {
+    throw refusedSecrets([path]);
   }
 };
 
 const openInput = async (root: string, path: string, options?: NameExemptions) => {
-  inputPathSchema.parse(path);
+  // Before the path schema, so .env is refused the same way as every other secret file.
   assertUploadableName(path, options);
+  inputPathSchema.parse(path);
   await assertRealParents(root, path);
   const absolute = join(root, path);
   const file = await open(

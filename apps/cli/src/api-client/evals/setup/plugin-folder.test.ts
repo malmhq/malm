@@ -27,7 +27,7 @@ const folder = async () => {
 test('a plugin folder uploads its plugin files, without dependencies, Git data or other hidden files', async () => {
   const root = await folder();
   try {
-    expect(await folderInputs(root, 'plugin', 'Plugin')).toStrictEqual([
+    expect((await folderInputs(root, 'plugin', 'Plugin')).files).toStrictEqual([
       'plugin/.claude-plugin/plugin.json',
       'plugin/.lsp.json',
       'plugin/.mcp.json',
@@ -73,8 +73,8 @@ const removeHint =
   'Rename or remove the file, or load the plugin from a git-repository source, then repeat setup.';
 
 test.each([
-  ['_lib/a.js', 'INPUT_PATH_INVALID', renameHint],
-  ['my notes.md', 'INPUT_PATH_INVALID', renameHint],
+  ['lib/a\tb.js', 'INPUT_PATH_INVALID', renameHint],
+  ['certs/prod.env', 'INPUT_FORBIDDEN', removeHint],
   ['skills/login/SKILL.md', 'INPUT_FORBIDDEN', removeHint],
   ['hooks/auth-check.sh', 'INPUT_FORBIDDEN', removeHint],
 ])('plugin file %s is refused with %s naming the file', async (file, code, hint) => {

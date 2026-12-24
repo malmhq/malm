@@ -5,8 +5,9 @@
  * The tests share one server and run in order, one execution at a time: two
  * executions at once name their trial containers alike and collide.
  */
+import { createHash } from 'node:crypto';
 import { mkdir, writeFile } from 'node:fs/promises';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
 import { afterAll, afterEach, describe, expect, test } from 'vitest';
 
 import { dataOf, malm } from './support/cli.ts';
@@ -26,6 +27,7 @@ import type { Eval } from './support/runs.ts';
 import {
   addTrialSecret,
   controllerLog,
+  copyEval,
   filesContaining,
   recordedSecrets,
   setupSandboxEval,
@@ -88,6 +90,13 @@ const runEval = async (name: string, prepare?: Parameters<typeof setupSandboxEva
 
 const passed = { watch: 0, check: 0, verdict: 'passed' };
 
+const writeFiles = async (root: string, files: Record<string, string>) => {
+  for (const [path, body] of Object.entries(files)) {
+    await mkdir(dirname(join(root, path)), { recursive: true });
+    await writeFile(join(root, path), body);
+  }
+};
+
 describe('inside the sandbox', () => {
   test('server up, with the model secret and a trial secret stored', async () => {
     stack = await startStack();
@@ -108,29 +117,59 @@ describe('inside the sandbox', () => {
     expect(run.outcome).toStrictEqual(passed);
   });
 
-  test('2a.1 setup uploads src/auth.ts and .env.example in a preparation folder and refuses .env', async () => {
-    let directory = '';
-    const evaluation = await setupSandboxEval(stack.account, 'setup-script', async (copy) => {
-      directory = copy;
-      await mkdir(join(copy, 'files/src'));
-      await writeFile(join(copy, 'files/src/auth.ts'), 'export {};\n');
-      await writeFile(join(copy, 'files/.env.example'), 'TOKEN=\n');
+  test('2a.1 awkward and hidden names reach the trial intact, and skips are listed', async () => {
+    const files = {
+      '__init__.py': 'init\n',
+      'pages/_app.tsx': 'app\n',
+      'app/[id]/page.tsx': 'page\n',
+      'docs/my notes.md': 'notes\n',
+      'src/auth.ts': 'export {};\n',
+      '.env.example': 'TOKEN=\n',
+      '.gitignore': 'dist\n',
+      '.github/workflows/ci.yml': 'on: push\n',
+    };
+    const run = await runEval('setup-script', async (copy) => {
+      await writeFiles(join(copy, 'files'), { ...files, 'node_modules/dep/index.js': 'x\n' });
+      const sums = Object.entries(files).map(
+        ([path, body]) => `${createHash('sha256').update(body).digest('hex')}  ${path}`,
+      );
+      await writeFile(join(copy, 'files/expected.sha256'), `${sums.join('\n')}\n`);
+      // The trial fails here unless every file arrived with the same content.
+      await writeFile(
+        join(copy, 'prepare.sh'),
+        'set -e\nsha256sum -c expected.sha256\ntest ! -e node_modules\ncp seed.txt prepared.txt\n',
+      );
       return [];
     });
-    await writeFile(join(directory, 'files/.env'), 'TOKEN=x\n');
+    expect({ outcome: run.outcome, progress: run.evaluation.setup.progress }).toStrictEqual({
+      outcome: passed,
+      progress: [
+        {
+          event: 'progress',
+          stage: 'inputs',
+          skipped: [{ path: 'files/node_modules/', reason: 'dependencies or build output' }],
+        },
+      ],
+    });
+  });
+
+  test('2a.1 setup refuses a preparation folder holding prod.env or service-account.json', async () => {
+    const directory = await copyEval('setup-script');
+    await writeFiles(join(directory, 'files'), {
+      'prod.env': 'TOKEN=x\n',
+      'service-account.json': '{}\n',
+    });
     const refused = await malm(stack.account, ['eval', 'setup', '--config', './eval.json'], {
       cwd: directory,
     });
     expect({
-      uploaded: ['files/src/auth.ts', 'files/.env.example'].filter((path) =>
-        evaluation.setup.stdout.includes(path),
-      ),
-      ok: refused.envelope.ok,
       error: refused.envelope.error?.code,
+      named: ['files/prod.env', 'files/service-account.json'].filter((path) =>
+        refused.stdout.includes(path),
+      ),
     }).toStrictEqual({
-      uploaded: ['files/src/auth.ts', 'files/.env.example'],
-      ok: false,
       error: 'INPUT_FORBIDDEN',
+      named: ['files/prod.env', 'files/service-account.json'],
     });
   });
 
