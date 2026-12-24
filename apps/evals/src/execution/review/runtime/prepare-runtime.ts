@@ -102,9 +102,13 @@ const catalogImage = async (reviewer: EvalAgent, recipe: ReviewRecipe) => {
   return selected.image_id;
 };
 
+// A cold build has taken 35 minutes on a busy machine, and Docker caches only finished steps.
+const buildLimitMinutes = 60;
+
 const buildImage = async (recipe: ReviewRecipe, signal: AbortSignal | undefined) => {
   signal?.throwIfAborted();
   const directory = await mkdtemp(join(tmpdir(), 'malm-review-build-'));
+  const limit = AbortSignal.timeout(buildLimitMinutes * 60_000);
   try {
     await Promise.all([
       writeFile(join(directory, 'review.Dockerfile'), recipe.dockerfile),
@@ -131,13 +135,18 @@ const buildImage = async (recipe: ReviewRecipe, signal: AbortSignal | undefined)
       ],
       {
         maxBuffer: 4 * 1024 * 1024,
-        signal: AbortSignal.any([AbortSignal.timeout(600000), ...(signal ? [signal] : [])]),
+        signal: AbortSignal.any([limit, ...(signal ? [signal] : [])]),
       },
     );
   } catch (error) {
     throw new EvaluationError(
       reviewFailures.reviewImageBuildFailed(
-        error instanceof Error ? error.message : 'Docker build failed',
+        limit.aborted
+          ? `the Docker build was still running after ${String(buildLimitMinutes)} minutes. Free up CPU and check the network, then run it again.`
+          : // Docker prints its error last, and a saved analysis keeps only the start of a cause.
+            error instanceof Error
+            ? error.message.trim().slice(-300)
+            : 'Docker build failed',
       ),
       { cause: error },
     );

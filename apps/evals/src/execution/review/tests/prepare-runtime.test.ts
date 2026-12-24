@@ -42,3 +42,39 @@ test('reviewer version inspection uses a non-root writable home with networking 
     rewardkit_version: '0.2.3',
   });
 });
+
+const claude = {
+  kind: 'claude',
+  model: 'claude-sonnet-5-6',
+  auth: { kind: 'api-key', key_env: 'ANTHROPIC_API_KEY' },
+} as const;
+
+/** No local image and no published one, so the reviewer image is built here and fails. */
+const failingBuild = (error: Error) =>
+  execute.mockImplementation((args: readonly string[]) =>
+    Promise.reject(args[0] === 'build' ? error : new Error('No such image')),
+  );
+
+test('a reviewer build stopped by its time limit says so and what to do', async () => {
+  const limit = vi
+    .spyOn(AbortSignal, 'timeout')
+    .mockReturnValue(AbortSignal.abort(new DOMException('timed out', 'TimeoutError')));
+  failingBuild(new Error('The operation was aborted'));
+  await expect(prepareReviewRuntime(claude)).rejects.toThrow(
+    'The pinned review image could not be built: the Docker build was still running after 60 minutes. Free up CPU and check the network, then run it again.',
+  );
+  expect(limit.mock.calls).toStrictEqual([[3_600_000]]);
+  limit.mockRestore();
+});
+
+test('a failed reviewer build reports the end of the Docker output, where the error is', async () => {
+  failingBuild(
+    new Error(`Command failed: docker build\n${'#7 progress\n'.repeat(200)}ERROR: no space left`),
+  );
+  const failure = await prepareReviewRuntime(claude).then(
+    () => '',
+    (error: unknown) => String(error),
+  );
+  expect(failure).toContain('ERROR: no space left');
+  expect(failure.length).toBeLessThan(500);
+});
