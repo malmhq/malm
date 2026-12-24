@@ -36,12 +36,23 @@ const reserveParentAction = (
   }
 };
 
+const networkErrorCodes = new Set([
+  'ECONNREFUSED',
+  'ECONNRESET',
+  'ETIMEDOUT',
+  'EPIPE',
+  'ENOTFOUND',
+  'EAI_AGAIN',
+  'EHOSTUNREACH',
+  'ENETUNREACH',
+]);
+
 /** The database or object storage is unreachable: nothing about the action itself failed. */
 const isOutage = (error: unknown) =>
   error instanceof DrizzleQueryError ||
   (error instanceof ObjectStoreError && error.code === 'object_store_unavailable') ||
   (error instanceof ApiError && error.status === 503) ||
-  /^E[A-Z_]+$/u.test(errorCode(error) ?? '');
+  networkErrorCodes.has(errorCode(error) ?? '');
 
 /** Whether a failed action is closed instead of run again. */
 const closes = (action: ParentAction, error: unknown, failures: number) =>

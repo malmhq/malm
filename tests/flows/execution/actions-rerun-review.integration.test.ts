@@ -244,8 +244,9 @@ describe.skipIf(!dbUrl)('automatic review after a rerun', () => {
     const { path, report, pass, loop } = await manualReview(execution, id(161));
     const failure = new ApiError({
       status: 409,
-      code: 'SANDBOX_MODEL_SECRET_MISSING',
-      message: 'No model secret.',
+      // Starts with E like a network code, but no retry fixes it.
+      code: 'EXECUTION_REPORT_CONFLICT',
+      message: 'The report conflicts.',
     });
     await pass(failure);
     await pass(failure);
@@ -260,8 +261,8 @@ describe.skipIf(!dbUrl)('automatic review after a rerun', () => {
     });
     const shown = executionSchema.parse((await suite.get(path)).json());
     expect(shown.failure).toMatchObject({
-      code: 'SANDBOX_MODEL_SECRET_MISSING',
-      message: 'No model secret.',
+      code: 'EXECUTION_REPORT_CONFLICT',
+      message: 'The report conflicts.',
     });
     // The report that follows keeps the cause.
     loop.retryAfter.clear();
