@@ -2,7 +2,8 @@ import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { sql } from 'drizzle-orm';
-import { ApiError, InvariantError } from '@malm/contracts';
+import { ApiError, InvariantError, ObjectStoreError } from '@malm/contracts';
+import { executionSchema } from '@malm/eval-contracts';
 import { describe, expect, test, vi } from 'vitest';
 import { readControllerSavedWork } from '../../../apps/api/src/evals/executions/controller/actions/saved.ts';
 import { enqueueAutomaticTrialAction } from '../../../apps/api/src/evals/executions/controller/capture/receipts.ts';
@@ -190,5 +191,94 @@ describe.skipIf(!dbUrl)('automatic review after a rerun', () => {
     });
     expect(readable.rows).toStrictEqual([]);
     await rm(directory, { recursive: true });
+  });
+
+  const manualReview = async (execution: string, request: string) => {
+    const report = await suite.insertExecution({
+      execution,
+      request: id(Number(execution.slice(-3)) + 400),
+      status: 'completed',
+      report: true,
+      state: 'finished',
+    });
+    expect.assert(report);
+    const path = `/v1/orgs/${org}/executions/${execution}`;
+    const response = await suite.post(`${path}/grade`, {
+      request_id: request,
+      expected_revision: 1,
+      baseline_sha256: report.ref.sha256,
+      trials: [{ trial_id: trial.trial_id, attempt: 1 }],
+    });
+    expect(response.statusCode, response.body).toBe(202);
+    const loop = controllerLoop({
+      config: controllerConfig({ CONTROLLER_ID: controller }),
+      pool: suite.controllerDb,
+      store: suite.store,
+    });
+    /** One pass of the loop, past the back-off a failure leaves: a requeued action is claimed again. */
+    const pass = async (failure: Error) => {
+      saved.run.mockRejectedValueOnce(failure);
+      loop.retryAfter.clear();
+      const action = await claimNewParentAction(loop);
+      expect(action?.scope.execution_id).toBe(execution);
+      expect.assert(action);
+      launchParentAction(loop, action);
+      await Promise.all(loop.parentJobs.values());
+    };
+    return { path, report, pass, loop };
+  };
+
+  const savedState = async (execution: string) => {
+    const [row] = (
+      await suite.admin.execute(sql`SELECT t.state AS trial,s.action->>'state' AS action,
+        s.action->>'failure' AS failure,s.result_head,s.checkpoint
+        FROM malm.trial_actions t JOIN malm.execution_states s
+          ON s.org_id=t.org_id AND s.execution_id=t.execution_id
+        WHERE t.execution_id=${execution}::uuid`)
+    ).rows;
+    return row;
+  };
+
+  test('closes a manual grade as failed with its real cause after three tries', async () => {
+    const execution = id(61);
+    const { path, report, pass, loop } = await manualReview(execution, id(161));
+    const failure = new ApiError({
+      status: 409,
+      // Starts with E like a network code, but no retry fixes it.
+      code: 'EXECUTION_REPORT_CONFLICT',
+      message: 'The report conflicts.',
+    });
+    await pass(failure);
+    await pass(failure);
+    expect(await savedState(execution)).toMatchObject({ trial: 'queued', action: null });
+    await pass(failure);
+    expect(await savedState(execution)).toStrictEqual({
+      trial: 'failed',
+      action: 'finished',
+      failure: 'saved_failed',
+      result_head: report.head,
+      checkpoint: report.ref,
+    });
+    const shown = executionSchema.parse((await suite.get(path)).json());
+    expect(shown.failure).toMatchObject({
+      code: 'EXECUTION_REPORT_CONFLICT',
+      message: 'The report conflicts.',
+    });
+    // The report that follows keeps the cause.
+    loop.retryAfter.clear();
+    expect((await claimNewParentAction(loop))?.phase).toBe('report');
+    expect(executionSchema.parse((await suite.get(path)).json()).failure).toStrictEqual(
+      shown.failure,
+    );
+  });
+
+  test('keeps retrying a manual grade while the database or storage is unavailable', async () => {
+    const execution = id(62);
+    const { pass } = await manualReview(execution, id(162));
+    const failure = new ObjectStoreError('object_store_unavailable');
+    for (let attempt = 1; attempt <= 4; attempt++) {
+      await pass(failure);
+    }
+    expect(await savedState(execution)).toMatchObject({ trial: 'queued', action: null });
   });
 });

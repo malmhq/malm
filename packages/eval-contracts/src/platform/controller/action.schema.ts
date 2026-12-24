@@ -66,7 +66,7 @@ export const controllerExecutionActionSchema = z
         'release_replaced',
       ])
       .optional(),
-    /** Why the work failed, in words the user can act on; set with `preparation_failed` or `release_replaced`. */
+    /** Why the work failed, in words the user can act on; set with `preparation_failed`, `release_replaced` or a closed `saved_failed`. */
     failure_cause: controllerFailureCauseSchema.optional(),
     saved: z.object({ active: z.boolean() }).strict().optional(),
     automatic_trial_id: z.string().min(1).max(120).optional(),

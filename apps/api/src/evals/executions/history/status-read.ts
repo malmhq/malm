@@ -79,7 +79,9 @@ const readStatusMetadata = async (client: Transaction, scope: StatusScope) => {
     await client.execute(sql`SELECT
       s.result_head,s.checkpoint,
       CASE WHEN s.action->>'failure'='preparation_failed' THEN s.action->'failure_cause' END AS preparation_failure,
-      CASE WHEN s.action->>'failure'='release_replaced' THEN s.action->'failure_cause' END AS execution_failure
+      CASE WHEN s.action->>'failure'='release_replaced'
+        OR (s.action->>'failure'='saved_failed' AND s.action->'scope'->>'request_id'=e.current_request_id::text)
+        THEN s.action->'failure_cause' END AS execution_failure
       FROM malm.execution_states s
       JOIN malm.executions e ON e.org_id=s.org_id AND e.id=s.execution_id
       WHERE s.org_id=${org} AND e.evaluation_id=${evaluation} AND s.execution_id=${execution.id}`)

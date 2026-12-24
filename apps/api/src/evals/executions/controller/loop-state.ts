@@ -18,7 +18,7 @@ export type ControllerLoop = {
   captureFailures: Map<string, { count: number; since: number }>;
   /** Failed starts per attempt directory; reset by a controller restart. */
   startFailures: Map<string, number>;
-  /** Failed attempts per automatic review; reset by a controller restart. */
+  /** Failed attempts per saved action or automatic review; reset by a controller restart. */
   automaticReviewFailures: Map<string, number>;
   active: Map<string, Promise<void>>;
   control: Map<string, Promise<void>>;

@@ -1,15 +1,18 @@
+import { DrizzleQueryError } from 'drizzle-orm';
 import type { z } from 'zod';
+import { ApiError, ObjectStoreError } from '@malm/contracts';
+import { errorCode } from '@malm/os-compat';
 import type { controllerExecutionActionSchema } from '@malm/eval-contracts';
 import type { ControllerLoop } from './loop-state.ts';
 import { runControllerPreparation } from './preparation/main.ts';
 import { runControllerReport } from './report/main.ts';
-import { isUnrecoverableControllerError } from './diagnostics.ts';
+import { describeControllerFailure, isUnrecoverableControllerError } from './diagnostics.ts';
 import { requeueAction } from './requeue.ts';
 import { activeAutomaticReviews, automaticReviewKey } from './reviews.ts';
 import { failExhaustedSavedAction, runControllerSaved } from './saved/main.ts';
 import { controllerLogger } from '../../../observability/logger.ts';
 
-const automaticReviewAttempts = 3;
+const savedActionAttempts = 3;
 
 type ParentAction = z.infer<typeof controllerExecutionActionSchema>;
 
@@ -33,22 +36,47 @@ const reserveParentAction = (
   }
 };
 
-/** Why a failed action is closed instead of run again, if it is. */
-const closingCause = (action: ParentAction, error: unknown, failures: number) => {
-  if (action.phase === 'saved' && isUnrecoverableControllerError(error)) {
-    return { code: error.code, message: error.message };
+const networkErrorCodes = new Set([
+  'ECONNREFUSED',
+  'ECONNRESET',
+  'ETIMEDOUT',
+  'EPIPE',
+  'ENOTFOUND',
+  'EAI_AGAIN',
+  'EHOSTUNREACH',
+  'ENETUNREACH',
+]);
+
+/** The database or object storage is unreachable: nothing about the action itself failed. */
+const isOutage = (error: unknown) =>
+  error instanceof DrizzleQueryError ||
+  (error instanceof ObjectStoreError && error.code === 'object_store_unavailable') ||
+  (error instanceof ApiError && error.status === 503) ||
+  networkErrorCodes.has(errorCode(error) ?? '');
+
+/** Whether a failed action is closed instead of run again. */
+const closes = (action: ParentAction, error: unknown, failures: number) =>
+  action.phase === 'saved' &&
+  (isUnrecoverableControllerError(error) || failures >= savedActionAttempts);
+
+/** Count this failure against the saved action's attempts; an outage never counts for a manual one. */
+const countFailure = (
+  loop: ControllerLoop,
+  { action, error, key }: { action: ParentAction; error: unknown; key: string },
+) => {
+  const manualExempt =
+    !action.automatic_trial_id && (isOutage(error) || loop.shutdown.signal.aborted);
+  if (action.phase !== 'saved' || manualExempt) {
+    return 0;
   }
-  return failures >= automaticReviewAttempts
-    ? {
-        code: 'CONTROLLER_REVIEW_ATTEMPTS_EXHAUSTED',
-        message: `The automatic review failed ${String(failures)} times and was closed as failed.`,
-      }
-    : undefined;
+  const failures = (loop.automaticReviewFailures.get(key) ?? 0) + 1;
+  loop.automaticReviewFailures.set(key, failures);
+  return failures;
 };
 
 /**
- * A failed job runs again from the start: reset it in place. An automatic review that has
- * failed too often, and a saved action whose failure a retry cannot fix (a missing plan login),
+ * A failed job runs again from the start: reset it in place. A saved action (grade, review,
+ * render) that has failed too often, or whose failure a retry cannot fix (a missing plan login),
  * is closed as failed instead, so its execution can settle.
  */
 const settleFailedParentAction = async (
@@ -61,19 +89,17 @@ const settleFailedParentAction = async (
   }: { action: ParentAction; key: string; reviewTrial: string | null; error: unknown },
 ) => {
   const { config, pool, automaticReviewFailures, report } = loop;
-  const failures = reviewTrial ? (automaticReviewFailures.get(key) ?? 0) + 1 : 0;
-  if (reviewTrial) {
-    automaticReviewFailures.set(key, failures);
-  }
+  const failures = countFailure(loop, { action, error, key });
   try {
-    const cause = closingCause(action, error, failures);
-    if (cause) {
-      await failExhaustedSavedAction(pool, action);
+    if (closes(action, error, failures)) {
+      const cause = describeControllerFailure(config, error);
+      await failExhaustedSavedAction(pool, action, cause);
       automaticReviewFailures.delete(key);
       controllerLogger.error({
-        event: 'controller_automatic_review',
+        event: reviewTrial ? 'controller_automatic_review' : 'controller_saved_action',
         state: 'failed',
-        ...cause,
+        code: cause.code,
+        message: cause.message,
         organization_id: action.scope.org_id,
         execution_id: action.scope.execution_id,
         trial_id: reviewTrial,
