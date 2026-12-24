@@ -4,7 +4,7 @@ import { sha256Schema } from '../platform/inputs.schema.ts';
 // User-authored evaluation inputs; each execution retains the configuration it executed.
 export const text = z.string().min(1);
 export const executableName = z.string().regex(/^[a-zA-Z0-9][a-zA-Z0-9._-]*$/u);
-const remoteUrl = z.url().refine((value) => {
+export const remoteUrl = z.url().refine((value) => {
   // Refinements still run after z.url() fails, so an unparsable value must not throw.
   const url = URL.parse(value);
   return url?.protocol === 'https:' && !url.username && !url.password && !url.search && !url.hash;

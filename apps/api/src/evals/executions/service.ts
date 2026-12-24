@@ -15,6 +15,7 @@ import {
   executionResourcesFor,
   executionCredentialReadiness,
 } from './admission.ts';
+import { applyExecutionBuild } from './execution-build.ts';
 import type { executionParamsSchema } from './records.schema.ts';
 
 import type { Actor, Organization, SandboxProvider } from '@malm/contracts';
@@ -185,7 +186,12 @@ export const previewExecution = async (
 ) => {
   const { body, evaluationId, refusedSandboxProviders } = context;
 
-  const row = await readEvaluationDefinition(client, org, evaluationId);
+  const saved = await readEvaluationDefinition(client, org, evaluationId);
+  const blockers: PreviewBlocker[] = [];
+  const config =
+    recordApiErrorBlocker(blockers, () => applyExecutionBuild(saved.config, body.build)) ??
+    saved.config;
+  const row = { ...saved, config };
   const selection = sealPreviewSelection(row.config, body.trials);
   const trials = trialSelectionBatch('preview', row.config, {
     manifest: selection,
@@ -199,7 +205,6 @@ export const previewExecution = async (
     attempt,
   }));
   const trialCount = selection.count;
-  const blockers: PreviewBlocker[] = [];
   recordApiErrorBlocker(blockers, () => {
     requireSupportedProfile(row.config);
   });

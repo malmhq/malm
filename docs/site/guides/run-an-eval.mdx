@@ -47,6 +47,25 @@ First [set up the eval](/guides/set-up-an-eval) and note its eval ID.
   </Step>
 </Steps>
 
+## Test another build in one run
+
+Give the build when you start the run. The saved evaluation stays as it is, so two runs with
+different builds can run at the same time.
+
+```bash
+# A published release candidate (CLI, stdio MCP server or npm plugin)
+malm eval execute --evaluation EVAL_ID --package npm:@acme/cli@0.7.0-rc.1
+malm eval execute --evaluation EVAL_ID --package pypi:acme==0.7.0rc1
+
+# A remote MCP server at another address
+malm eval execute --evaluation EVAL_ID --mcp-url https://staging.acme.dev/mcp
+```
+
+Only the package or the address changes: the command, scenarios, agents and secrets come from the
+saved evaluation. A secret is sent only to the addresses listed on it, so an `--mcp-url` whose origin
+is not listed is refused. An OAuth secret works at its exact authorized address only. The run records
+the package version as its product version.
+
 ## Plan logins
 
 `eval.json` alone picks each agent's credential: `auth` is `api-key`, `claude-plan`,

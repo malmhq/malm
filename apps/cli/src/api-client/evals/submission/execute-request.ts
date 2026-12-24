@@ -6,6 +6,8 @@ import {
   executionSubmissionSchema,
   executionSelectionSchema,
   inputReferenceSchema,
+  executionBuildSchema,
+  type ExecutionBuild,
 } from '@malm/eval-contracts';
 import type { z } from 'zod';
 import { cliErrors } from '../../../errors.ts';
@@ -42,8 +44,46 @@ export const parseExecuteOptions = (raw: z.input<typeof executeOptionsSchema>): 
   );
 };
 
-export const selectionFor = (trial: string[]): Selection =>
-  executionSelectionSchema.parse(trial.length ? { trials: [...new Set(trial)].sort() } : {});
+const packageSpec =
+  /^(?:npm:(?<npm>.+)@(?<npmVersion>[^@]+)|pypi:(?<pypi>[^=]+)==(?<pypiVersion>.+))$/u;
+
+const requestedBuild = ({ package: spec, mcpUrl }: ExecuteOptions) => {
+  if (mcpUrl !== undefined) {
+    return { kind: 'mcp-url', url: mcpUrl };
+  }
+  if (spec === undefined) {
+    return undefined;
+  }
+  const parts = packageSpec.exec(spec)?.groups;
+  if (!parts) {
+    throw cliErrors.invalidArguments(
+      '--package takes npm:<name>@<version> or pypi:<name>==<version>.',
+    );
+  }
+  return parts['npm'] === undefined
+    ? { kind: 'pypi', package: parts['pypi'], version: parts['pypiVersion'] }
+    : { kind: 'npm', package: parts['npm'], version: parts['npmVersion'] };
+};
+
+/** The build this run tests instead of the saved one, checked before any request. */
+export const buildFor = (options: ExecuteOptions): ExecutionBuild | undefined => {
+  const requested = requestedBuild(options);
+  if (!requested) {
+    return undefined;
+  }
+  const result = executionBuildSchema.safeParse(requested);
+  if (!result.success) {
+    const flag = requested.kind === 'mcp-url' ? '--mcp-url' : '--package';
+    throw cliErrors.invalidArguments(`${flag}: ${result.error.issues[0]?.message ?? 'Invalid.'}`);
+  }
+  return result.data;
+};
+
+export const selectionFor = (trial: string[], build: ExecutionBuild | undefined): Selection =>
+  executionSelectionSchema.parse({
+    ...(trial.length ? { trials: [...new Set(trial)].sort() } : {}),
+    ...(build ? { build } : {}),
+  });
 
 export const requestPreview = (target: Target, selection: Selection) =>
   requestApiJson(

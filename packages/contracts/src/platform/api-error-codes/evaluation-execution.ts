@@ -29,6 +29,10 @@ export const evaluationExecutionErrorCodes = {
     status: 409,
     meaning: 'The saved baseline changed before this controller action.',
   },
+  EXECUTION_BUILD_INVALID: {
+    status: 400,
+    meaning: 'The build given for this run does not fit the saved evaluation.',
+  },
   EXECUTION_NOT_FINISHED: {
     status: 409,
     meaning: 'The run named in a trend comparison has not finished yet.',

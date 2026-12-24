@@ -143,6 +143,16 @@ const resultFields = (
   evaluation: string,
 ) => [
   ['Evaluation', evaluation] as const,
+  ...(result.build
+    ? [
+        [
+          'Build',
+          result.build.kind === 'mcp-url'
+            ? result.build.url
+            : `${result.build.kind} ${result.build.package} ${result.build.version}`,
+        ] as const,
+      ]
+    : []),
   ...('execution' in result
     ? [
         ['Execution', result.execution.id] as const,
@@ -172,6 +182,11 @@ export const registerEvaluationExecute = (
     )
     .option('--commit <sha>', 'Commit this run is for; detected in GitHub Actions')
     .option('--branch <name>', 'Branch this run is for; detected in GitHub Actions')
+    .option(
+      '--package <spec>',
+      'Test this published build in this run only: npm:<name>@<version> or pypi:<name>==<version>',
+    )
+    .option('--mcp-url <url>', 'Test the remote MCP server at this address in this run only')
     .option('--receipt <file>', 'New private submission receipt destination')
     .option('--resume <file>', 'Reuse this saved request after an uncertain response')
     .action(async (query: z.input<typeof executeOptionsSchema>) => {

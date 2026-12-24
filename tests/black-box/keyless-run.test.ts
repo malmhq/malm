@@ -39,6 +39,9 @@ import type { Eval } from './support/runs.ts';
 import {
   cancelledShowSchema,
   downloadSchema,
+  evaluationShowSchema,
+  executeSchema,
+  executionListSchema,
   serverDownSchema,
   serverStatusSchema,
   trialTimesSchema,
@@ -128,6 +131,43 @@ describe('keyless end-to-end run', () => {
       check: check.code,
       verdict: resultsVerdict(check),
     }).toStrictEqual({ watch: 0, check: 0, verdict: 'passed' });
+  });
+
+  test('1.4b two runs given different builds pass side by side and keep the saved one', async () => {
+    const versions = ['7.8.5', '7.8.4'];
+    const show = async () =>
+      dataOf(
+        evaluationShowSchema,
+        await malm(stack.account, ['eval', 'show', '--evaluation', passing.evaluation.id]),
+      );
+    const before = await show();
+    const executed = await Promise.all(
+      versions.map(async (version) => {
+        const run = await malm(stack.account, [
+          'eval',
+          'execute',
+          '--evaluation',
+          passing.evaluation.id,
+          '--package',
+          `npm:semver@${version}`,
+        ]);
+        return dataOf(executeSchema, run).execution.execution_id;
+      }),
+    );
+    const outcomes = await Promise.all(
+      executed.map(async (execution) => ({
+        watch: (await watchExecution(stack.account, execution)).code,
+      })),
+    );
+    const list = dataOf(executionListSchema, await malm(stack.account, ['execution', 'list']));
+    const recorded = executed.map(
+      (execution) => list.items.find((item) => item.id === execution)?.product_version,
+    );
+    expect({ outcomes, recorded, after: await show() }).toStrictEqual({
+      outcomes: [{ watch: 0 }, { watch: 0 }],
+      recorded: versions,
+      after: before,
+    });
   });
 
   test('1.5 a call-limit eval fails on purpose: check exits 2, not 3', async () => {

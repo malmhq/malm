@@ -54,12 +54,44 @@ const secretCredential = (
   },
 });
 
+/** Says which address a secret may not be sent to; secretMatches alone decides. */
+const addressRefusals = (
+  reference: SecretReference,
+  row: SecretRow | undefined,
+  config: EvalConfig,
+): CredentialBlocker[] => {
+  if (!row || config.interface.kind !== 'mcp-http') {
+    return [];
+  }
+  const { url } = config.interface;
+  const { origin } = new URL(url);
+  const listed = row.destinations.includes(origin);
+  if (listed && (row.auth.type !== 'oauth2' || row.auth.resource === url)) {
+    return [];
+  }
+  const blocker: CredentialBlocker = {
+    code: 'SECRET_NOT_READY',
+    message: listed
+      ? `Secret ${reference.secret} is authorized for another address, so it cannot be sent to ${url}.`
+      : `Secret ${reference.secret} cannot be sent to ${origin}: it is not one of its listed destinations.`,
+    hint: 'Use an address the secret lists, or add a secret for this one and select it with malm eval setup.',
+  };
+  return [blocker];
+};
+
 export const secretCredentials = async (client: Transaction, config: EvalConfig) => {
   const connected = [];
   const unsupported: CredentialBlocker[] = [];
+  const refusedAddress = new Set<string>();
   for (const reference of secretReferences(config)) {
     const row = await secretRow(client, reference);
     const matches = Boolean(row && secretMatches(row, reference, config));
+    // A row that matches is never refused; this only words why one did not.
+    const refusals = addressRefusals(reference, row, config);
+    if (refusals.length) {
+      refusedAddress.add(reference.secret);
+    }
+    unsupported.push(...refusals);
     // An OAuth Secret can supply an HTTP MCP bearer token; secretMatches pinned its origin.
     if (matches && row?.auth.type !== 'static' && config.interface.kind !== 'mcp-http') {
       unsupported.push({
@@ -70,7 +102,7 @@ export const secretCredentials = async (client: Transaction, config: EvalConfig)
     }
     connected.push(secretCredential(reference, row, matches));
   }
-  return { connected, unsupported };
+  return { connected, unsupported, refusedAddress };
 };
 
 export const environmentCredentials = (config: EvalConfig) => {

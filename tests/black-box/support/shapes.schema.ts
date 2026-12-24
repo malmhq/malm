@@ -47,6 +47,14 @@ export const showSchema = z.looseObject({
   stages: z.looseObject({ trials: z.looseObject({ state: z.string() }) }),
 });
 
+export const evaluationShowSchema = z.looseObject({
+  revision: z.number().int(),
+  config: z.looseObject({ source: z.looseObject({ version: z.string() }) }),
+});
+export const executionListSchema = z.looseObject({
+  items: z.array(z.looseObject({ id: z.string(), product_version: z.string().nullable() })),
+});
+
 export const resultsSchema = z.looseObject({ verdict: z.string().nullish() });
 /** The dry run reports the trials it would start and no execution. */
 export const dryRunSchema = z.looseObject({
