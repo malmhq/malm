@@ -1,0 +1,70 @@
+name: Malm eval
+
+# Runs Malm on Malm against a pull request's CLI, only when the pull request has the `malm-eval` label.
+on:
+  pull_request:
+    types: [labeled, synchronize]
+
+permissions:
+  contents: read
+
+jobs:
+  eval:
+    # Forks get no secrets and must not reach the hosted server.
+    if: >-
+      github.event.pull_request.head.repo.full_name == github.repository &&
+      contains(github.event.pull_request.labels.*.name, 'malm-eval')
+    # On the job, so an event this job skips never cancels a running one.
+    concurrency:
+      group: malm-eval-${{ github.event.pull_request.number }}
+      cancel-in-progress: true
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    permissions:
+      contents: read
+      pull-requests: write
+    steps:
+      - name: Require the evaluation ID
+        env:
+          EVALUATION_ID: ${{ vars.MALM_PR_EVALUATION_ID }}
+        run: |
+          if [ -z "$EVALUATION_ID" ]; then
+            echo '::error::Set the repository variable MALM_PR_EVALUATION_ID to the ID of the evaluation to run.'
+            exit 1
+          fi
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+        with:
+          version: 11.21.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22.23.5
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile --ignore-scripts
+      # Packed as release-dry-run.yml packs it, with placeholder server images: trials start no server.
+      - name: Pack the CLI
+        id: pack
+        run: |
+          set -euo pipefail
+          VERSION="$(node -p "require('./apps/cli/package.json').version")"
+          jq --arg v "$VERSION" '.version = $v' fixtures/server-images/placeholder.json \
+            > "$RUNNER_TEMP/server-images.json"
+          tarball="$(node --experimental-strip-types apps/cli/release/prepare-release.ts \
+            --contract .github/release-contract.json \
+            --tag "v$VERSION" \
+            --server-images "$RUNNER_TEMP/server-images.json" \
+            --output-dir "$RUNNER_TEMP/malm-release" | tail -n 1 | jq -er .tarball)"
+          echo "tarball=$tarball" >> "$GITHUB_OUTPUT"
+      - uses: ./action
+        with:
+          api-url: https://api.malmhq.com
+          web-url: https://app.malmhq.com
+          api-key: ${{ secrets.MALM_API_KEY }}
+          evaluation: ${{ vars.MALM_PR_EVALUATION_ID }}
+          package-file: ${{ steps.pack.outputs.tarball }}
+          # The same build drives the run: a published CLI may not have `--package-file` yet.
+          cli-version: file:${{ steps.pack.outputs.tarball }}
+          # As long as the release check waits; the eval takes over an hour.
+          timeout: 150
