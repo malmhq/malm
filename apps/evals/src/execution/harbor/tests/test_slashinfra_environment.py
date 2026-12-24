@@ -304,6 +304,19 @@ class SlashInfraTest(unittest.IsolatedAsyncioTestCase):
             self.assertEqual(fetched.read_bytes(), payload)
             self.assertEqual([size for kind, size in self.fake.transfers if kind == 'GET'], [10, 10, 10, 5])
 
+    async def test_an_upload_refused_with_429_is_sent_again(self):
+        environment = self.environment()
+        payload = bytes(range(25))
+        source = self.tmp / 'source.bin'
+        source.write_bytes(payload)
+        target = self.tmp / 'target.bin'
+        # A whole file, then the second part of a split one.
+        for limit, part in [(100, str(self.tmp / 'staging')), (10, '.part00001')]:
+            self.fake.failures = [('PUT', part, 429)] * 2
+            with patch.object(module, 'TRANSFER_LIMIT', limit):
+                await environment.upload_file(source, str(target))
+            self.assertEqual((target.read_bytes(), self.fake.failures), (payload, []))
+
     async def test_find_and_kill_by_label_and_id(self):
         self.fake.vms['a1'] = {'id': 'a1', 'labels': {'x': '1', 'y': '2'}}
         self.fake.vms['b2'] = {'id': 'b2', 'labels': {'x': '1'}}
