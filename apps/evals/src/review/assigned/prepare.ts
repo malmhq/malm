@@ -43,7 +43,8 @@ const readAvailableSource = async (
     reference: options.assigned.source_state,
   });
   if (source.status !== 'available' || !source.data.checks || !source.data.snapshot) {
-    throw new EvaluationError(reviewErrors.assignedNeedsSealedSnapshot());
+    const cause = source.status === 'available' ? source.data.error : null;
+    throw new EvaluationError(reviewErrors.assignedNeedsSealedSnapshot(cause));
   }
   return { data: { ...source.data, checks: source.data.checks, snapshot: source.data.snapshot } };
 };

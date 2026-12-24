@@ -9,6 +9,7 @@ import type { ExecutionControllerConfig } from './config.schema.ts';
 import {
   controllerErrorCodeSchema,
   controllerErrorMessageSchema,
+  reviewRefusalCodes,
 } from './launch-failure.schema.ts';
 import { saveControllerFact } from './state.ts';
 import { controllerLogger } from '../../../observability/logger.ts';
@@ -90,6 +91,7 @@ export const unrecoverableControllerCodes = [
   'CONTROLLER_RELEASE_MISSING',
   'CONTROLLER_REVIEWER_IMAGE_MISSING',
   'TRIAL_PLAN_SECRET_MISSING',
+  ...reviewRefusalCodes,
 ] as const;
 
 export const isUnrecoverableControllerCode = (value: string) =>

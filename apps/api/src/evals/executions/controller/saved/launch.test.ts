@@ -1,4 +1,5 @@
 import { expect, test, vi } from 'vitest';
+import { InvariantError } from '@malm/contracts';
 import { openDatabase } from '../../../../database/connection.ts';
 import { providerControllerConfig } from '../config.fixture.ts';
 import { actionScopeFor } from '../credentials.fixture.ts';
@@ -6,7 +7,7 @@ import { actionScopeFor } from '../credentials.fixture.ts';
 const delivered = vi.hoisted(() => vi.fn(() => Promise.resolve('real-key')));
 vi.mock('../runtime/provider-runtime.ts', () => ({ deliveredModelKey: delivered }));
 
-const { localModelKey } = await import('./launch.ts');
+const { localModelKey, savedChildFailure } = await import('./launch.ts');
 
 const agent = {
   kind: 'claude' as const,
@@ -25,4 +26,16 @@ test('the reviewer key is delivered only where the sandbox has no header proxy',
   expect(delivered).toHaveBeenLastCalledWith(expect.objectContaining({ delivery: 'delivered' }));
   await localModelKey(run(true), agent);
   expect(delivered).toHaveBeenLastCalledWith(expect.objectContaining({ delivery: 'proxy' }));
+});
+
+const childError = (body: object) =>
+  savedChildFailure(1, JSON.stringify({ error: 'CONTROLLER_SAVED_GRADE_FAILED', ...body }) + '\n');
+
+test('only a review refusal that no retry can fix keeps its code', () => {
+  const message = 'Assigned reviews require a verified sealed task snapshot.';
+  const code = 'EVAL_ASSIGNED_NEEDS_SEALED_SNAPSHOT';
+  expect(childError({ code, message })).toMatchObject({ code, message });
+  for (const body of [{ code: 'EVAL_REVIEW_ATTEMPT_NOT_PERSISTED', message }, { message }]) {
+    expect(childError(body)).toBeInstanceOf(InvariantError);
+  }
 });

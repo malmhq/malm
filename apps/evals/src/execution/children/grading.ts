@@ -306,6 +306,7 @@ try {
   process.stderr.write(
     JSON.stringify({
       error: 'CONTROLLER_SAVED_GRADE_FAILED',
+      ...(error instanceof EvaluationError ? { code: error.detail.code } : {}),
       message: error instanceof Error ? error.message : String(error),
     }) + '\n',
   );
