@@ -45,6 +45,7 @@ TRANSFER_LIMIT = 95 * 1024 * 1024
 WAIT_SEC = 30  # the longest one request may block
 STAGING = '/home/user/.harbor-transfer'
 JOB_ROOT = '/tmp'
+JOB_SCRIPTS = '/var/log/jobs'  # where SlashInfra keeps each job's script, readable by every user
 BUILD_TTL_SEC = 3600
 BUILD_STEP_TIMEOUT_SEC = 1800
 READY_TIMEOUT_SEC = 60
@@ -438,8 +439,9 @@ class SlashInfraEnvironment(BaseEnvironment):
         """Run a command as a background job; return (exit code, stdout, stderr)."""
         directory = f'{JOB_ROOT}/harbor-job-{uuid.uuid4().hex}'
         # sudo copies its arguments into SUDO_COMMAND, which a plain `env` in the agent prints,
-        # so the command and env values are piped to it. No file holds them: the agent's user
-        # could not delete one from the job's directory.
+        # so the command and env values are piped to it. SlashInfra still saves the job script,
+        # values included, so its first line deletes that file and the command runs only if it did.
+        # The agent's user can read it until then.
         lines = []
         for key, value in (env or {}).items():
             if not ENV_NAME.fullmatch(key):
@@ -453,8 +455,11 @@ class SlashInfraEnvironment(BaseEnvironment):
         quoted = shlex.quote(directory)
         # A job reports the exit code of its last line, so the command writes its own result files.
         # `printf` is a shell builtin, so the piped text is in no process's arguments.
+        # The job number is unknown here, so the script finds itself by its own directory name.
         script = (
+            f'f=$(sudo grep -lF {posixpath.basename(directory)} {JOB_SCRIPTS}/*.sh) && sudo rm -f -- $f; gone=$?\n'
             f'mkdir -p {quoted}\n'
+            f'[ $gone = 0 ] || {{ echo kept >{quoted}/code; exit 1; }}\n'
             f'printf %s {shlex.quote(chr(10).join(lines))} | '
             f'{prefix} bash -c \'eval "$(cat)"\' >{quoted}/stdout 2>{quoted}/stderr\n'
             f'echo $? >{quoted}/code.tmp; mv {quoted}/code.tmp {quoted}/code\n'
@@ -481,6 +486,10 @@ class SlashInfraEnvironment(BaseEnvironment):
         for name in ('stdout', 'stderr', 'code'):
             response = await self._vm_request('GET', f'{directory}/{name}', ok=(404,))
             files[name] = response.content if response.status_code == 200 else b''
+        if files['code'].strip() == b'kept':
+            raise settings.ProviderError(
+                'SlashInfra kept the job script, which holds the env values, so the command was not run.'
+            )
         code = 124 if timed_out else int(files['code'].strip() or answer.headers.get('X-Exit-Code', 1))
         return code, files['stdout'].decode(errors='replace'), files['stderr'].decode(errors='replace')
 
