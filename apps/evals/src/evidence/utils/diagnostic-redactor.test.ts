@@ -92,3 +92,41 @@ test('a secret name and an env entry are kept; a real credential beside them is 
     'malm sandboxes use e2b --secret e2b-key; { "secret": "mcp-api" }; "ANTHROPIC_API_KEY": { "kind": "env" }; [REDACTED]; [REDACTED]';
   expect(createDiagnosticRedactor([], 'evidence')(text)).toBe(expected);
 });
+
+test('a shell export keeps its name, and only an exact placeholder keeps its value', () => {
+  const redact = createDiagnosticRedactor(['saved-test-value'], 'evidence');
+  const kept = [
+    'export API_KEY=""',
+    "export API_KEY=''",
+    'export API_KEY=...',
+    'export API_KEY="<your-key>"',
+    'export API_KEY=$OPENAI_KEY',
+    'export API_KEY="${OPENAI_KEY}"',
+    '`export API_KEY=...`',
+    '--token $TOKEN',
+  ];
+  expect(kept.map(redact)).toStrictEqual(kept);
+  expect(
+    [
+      'export API_KEY=live1',
+      'export API_KEY="live1"',
+      'export API_KEY=$live1',
+      'export API_KEY=...live1',
+      'export API_KEY=$KEY"live1"',
+      'export API_KEY=live1=...',
+      'export API_KEY=${KEY:-live1}',
+      'export API_KEY=saved-test-value',
+      'api_key=live1',
+    ].map(redact),
+  ).toStrictEqual([
+    'export API_KEY=[REDACTED]',
+    'export API_KEY=[REDACTED]',
+    'export API_KEY=[REDACTED]',
+    'export API_KEY=[REDACTED]',
+    'export API_KEY=[REDACTED]',
+    'export API_KEY=[REDACTED]',
+    'export API_KEY=[REDACTED]}',
+    'export API_KEY=[REDACTED]',
+    '[REDACTED]',
+  ]);
+});
