@@ -4,18 +4,20 @@
  * no model: every test runs the built CLI in a temporary home and checks the
  * exit code, the JSON envelope and the bytes of the file.
  */
-import { copyFile, readFile, writeFile } from 'node:fs/promises';
-import { join } from 'node:path';
+import { copyFile, mkdir, readFile, writeFile } from 'node:fs/promises';
+import { join, relative } from 'node:path';
+import { realpathSync } from 'node:fs';
 
 import { afterAll, beforeAll, describe, expect, test } from 'vitest';
 
 import { dataOf, malm, repoRoot } from './support/cli.ts';
-import type { Account } from './support/cli.ts';
+import type { Account, CliResult } from './support/cli.ts';
 import { emptyServer } from './support/lifecycle.ts';
 import { writeIndentedCanary } from './support/runs.ts';
 import { removeScratch, scratchDirectory } from './support/scratch.ts';
 import {
   failureEnvelopeSchema,
+  filesSchema,
   formatDetailsSchema,
   formatSchema,
   jsonObjectSchema,
@@ -178,7 +180,79 @@ describe('malm format', () => {
   });
 });
 
+/** A folder with a valid eval.json at two depths and an installed package's own, broken one. */
+const evalTree = async () => {
+  const directory = await scratchDirectory('malm-black-box-format-tree-');
+  for (const folder of ['evals/a', 'evals/b/nested', 'evals/node_modules/pkg']) {
+    await mkdir(join(directory, folder), { recursive: true });
+  }
+  await writeIndentedCanary(join(directory, 'evals/a'));
+  await writeIndentedCanary(join(directory, 'evals/b/nested'));
+  await writeFile(join(directory, 'evals/node_modules/pkg/eval.json'), '{}');
+  return directory;
+};
+
+describe('malm format on several files, folders and globs', () => {
+  const found = (directory: string, run: CliResult) =>
+    dataOf(filesSchema, run).files.map((file) => relative(realpathSync(directory), file));
+  const both = ['evals/a/eval.json', 'evals/b/nested/eval.json'];
+
+  test('3.6 a folder, a glob and several files each check every eval.json once', async () => {
+    const directory = await evalTree();
+    for (const paths of [['evals'], ['evals/*/**/eval.json'], ['evals/*'], [...both, 'evals/a']]) {
+      const run = await malm(account, ['format', '--check', ...paths], { cwd: directory });
+      expect({
+        paths,
+        code: run.code,
+        files: run.code === 0 && found(directory, run),
+      }).toStrictEqual({ paths, code: 0, files: both });
+    }
+  });
+
+  test('3.7 --check with no path checks ./eval.json and says setup needs a server', async () => {
+    const { directory } = await indentedEval();
+    const run = await malm(account, ['format', '--check'], { cwd: directory });
+    expect({ code: run.code, files: found(directory, run) }).toStrictEqual({
+      code: 0,
+      files: ['eval.json'],
+    });
+    expect(run.envelope.next).toContain('malm server up');
+  });
+
+  test('3.8 every bad file is named, and the good ones are still formatted', async () => {
+    const directory = await evalTree();
+    const before = await readFile(join(directory, 'evals/a/eval.json'), 'utf8');
+    await writeFile(join(directory, 'evals/one.json'), '{}');
+    await writeFile(join(directory, 'evals/two.json'), '{ not json');
+    const run = await malm(account, ['format', 'evals', 'evals/*.json'], { cwd: directory });
+    expect({
+      code: run.code,
+      error: run.envelope.error?.code,
+      formatted: (await readFile(join(directory, 'evals/a/eval.json'), 'utf8')) !== before,
+    }).toStrictEqual({ code: 2, error: 'INVALID_ARGUMENTS', formatted: true });
+    expect(run.envelope.error?.message).toContain('evals/one.json is not a valid evaluation');
+    expect(run.envelope.error?.message).toContain('evals/two.json is not valid JSON.');
+  });
+
+  test('3.9 nothing to check is an error, and format without a path never guesses', async () => {
+    const directory = await scratchDirectory('malm-black-box-format-empty-');
+    for (const args of [['--check', '.'], ['--check', 'none/*.json'], ['--check'], []]) {
+      const run = await malm(account, ['format', ...args], { cwd: directory });
+      expect({ args, code: run.code, error: run.envelope.error?.code }).toStrictEqual({
+        args,
+        code: 2,
+        error: 'INVALID_ARGUMENTS',
+      });
+    }
+  });
+});
+
 describe('commands that fail before they reach a server', () => {
+  test('--help names the offline check for eval.json', async () => {
+    const run = await malm(account, ['--help']);
+    expect(run.stdout).toContain('malm format --check ./eval.json');
+  });
+
   test('3.10 show --timeout without --watch is EXECUTION_OPTIONS_INVALID, not silently ignored', async () => {
     const run = await malm(account, [
       'execution',

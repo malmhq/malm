@@ -127,6 +127,9 @@ export const formatSchema = z.looseObject({
   formatted: z.literal(true).optional(),
 });
 
+/** The files one `malm format` run checked. */
+export const filesSchema = z.looseObject({ files: z.array(z.string()) });
+
 /** The paths `malm format` lists for a file that fails the schema. */
 export const formatDetailsSchema = z.looseObject({
   fields: z.array(z.looseObject({ path: z.array(z.union([z.string(), z.number()])) })),

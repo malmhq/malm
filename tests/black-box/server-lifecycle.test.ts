@@ -94,6 +94,16 @@ describe('no server is installed yet', () => {
     expect((await serverState(machine)).state).toStrictEqual({ exists: false });
   });
 
+  test('4.17 server up refuses a public address that is not https and says why', async () => {
+    const machine = await server;
+    const up = await malm(machine, ['server', 'up', '--public-origin', 'http://malm.example.com'], {
+      cwd: repoRoot,
+    });
+    expect(failure(up)).toStrictEqual({ code: 2, ok: false, error: 'ORIGIN_INVALID' });
+    expect(up.envelope.error?.message).toContain('unencrypted');
+    expect((await serverState(machine)).state).toStrictEqual({ exists: false });
+  });
+
   test('4.5 server up on a port that is taken says PORT_IN_USE and names --port', async () => {
     const holder = createServer();
     await new Promise<void>((resolve) => holder.listen(0, '127.0.0.1', resolve));
@@ -241,6 +251,33 @@ describe('a running server', () => {
       database,
       objects,
     });
+  });
+
+  test('4.18 a public address changes what the server gives out, not where this machine reaches it', async () => {
+    const local = `http://127.0.0.1:${String(stack.port)}`;
+    const givenOut = async () => {
+      const api = await serviceContainer(stack.account.project, 'api');
+      const { stdout } = await docker('docker', ['exec', api, 'printenv', 'BETTER_AUTH_URL']);
+      return stdout.trim();
+    };
+    expect(await givenOut()).toBe(local);
+
+    const set = await up('--public-origin', 'https://malm.example.com');
+    const status = await serverState(stack.account);
+    expect({
+      code: set.code,
+      givenOut: await givenOut(),
+      reachable: status.api.reachable,
+      keyAccepted: (await malm(stack.account, ['eval', 'list'])).envelope.ok,
+    }).toStrictEqual({
+      code: 0,
+      givenOut: 'https://malm.example.com',
+      reachable: true,
+      keyAccepted: true,
+    });
+
+    expect((await up('--public-origin', local)).code).toBe(0);
+    expect(await givenOut()).toBe(local);
   });
 
   test('4.6 server up --port on a different port than the running server says PORT_MISMATCH', async () => {

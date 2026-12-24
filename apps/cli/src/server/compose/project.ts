@@ -18,9 +18,6 @@ export const composeDatabaseRolesFile = (): string =>
  */
 export const composeProject = process.env['MALM_COMPOSE_PROJECT'] ?? 'malm-server';
 
-/** The only origin the local server publishes: loopback, on the recorded port. */
-export const composeOrigin = (port: number): string => `http://127.0.0.1:${String(port)}`;
-
 /**
  * One compose invocation, always naming the project explicitly. The values file
  * is passed only while it exists, so `down` can still stop a project whose
