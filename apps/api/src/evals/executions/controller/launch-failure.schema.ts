@@ -12,6 +12,13 @@ export const controllerErrorObjectSchema = z.instanceof(Object);
 /** A thrown value that carries an explanation, without treating it as an Error. */
 export const controllerErrorMessageSchema = z.string().min(1);
 
+/** The line a saved grading child writes to stderr when it fails. */
+export const savedChildFailureSchema = z.object({
+  error: z.literal('CONTROLLER_SAVED_GRADE_FAILED'),
+  code: z.string().optional(),
+  message: z.string(),
+});
+
 /** One private fact per attempt: what ended its launch before any task could start. */
 export const controllerLaunchFailureSchema = z
   .object({

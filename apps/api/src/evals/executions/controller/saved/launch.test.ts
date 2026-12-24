@@ -1,4 +1,5 @@
 import { expect, test, vi } from 'vitest';
+import { InvariantError } from '@malm/contracts';
 import { openDatabase } from '../../../../database/connection.ts';
 import { providerControllerConfig } from '../config.fixture.ts';
 import { actionScopeFor } from '../credentials.fixture.ts';
@@ -6,7 +7,7 @@ import { actionScopeFor } from '../credentials.fixture.ts';
 const delivered = vi.hoisted(() => vi.fn(() => Promise.resolve('real-key')));
 vi.mock('../runtime/provider-runtime.ts', () => ({ deliveredModelKey: delivered }));
 
-const { localModelKey } = await import('./launch.ts');
+const { localModelKey, savedChildFailure } = await import('./launch.ts');
 
 const agent = {
   kind: 'claude' as const,
@@ -25,4 +26,20 @@ test('the reviewer key is delivered only where the sandbox has no header proxy',
   expect(delivered).toHaveBeenLastCalledWith(expect.objectContaining({ delivery: 'delivered' }));
   await localModelKey(run(true), agent);
   expect(delivered).toHaveBeenLastCalledWith(expect.objectContaining({ delivery: 'proxy' }));
+});
+
+const childError = (code: string, automatic: boolean) =>
+  savedChildFailure(
+    {
+      code: 1,
+      stderr:
+        JSON.stringify({ error: 'CONTROLLER_SAVED_GRADE_FAILED', code, message: 'No.' }) + '\n',
+    },
+    { automatic },
+  );
+
+// The black-box flow covers the automatic refusal; these two must keep being retried.
+test('a manual review and a refusal a retry can pass keep the generic failure', () => {
+  expect(childError('EVAL_ASSIGNED_NEEDS_SEALED_SNAPSHOT', false)).toBeInstanceOf(InvariantError);
+  expect(childError('EVAL_REVIEW_ATTEMPT_NOT_PERSISTED', true)).toBeInstanceOf(InvariantError);
 });

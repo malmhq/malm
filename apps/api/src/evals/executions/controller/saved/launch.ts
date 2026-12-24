@@ -1,6 +1,6 @@
 import { join } from 'node:path';
 import type { z } from 'zod';
-import { InvariantError, canonicalJson, sha256, toJsonValue } from '@malm/contracts';
+import { InvariantError, canonicalJson, parseJson, sha256, toJsonValue } from '@malm/contracts';
 import {
   controllerTrialCheckpointSchema,
   controllerSavedTrialCheckpointSchema,
@@ -18,6 +18,8 @@ import { closeSavedTrial, type SavedTrialSite } from './context.ts';
 import { planSavedReviewer } from './reviewer-plan.ts';
 import { deliveredModelKey } from '../runtime/provider-runtime.ts';
 import { startProviderReview } from '../reviewers/provider.ts';
+import { ControllerOperationError, isUnrecoverableControllerCode } from '../diagnostics.ts';
+import { savedChildFailureSchema } from '../launch-failure.schema.ts';
 
 /** The sealed inputs one trial is graded from. */
 export type SavedInputs = Awaited<ReturnType<typeof readSavedInputs>>;
@@ -236,6 +238,27 @@ const launchChildInput = (run: {
     : { ...base, entry: 'controller-grade.js' as const, invocation: inputs.invocation };
 };
 
+/**
+ * In an automatic review, a refusal no retry can fix keeps its own code, so that one trial's
+ * review closes at once. A manual action covers several trials, so one does not close it at once.
+ */
+export const savedChildFailure = (
+  { code, stderr }: { code: number | null; stderr: string },
+  { automatic }: { automatic: boolean },
+) => {
+  // The diagnostic receipt redacts this; without it a failed review leaves no cause.
+  const unexplained = new InvariantError(
+    `The saved grading child exited ${String(code)}. ${stderr.slice(-1500)}`,
+  );
+  const line = stderr
+    .split('\n')
+    .find((text) => text.startsWith('{"error":"CONTROLLER_SAVED_GRADE_FAILED"'));
+  const failure = line ? savedChildFailureSchema.parse(parseJson(line)) : undefined;
+  return automatic && failure?.code && isUnrecoverableControllerCode(failure.code)
+    ? new ControllerOperationError(failure.code, failure.message, { cause: unexplained })
+    : unexplained;
+};
+
 /** Stage and grant a queued trial, then run its grading child. Returns false once the trial is closed. */
 export const launchQueuedTrial = async (
   site: SavedTrialSite,
@@ -270,10 +293,7 @@ export const launchQueuedTrial = async (
       run.workSignal,
     );
     if (child.code !== 0) {
-      // The diagnostic receipt redacts this; without it a failed review leaves no cause.
-      throw new InvariantError(
-        `The saved grading child exited ${String(child.code)}. ${child.stderr.slice(-1500)}`,
-      );
+      throw savedChildFailure(child, { automatic: Boolean(run.action.automatic_trial_id) });
     }
   } finally {
     await cleanup();

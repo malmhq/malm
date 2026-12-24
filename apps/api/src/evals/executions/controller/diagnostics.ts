@@ -90,6 +90,7 @@ export const unrecoverableControllerCodes = [
   'CONTROLLER_RELEASE_MISSING',
   'CONTROLLER_REVIEWER_IMAGE_MISSING',
   'TRIAL_PLAN_SECRET_MISSING',
+  'EVAL_ASSIGNED_NEEDS_SEALED_SNAPSHOT',
 ] as const;
 
 export const isUnrecoverableControllerCode = (value: string) =>

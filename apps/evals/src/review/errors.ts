@@ -7,10 +7,12 @@ const failure = (
 ) => codedFailure('execution', { code: `EVAL_${code}`, message, hint });
 
 export const reviewErrors = {
-  assignedNeedsSealedSnapshot: () =>
+  /** `cause` is why the task left no snapshot, as its saved review state records it. */
+  assignedNeedsSealedSnapshot: (cause?: string | null) =>
     failure(
       'ASSIGNED_NEEDS_SEALED_SNAPSHOT',
-      'Assigned reviews require a verified sealed task snapshot and frozen checks.',
+      'Assigned reviews require a verified sealed task snapshot and frozen checks.' +
+        (cause ? ` ${cause}` : ''),
     ),
   assignedFrozenChecksChanged: () =>
     failure(
