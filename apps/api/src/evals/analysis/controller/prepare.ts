@@ -18,7 +18,7 @@ import {
 } from '../../executions/controller/state.ts';
 import { runBoundedChild } from '../../executions/controller/runtime/child.ts';
 import { controllerHostProof } from '../../executions/controller/runtime/host-proof.ts';
-import { InvariantError } from '@malm/contracts';
+import { ApiError, InvariantError } from '@malm/contracts';
 
 type AnalysisIntent = z.infer<typeof analysisIntentSchema>;
 
@@ -56,7 +56,7 @@ const frozenAnalysisInput = async (job: AnalysisJob, observed: ObservedAnalysis)
 
 /** Run the preparation child, reserve the publication allowance and freeze the input digest. */
 const prepareAnalysisInput = async (job: AnalysisJob, frozen: AnalysisIntent) => {
-  await runBoundedChild(
+  const child = await runBoundedChild(
     job.runtime,
     {
       unit: job.unit,
@@ -68,6 +68,14 @@ const prepareAnalysisInput = async (job: AnalysisJob, frozen: AnalysisIntent) =>
     job.prepareSignal,
   );
   controllerHostProof(job.config, { mode: job.sandboxMode, unit: job.unit });
+  if (child.stderr.includes('"ANALYSIS_EVIDENCE_TOO_LARGE"')) {
+    throw new ApiError({
+      status: 409,
+      code: 'ANALYSIS_SELECTION_TOO_LARGE',
+      message:
+        'The trials left more evidence than the analyst can read: at most about 500 files, 32 MiB in one file and 128 MiB in total, and each text file left in a trial workspace counts. No model was launched and no grades changed. Delete virtual environments and installed packages at the end of each task, or create them outside the workspace, then run the evaluation again.',
+    });
+  }
   const prepared = await runtimeRecord(job.directory, 'prepared.json', analysisPreparedSchema);
   const first = (await readControllerFact(join(job.directory, 'trials.json'), analysisTrialsSchema))
     .trials[0];

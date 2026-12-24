@@ -25,6 +25,7 @@ import {
   leftoverContainers,
   resultsVerdict,
   setupCanary,
+  setupCrowdedCanary,
   setupDirectory,
   waitFor,
   watchExecution,
@@ -306,6 +307,19 @@ describe('analysis as part of the execution', () => {
       passing: done,
       failing: done,
     });
+  });
+
+  test('evidence too large for the analyst fails the analysis and says what to do', async () => {
+    const evaluation = await setupCrowdedCanary(stack.account);
+    const execution = await executeEval(stack.account, evaluation);
+    await watchExecution(stack.account, execution);
+    const status = await show(execution);
+    expect({
+      stages: [status.stages.trials.state, status.stages.analysis.state],
+      failure: status.failure?.stage,
+    }).toStrictEqual({ stages: ['completed', 'failed'], failure: 'analysis' });
+    expect(status.failure?.message).toContain('ANALYSIS_SELECTION_TOO_LARGE');
+    expect(status.failure?.message).toContain('outside the workspace');
   });
 
   test('execution download holds the finished analysis and the current grades', async () => {
