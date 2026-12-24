@@ -10,7 +10,7 @@
 import { appendFile, readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 
-import { afterAll, afterEach, describe, expect, test, onTestFinished } from 'vitest';
+import { afterAll, afterEach, describe, expect, test } from 'vitest';
 
 import { dataOf, malm } from './support/cli.ts';
 import {
@@ -270,12 +270,12 @@ describe('keyless end-to-end run', () => {
     // Positive control: the filter finds the server's containers before they are removed.
     expect((await serverLeftovers(stack.account.project)).length).toBeGreaterThan(0);
     const other = await otherServerContainer();
-    onTestFinished(async () => {
-      await other.remove();
-    });
     const down = await malm(stack.account, ['server', 'down'], { timeoutMs: 300_000 });
+    // Removed here, before the after-each check that no run container is left.
+    const otherServerKept = await other.exists();
+    await other.remove();
     expect({
-      otherServerKept: await other.exists(),
+      otherServerKept,
       code: down.code,
       removed: dataOf(serverDownSchema, down).removed,
       leftovers: await serverLeftovers(stack.account.project),
