@@ -14,7 +14,11 @@ export const formatJson = (value: RuntimeValue): string => {
  * Validate one editable Malm workflow file offline, then rewrite it formatted unless `check` is set.
  * Returns the names of the trial secrets the file references.
  */
-export const formatWorkflowJson = async (path: string, check = false): Promise<string[]> => {
+export const formatWorkflowJson = async (
+  path: string,
+  check = false,
+  label = basename(path),
+): Promise<string[]> => {
   const value = parseJson(await readFile(path, 'utf8'));
   const checked = evaluationSetupConfigSchema.safeParse(value);
   if (!checked.success) {
@@ -24,7 +28,7 @@ export const formatWorkflowJson = async (path: string, check = false): Promise<s
     );
     throw new CliError({
       code: 'INVALID_ARGUMENTS',
-      message: `${basename(path)} is not a valid evaluation:\n${problems.join('\n')}`,
+      message: `${label} is not a valid evaluation:\n${problems.join('\n')}`,
       hint: `Fix each listed path, then run malm format --check ${path} again.`,
       details,
       exitCode: 2,
