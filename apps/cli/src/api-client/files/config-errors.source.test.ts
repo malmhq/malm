@@ -19,7 +19,7 @@ const cases = [
         path: ['source', 'kind'],
         code: 'invalid_union',
         message:
-          'Choose a source kind that hosted evaluation installs: npm, pypi, local, download, git-repository or marketplace.',
+          'Choose a source kind that hosted evaluation installs: npm, pypi, local, package, download, git-repository or marketplace.',
       },
     ],
   },
@@ -39,7 +39,7 @@ const cases = [
         path: ['source', 'kind'],
         code: 'invalid_union',
         message:
-          'Choose a source kind that hosted evaluation installs: npm, pypi, local, download, git-repository or marketplace.',
+          'Choose a source kind that hosted evaluation installs: npm, pypi, local, package, download, git-repository or marketplace.',
       },
     ],
   },
