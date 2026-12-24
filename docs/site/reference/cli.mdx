@@ -272,7 +272,7 @@ Options:
 
 ### `malm execution list`
 
-List execution summaries, newest first; filter to one evaluation with --evaluation
+List execution summaries with their visibility (private or public), newest first; filter to one evaluation with --evaluation
 
 Options:
 
@@ -289,7 +289,7 @@ Options:
 
 ### `malm execution publish`
 
-Make a finished run readable by anyone and print its public address (organization admin; read it first with malm execution results)
+Make a finished run readable by anyone with its address, without signing in, and print that address (organization admin; read it first with malm execution results)
 
 Arguments:
 
@@ -369,7 +369,7 @@ Options:
 
 ### `malm execution show`
 
-Read one execution’s status: its stages, verdict and any failure; --watch follows it until it is done
+Read one execution’s status: its stages, verdict, visibility (private or public) and any failure; --watch follows it until it is done
 
 Arguments:
 

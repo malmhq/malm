@@ -101,7 +101,7 @@ A run can record the commit and branch it was started for. Give them with `malm 
 
 ## Share a run
 
-A run is private by default: only members of your organization can read it. An organization admin can make a finished run public, so anyone with its address can read it without signing in.
+A run is private by default: only members of your organization can read it. An organization admin can make a finished run public, so anyone with its address can read it without signing in. `malm execution show EXECUTION_ID` and `malm execution list` display each run's visibility, `private` or `public`.
 
 ```bash
 malm execution results EXECUTION_ID
@@ -119,8 +119,6 @@ GET /v1/orgs/ORG_ID/executions/EXECUTION_ID/traces/TRIAL_ID
 ```
 
 Without sign-in, a private run answers `404`.
-
-`malm execution show EXECUTION_ID` and `malm execution list` display each run's visibility, `private` or `public`.
 
 ## Common problems
 

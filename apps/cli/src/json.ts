@@ -10,8 +10,11 @@ export const formatJson = (value: RuntimeValue): string => {
   return `${JSON.stringify(value, null, 2)}\n`;
 };
 
-/** Validate one editable Malm workflow file offline, then rewrite it formatted unless `check` is set. */
-export const formatWorkflowJson = async (path: string, check = false): Promise<void> => {
+/**
+ * Validate one editable Malm workflow file offline, then rewrite it formatted unless `check` is set.
+ * Returns the names of the trial secrets the file references.
+ */
+export const formatWorkflowJson = async (path: string, check = false): Promise<string[]> => {
   const value = parseJson(await readFile(path, 'utf8'));
   const checked = evaluationSetupConfigSchema.safeParse(value);
   if (!checked.success) {
@@ -27,8 +30,11 @@ export const formatWorkflowJson = async (path: string, check = false): Promise<v
       exitCode: 2,
     });
   }
-  if (check) {
-    return;
+  if (!check) {
+    await writeFileAtomic(path, formatJson(value));
   }
-  await writeFileAtomic(path, formatJson(value));
+  const secrets = Object.values(checked.data.env ?? {}).flatMap((entry) =>
+    'secret' in entry ? [entry.secret] : [],
+  );
+  return [...new Set(secrets)];
 };
