@@ -138,6 +138,10 @@ while IFS= read -r -d '' path; do
 done < "$work/tracked" > "$work/inputs"
 
 args=(buildx build --file "$dockerfile" --target "$target")
+# The commit the server logs report; unset builds report none.
+if [ -n "${MALM_COMMIT:-}" ]; then
+  args+=(--build-arg "MALM_COMMIT=$MALM_COMMIT")
+fi
 if [ "$target" != runtime-tool ]; then
   args+=(--output "type=tar,dest=-")
 fi

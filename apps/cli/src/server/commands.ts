@@ -18,8 +18,8 @@ export const serverProgress = (mode: OutputMode, message: string): void => {
 };
 
 /**
- * The password goes to a user-only file, and to stderr only for a person at a
- * terminal, so stdout, --json and a redirected log never carry it.
+ * The password goes to a user-only file and is never printed: an agent may be at the
+ * terminal. Only the file's path is shown.
  */
 export const printAdminPassword = async <
   T extends { admin: { email: string; password: string } | null; next: string[] },
@@ -30,11 +30,6 @@ export const printAdminPassword = async <
     return { ...result, admin: null };
   }
   await writeAdminPassword(result.admin.password);
-  if (process.stderr.isTTY) {
-    process.stderr.write(
-      `Admin email: ${result.admin.email}\nAdmin password: ${result.admin.password}\nThe password is also saved in ${adminPasswordPath()}.\n`,
-    );
-  }
   return {
     ...result,
     admin: { email: result.admin.email },
@@ -47,6 +42,13 @@ export const printAdminPassword = async <
 
 const imagesKeptNote =
   'The Docker images malm server up pulled stay on disk and can take several GB. Run malm server down --remove-images to delete them.';
+
+type UpOptions = {
+  source?: string;
+  port?: string;
+  publicOrigin?: string;
+  publishAddress?: string;
+};
 
 const registerUp = (server: Command, mode: () => OutputMode, packageRoot: string): void => {
   const up = server
@@ -62,7 +64,15 @@ const registerUp = (server: Command, mode: () => OutputMode, packageRoot: string
       'Loopback API port, 1024 to 65535. Without it, an existing server keeps its port; a running server cannot change port',
       '3100',
     )
-    .action(async (raw: { source?: string; port?: string }) => {
+    .option(
+      '--public-origin <origin>',
+      'HTTPS address people reach the server at, through your own proxy. Sign-in pages, invite links and device login use it. It is kept; pass http://127.0.0.1:<port> to drop it',
+    )
+    .option(
+      '--publish-address <ipv4>',
+      'Also publish the API port on this network interface (0.0.0.0 for all), for a proxy on another machine or a private network. Loopback only without it. It is kept; pass 127.0.0.1 to drop it',
+    )
+    .action(async (raw: UpOptions) => {
       const selectedMode = mode();
       const result = await serverUp(
         {
@@ -85,6 +95,10 @@ const registerUp = (server: Command, mode: () => OutputMode, packageRoot: string
         title: 'Local Malm server is running',
         fields: [
           ['API', result.origin],
+          ...(result.public_origin ? [['Public address', result.public_origin] as const] : []),
+          ...(result.publish_address
+            ? [['Also published on', result.publish_address] as const]
+            : []),
           ['Runtime', 'Docker Compose'],
           ['Compose', result.directory],
           ['Profile', result.profile],

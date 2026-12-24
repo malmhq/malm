@@ -20,7 +20,7 @@ only informs: it fails only when the run could not be started or finished.
 
 - Save your eval once with `malm eval setup` and note its eval ID.
 - Create an organization API key with `malm api-keys create ci` and store it as a repository secret
-  named `MALM_API_KEY`. Never write the key in the workflow file. It is valid for 90 days.
+  named `MALM_API_KEY`. Never write the key in the workflow file. It is valid for 90 days unless you chose another lifetime when you created it.
 - A [plan login](/guides/run-an-eval#plan-logins) expires, and its trials then end with no verdict
   until you add it again.
 - The server must be reachable from GitHub.

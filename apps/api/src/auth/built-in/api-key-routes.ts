@@ -1,4 +1,5 @@
 import type { FastifyRequest } from 'fastify';
+import type { z } from 'zod';
 import {
   apiKeyCreateSchema,
   apiKeyCreatedSchema,
@@ -24,7 +25,11 @@ export type ApiKeyRequestPrincipal = ActorPrincipal & {
 
 /** Server-side key management from `createBuiltInAuth`. */
 export type OrganizationApiKeys = {
-  create: (organizationId: string, userId: string, name: string) => Promise<ApiKeyCreated>;
+  create: (
+    organizationId: string,
+    userId: string,
+    key: z.input<typeof apiKeyCreateSchema>,
+  ) => Promise<ApiKeyCreated>;
   list: (organizationId: string) => Promise<ApiKeyList>;
   revoke: (organizationId: string, keyId: string) => Promise<void>;
 };
@@ -80,7 +85,7 @@ export const organizationApiKeyRoutes = (
     async (request, reply) => {
       const userId = requireBuiltInAdmin(request);
       const created = await withTenant(request, (_client, org) =>
-        manage.create(org.id, userId, request.body.name),
+        manage.create(org.id, userId, request.body),
       );
       return reply.code(201).send(created);
     },

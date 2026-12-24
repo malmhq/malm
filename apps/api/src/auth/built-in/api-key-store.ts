@@ -6,8 +6,10 @@ import {
   InvariantError,
   apiKeyCreatedSchema,
   apiKeyListSchema,
+  type apiKeyCreateSchema,
   type ActorPrincipal,
 } from '@malm/contracts';
+import type { z } from 'zod';
 import {
   apikey,
   type AuthDatabase,
@@ -27,6 +29,8 @@ export type CreateApiKey = (input: {
     organizationId?: string;
     userId?: string;
     metadata?: { created_by: string };
+    /** Seconds; null for a key that does not expire. */
+    expiresIn: number | null;
   };
 }) => Promise<{
   id: string;
@@ -126,15 +130,29 @@ export const apiKeyVerifier = (
 
 /**
  * Creates an organization API key through the plugin, server-side: the key
- * generation, SHA-256 hash, `malm_` prefix, `start`, `reference_id` and fixed
- * 90-day expiry are exactly what `verifyApiKey` reads, with no hand-rolled
+ * generation, SHA-256 hash, `malm_` prefix, `start`, `reference_id` and expiry
+ * are exactly what `verifyApiKey` reads, with no hand-rolled
  * hash. `userId` and `organizationId` replace the browser session the plugin's
  * own HTTP endpoint requires, and the plugin re-checks the caller's membership
  * and role. The secret is returned once here and never logged.
  */
+const defaultLifetimeDays = 90;
+const secondsIn = (days: number | null) => (days === null ? null : days * 24 * 60 * 60);
+const isoOrNull = (date: Date | null) => (date === null ? null : date.toISOString());
+
+/** A key asked to expire is never handed out without an expiry. */
+const createdExpiry = (expiresAt: Date | null, lifetimeDays: number | null) => {
+  if (lifetimeDays !== null && expiresAt === null) {
+    throw new InvariantError('The API key plugin returned a key without an expiry.');
+  }
+  return isoOrNull(expiresAt);
+};
+
 export const apiKeyCreator =
   (api: { createApiKey?: CreateApiKey }) =>
-  async (organizationId: string, userId: string, name: string) => {
+  async (organizationId: string, userId: string, key: z.input<typeof apiKeyCreateSchema>) => {
+    // The default applies to a missing value only; null is the caller's "no expiry".
+    const { name, expires_in_days: lifetimeDays = defaultLifetimeDays } = key;
     const create = api.createApiKey;
     if (!create) {
       throw new InvariantError('The organization API key plugin is not mounted.');
@@ -142,7 +160,13 @@ export const apiKeyCreator =
     let created: Awaited<ReturnType<typeof create>>;
     try {
       created = await create({
-        body: { name, organizationId, userId, metadata: { created_by: userId } },
+        body: {
+          name,
+          organizationId,
+          userId,
+          metadata: { created_by: userId },
+          expiresIn: secondsIn(lifetimeDays),
+        },
       });
     } catch (error) {
       // The route guard checked the caller's role, but a role change between
@@ -154,16 +178,13 @@ export const apiKeyCreator =
       }
       throw error;
     }
-    if (created.expiresAt === null) {
-      throw new InvariantError('The API key plugin returned a key without an expiry.');
-    }
     return apiKeyCreatedSchema.parse({
       id: created.id,
       name: created.name ?? '',
       start: created.start ?? '',
       key: created.key,
       created_at: created.createdAt.toISOString(),
-      expires_at: created.expiresAt.toISOString(),
+      expires_at: createdExpiry(created.expiresAt, lifetimeDays),
     });
   };
 
@@ -208,7 +229,7 @@ export const listOrganizationApiKeys = async (database: AuthDatabase, organizati
       name: row.name ?? '(unnamed)',
       start: row.start ?? '',
       created_at: row.created_at.toISOString(),
-      expires_at: row.expires_at === null ? '' : row.expires_at.toISOString(),
+      expires_at: isoOrNull(row.expires_at),
       last_used_at: row.last_request === null ? null : row.last_request.toISOString(),
       created_by: names.get(creators[index]?.created_by ?? '') ?? null,
     })),

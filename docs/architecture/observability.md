@@ -9,7 +9,9 @@ The code is in `apps/api/src/observability`.
 
 - All three processes log through pino, one JSON line per event on
   stdout/stderr. `logger.ts` sets `timestamp`, `severity`, `service_name` and
-  `service_version` once; call sites pass only `event` and the known IDs
+  `service_version` once (and `service_commit` when the image build passes
+  `MALM_COMMIT`, as `build-server-images.sh` does, which also tags each image
+  `sha-<commit>-<arch>`); call sites pass only `event` and the known IDs
   (`organization_id`, `evaluation_id`, `execution_id`, `trial_id`,
   `request_id`). `trace_id` and `span_id` are added only where a span is
   active, so they appear only when tracing is on.

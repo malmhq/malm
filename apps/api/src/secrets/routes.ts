@@ -215,6 +215,6 @@ export const secretRoutes = (
   );
   changeRoutes(api, tenant, requireCipher);
   aiProviderRoutes(api, tenant, { requireCipher, claudeSignIn: claudeClient !== undefined });
-  planSignInRoutes(api, tenant, { cipher, actor, claudeClient });
+  planSignInRoutes(api, tenant, { cipher, claudeClient });
   oauthRoutes(api, tenant, { redirectUri, actor, requireCipher });
 };

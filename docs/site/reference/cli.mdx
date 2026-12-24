@@ -13,6 +13,8 @@ Malm Skills install by themselves; repair: malm skills install --global
 
 Start in an evaluation project: malm eval setup --init
 
+Check eval.json offline: malm format --check ./eval.json
+
 Inspect local progress: malm status
 
 Add `--help` to any command, or run `malm help [command]`, for the same text in the terminal.
@@ -82,7 +84,7 @@ Arguments:
 
 ## `malm api-keys`
 
-Manage organization API keys (valid 90 days); needs a browser sign-in, and an admin to create or delete
+Manage organization API keys (valid 90 days unless you choose otherwise); needs a browser sign-in, and an admin to create or delete
 
 Subcommands: `malm api-keys create`, `malm api-keys delete`, `malm api-keys list`.
 
@@ -95,6 +97,13 @@ Arguments:
 | Argument | Required | Description |
 | -------- | -------- | ----------- |
 | `<name>` | Yes      |             |
+
+Options:
+
+| Option                     | Required | Description                                     | Default |
+| -------------------------- | -------- | ----------------------------------------------- | ------- |
+| `--expires-in-days <days>` | No       | Days the key is valid, 1 to 365 (default: 90)   |         |
+| `--no-expiry`              | No       | Make a key that stays valid until you delete it |         |
 
 ### `malm api-keys delete`
 
@@ -419,19 +428,19 @@ Arguments:
 
 ## `malm format`
 
-Validate eval.json offline and rewrite it formatted in place
+Validate eval.json files offline and rewrite them formatted in place
 
 Arguments:
 
-| Argument | Required | Description           |
-| -------- | -------- | --------------------- |
-| `<file>` | Yes      | Path to the eval file |
+| Argument     | Required | Description                                                                                 |
+| ------------ | -------- | ------------------------------------------------------------------------------------------- |
+| `[paths...]` | No       | Eval files, folders (every eval.json inside) or quoted globs; --check defaults to eval.json |
 
 Options:
 
-| Option    | Required | Description                         | Default |
-| --------- | -------- | ----------------------------------- | ------- |
-| `--check` | No       | Validate only; never write the file |         |
+| Option    | Required | Description                       | Default |
+| --------- | -------- | --------------------------------- | ------- |
+| `--check` | No       | Validate only; never write a file |         |
 
 ## `malm login`
 
@@ -622,10 +631,12 @@ Start Malm’s services on Docker Compose and expose the API on 127.0.0.1
 
 Options:
 
-| Option                 | Required | Description                                                                                                          | Default  |
-| ---------------------- | -------- | -------------------------------------------------------------------------------------------------------------------- | -------- |
-| `--source <directory>` | No       | Malm source checkout to build images from                                                                            |          |
-| `--port <port>`        | No       | Loopback API port, 1024 to 65535. Without it, an existing server keeps its port; a running server cannot change port | `"3100"` |
+| Option                     | Required | Description                                                                                                                                                                                 | Default  |
+| -------------------------- | -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------- |
+| `--source <directory>`     | No       | Malm source checkout to build images from                                                                                                                                                   |          |
+| `--port <port>`            | No       | Loopback API port, 1024 to 65535. Without it, an existing server keeps its port; a running server cannot change port                                                                        | `"3100"` |
+| `--public-origin <origin>` | No       | HTTPS address people reach the server at, through your own proxy. Sign-in pages, invite links and device login use it. It is kept; pass http://127.0.0.1:&lt;port&gt; to drop it            |          |
+| `--publish-address <ipv4>` | No       | Also publish the API port on this network interface (0.0.0.0 for all), for a proxy on another machine or a private network. Loopback only without it. It is kept; pass 127.0.0.1 to drop it |          |
 
 ## `malm skills`
 

@@ -86,6 +86,7 @@ node --experimental-strip-types apps/cli/release/prepare-release.ts \
   --server-images "$scratch/server-images.json"
 tar -tzf "$stage/npm/"*.tgz > "$stage/npm/files.txt"
 
+export MALM_COMMIT=$final_sha
 api_image="malm/api:release-$final_sha"
 controller_image="malm/controller:release-$final_sha"
 compute_image="malm/eval/compute:release-$final_sha"
