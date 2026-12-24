@@ -1,0 +1,16 @@
+Give your coding agent a docs link, a package name or an MCP server. It studies the product and suggests about five real tasks, each with a way to tell it succeeded. You approve, edit or remove them, and Malm runs only the approved ones. For example:
+
+> **You:** Test how agents use https://docs.example.com.
+>
+> **Agent:** Here is the first of five tests.
+>
+> **1. Create and pay an invoice**<br />
+> Task: "Create an invoice for our new customer Ada Lovelace for €200, then mark it as paid."<br />
+> Starts from: a test account with no customer named Ada Lovelace.<br />
+> Done when: the invoice exists, is for €200 and is marked as paid.
+>
+> …
+>
+> Approve, edit or remove?
+>
+> **You:** Remove 4. Make the invoice in 1 €300. Run the rest.
