@@ -1,4 +1,5 @@
 import type { z } from 'zod';
+import { recordedAddressOptions } from '../address.ts';
 import { runProcess } from '../process.ts';
 import type { runProcess as runProcessType } from '../process.ts';
 import { confirmReset } from '../reset-confirm.ts';
@@ -57,7 +58,7 @@ export const composeReset = async (
       ...(options.source === undefined ? {} : { source: options.source }),
       // The server comes back on the port it published, so an eval's recorded origin still works.
       ...(port === undefined ? {} : { port, portExplicit: true }),
-      ...(recorded?.public_origin === undefined ? {} : { publicOrigin: recorded.public_origin }),
+      ...recordedAddressOptions(recorded),
     };
     // Everything `up` checks or builds must pass while the server still exists.
     await preflight(request, { ...upDependencies(dependencies), discardValues: true });

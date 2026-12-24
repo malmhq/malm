@@ -48,6 +48,13 @@ export const printAdminPassword = async <
 const imagesKeptNote =
   'The Docker images malm server up pulled stay on disk and can take several GB. Run malm server down --remove-images to delete them.';
 
+type UpOptions = {
+  source?: string;
+  port?: string;
+  publicOrigin?: string;
+  publishAddress?: string;
+};
+
 const registerUp = (server: Command, mode: () => OutputMode, packageRoot: string): void => {
   const up = server
     .command('up')
@@ -66,7 +73,11 @@ const registerUp = (server: Command, mode: () => OutputMode, packageRoot: string
       '--public-origin <origin>',
       'HTTPS address people reach the server at, through your own proxy. Sign-in pages, invite links and device login use it. It is kept; pass http://127.0.0.1:<port> to drop it',
     )
-    .action(async (raw: { source?: string; port?: string; publicOrigin?: string }) => {
+    .option(
+      '--publish-address <ipv4>',
+      'Also publish the API port on this network interface (0.0.0.0 for all), for a proxy on another machine or a private network. Loopback only without it. It is kept; pass 127.0.0.1 to drop it',
+    )
+    .action(async (raw: UpOptions) => {
       const selectedMode = mode();
       const result = await serverUp(
         {
@@ -90,6 +101,9 @@ const registerUp = (server: Command, mode: () => OutputMode, packageRoot: string
         fields: [
           ['API', result.origin],
           ...(result.public_origin ? [['Public address', result.public_origin] as const] : []),
+          ...(result.publish_address
+            ? [['Also published on', result.publish_address] as const]
+            : []),
           ['Runtime', 'Docker Compose'],
           ['Compose', result.directory],
           ['Profile', result.profile],

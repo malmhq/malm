@@ -20,10 +20,15 @@ const nextSteps = (status: ComposeStatus): string[] => {
   return ['Run malm eval setup --init in an evaluation project.'];
 };
 
-const publicAddressField = (status: ComposeStatus) =>
-  status.state.exists && status.state.public_origin
-    ? [['Public address', status.state.public_origin] as const]
-    : [];
+/** The addresses the operator chose, when they differ from the local one. */
+const addressFields = ({ state }: ComposeStatus) => [
+  ...(state.exists && state.public_origin
+    ? [['Public address', state.public_origin] as const]
+    : []),
+  ...(state.exists && state.publish_address
+    ? [['Also published on', state.publish_address] as const]
+    : []),
+];
 
 /** The human view of `malm server status` for a Compose install. */
 export const composeStatusView = (status: ComposeStatus): HumanResult => ({
@@ -33,7 +38,7 @@ export const composeStatusView = (status: ComposeStatus): HumanResult => ({
   fields: [
     ['State', status.state.exists ? status.state.phase : 'no record'],
     ['API', status.api.reachable ? (status.api.origin ?? '') : 'not reachable'],
-    ...publicAddressField(status),
+    ...addressFields(status),
     ['Compose', status.compose.directory],
     ...status.services.map(
       (service) =>

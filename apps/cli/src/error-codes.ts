@@ -115,6 +115,7 @@ export const cliErrorCodes = {
     'No API origin was chosen and no local server is recorded. Run malm server up, or malm login --api-origin <origin>.',
   PORT_IN_USE: 'A port the local server needs is already in use.',
   PORT_MISMATCH: 'The running local server publishes a different port than requested.',
+  PUBLISH_ADDRESS_INVALID: 'The publish address is not an IPv4 address.',
   PUBLISH_CANCELLED: 'Publishing was cancelled and the run stays private.',
   PUBLISH_CONFIRMATION_REQUIRED: 'Publishing a run makes its results readable by anyone.',
   RENDERING_BASELINE_UNAVAILABLE:
