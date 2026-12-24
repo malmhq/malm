@@ -11,6 +11,9 @@ set -euo pipefail
 
 state=${STATE_DIR:?STATE_DIR is not set}
 evaluation=${EVALUATION_ID:?EVALUATION_ID is not set}
+here=$(CDPATH='' cd -- "$(dirname -- "$0")" && pwd -P)
+# shellcheck source-path=SCRIPTDIR source=../../action/wait.sh
+. "$here/../../action/wait.sh"
 
 run() {
   local version=${1:?run needs a version} config=${EVAL_CONFIG:?EVAL_CONFIG is not set}
@@ -20,40 +23,14 @@ run() {
   local id
   id="$(malm --json eval execute --evaluation "$evaluation" | tail -n 1 | jq -er '.data.execution.execution_id')"
   echo "$id" > "$state/execution-id"
-  # Watch also exits 1 when one status read fails, so only the deadline ends the wait.
-  local code=1 deadline=$((SECONDS + ${WATCH_TIMEOUT:-9000}))
-  while [ "$SECONDS" -lt "$deadline" ]; do
-    code=0
-    malm --json execution show "$id" --watch --interval 30 --timeout "$((deadline - SECONDS))" || code=$?
-    case "$code" in
-      # 0 passed, 2 failed checks, 3 ended without a verdict or can no longer be followed.
-      0 | 2 | 3) break ;;
-    esac
-    [ "$SECONDS" -ge "$deadline" ] || sleep "${RETRY_SECONDS:-30}"
-  done
-  cancel
+  local code=0
+  watch_run "$id" "${WATCH_TIMEOUT:-9000}" || code=$?
+  cancel_run
   case "$code" in
     0 | 2 | 3) return 0 ;;
     *) return "$code" ;;
   esac
 }
-
-cancel() {
-  [ -f "$state/execution-id" ] || return 0
-  local id show
-  id="$(cat "$state/execution-id")"
-  # A run whose status cannot be read is cancelled too; cancelling an ended run does nothing.
-  if show="$(malm --json execution show "$id" | tail -n 1)" &&
-    jq -e '.data
-      | (.status == "completed" or .status == "failed" or .status == "cancelled")
-        and (.stage // "done") == "done"' <<< "$show" > /dev/null; then
-    return 0
-  fi
-  malm --json execution cancel "$id"
-}
-
-# Keeps a server value from breaking a Markdown table or adding markup.
-safe='def safe: tostring | gsub("[|`<>\\[\\]\r\n]"; " ");'
 
 summary() {
   local id=''
@@ -66,12 +43,10 @@ summary() {
   fi
   local show
   show="$(malm --json execution show "$id" | tail -n 1)"
-  echo "This run: \`$id\`, status $(jq -r "$safe"' .data.status | safe' <<< "$show")."
+  echo "This run: \`$id\`, status $(jq -r -L "$here/../../action" 'include "table"; .data.status | safe' <<< "$show")."
   echo
-  malm --json eval trend --evaluation "$evaluation" --limit 2 | tail -n 1 | jq -r --arg id "$id" "$safe"'
-    def missing: .total - .passed - .failed;
-    def cell: if . == null then "-"
-      else "\(.passed)/\(.total)" + (if missing > 0 then " (\(missing) no verdict)" else "" end) end;
+  malm --json eval trend --evaluation "$evaluation" --limit 2 | tail -n 1 | jq -r -L "$here/../../action" --arg id "$id" '
+    include "table";
     .data as $trend
     | ($trend.executions | map(select(.id == $id)) | first) as $now
     | ($trend.executions | map(select(.id != $id)) | last) as $previous
@@ -97,7 +72,7 @@ summary() {
 
 case "${1:-}" in
   run) run "${2:-}" ;;
-  cancel) cancel ;;
+  cancel) cancel_run ;;
   summary) summary ;;
   *) echo 'usage: release-check.sh run VERSION | cancel | summary' >&2; exit 2 ;;
 esac

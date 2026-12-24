@@ -1,0 +1,159 @@
+---
+title: 'Run your eval on every pull request'
+description: 'Use the Malm GitHub Action to run your eval against a pull request and comment the numbers.'
+sidebarTitle: 'GitHub Action'
+---
+
+import { AgentPrompt } from '/snippets/agent-prompt.jsx';
+
+<AgentPrompt
+  page="/guides/github-action"
+  prompt="Add the Malm GitHub Action so my Malm eval runs on every pull request. Show me the workflow before you save it, and never handle my API key."
+/>
+
+The Action runs your [eval](/guides/set-up-an-eval) on your Malm server, waits for it, and writes
+one comment on the pull request: passed trials per scenario and agent, for this run and for the base
+run, the totals and a link to the report. The comment is updated on each push. By default the job
+only informs: it fails only when the run could not be started or finished.
+
+## Before you start
+
+- Save your eval once with `malm eval setup` and note its eval ID.
+- Create an organization API key with `malm api-keys create ci` and store it as a repository secret
+  named `MALM_API_KEY`. Never write the key in the workflow file. It is valid for 90 days.
+- A [plan login](/guides/run-an-eval#plan-logins) expires, and its trials then end with no verdict
+  until you add it again.
+- The server must be reachable from GitHub.
+- The job needs a Linux runner, such as `ubuntu-latest`. The Action sets up Node.js 22 with
+  `actions/setup-node`, which later steps of the job also get.
+
+## Malm Cloud
+
+Save this as `.github/workflows/malm-eval.yml`. Replace `RELEASE_TAG` with a Malm release that
+contains the Action, and set your eval ID:
+
+```yaml
+name: Malm eval
+on:
+  pull_request:
+  # Runs on the base branch give pull requests something to compare with.
+  push:
+    branches: [main]
+
+permissions:
+  pull-requests: write # add contents: read if your job checks out the repository
+
+# A new push cancels the older run, and the run on the server with it.
+concurrency:
+  group: malm-eval-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  eval:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: malmhq/malm/action@RELEASE_TAG
+        with:
+          api-url: https://api.malmhq.com
+          web-url: https://app.malmhq.com
+          api-key: ${{ secrets.MALM_API_KEY }}
+          evaluation: your-eval-id
+          # The build under test. See "Test the pull request's build".
+          mcp-url: https://staging.example.com/mcp
+```
+
+## Your own server
+
+Use the same workflow with your server's address. Leave `web-url` out: the report link then uses
+`api-url`, where your server serves the web app. Set it only if your web app has another address.
+
+```yaml
+- uses: malmhq/malm/action@RELEASE_TAG
+  with:
+    api-url: https://malm.example.com
+    api-key: ${{ secrets.MALM_API_KEY }}
+    evaluation: your-eval-id
+    mcp-url: https://staging.example.com/mcp
+```
+
+## Test the pull request's build
+
+Without `package` or `mcp-url` the run tests the build saved in your eval, not your change. Give one:
+
+- `package: npm:your-cli@1.4.0-pr.12` or `package: pypi:your-cli==1.4.0.dev12`, published by an
+  earlier step of your job. It needs a CLI release newer than 0.6.2.
+- `mcp-url`, the address where your job deployed this change. It needs a CLI release newer than
+  0.6.2, and [secrets](/reference/secrets) are sent only to the addresses listed on them.
+
+The saved evaluation is not changed. See
+[Test another build in one run](/guides/run-an-eval#test-another-build-in-one-run).
+
+## Pull requests from forks
+
+They are skipped with a notice and the job passes. No secret is read, so a fork never gets your
+Malm API key or model keys. Do not work around this with `pull_request_target`. Dependabot pull
+requests read Dependabot secrets, so add `MALM_API_KEY` there too.
+
+## The base run
+
+The base is the latest finished run on the base branch of the pull request. Runs on that branch come
+from the `push` trigger above. With no base run, the comment says so and shows this run's numbers.
+Trials with no verdict are marked, because they are not failures.
+
+## Fail the job on a rule
+
+Both rules are off by default. Use at least three repetitions before you turn one on, because
+results are noisy with fewer.
+
+```yaml
+with:
+  min-pass-rate: 80 # fail if this run passes less than 80% of trials
+  max-drop: 10 # fail if the pass rate fell more than 10 points from the base
+```
+
+A trial with no verdict counts as not passed. `max-drop` is skipped when there is no base run, and
+the comment says so. A broken rule is written in the comment, for example
+`Failed: pass rate fell 17 points (limit 10). Base 30/36, now 24/36.`
+
+## Inputs
+
+| Input           | Meaning                                     | Default                 |
+| --------------- | ------------------------------------------- | ----------------------- |
+| `api-url`       | Malm server address                         | required                |
+| `api-key`       | Organization API key                        | required                |
+| `evaluation`    | Eval ID                                     | required                |
+| `package`       | Published package to test                   | the saved build         |
+| `mcp-url`       | Remote MCP server address to test           | the saved address       |
+| `cli-version`   | Version of `@malmhq/malm`                   | `latest`                |
+| `timeout`       | Minutes to wait before the run is cancelled | `60`                    |
+| `base-branch`   | Branch of the base run                      | the pull request's base |
+| `min-pass-rate` | Lowest passing pass rate, in percent        | off                     |
+| `max-drop`      | Largest allowed fall, in percentage points  | off                     |
+| `github-token`  | Token that writes the comment               | `github.token`          |
+| `web-url`       | Web app address for the report link         | `api-url`               |
+
+Keep `timeout` below the job's `timeout-minutes`. A job that times out or is cancelled cancels its
+run.
+
+A workflow that runs the same evaluation several times in one pull request, such as a matrix, shares
+one comment.
+
+## Write your own rule
+
+The outputs are `json`, `run-id` and `report-url`. `json` holds `now`, `base` (null with no base
+run), `results` per scenario and agent, and `failed_rules`:
+
+```yaml
+- uses: malmhq/malm/action@RELEASE_TAG
+  id: malm
+  with:
+    api-url: https://malm.example.com
+    api-key: ${{ secrets.MALM_API_KEY }}
+    evaluation: your-eval-id
+- name: No scenario may fail every trial
+  if: steps.malm.outputs.json != ''
+  env:
+    RESULT: ${{ steps.malm.outputs.json }}
+  run: jq -e 'all(.results[]; .now == null or .now.passed > 0)' <<< "$RESULT"
+```

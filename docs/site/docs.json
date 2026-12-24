@@ -229,6 +229,7 @@
           "guides/write-scenarios",
           "guides/run-an-eval",
           "guides/check-a-release-candidate",
+          "guides/github-action",
           "guides/results-and-insights",
           "self-host/users-and-passwords",
           "self-host/observability"
