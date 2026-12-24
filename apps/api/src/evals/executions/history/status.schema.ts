@@ -89,5 +89,7 @@ export const executionLatestAnalysisSchema = z.object({
   id: z.uuid(),
   status: analysisStatusSchema.shape.status,
   message: z.string().nullable(),
+  // A raw query returns the column as Postgres text, not ISO.
+  updated_at: z.coerce.date().transform((value) => value.toISOString()),
 });
 export const executionAnalysisSuccessSchema = z.object({ id: z.uuid() });

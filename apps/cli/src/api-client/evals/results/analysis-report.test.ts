@@ -21,7 +21,14 @@ const run = () =>
     account,
     {
       id: execution,
-      analysis: { id: failed, state: 'error', error: 'It failed.', last_success_id: earlier },
+      analysis: {
+        id: failed,
+        state: 'error',
+        error: 'It failed.',
+        last_success_id: earlier,
+        step: null,
+        updated_at: '2026-12-24T00:00:00.000Z',
+      },
     },
     new AbortController().signal,
   );
@@ -39,6 +46,8 @@ test('a report from an earlier report is labelled as not current', async () => {
     state: 'error',
     error: 'It failed.',
     last_success_id: earlier,
+    step: null,
+    updated_at: '2026-12-24T00:00:00.000Z',
     report_id: earlier,
     view_url: 'https://fixture.invalid/view',
     report_current: false,

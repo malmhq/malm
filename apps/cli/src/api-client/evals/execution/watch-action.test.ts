@@ -189,7 +189,14 @@ test.each(['failed', 'cancelled'])(
       ...execution,
       status,
       stage: 'analysis',
-      analysis: { id, state: 'preparing', error: null, last_success_id: null },
+      analysis: {
+        id,
+        state: 'preparing',
+        error: null,
+        last_success_id: null,
+        step: 'building_image',
+        updated_at: '2026-12-24T00:00:00.000Z',
+      },
     };
     boundary.execution
       .mockResolvedValueOnce(running)

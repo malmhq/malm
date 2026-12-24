@@ -10,7 +10,9 @@ import {
   analystSettings,
   savedAnalysisSchema,
   controllerExecutionSummarySchema,
+  type analysisStepSchema,
 } from '@malm/eval-contracts';
+import type { z } from 'zod';
 import { prepareAnalysis } from '../../results/analysis/preparation/prepare.ts';
 import {
   analyzeBundleEvidence,
@@ -26,6 +28,11 @@ import { readPlanLoginSecrets } from '../review/credentials.ts';
 import { executeReview } from '../review/execute-review.ts';
 import { EvaluationError } from '../errors.ts';
 import { childFailures } from './errors.ts';
+
+/** The controller records each step, so a user can see what a long analysis is doing. */
+const reportStep = (step: z.infer<typeof analysisStepSchema>) => {
+  process.stdout.write(`telemetry ${step}\n`);
+};
 
 const inventoryAnalysisOutput = async (
   destination: string,
@@ -131,16 +138,20 @@ try {
       secrets: await readPlanLoginSecrets(input.plan_login_file),
       signal: stop.signal,
       prepareRuntime: async () => {
+        reportStep('building_image');
         if (input.provider) {
           // A provider analysis builds its analyst sandbox from the pinned review recipe.
           const pinned = await reviewRuntimeRecipe(reviewer);
+          reportStep('running');
           return {
             image_id: pinned.image,
             client_version: pinned.clientVersion,
             rewardkit_version: '0.2.3',
           };
         }
-        return prepareReviewRuntime(reviewer, stop.signal);
+        const runtime = await prepareReviewRuntime(reviewer, stop.signal);
+        reportStep('running');
+        return runtime;
       },
       execute: (job) =>
         input.provider

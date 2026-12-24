@@ -330,17 +330,18 @@ describe('analysis as part of the execution', () => {
   test('3.14 cancel during analysis records only the analysis cancel; trials and grades stay', async () => {
     const evaluation = await setupCanary(stack.account, 'claude-cli-npm');
     cancelled = { ...evaluation, execution: await executeEval(stack.account, evaluation) };
-    await waitFor(
+    const seen = await waitFor(
       'analysis to be running',
       async () => {
         const status = await show(cancelled.execution);
         if (status.stage === 'done') {
           throw new Error('The analysis ended before it could be cancelled.');
         }
-        return status.stages.analysis.state === 'running' ? true : undefined;
+        return status.analysis?.step === 'running' ? status.analysis : undefined;
       },
       900_000,
     );
+    expect(Date.parse(seen.updated_at)).not.toBeNaN();
     const cancel = await cancelExecution(stack.account, cancelled.execution);
     const watch = await watchExecution(stack.account, cancelled.execution);
     const final = dataOf(watchSchema, watch).execution;
@@ -356,6 +357,7 @@ describe('analysis as part of the execution', () => {
       analysisCancelRequested: dataOf(cancelSchema, cancel).analysis_cancel_requested,
       watch: watch.code,
       stages: [final?.stages.trials.state, final?.stages.analysis.state],
+      step: final?.analysis?.step,
       check: check.code,
       verdict: resultsVerdict(check),
       download: [download.code, dataOf(downloadSchema, download).complete],
@@ -366,6 +368,7 @@ describe('analysis as part of the execution', () => {
       analysisCancelRequested: true,
       watch: 0,
       stages: ['completed', 'cancelled'],
+      step: null,
       check: 0,
       verdict: 'passed',
       download: [0, true],

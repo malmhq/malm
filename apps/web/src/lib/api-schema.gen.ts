@@ -6038,6 +6038,9 @@ export interface components {
                 state: "queued" | "preparing" | "running" | "completed" | "error" | "cancelled";
                 error: string | null;
                 last_success_id: string | null;
+                step: ("preparing_input" | "building_image" | "running") | null;
+                /** Format: date-time */
+                updated_at: string;
             } | null;
             analysis_cancel_requested?: boolean;
             /** Format: uuid */
@@ -8743,6 +8746,9 @@ export interface components {
                 state: "queued" | "preparing" | "running" | "completed" | "error" | "cancelled";
                 error: string | null;
                 last_success_id: string | null;
+                step: ("preparing_input" | "building_image" | "running") | null;
+                /** Format: date-time */
+                updated_at: string;
             } | null;
             analysis_cancel_requested?: boolean;
             /** Format: uuid */

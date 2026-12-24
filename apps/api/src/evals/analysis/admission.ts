@@ -19,6 +19,7 @@ import {
   analysisStatusRowSchema,
   analysisSourceQueryRowSchema,
   type AnalysisFinalizedSource,
+  analysisEndMessage,
 } from './analysis.schema.ts';
 
 const analysisNotChecked = [
@@ -119,7 +120,7 @@ export const publicAnalysis = async (
     finished_at: row.finished_at?.toISOString() ?? null,
     cancel_requested_at: row.cancel_requested_at?.toISOString() ?? null,
     released_at: row.released_at?.toISOString() ?? null,
-    message: row.message,
+    message: analysisEndMessage(row),
     reused_analysis_id: row.reused_analysis_id,
     output: row.output,
   });
