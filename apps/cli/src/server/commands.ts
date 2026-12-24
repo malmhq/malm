@@ -18,8 +18,8 @@ export const serverProgress = (mode: OutputMode, message: string): void => {
 };
 
 /**
- * The password goes to a user-only file, and to stderr only for a person at a
- * terminal, so stdout, --json and a redirected log never carry it.
+ * The password goes to a user-only file and is never printed: an agent may be at the
+ * terminal. Only the file's path is shown.
  */
 export const printAdminPassword = async <
   T extends { admin: { email: string; password: string } | null; next: string[] },
@@ -30,11 +30,6 @@ export const printAdminPassword = async <
     return { ...result, admin: null };
   }
   await writeAdminPassword(result.admin.password);
-  if (process.stderr.isTTY) {
-    process.stderr.write(
-      `Admin email: ${result.admin.email}\nAdmin password: ${result.admin.password}\nThe password is also saved in ${adminPasswordPath()}.\n`,
-    );
-  }
   return {
     ...result,
     admin: { email: result.admin.email },

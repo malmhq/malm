@@ -55,7 +55,7 @@ To follow logs, check health or turn on traces and metrics, see [Logs, health, t
 
 ## Admin account
 
-The first `up` creates an organization and the admin `admin@malm.local` with a generated password. It saves the password to `~/.malm/server/admin-password` (mode 0600) and prints only that path; stdout and `--json` never carry the password. In a terminal it also prints the password once on stderr. Read the file for the web UI. Lost it? [Create a reset link](/self-host/users-and-passwords).
+The first `up` creates an organization and the admin `admin@malm.local` with a generated password. It saves the password to `~/.malm/server/admin-password` (mode 0600) and prints only that path, never the password. Read the file for the web UI. Lost it? [Create a reset link](/self-host/users-and-passwords).
 
 The CLI doesn't sign in to this server. `up` saves an organization API key in a file only you can read, under `~/.malm/server/`, and the CLI reads it for the local server. The key lasts 90 days. `malm logout` deletes it, and the next `server up` saves a new one; `down` and `reset` remove it too. `malm status` also checks this sign-in and the Node.js runtime. Other servers use `malm login`.
 
