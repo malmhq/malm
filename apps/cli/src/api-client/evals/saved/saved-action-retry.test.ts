@@ -142,6 +142,7 @@ test('saved action --resume replays the same request and receipt after 408 then 
     expect(jsonObjectSchema.parse(parseJson(uncertain.stdout))).toStrictEqual({
       schema_version: '2.0.0',
       ok: false,
+      server: origin,
       error: {
         code: 'RERUN_UNCERTAIN',
         message: 'The API may have accepted rerun. Do not create a replacement request.',
@@ -172,6 +173,7 @@ test('saved action --resume replays the same request and receipt after 408 then 
     expect(jsonObjectSchema.parse(parseJson(rejected.stdout))).toStrictEqual({
       schema_version: '2.0.0',
       ok: false,
+      server: origin,
       error: {
         code: 'RERUN_REJECTED',
         message: 'The API rejected rerun.',
