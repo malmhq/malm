@@ -9,6 +9,43 @@ breaks an existing setup. See [Versioning and stability](/project/versioning).
 
 New releases are added here automatically.
 
+## [0.6.3](https://github.com/malmhq/malm/compare/v0.6.2...v0.6.3) (2026-12-24)
+
+
+### Features
+
+* **api:** show what an unfinished analysis is doing ([#894](https://github.com/malmhq/malm/issues/894)) ([5ec431d](https://github.com/malmhq/malm/commit/5ec431d590343a3748607e5e35272d4aef7a15c2))
+* **evals:** test another build in one run without changing the saved evaluation ([#897](https://github.com/malmhq/malm/issues/897)) ([87fd26d](https://github.com/malmhq/malm/commit/87fd26d9affb2f98f28b2881ab9722bd77dcbb9c))
+* **skills:** suggest five tests and let the user approve them ([#882](https://github.com/malmhq/malm/issues/882)) ([0911fce](https://github.com/malmhq/malm/commit/0911fce6f265f891b88e46d7bfa95a69d7f840b6))
+
+
+### Bug Fixes
+
+* **api:** close a manual grade, review or render that keeps failing ([#884](https://github.com/malmhq/malm/issues/884)) ([1b3b61e](https://github.com/malmhq/malm/commit/1b3b61ef70e46977cfa28646475cae36c7bbc1ce))
+* **api:** end a review at once when no retry can pass it ([#889](https://github.com/malmhq/malm/issues/889)) ([3c77f07](https://github.com/malmhq/malm/commit/3c77f072f0976abf2220acb81bed3a39bd505cbe))
+* **api:** end a run whose report keeps failing ([#898](https://github.com/malmhq/malm/issues/898)) ([a769ba5](https://github.com/malmhq/malm/commit/a769ba51a92358837d4f977a67759d5565dc16d2))
+* **api:** finish a run whose selected trials skip earlier ones ([#887](https://github.com/malmhq/malm/issues/887)) ([f1c966b](https://github.com/malmhq/malm/commit/f1c966b59907f74418a0619c5152725177ad9e65))
+* **api:** read the mark of an errored review and count it as failed ([#895](https://github.com/malmhq/malm/issues/895)) ([f4514bc](https://github.com/malmhq/malm/commit/f4514bc808566f41db67ad159c302958eb81747b))
+* **api:** say why analysis preparation failed when the evidence is too large ([#891](https://github.com/malmhq/malm/issues/891)) ([b0c319f](https://github.com/malmhq/malm/commit/b0c319f60d128b2c690450a57e26d45d79a749f6))
+* **api:** show cancel time and trial times ([#873](https://github.com/malmhq/malm/issues/873)) ([9e028cf](https://github.com/malmhq/malm/commit/9e028cf30a4e603d6d755fb470f8f0e5908e7aee))
+* **cli:** check server reset can reinstall before it removes anything ([#876](https://github.com/malmhq/malm/issues/876)) ([5eb74f7](https://github.com/malmhq/malm/commit/5eb74f708a2095f2d7577541bf20ed50f0c928c7))
+* **cli:** keep a login to its MALM_HOME and name the server a command wrote to ([#886](https://github.com/malmhq/malm/issues/886)) ([0d0c1a8](https://github.com/malmhq/malm/commit/0d0c1a86f9c5cf7f09f25ede3bbfdaf73aece8dc))
+* **cli:** say a source without Git is why server up cannot build ([#881](https://github.com/malmhq/malm/issues/881)) ([dca4851](https://github.com/malmhq/malm/commit/dca4851198a19ebfa597cad89b8626db189ef6df)), closes [#534](https://github.com/malmhq/malm/issues/534)
+* **cli:** say how to add trial secrets and how to check run visibility ([#878](https://github.com/malmhq/malm/issues/878)) ([636133d](https://github.com/malmhq/malm/commit/636133d4bff4640c3b02ef04ea34cca85fc7e3d5))
+* **cli:** server down removes only its own server's runs ([#893](https://github.com/malmhq/malm/issues/893)) ([bb4cfa4](https://github.com/malmhq/malm/commit/bb4cfa40686f4b27bee8362b4c3af08ef987dc69))
+* **cli:** start the local server on Colima with virtiofs ([#880](https://github.com/malmhq/malm/issues/880)) ([c3146aa](https://github.com/malmhq/malm/commit/c3146aa3ececc8d78acc382872715ddd7c40750a)), closes [#416](https://github.com/malmhq/malm/issues/416)
+* **evals:** give each execution its own sandbox name ([#879](https://github.com/malmhq/malm/issues/879)) ([5a8bfd4](https://github.com/malmhq/malm/commit/5a8bfd4555e7eb409d2ea26edbc400d0da63ac91))
+* **evals:** give the reviewer image build an hour and report why it failed ([#883](https://github.com/malmhq/malm/issues/883)) ([b556ba0](https://github.com/malmhq/malm/commit/b556ba0c53b838b0893424f1aad788cf7df8cb60)), closes [#643](https://github.com/malmhq/malm/issues/643)
+* **evals:** keep the launch command and plan key out of the agent's env ([#874](https://github.com/malmhq/malm/issues/874)) ([3e8aeea](https://github.com/malmhq/malm/commit/3e8aeea1dc061f91822e2f71dc01d88df987d5ae))
+* **evals:** keep the variable name and placeholder values in redacted evidence ([#892](https://github.com/malmhq/malm/issues/892)) ([a29d2d7](https://github.com/malmhq/malm/commit/a29d2d76d502263edc5cc54bf535397ef1741f71))
+* **evals:** retry a SlashInfra upload refused with 429 ([#877](https://github.com/malmhq/malm/issues/877)) ([d54c543](https://github.com/malmhq/malm/commit/d54c543f9f1bc1fbb4ec797f26ee92a53f76913a))
+
+
+### Performance Improvements
+
+* **evals:** run short SlashInfra driver commands directly ([#888](https://github.com/malmhq/malm/issues/888)) ([8cef0e1](https://github.com/malmhq/malm/commit/8cef0e1f716269f045e7789b8f77d60333568d07))
+* **web:** open settings tabs with one round trip instead of two ([#890](https://github.com/malmhq/malm/issues/890)) ([c86df30](https://github.com/malmhq/malm/commit/c86df308ac4dcbcea19e896bac33f47ed0c108a7))
+
 ## [0.6.2](https://github.com/malmhq/malm/compare/v0.6.1...v0.6.2) (2026-12-23)
 
 
