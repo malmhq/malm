@@ -221,6 +221,10 @@ export const evalSourceSchema = z.discriminatedUnion('kind', [
 export type EvalSource = z.infer<typeof evalSourceSchema>;
 export type EvalBuild = z.infer<typeof evalBuildSchema>;
 
+/** Whether an evaluation installs one command from its source: what an uploaded package replaces. */
+export const installsCommand = (config: { interface: { kind: string }; source?: unknown }) =>
+  config.source !== undefined && ['cli', 'mcp-stdio'].includes(config.interface.kind);
+
 /** Source kinds a plugin interface loads from. */
 export const pluginSourceKinds: ReadonlySet<string> = new Set([
   'npm',

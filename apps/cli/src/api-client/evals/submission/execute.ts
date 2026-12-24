@@ -106,7 +106,8 @@ const submitEvaluation = async (
   const account = await loadAccount(accountOptions);
   const target = { account, binding: scopeFor(account), id: options.evaluation };
   const saved = await savedReceipt(options, target);
-  const { config, revision } = await readDefinition(account, options.evaluation);
+  const evaluation = await readDefinition(account, options.evaluation);
+  const { config } = evaluation;
   const roles = planRoles(config);
   const plans = [...new Set(roles.map(({ plan }) => plan))];
   const modelKey = evalModelAgents(config).some(
@@ -115,7 +116,7 @@ const submitEvaluation = async (
   await dependencies.onWarnings?.(plans, modelKey);
   const selection = selectionFor(
     options.trial,
-    packed ? await uploadPackage(target, packed, revision) : build,
+    packed ? await uploadPackage(target, packed, evaluation) : build,
   );
   if (options.dryRun) {
     return previewEvaluation(target, selection, {

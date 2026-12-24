@@ -74,8 +74,9 @@ is not listed is refused. An OAuth secret works at its exact authorized address 
 the package version as its product version.
 
 `--package-file` uploads one npm tarball (`npm pack`) or Python wheel of at most 128 MiB. The sandbox
-installs it with npm or pip, takes its dependencies from the public registry, and records the version
-in the tarball's `package.json` or the wheel's file name. To keep a packed package as the saved build
+installs it with npm or pip and takes its dependencies from the public registry. The recorded version
+is the one the CLI reads from the package file: the tarball's `package.json` or the wheel's file name.
+To keep a packed package as the saved build
 instead, set `source` to `{"kind": "package", "path": "acme-cli-0.7.0.tgz", "version": "0.7.0"}` in
 `eval.json` and run `malm eval setup`.
 

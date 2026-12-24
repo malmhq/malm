@@ -213,8 +213,16 @@ describe('keyless end-to-end run', () => {
     const recorded = executed.map(
       (execution) => list.items.find((item) => item.id === execution)?.product_version,
     );
-    expect({ outcomes, recorded, after: await show() }).toStrictEqual({
+    // A rerun installs the uploaded file again, from the inputs that run froze.
+    const [, execution = ''] = executed;
+    const { request } = await rerunExecution(stack.account, {
+      evaluation: passing.evaluation,
+      execution,
+    });
+    const rerun = (await watchExecution(stack.account, execution, { request })).code;
+    expect({ outcomes, rerun, recorded, after: await show() }).toStrictEqual({
       outcomes: [{ watch: 0 }, { watch: 0 }, { watch: 0 }],
+      rerun: 0,
       recorded: ['1.0.0', '2.0.0-rc.1', '3.0.0+local.1'],
       after: before,
     });

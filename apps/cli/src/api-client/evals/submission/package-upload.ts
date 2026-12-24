@@ -7,22 +7,40 @@ import {
   executionBuildSchema,
   inputPlanRequestSchema,
   inputUploadPlanSchema,
+  installsCommand,
+  packageSourceSchema,
   type ExecutionBuild,
 } from '@malm/eval-contracts';
+import { errorCode } from '@malm/os-compat';
 import { CliError, cliErrors } from '../../../errors.ts';
 import { requestApiJson } from '../../client.ts';
-import { evaluationPath } from '../setup/definition.ts';
+import { evaluationPath, type readDefinition } from '../setup/definition.ts';
 import { openInputs } from '../setup/files.ts';
 import { sealInputs, uploadMissingFiles } from '../setup/upload.ts';
 import type { Target } from './execute-request.ts';
 import { refusedBuild } from './refused-build.ts';
 import { packedManifestSchema } from './submission.schema.ts';
 
+const UNPACKED_MAX_BYTES = 4 * BUILD_UPLOAD_MAX_BYTES;
+
+type Evaluation = Awaited<ReturnType<typeof readDefinition>>;
+
 const invalid = (reason: string) => cliErrors.invalidArguments(`--package-file: ${reason}`);
+
+const unpacked = (bytes: Buffer) => {
+  try {
+    return gunzipSync(bytes, { maxOutputLength: UNPACKED_MAX_BYTES });
+  } catch (error) {
+    if (errorCode(error) === 'ERR_BUFFER_TOO_LARGE') {
+      throw invalid('the tarball is too large: it unpacks to more than 512 MiB.');
+    }
+    throw error;
+  }
+};
 
 /** The version in package/package.json of an npm tarball, read in memory and never extracted. */
 const tarballVersion = (bytes: Buffer) => {
-  const tar = gunzipSync(bytes, { maxOutputLength: 4 * BUILD_UPLOAD_MAX_BYTES });
+  const tar = unpacked(bytes);
   const text = (start: number, length: number) =>
     tar.toString('utf8', start, start + length).split('\0')[0] ?? '';
   for (let at = 0; at + 512 <= tar.length && text(at, 100);) {
@@ -59,16 +77,27 @@ const readVersion = async (path: string) => {
   return tarballVersion(await readFile(path));
 };
 
+const packedVersion = async (path: string) => {
+  const found = await readVersion(path);
+  const version = packageSourceSchema.shape.version.safeParse(found);
+  if (!version.success) {
+    throw invalid(
+      `the package's version ${found === undefined ? '(missing)' : JSON.stringify(found)} is not valid. Use at most 128 letters, digits and . + ! _ -, then pack it again.`,
+    );
+  }
+  return version.data;
+};
+
 /** The file and the version it was packed with, checked before any request. */
 export const readPackageFile = async (file: string) => {
   const path = resolve(file);
   try {
-    const [opened] = await openInputs(dirname(path), [basename(path)], { packed: true });
+    const [opened] = await openInputs(dirname(path), [basename(path)], { packed: basename(path) });
     if (!opened || opened.descriptor.bytes > BUILD_UPLOAD_MAX_BYTES) {
       await opened?.file.close();
       throw invalid('the file is larger than 128 MiB.');
     }
-    return { opened, version: await readVersion(path) };
+    return { opened, version: await packedVersion(path) };
   } catch (error) {
     if (error instanceof CliError && error.code === 'INVALID_ARGUMENTS') {
       throw error;
@@ -84,9 +113,14 @@ export const readPackageFile = async (file: string) => {
 export const uploadPackage = async (
   { account, id }: Target,
   { opened, version }: Awaited<ReturnType<typeof readPackageFile>>,
-  revision: number,
+  { config, revision }: Pick<Evaluation, 'config' | 'revision'>,
 ): Promise<ExecutionBuild> => {
   try {
+    if (!installsCommand(config)) {
+      throw invalid(
+        `this evaluation tests a ${config.interface.kind} interface. A package fits only a CLI or stdio MCP server that has a source.`,
+      );
+    }
     const request = inputPlanRequestSchema.parse({
       expected_revision: revision,
       files: [opened.descriptor],

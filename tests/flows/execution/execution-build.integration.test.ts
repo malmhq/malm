@@ -1,11 +1,17 @@
 import { execFile } from 'node:child_process';
+import { createHash } from 'node:crypto';
+import { createWriteStream } from 'node:fs';
 import { mkdtemp, realpath, rm, writeFile } from 'node:fs/promises';
 import { promisify } from 'node:util';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { Readable } from 'node:stream';
+import { pipeline } from 'node:stream/promises';
+import { createGzip } from 'node:zlib';
 import { jsonObjectSchema, parseJson } from '@malm/contracts';
 import {
   evaluationSchema,
+  executionBuildSchema,
   executionListSchema,
   executionSchema,
   inputManifestSchema,
@@ -16,6 +22,7 @@ import { eq } from 'drizzle-orm';
 import { v4 as uuid } from 'uuid';
 import { afterAll, beforeAll, describe, expect, test } from 'vitest';
 import { unusedBuiltIn } from '../../../apps/api/src/auth/built-in/unused.fixture.ts';
+import { readBuildUpload } from '../../../apps/api/src/evals/executions/execution-build.ts';
 import { evaluations } from '../../../apps/api/src/evals/database/tables/evaluations.ts';
 import { executions } from '../../../apps/api/src/evals/database/tables/executions.ts';
 import { uploads } from '../../../apps/api/src/evals/database/tables/uploads.ts';
@@ -372,28 +379,133 @@ describe.skipIf(!dbUrl)('a build given for one run', () => {
     expect(elsewhere.status).toBe(400);
     expect(elsewhere.body['error']).toMatchObject({ code: 'EXECUTION_BUILD_INVALID' });
 
-    // The same upload row, owned by another organization, is not visible to this one.
-    const foreignOrg = '75800000-0000-4000-8000-000000000002';
-    await enrollOrganization(database.admin, foreignOrg, 'Other');
-    const saved = await savedRow(other);
-    expect.assert(saved);
-    const foreignEvaluation = uuid();
-    await database.admin
-      .insert(evaluations)
-      .values({ ...saved, id: foreignEvaluation, org_id: foreignOrg });
-    const [upload] = await database.admin.select().from(uploads).where(eq(uploads.id, uploadId));
-    expect.assert(upload);
-    const foreignUpload = uuid();
-    await database.admin.insert(uploads).values({
-      ...upload,
-      id: foreignUpload,
-      org_id: foreignOrg,
-      evaluation_id: foreignEvaluation,
+    // Row security hides another organization's rows over HTTP, so read with a connection that sees
+    // them all: each call differs from the accepted one in exactly one thing.
+    const read = (orgId: string, evaluationId: string) =>
+      database.admin.transaction((client) =>
+        readBuildUpload(client, { orgId, evaluationId }, executionBuildSchema.parse(build)),
+      );
+    expect({
+      own: (await read(org, other))?.path,
+      otherOrganization: await read(uuid(), other),
+      otherEvaluation: await read(org, cliEvaluation),
+    }).toStrictEqual({
+      own: 'acme-auth-cli-4.0.0.tgz',
+      otherOrganization: undefined,
+      otherEvaluation: undefined,
     });
-    const foreign = await submit(other, uuid(), { ...build, upload_id: foreignUpload });
-    expect(foreign.status).toBe(400);
-    expect(foreign.body['error']).toMatchObject({ code: 'EXECUTION_BUILD_INVALID' });
-    expect((await submit(other, uuid(), build)).status).toBe(202);
+  });
+
+  /** A CLI evaluation of its own, so a test may change its saved inputs. */
+  const cliCopy = (name: string, source: object = savedSource) =>
+    save({
+      ...shared,
+      name,
+      interface: { kind: 'cli', command: 'acme' },
+      source,
+      env: modelEnv,
+    });
+
+  /** One-file upload through the API, as setup does it or marked as a build. */
+  const uploadFile = async (
+    evaluationId: string,
+    path: string,
+    { build, seal }: { build?: true; seal: boolean },
+  ) => {
+    const body = Buffer.from('packed');
+    const sha256 = createHash('sha256').update(body).digest('hex');
+    const plan = inputUploadPlanSchema.parse(
+      await api('POST', `/evaluations/${evaluationId}/uploads`, {
+        expected_revision: (await savedRow(evaluationId))?.revision,
+        files: [{ path, bytes: body.length, sha256 }],
+        ...(build ? { build } : {}),
+      }),
+    );
+    const put = await fetch(`${origin}/v1/orgs/${org}/uploads/${plan.id}/files/0`, {
+      method: 'PUT',
+      headers: { ...headers, 'content-type': 'application/octet-stream' },
+      body,
+    });
+    expect(put.status).toBe(200);
+    if (seal) {
+      await api('POST', `/uploads/${plan.id}/complete`);
+    }
+    return plan.id;
+  };
+
+  test.each([
+    { name: 'a setup upload', options: { seal: true } },
+    { name: 'an unsealed build upload', options: { build: true as const, seal: false } },
+  ])('$name is refused as a build', async ({ options }) => {
+    const evaluationId = await cliCopy('Acme refused upload');
+    const uploadId = await uploadFile(evaluationId, 'acme-5.0.0.tgz', options);
+    const build = { kind: 'upload', upload_id: uploadId, version: '5.0.0' };
+    const refused = await submit(evaluationId, uuid(), build);
+    expect(refused.status).toBe(400);
+    expect(refused.body['error']).toMatchObject({
+      code: 'EXECUTION_BUILD_INVALID',
+      message: 'This upload is not a sealed build upload of this evaluation.',
+    });
+  });
+
+  test('an uploaded package replaces the saved package file of the same name', async () => {
+    const file = await tarball('6.0.0');
+    const path = file.slice('./'.length);
+    const evaluationId = await cliCopy('Acme packed', { kind: 'package', path, version: '6.0.0' });
+    await uploadFile(evaluationId, path, { seal: true });
+    const id = submitted(await executeFile(evaluationId, file));
+    const files = (await runInputs(id)).files;
+    expect(files.map((item) => [item.path, item.bytes > 'packed'.length])).toStrictEqual([
+      [path, true],
+    ]);
+  });
+
+  test('an uploaded package never replaces an unrelated input of the same name', async () => {
+    const file = await tarball('6.1.0');
+    const evaluationId = await cliCopy('Acme clash');
+    await uploadFile(evaluationId, file.slice('./'.length), { seal: true });
+    const refused = await executeFile(evaluationId, file);
+    expect(refused.output['error']).toMatchObject({
+      message: 'The evaluation already has another input named acme-auth-cli-6.1.0.tgz.',
+    });
+  });
+
+  const uploadCount = async () =>
+    (await database.admin.select({ id: uploads.id }).from(uploads)).length;
+
+  test.each([
+    {
+      name: 'whose version is not valid',
+      evaluation: () => cliEvaluation,
+      file: () => wheel('1'.repeat(129)),
+      message: `the package's version "${'1'.repeat(129)}" is not valid`,
+    },
+    {
+      name: 'for a remote MCP evaluation',
+      evaluation: () => mcpEvaluation,
+      file: () => wheel('7.0.0'),
+      message: 'this evaluation tests a mcp-http interface',
+    },
+    {
+      name: 'that unpacks past the limit',
+      evaluation: () => cliEvaluation,
+      file: async () => {
+        const block = Buffer.alloc(1024 ** 2);
+        const blocks = Readable.from(Array.from({ length: 513 }, () => block));
+        await pipeline(blocks, createGzip(), createWriteStream(join(directory, 'huge.tgz')));
+        return './huge.tgz';
+      },
+      message: 'the tarball is too large: it unpacks to more than 512 MiB.',
+    },
+  ])('a package $name is refused before anything is uploaded', async (entry) => {
+    const before = await uploadCount();
+    const refused = await executeFile(entry.evaluation(), await entry.file());
+    const message: unknown = expect.stringContaining(entry.message);
+    expect(refused.output['error']).toMatchObject({
+      code: 'INVALID_ARGUMENTS',
+      message,
+    });
+    expect(await uploadCount()).toBe(before);
   });
 
   test.each([

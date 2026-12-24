@@ -1,6 +1,7 @@
 import { ApiError } from '@malm/contracts';
 import {
   hostedEvalConfigSchema,
+  installsCommand,
   type EvalConfig,
   type ExecutionBuild,
   type inputManifestSchema,
@@ -32,10 +33,9 @@ const packageLabel = { npm: 'a npm', pypi: 'a pypi', package: 'an uploaded' };
 const withPackage = (config: EvalConfig, source: PackageSource) => {
   const { kind } = config.interface;
   const fits =
-    kind === 'cli' ||
-    kind === 'mcp-stdio' ||
+    installsCommand(config) ||
     (kind === 'plugin' && source.kind === 'npm' && config.source?.kind === 'npm');
-  if (!config.source || !fits) {
+  if (!fits) {
     throw refused(
       `This evaluation cannot take ${packageLabel[source.kind]} package: it must test a CLI, a stdio MCP server or an npm plugin that has a source.`,
       'Change the saved evaluation with malm eval setup, or give an MCP address for a remote server.',

@@ -51,7 +51,7 @@ export const unknownBuildFieldSchema = z.object({
   fields: z.array(z.object({ keys: z.array(z.string()).optional() })),
 });
 /** The only part of a packed package.json the CLI reads. */
-export const packedManifestSchema = z.object({ version: z.string().min(1) });
+export const packedManifestSchema = z.object({ version: z.unknown() });
 /** A deleted fork has no head repository. */
 const repository = z.object({ full_name: z.string() }).nullish();
 /** The part of the GitHub Actions event payload that names a pull request head. */

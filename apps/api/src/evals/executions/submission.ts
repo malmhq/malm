@@ -131,13 +131,27 @@ const runInputs = async (
   return { key: object.key, sha256: object.sha256, bytes: object.bytes, revision: ref.revision };
 };
 
-const withUploaded = (manifest: Manifest, uploaded: Manifest['files'][number] | undefined) =>
-  uploaded
-    ? {
-        ...manifest,
-        files: [...manifest.files.filter((file) => file.path !== uploaded.path), uploaded],
-      }
-    : manifest;
+/** The uploaded package replaces the saved package file of the same name, never another input. */
+const withUploaded = (
+  manifest: Manifest,
+  uploaded: Manifest['files'][number] | undefined,
+  { source }: Definition['config'],
+) => {
+  if (!uploaded) {
+    return manifest;
+  }
+  const others = manifest.files.filter((file) => file.path !== uploaded.path);
+  const replaces = source?.kind === 'package' && source.path === uploaded.path;
+  if (others.length !== manifest.files.length && !replaces) {
+    throw new ApiError({
+      status: 400,
+      code: 'EXECUTION_BUILD_INVALID',
+      message: `The evaluation already has another input named ${uploaded.path}.`,
+      hint: 'Remove or rename that input with malm eval setup, then run again.',
+    });
+  }
+  return { ...manifest, files: [...others, uploaded] };
+};
 
 const selectTrials = (
   id: string,
@@ -279,7 +293,11 @@ export const submitExecution = async (request: SubmissionRequest) => {
   // Every check below and the run itself see the build given for this run only.
   const definition = { ...saved, config: applyExecutionBuild(saved.config, body.build, uploaded) };
   await requireAdmissible(request, definition);
-  const manifest = withUploaded(await requireVerifiedManifest(request, ref), uploaded);
+  const manifest = withUploaded(
+    await requireVerifiedManifest(request, ref),
+    uploaded,
+    saved.config,
+  );
   requireDeclaredSource(definition.config, manifest);
   const id = randomUUID();
   const { selection, trials } = selectTrials(id, definition.config, body.trials);
