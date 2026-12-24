@@ -27,6 +27,7 @@ The strongest boundary test for each core flow. Paths are under `tests/` unless 
 | Secrets                               | `secrets/*.integration.test.ts`, `apps/evals/src/execution/secrets/files.integration.test.ts`                                        | CA    |
 | Sandbox provider profiles             | `sandboxes/provider-profiles.test.ts` (one case per profile: complete, API, `show`, docs page and nav) | Q |
 | Keyless end-to-end run (server up to down, fake model) | `black-box/keyless-run.test.ts` | BB |
+| The latest released CLI (from npm) runs an eval on a server built from the checkout | `black-box/released-cli.test.ts` | BB |
 | GitHub Action script: run, wait, base comparison, timeout and cancel (fake `gh`; comment and rules in `.github/scripts/test-github-action.sh`, run by Q) | `black-box/github-action.test.ts` | BB |
 | Server lifecycle (up, rerun, upgrade during a run, interrupt, down, reset) | `black-box/server-lifecycle.test.ts` | BB |
 | Evaluation executions tab (web app) | `web/evaluation-executions.integration.test.ts` | CA |

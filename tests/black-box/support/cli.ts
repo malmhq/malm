@@ -42,6 +42,9 @@ export type Account = {
   readonly project: string;
   readonly origin: string;
   readonly apiKey: string | null;
+  /** Another CLI than the built one, such as the released package. */
+  readonly bin?: string;
+  readonly env?: NodeJS.ProcessEnv;
 };
 
 const lines = (text: string) => text.split('\n').filter((line) => line.trim() !== '');
@@ -85,6 +88,7 @@ const invocation = (account: Account, args: readonly string[], options: CliOptio
   Object.assign(
     environment,
     { MALM_HOME: account.home, MALM_COMPOSE_PROJECT: account.project },
+    account.env,
     options.env,
   );
   if (account.apiKey !== null) {
@@ -93,7 +97,12 @@ const invocation = (account: Account, args: readonly string[], options: CliOptio
   const accountArguments =
     account.apiKey === null ? [] : ['--api-origin', account.origin, '--allow-loopback-http'];
   return {
-    argv: [process.env['MALM_BIN'] ?? builtCli, '--json', ...accountArguments, ...args],
+    argv: [
+      account.bin ?? process.env['MALM_BIN'] ?? builtCli,
+      '--json',
+      ...accountArguments,
+      ...args,
+    ],
     // Never the checkout by default: the CLI keeps receipts beside its working directory.
     cwd: options.cwd ?? account.home,
     env: environment,
