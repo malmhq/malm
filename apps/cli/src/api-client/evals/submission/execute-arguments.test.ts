@@ -2,7 +2,8 @@ import { expect, test, vi } from 'vitest';
 import type * as Account from '../../account.ts';
 import { loadAccount } from '../../account.ts';
 import { ApiHttpError } from '../../client.ts';
-import { executeEvaluation, refusedBuild } from './execute.ts';
+import { executeEvaluation } from './execute.ts';
+import { refusedBuild } from './refused-build.ts';
 
 vi.mock('../../account.ts', async (original) => ({
   ...(await original<typeof Account>()),

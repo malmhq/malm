@@ -4,7 +4,7 @@ import { sourceErrors } from '../source-errors.ts';
 import { InvariantError, sha256 } from '@malm/contracts';
 import { createHash } from 'node:crypto';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
-import { join, resolve } from 'node:path';
+import { basename, join, resolve } from 'node:path';
 import { extract } from 'tar';
 import type { EvalConfig, EvalSource, ProviderPreparationSandbox } from '@malm/eval-contracts';
 import { sandboxPlatform } from '../runtime/build-image.ts';
@@ -99,6 +99,24 @@ const stageExecutable = async (input: StageInput): Promise<StagedExecutable> => 
   const path = join(input.preparationDirectory, 'candidate.bin');
   await writeFile(path, bytes, { mode: 0o600 });
   return { path, sha256: checksum, command };
+};
+
+/** A packed package keeps its file name: pip reads the name, version and tags from it. */
+const stagePackage = async (
+  input: StageInput,
+  source: Extract<EvalSource, { kind: 'package' }>,
+): Promise<StagedSource> => {
+  const command = commandOf(input.config);
+  const bytes = await readFile(resolve(input.evaluationDirectory, source.path)).catch(() => {
+    throw new EvaluationError(sourceErrors.localExecutableUnreadable());
+  });
+  const checksum = sha256(bytes);
+  const path = join(input.preparationDirectory, basename(source.path));
+  await writeFile(path, bytes, { mode: 0o600 });
+  return {
+    identity: { name: command, version: source.version, sha256: checksum },
+    executable: { path, sha256: checksum, command },
+  };
 };
 
 const stagedProject = (config: EvalConfig, path: string): StagedProject => {
@@ -280,6 +298,19 @@ const unsourced = (config: EvalConfig, command: string | undefined): StagedSourc
   };
 };
 
+/** An uploaded or downloaded file, or a registry package the sandbox fetches itself. */
+const stageOtherSource = (
+  input: StageInput,
+  source: Exclude<EvalSource, { kind: 'git-repository' | 'marketplace' }>,
+): Promise<StagedSource> | StagedSource => {
+  if (source.kind === 'local' || source.kind === 'download') {
+    return stageNativeSource(input);
+  }
+  return source.kind === 'package'
+    ? stagePackage(input, source)
+    : { identity: { name: source.package, version: source.version } };
+};
+
 /**
  * Acquire the source files and describe the interface identity without building or
  * running anything: every trial installs them in its own sandbox instead.
@@ -295,11 +326,8 @@ export const stageSource = async (input: StageInput): Promise<StagedSource> => {
   if (source.kind === 'npm') {
     return stageNpmSource(input, source);
   }
-  if (source.kind === 'local' || source.kind === 'download') {
-    return stageNativeSource(input);
-  }
   if (source.kind === 'git-repository' || source.kind === 'marketplace') {
     return stageGitSource(input);
   }
-  return { identity: { name: source.package, version: source.version } };
+  return stageOtherSource(input, source);
 };

@@ -35,12 +35,16 @@ const readExecution = ({ account, binding, receipt }: Submission) =>
         },
       );
 
+/** A run with an uploaded build freezes its own inputs, so only that run's hash may differ. */
+const sameInputs = (execution: Execution, { request }: Submission['receipt']) =>
+  request.build?.kind === 'upload' || execution.input_manifest.sha256 === request.input_sha256;
+
 const matchesSubmission = (execution: Execution, { binding, id, receipt }: Submission): boolean =>
   execution.org_id === binding.organization_id &&
   execution.evaluation_id === id &&
   execution.work_request.request_id === receipt.request.request_id &&
   execution.work_request.request_hash === receipt.request_sha256 &&
-  execution.input_manifest.sha256 === receipt.request.input_sha256 &&
+  sameInputs(execution, receipt) &&
   execution.input_manifest.revision === receipt.request.expected_revision &&
   (!receipt.execution_id || execution.id === receipt.execution_id);
 

@@ -34,6 +34,11 @@ const excludedNames = new Set([
 /** Names no plugin or project snapshot loads: dependencies, generated storage and credentials. */
 export const excludedFromSnapshot = (name: string) =>
   excludedNames.has(name) || /^\.env(?:\.|$)/u.test(name) || /\.(?:pem|key|p12|pfx)$/iu.test(name);
+const plainName = /^[A-Za-z0-9][A-Za-z0-9._-]*$/u;
+/** Wheel and tarball versions carry a "+" for local build metadata; no other input may. */
+const packageName = /^[A-Za-z0-9][A-Za-z0-9._+-]*\.(?:tgz|whl)$/u;
+const safeName = (part: string, isFile: boolean) =>
+  plainName.test(part) || pluginDotNames.has(part) || (isFile && packageName.test(part));
 export const inputPathSchema = z
   .string()
   .min(1)
@@ -43,8 +48,8 @@ export const inputPathSchema = z
       value
         .split('/')
         .every(
-          (part) =>
-            (/^[A-Za-z0-9][A-Za-z0-9._-]*$/u.test(part) || pluginDotNames.has(part)) &&
+          (part, index, parts) =>
+            safeName(part, index === parts.length - 1) &&
             !['node_modules', '.git', '.env', 'credentials.json', 'auth.json'].includes(part),
         ),
     'Only regular declared files with safe relative paths are accepted.',
@@ -58,13 +63,31 @@ export const inputFileSchema = z
     executable: z.literal(true).optional(),
   })
   .strict();
+/** The largest packed package one run may upload. */
+export const BUILD_UPLOAD_MAX_BYTES = 128 * 1024 ** 2;
 export const inputPlanRequestSchema = z
   .object({
     expected_revision: z.number().int().positive(),
     files: z.array(inputFileSchema),
+    /** A build tested by one run: it never becomes the evaluation's inputs. */
+    build: z.literal(true).optional(),
   })
   .strict()
   .superRefine((value, context) => {
+    const [file] = value.files;
+    if (
+      value.build &&
+      (value.files.length !== 1 ||
+        !file ||
+        !/\.(?:tgz|whl)$/u.test(file.path) ||
+        file.bytes === 0 ||
+        file.bytes > BUILD_UPLOAD_MAX_BYTES)
+    ) {
+      context.addIssue({
+        code: 'custom',
+        message: 'A build upload is one .tgz or .whl file of at most 128 MiB.',
+      });
+    }
     if (new Set(value.files.map((file) => file.path)).size !== value.files.length) {
       context.addIssue({
         code: 'custom',
@@ -80,6 +103,7 @@ export const inputUploadPlanSchema = z
     state: z.enum(['open', 'sealed']),
     files: z.array(inputFileSchema),
     completed: z.array(z.number().int().min(0)),
+    build: z.literal(true).optional(),
   })
   .strict()
   .superRefine((plan, context) => {

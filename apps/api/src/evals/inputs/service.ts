@@ -31,6 +31,28 @@ export const markInputFileComplete = (
     ? { ...plan, completed: [...new Set([...plan.completed, index])] }
     : plan;
 
+/** A build upload is sealed for its run only and never becomes the evaluation's inputs. */
+const publishInputs = async (
+  client: Transaction,
+  org: Organization,
+  {
+    params,
+    plan,
+    reference,
+  }: {
+    params: z.infer<typeof planParamsSchema>;
+    plan: z.infer<typeof inputUploadPlanSchema>;
+    reference: z.infer<typeof inputReferenceSchema>;
+  },
+) => {
+  if (!plan.build) {
+    await client
+      .update(evaluations)
+      .set({ inputs: reference })
+      .where(and(eq(evaluations.org_id, org.id), eq(evaluations.id, params.evaluationId)));
+  }
+};
+
 export const commitInputManifest = async (
   client: Transaction,
   org: Organization,
@@ -70,10 +92,7 @@ export const commitInputManifest = async (
     throw evaluationRevisionConflict('Evaluation changed during verification.');
   }
   requireCompleteInputPlan(inputUploadPlanSchema.parse(state));
-  await client
-    .update(evaluations)
-    .set({ inputs: reference })
-    .where(and(eq(evaluations.org_id, org.id), eq(evaluations.id, params.evaluationId)));
+  await publishInputs(client, org, context);
   await client
     .update(uploads)
     .set({ state: { ...state, state: 'sealed' }, completed_at: new Date() })
@@ -191,6 +210,18 @@ export const reserveInputUpload = async (
   return entry;
 };
 
+/** Build uploads belong to single runs, so they neither wait for another plan nor block one. */
+const blockingPlan = (
+  open: { state: z.infer<typeof inputUploadPlanSchema> | null }[],
+  build: true | undefined,
+) =>
+  build
+    ? undefined
+    : open.find(
+        ({ state }) =>
+          state?.state === 'open' && !state.build && Date.parse(state.expires_at) > Date.now(),
+      );
+
 export const createInputPlan = async (
   client: Transaction,
   org: Organization,
@@ -219,9 +250,7 @@ export const createInputPlan = async (
       ),
     )
     .for('update');
-  const active = open.find(
-    ({ state }) => state?.state === 'open' && Date.parse(state.expires_at) > Date.now(),
-  );
+  const active = blockingPlan(open, body.build);
   if (active?.state) {
     throw new ApiError({
       status: 409,
@@ -237,6 +266,7 @@ export const createInputPlan = async (
     state: 'open',
     files: body.files,
     completed: [],
+    ...(body.build ? { build: true } : {}),
   });
   await client
     .insert(uploads)

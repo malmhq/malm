@@ -57,6 +57,10 @@ different builds can run at the same time.
 malm eval execute --evaluation EVAL_ID --package npm:@acme/cli@0.7.0-rc.1
 malm eval execute --evaluation EVAL_ID --package pypi:acme==0.7.0rc1
 
+# A package you packed yourself (CLI or stdio MCP server)
+malm eval execute --evaluation EVAL_ID --package-file ./dist/acme-cli-0.7.0.tgz
+malm eval execute --evaluation EVAL_ID --package-file ./dist/acme-0.7.0-py3-none-any.whl
+
 # A remote MCP server at another address
 malm eval execute --evaluation EVAL_ID --mcp-url https://staging.acme.dev/mcp
 ```
@@ -68,6 +72,17 @@ one; an npm plugin takes an npm package only. An evaluation that installs throug
 fragment. A secret is sent only to the addresses listed on it, so an `--mcp-url` whose origin
 is not listed is refused. An OAuth secret works at its exact authorized address only. The run records
 the package version as its product version.
+
+`--package-file` uploads one npm tarball (`npm pack`) or Python wheel of at most 128 MiB. The sandbox
+installs it with npm or pip and takes its dependencies from the public registry. The recorded version
+is the one the CLI reads from the package file: the tarball's `package.json` or the wheel's file name.
+To keep a packed package as the saved build
+instead, set `source` to `{"kind": "package", "path": "acme-cli-0.7.0.tgz", "version": "0.7.0"}` in
+`eval.json` and run `malm eval setup`.
+
+A packed package's install scripts run as root in the trial sandbox and can see that evaluation's
+trial secrets, so only run builds from code you trust. Uploaded builds are kept and nothing deletes
+them yet.
 
 ## Plan logins
 

@@ -14,6 +14,7 @@ import {
   downloadSourceSchema,
   gitRepositorySourceSchema,
   localSourceSchema,
+  packageSourceSchema,
   marketplaceSourceSchema,
   npmSourceSchema,
   pypiSourceSchema,
@@ -44,6 +45,17 @@ const hostedGitIssues = (config: EvalConfigDraft, context: z.RefinementCtx) => {
     });
   }
 };
+const uploadedPathIssues = ({ source }: EvalConfigDraft, context: z.RefinementCtx) => {
+  const uploaded = source?.kind === 'local' || source?.kind === 'package';
+  if (uploaded && !inputPathSchema.safeParse(source.path).success) {
+    context.addIssue({
+      code: 'custom',
+      path: ['source'],
+      message:
+        'Hosted uploaded sources require a file or plugin folder with a safe input-relative path.',
+    });
+  }
+};
 const hostedConfigIssues = (config: EvalConfigDraft, context: z.RefinementCtx) => {
   for (const [name] of Object.entries(config.env ?? {})) {
     if (operationalEnvironment.test(name)) {
@@ -54,21 +66,14 @@ const hostedConfigIssues = (config: EvalConfigDraft, context: z.RefinementCtx) =
       });
     }
   }
-  if (config.source?.kind === 'local' && !inputPathSchema.safeParse(config.source.path).success) {
-    context.addIssue({
-      code: 'custom',
-      path: ['source'],
-      message:
-        'Hosted local sources require an executable file or plugin folder with a safe input-relative path.',
-    });
-  }
+  uploadedPathIssues(config, context);
   hostedGitIssues(config, context);
 };
 /** Stored and runtime configuration, including internal MTEST observations. */
 export const hostedEvalConfigSchema = mtestEvalConfigSchema.superRefine(hostedConfigIssues);
 /** Canonical authoring schema URL, used as the generated JSON Schema `$id`. */
 export const evaluationSchemaUrl = 'https://docs.malmhq.com/schemas/eval/v1.json';
-const hostedSourceKinds = 'npm, pypi, local, download, git-repository or marketplace';
+const hostedSourceKinds = 'npm, pypi, local, package, download, git-repository or marketplace';
 const sourceKindSchema = z.object({ kind: z.string() });
 const sourceKind = (input: unknown) => {
   const parsed = sourceKindSchema.safeParse(input);
@@ -83,6 +88,7 @@ const evaluationAuthoringSourceSchema = z.discriminatedUnion(
     npmSourceSchema,
     pypiSourceSchema,
     localSourceSchema,
+    packageSourceSchema,
     downloadSourceSchema,
     hostedGitRepositorySourceSchema,
     marketplaceSourceSchema,

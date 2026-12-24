@@ -115,16 +115,13 @@ const requireSupportedSource = (config: EvalConfig) => {
 };
 
 const requireStdioPackageSource = (config: EvalConfig) => {
-  if (
-    config.interface.kind === 'mcp-stdio' &&
-    config.source?.kind !== 'npm' &&
-    config.source?.kind !== 'pypi'
-  ) {
+  const kind = config.source?.kind;
+  if (config.interface.kind === 'mcp-stdio' && !['npm', 'pypi', 'package'].includes(kind ?? '')) {
     throw new ApiError({
       status: 400,
       code: 'EXECUTION_PROFILE_UNAVAILABLE',
       message:
-        'A stdio MCP server needs a published npm or PyPI package as its source on this server.',
+        'A stdio MCP server needs an npm or PyPI package, published or uploaded, as its source on this server.',
     });
   }
 };
@@ -158,7 +155,7 @@ export const requireDeclaredSource = (
   manifest: z.infer<typeof inputManifestSchema>,
 ) => {
   const source = config.source;
-  if (source?.kind !== 'local') {
+  if (source?.kind !== 'local' && source?.kind !== 'package') {
     return;
   }
   if (config.interface.kind === 'plugin') {
@@ -175,7 +172,7 @@ export const requireDeclaredSource = (
     throw new ApiError({
       status: 409,
       code: 'EVALUATION_SOURCE_INPUT_MISSING',
-      message: 'Upload and seal the declared executable before submitting.',
+      message: 'Upload and seal the declared source file before submitting.',
     });
   }
 };

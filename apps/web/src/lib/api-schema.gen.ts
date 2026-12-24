@@ -3496,6 +3496,13 @@ export interface components {
                     path: string;
                 } | {
                     /** @constant */
+                    kind: "package";
+                    /** @description Path relative to eval.json of a packed npm package (.tgz) or Python wheel (.whl). CLI and stdio MCP only. */
+                    path: string;
+                    /** @description Version the package was packed with, recorded as the version under test. */
+                    version: string;
+                } | {
+                    /** @constant */
                     kind: "download";
                     /**
                      * Format: uri
@@ -4034,6 +4041,13 @@ export interface components {
                     kind: "local";
                     /** @description Path relative to eval.json. For a CLI, a raw 64-bit Linux ELF executable for the sandbox platform; scripts, archives and macOS binaries are rejected. For a plugin, the plugin folder; setup uploads its files. */
                     path: string;
+                } | {
+                    /** @constant */
+                    kind: "package";
+                    /** @description Path relative to eval.json of a packed npm package (.tgz) or Python wheel (.whl). CLI and stdio MCP only. */
+                    path: string;
+                    /** @description Version the package was packed with, recorded as the version under test. */
+                    version: string;
                 } | {
                     /** @constant */
                     kind: "download";
@@ -4658,6 +4672,13 @@ export interface components {
                     path: string;
                 } | {
                     /** @constant */
+                    kind: "package";
+                    /** @description Path relative to eval.json of a packed npm package (.tgz) or Python wheel (.whl). CLI and stdio MCP only. */
+                    path: string;
+                    /** @description Version the package was packed with, recorded as the version under test. */
+                    version: string;
+                } | {
+                    /** @constant */
                     kind: "download";
                     /**
                      * Format: uri
@@ -5235,6 +5256,8 @@ export interface components {
                 /** @constant */
                 executable?: true;
             }[];
+            /** @constant */
+            build?: true;
         };
         inputUploadPlanInput: {
             /** Format: uuid */
@@ -5252,6 +5275,8 @@ export interface components {
                 executable?: true;
             }[];
             completed: number[];
+            /** @constant */
+            build?: true;
         };
         controllerResultPageResponseInput: {
             checkpoint_sha256: string;
@@ -5437,6 +5462,13 @@ export interface components {
                         kind: "local";
                         /** @description Path relative to eval.json. For a CLI, a raw 64-bit Linux ELF executable for the sandbox platform; scripts, archives and macOS binaries are rejected. For a plugin, the plugin folder; setup uploads its files. */
                         path: string;
+                    } | {
+                        /** @constant */
+                        kind: "package";
+                        /** @description Path relative to eval.json of a packed npm package (.tgz) or Python wheel (.whl). CLI and stdio MCP only. */
+                        path: string;
+                        /** @description Version the package was packed with, recorded as the version under test. */
+                        version: string;
                     } | {
                         /** @constant */
                         kind: "download";
@@ -5910,6 +5942,13 @@ export interface components {
                 kind: "mcp-url";
                 /** Format: uri */
                 url: string;
+            } | {
+                /** @constant */
+                kind: "upload";
+                /** Format: uuid */
+                upload_id: string;
+                /** @description Version the package was packed with, recorded as the version under test. */
+                version: string;
             };
         };
         executionSubmissionInput: {
@@ -5933,6 +5972,13 @@ export interface components {
                 kind: "mcp-url";
                 /** Format: uri */
                 url: string;
+            } | {
+                /** @constant */
+                kind: "upload";
+                /** Format: uuid */
+                upload_id: string;
+                /** @description Version the package was packed with, recorded as the version under test. */
+                version: string;
             };
             /** Format: uuid */
             evaluation_id: string;
@@ -6147,6 +6193,13 @@ export interface components {
                     kind: "local";
                     /** @description Path relative to eval.json. For a CLI, a raw 64-bit Linux ELF executable for the sandbox platform; scripts, archives and macOS binaries are rejected. For a plugin, the plugin folder; setup uploads its files. */
                     path: string;
+                } | {
+                    /** @constant */
+                    kind: "package";
+                    /** @description Path relative to eval.json of a packed npm package (.tgz) or Python wheel (.whl). CLI and stdio MCP only. */
+                    path: string;
+                    /** @description Version the package was packed with, recorded as the version under test. */
+                    version: string;
                 } | {
                     /** @constant */
                     kind: "download";
@@ -7305,6 +7358,13 @@ export interface components {
                     path: string;
                 } | {
                     /** @constant */
+                    kind: "package";
+                    /** @description Path relative to eval.json of a packed npm package (.tgz) or Python wheel (.whl). CLI and stdio MCP only. */
+                    path: string;
+                    /** @description Version the package was packed with, recorded as the version under test. */
+                    version: string;
+                } | {
+                    /** @constant */
                     kind: "download";
                     /**
                      * Format: uri
@@ -7983,6 +8043,8 @@ export interface components {
                 /** @constant */
                 executable?: true;
             }[];
+            /** @constant */
+            build?: true;
         };
         inputUploadPlan: {
             /** Format: uuid */
@@ -8000,6 +8062,8 @@ export interface components {
                 executable?: true;
             }[];
             completed: number[];
+            /** @constant */
+            build?: true;
         };
         controllerResultPageResponse: {
             checkpoint_sha256: string;
@@ -8185,6 +8249,13 @@ export interface components {
                         kind: "local";
                         /** @description Path relative to eval.json. For a CLI, a raw 64-bit Linux ELF executable for the sandbox platform; scripts, archives and macOS binaries are rejected. For a plugin, the plugin folder; setup uploads its files. */
                         path: string;
+                    } | {
+                        /** @constant */
+                        kind: "package";
+                        /** @description Path relative to eval.json of a packed npm package (.tgz) or Python wheel (.whl). CLI and stdio MCP only. */
+                        path: string;
+                        /** @description Version the package was packed with, recorded as the version under test. */
+                        version: string;
                     } | {
                         /** @constant */
                         kind: "download";
@@ -8658,6 +8729,13 @@ export interface components {
                 kind: "mcp-url";
                 /** Format: uri */
                 url: string;
+            } | {
+                /** @constant */
+                kind: "upload";
+                /** Format: uuid */
+                upload_id: string;
+                /** @description Version the package was packed with, recorded as the version under test. */
+                version: string;
             };
         };
         executionSubmission: {
@@ -8681,6 +8759,13 @@ export interface components {
                 kind: "mcp-url";
                 /** Format: uri */
                 url: string;
+            } | {
+                /** @constant */
+                kind: "upload";
+                /** Format: uuid */
+                upload_id: string;
+                /** @description Version the package was packed with, recorded as the version under test. */
+                version: string;
             };
             /** Format: uuid */
             evaluation_id: string;
@@ -8895,6 +8980,13 @@ export interface components {
                     kind: "local";
                     /** @description Path relative to eval.json. For a CLI, a raw 64-bit Linux ELF executable for the sandbox platform; scripts, archives and macOS binaries are rejected. For a plugin, the plugin folder; setup uploads its files. */
                     path: string;
+                } | {
+                    /** @constant */
+                    kind: "package";
+                    /** @description Path relative to eval.json of a packed npm package (.tgz) or Python wheel (.whl). CLI and stdio MCP only. */
+                    path: string;
+                    /** @description Version the package was packed with, recorded as the version under test. */
+                    version: string;
                 } | {
                     /** @constant */
                     kind: "download";

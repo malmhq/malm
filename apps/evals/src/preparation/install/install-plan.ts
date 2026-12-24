@@ -3,6 +3,7 @@ import { EvaluationError, type FailureDetail } from '../../execution/errors.ts';
 import { preparationErrors } from '../errors.ts';
 import { InvariantError } from '@malm/contracts';
 import { createHash } from 'node:crypto';
+import { basename } from 'node:path';
 import { executableName, trialEnvCarrier } from '@malm/eval-contracts';
 import { modelCredentialNames } from '../../credentials.ts';
 import { projectLines } from './build-lines.ts';
@@ -88,7 +89,7 @@ const projectUpload = (project: StagedProject): InstallUpload => ({
 
 const executableUpload = (path: string): InstallUpload => ({
   source: path,
-  target: `${UPLOAD_DIRECTORY}/candidate.bin`,
+  target: `${UPLOAD_DIRECTORY}/${basename(path)}`,
 });
 
 const marketplaceScript = (format: PluginFormat | undefined) => `const fs = require('fs');
@@ -127,16 +128,28 @@ const pluginLines = (config: EvalConfig, project: StagedProject) => {
   return lines;
 };
 
+const npmInstall = (pkg: string, spec: string) =>
+  `npm install --global --foreground-scripts --no-audit --no-fund ${npmIsolationFlags(pkg).map(quote).join(' ')} ${quote(spec)}`;
+
 const npmLines = (source: Extract<EvalSource, { kind: 'npm' }>) => [
-  `npm install --global --foreground-scripts --no-audit --no-fund ${npmIsolationFlags(source.package).map(quote).join(' ')} ${quote(`${source.package}@${source.version}`)}`,
+  npmInstall(source.package, `${source.package}@${source.version}`),
 ];
 
-const pypiLines = (source: Extract<EvalSource, { kind: 'pypi' }>, command: string) => [
+const pipLines = (spec: string, command: string) => [
   'python3 -m venv /opt/malm/candidate-python',
-  `/opt/malm/candidate-python/bin/python -m pip --isolated install --index-url https://pypi.org/simple --only-binary=:all: --no-cache-dir --disable-pip-version-check ${quote(`${source.package}==${source.version}`)}`,
+  `/opt/malm/candidate-python/bin/python -m pip --isolated install --index-url https://pypi.org/simple --only-binary=:all: --no-cache-dir --disable-pip-version-check ${quote(spec)}`,
   `chmod -R a+rX /opt/malm/candidate-python`,
   `ln -sf /opt/malm/candidate-python/bin/${executableName.parse(command)} /usr/local/bin/${executableName.parse(command)}`,
 ];
+
+const pypiLines = (source: Extract<EvalSource, { kind: 'pypi' }>, command: string) =>
+  pipLines(`${source.package}==${source.version}`, command);
+
+/** An uploaded package installs like a published one; its dependencies still come from the registry. */
+const packageLines = (path: string, command: string) => {
+  const file = `${UPLOAD_DIRECTORY}/${basename(path)}`;
+  return file.endsWith('.whl') ? pipLines(file, command) : [npmInstall('', file)];
+};
 
 const goLines = (source: Extract<EvalSource, { kind: 'go' }>) => [
   `GOBIN=/usr/local/bin go install ${quote(`${source.package}@${source.version}`)}`,
@@ -200,6 +213,22 @@ const gitSourceLines = (
   };
 };
 
+/** Lines for a source preparation staged as one file: an executable or a packed package. */
+const stagedFileLines = (
+  input: InstallPlanInput,
+  kind: 'local' | 'download' | 'package',
+  command: string | undefined,
+): SourceLines => {
+  if (!input.executable || !command) {
+    throw new InvariantError('A file source requires its staged file and command.');
+  }
+  const lines =
+    kind === 'package'
+      ? packageLines(input.executable.path, command)
+      : executableLines(command, `${UPLOAD_DIRECTORY}/candidate.bin`);
+  return { lines, command };
+};
+
 const installSourceLines = (
   input: InstallPlanInput,
   source: EvalSource,
@@ -208,13 +237,8 @@ const installSourceLines = (
   if (source.kind === 'marketplace') {
     throw new EvaluationError(preparationErrors.marketplaceOnlyPlugins());
   }
-  if (source.kind === 'local' || source.kind === 'download') {
-    if (!input.executable || !command) {
-      throw new InvariantError(
-        'A local or downloaded source requires its staged executable and command.',
-      );
-    }
-    return { lines: executableLines(command, `${UPLOAD_DIRECTORY}/candidate.bin`), command };
+  if (source.kind === 'local' || source.kind === 'download' || source.kind === 'package') {
+    return stagedFileLines(input, source.kind, command);
   }
   if (source.kind === 'git-repository') {
     return gitSourceLines(input, source, command);

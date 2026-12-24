@@ -100,9 +100,11 @@ const configureEvaluation = async (
 ) => {
   const options = parseSetupOptions(raw);
   const source = await readSetupSource(options);
+  const saved = source.config.source;
   const files = await openInputs(
     source.directory,
     await inputPaths(source.directory, source.declaredInputs, source.config),
+    { packed: saved?.kind === 'package' ? saved.path : undefined },
   );
   const context: SetupContext = {
     options,

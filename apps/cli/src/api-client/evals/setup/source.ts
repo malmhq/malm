@@ -68,7 +68,7 @@ export const inputPaths = async (
   [
     ...new Set([
       ...declaredInputs,
-      ...(config.source?.kind !== 'local'
+      ...(config.source?.kind !== 'local' && config.source?.kind !== 'package'
         ? []
         : config.interface.kind === 'plugin'
           ? await pluginFolderInputs(directory, config.source.path)

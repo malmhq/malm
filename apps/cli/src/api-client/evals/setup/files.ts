@@ -16,6 +16,9 @@ export const secretFile = (value: string) =>
         part,
       ),
     );
+/** The one packed package the user named; its name may well say "auth" or "token". */
+type PackedFile = { packed: string | undefined };
+
 /** Refuse a parent directory that is missing, not a directory or a link. */
 const assertRealParents = async (root: string, path: string) => {
   let current = root;
@@ -72,9 +75,9 @@ const hashOpenedInput = async (file: FileHandle, before: Stats) => {
   return { bytes, sha256: hash.digest('hex') };
 };
 
-const openInput = async (root: string, path: string) => {
+const openInput = async (root: string, path: string, options?: PackedFile) => {
   inputPathSchema.parse(path);
-  if (secretFile(path)) {
+  if (path !== options?.packed && secretFile(path)) {
     throw apiClientError('INPUT_FORBIDDEN', 'Credential and login files cannot be uploaded.');
   }
   await assertRealParents(root, path);
@@ -106,7 +109,7 @@ const openInput = async (root: string, path: string) => {
   }
 };
 
-export const openInputs = async (directory: string, paths: string[]) => {
+export const openInputs = async (directory: string, paths: string[], options?: PackedFile) => {
   const root = await realpath(directory);
   const files: Awaited<ReturnType<typeof openInput>>[] = [];
   try {
@@ -116,7 +119,7 @@ export const openInputs = async (directory: string, paths: string[]) => {
     }
     for (const path of paths) {
       try {
-        files.push(await openInput(root, path));
+        files.push(await openInput(root, path, options));
       } catch (error) {
         const definition = {
           message:
