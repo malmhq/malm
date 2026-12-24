@@ -91,15 +91,15 @@ export const registerEvaluationSetup = (
     )
     .option(
       '--interface <kind>',
-      'With --init: starter interface, cli or mcp-http (default mcp-http)',
+      'With --init: starter interface, cli, mcp-http, mcp-stdio or plugin (default mcp-http)',
     )
     .option(
       '--source <source>',
-      'With --init --interface cli (required): npm:<package>@<exact-version>',
+      'With --init --interface cli, mcp-stdio or plugin (required): npm:<package>@<exact-version>',
     )
     .option(
       '--command <name>',
-      'With --init --interface cli: the executable the package installs (default: package name)',
+      'With --init --interface cli or mcp-stdio: the executable the package installs (default: package name)',
     )
     .option('--url <url>', 'With --init --interface mcp-http: the remote MCP server URL')
     .option(

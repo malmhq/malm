@@ -94,6 +94,16 @@ describe('no server is installed yet', () => {
     expect((await serverState(machine)).state).toStrictEqual({ exists: false });
   });
 
+  test('4.17 server up refuses a public address that is not https and says why', async () => {
+    const machine = await server;
+    const up = await malm(machine, ['server', 'up', '--public-origin', 'http://malm.example.com'], {
+      cwd: repoRoot,
+    });
+    expect(failure(up)).toStrictEqual({ code: 2, ok: false, error: 'ORIGIN_INVALID' });
+    expect(up.envelope.error?.message).toContain('unencrypted');
+    expect((await serverState(machine)).state).toStrictEqual({ exists: false });
+  });
+
   test('4.5 server up on a port that is taken says PORT_IN_USE and names --port', async () => {
     const holder = createServer();
     await new Promise<void>((resolve) => holder.listen(0, '127.0.0.1', resolve));
@@ -193,6 +203,18 @@ describe('a running server', () => {
     }
   });
 
+  const apiBindings = async () => {
+    const api = await serviceContainer(stack.account.project, 'api');
+    const { stdout } = await docker('docker', ['port', api, '3100/tcp']);
+    return stdout.trim().split('\n');
+  };
+
+  const apiEnv = async (name: string) => {
+    const api = await serviceContainer(stack.account.project, 'api');
+    const { stdout } = await docker('docker', ['exec', api, 'printenv', name]);
+    return stdout.trim();
+  };
+
   test('4.1 server up on a clean machine installs, creates the admin and keeps its keys owner-only', async () => {
     stack = await startStack();
     started = true;
@@ -215,6 +237,8 @@ describe('a running server', () => {
       passwordInOutput: false,
     });
     expect(dataOf(serverUpSchema, stack.up).admin?.email).toMatch(/@/u);
+    // Nothing asked for more, so the port is on loopback alone.
+    expect(await apiBindings()).toStrictEqual([`127.0.0.1:${String(stack.port)}`]);
     // Saved now, on the fresh install, for the reset tests to look for later.
     evaluation = await setupCanary(stack.account, 'claude-cli-npm');
   });
@@ -241,6 +265,55 @@ describe('a running server', () => {
       database,
       objects,
     });
+  });
+
+  test('4.18 a public address changes what the server gives out, not where this machine reaches it', async () => {
+    const local = `http://127.0.0.1:${String(stack.port)}`;
+    const givenOut = () => apiEnv('BETTER_AUTH_URL');
+    expect(await givenOut()).toBe(local);
+
+    const set = await up('--public-origin', 'https://malm.example.com');
+    const status = await serverState(stack.account);
+    expect({
+      code: set.code,
+      givenOut: await givenOut(),
+      reachable: status.api.reachable,
+      keyAccepted: (await malm(stack.account, ['eval', 'list'])).envelope.ok,
+    }).toStrictEqual({
+      code: 0,
+      givenOut: 'https://malm.example.com',
+      reachable: true,
+      keyAccepted: true,
+    });
+
+    expect((await up('--public-origin', local)).code).toBe(0);
+    expect(await givenOut()).toBe(local);
+  });
+
+  test('4.19 server up publishes beyond loopback only when asked, and passes TRUSTED_PROXY', async () => {
+    const loopback = `127.0.0.1:${String(stack.port)}`;
+    const set = await malm(stack.account, ['server', 'up', '--publish-address', '0.0.0.0'], {
+      cwd: repoRoot,
+      env: { ...stack.modelEnv, TRUSTED_PROXY: '10.0.0.5' },
+      timeoutMs: installTimeoutMs,
+    });
+    expect({
+      code: set.code,
+      bindings: await apiBindings(),
+      trustedProxy: await apiEnv('TRUSTED_PROXY'),
+      keyAccepted: (await malm(stack.account, ['eval', 'list'])).envelope.ok,
+    }).toStrictEqual({
+      code: 0,
+      bindings: [`0.0.0.0:${String(stack.port)}`],
+      trustedProxy: '10.0.0.5',
+      keyAccepted: true,
+    });
+
+    expect((await up('--publish-address', '127.0.0.1')).code).toBe(0);
+    expect({
+      bindings: await apiBindings(),
+      trustedProxy: await apiEnv('TRUSTED_PROXY'),
+    }).toStrictEqual({ bindings: [loopback], trustedProxy: '' });
   });
 
   test('4.6 server up --port on a different port than the running server says PORT_MISMATCH', async () => {

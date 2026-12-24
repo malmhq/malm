@@ -1,5 +1,6 @@
 import type { z } from 'zod';
 import { CliError } from '../../errors.ts';
+import { publishedWarning } from '../address.ts';
 import { redactToolOutput, serverError } from '../failures.ts';
 import type { ServerAdminIdentity } from '../lifecycle/admin.ts';
 import { serverAdminFor } from '../lifecycle/admin.ts';
@@ -17,6 +18,8 @@ import { secretsFor } from './settings.ts';
 
 export type ComposeUpResult = {
   origin: string;
+  public_origin?: string;
+  publish_address?: string;
   port: number;
   runtime: 'compose';
   directory: string;
@@ -47,7 +50,7 @@ export const environmentFor = (context: ComposeContext, images: ComposeImages): 
     MALM_POSTGRES_IMAGE: images.postgres,
     MALM_OBJECT_STORE_IMAGE: images.objectStore,
     MALM_PORT: context.port,
-    MALM_ORIGIN: context.origin,
+    MALM_ORIGIN: context.publicOrigin ?? context.origin,
     MALM_HOME: malmHome(),
     MALM_DOCKER_SOCKET: context.socket.path,
     // The image runs as its own user by default; the key file it mounts is 0600
@@ -77,6 +80,12 @@ const startProject = async (context: ComposeContext): Promise<void> => {
   }
 };
 
+/** The recorded and reported form of the operator's address choices. */
+const addressFields = ({ publicOrigin, publishAddress }: ComposeContext) => ({
+  ...(publicOrigin ? { public_origin: publicOrigin } : {}),
+  ...(publishAddress ? { publish_address: publishAddress } : {}),
+});
+
 /** A service that did not stay up is worth naming; a short-lived one is not. */
 const serviceWarnings = (services: ComposeService[]): string[] =>
   services
@@ -101,6 +110,7 @@ const recordFor = (options: {
     status,
     port: context.port,
     origin: context.origin,
+    ...addressFields(context),
     profile: 'local',
     images: { api: images.api, controller: images.controller, compute: images.compute },
     ...(admin ? { admin } : {}),
@@ -133,6 +143,7 @@ export const composeUp = async (
   await writeComposeProject({
     templateDirectory: context.install.templateDirectory,
     env,
+    publishAddress: context.publishAddress,
     firstInstall: context.existing === undefined,
   });
   await writeServerState(
@@ -164,10 +175,12 @@ export const composeUp = async (
   );
   const warnings = [
     dockerControlWarning,
+    ...(context.publishAddress ? [publishedWarning(context.publishAddress)] : []),
     ...serviceWarnings(await listComposeServices(context.run)),
   ];
   return {
     origin: context.origin,
+    ...addressFields(context),
     port: context.port,
     runtime: 'compose',
     directory: composeDirectory(),

@@ -5,7 +5,7 @@ import { basename, dirname, join, resolve } from 'node:path';
 import { homedir } from 'node:os';
 import { CliError } from '../../../errors.ts';
 import { evaluationSetupConfigSchema } from '@malm/eval-contracts';
-import { cliStarter, evaluationStarter } from './starter.ts';
+import { cliStarter, evaluationStarter, mcpStdioStarter, pluginStarter } from './starter.ts';
 import type { z } from 'zod';
 import type { accountOptionsSchema } from '../../account.schema.ts';
 import { accountGuidance, accountOptionArguments } from '../../account.ts';
@@ -18,7 +18,7 @@ import { evalLockSchema, setupOperationSchema } from './setup.schema.ts';
 const starterAgent = evaluationStarter.agents.trials[0];
 
 type StarterOptions = {
-  interface?: 'cli' | 'mcp-http' | undefined;
+  interface?: 'cli' | 'mcp-http' | 'mcp-stdio' | 'plugin' | undefined;
   source?: string | undefined;
   command?: string | undefined;
   url?: string | undefined;
@@ -27,32 +27,49 @@ type StarterOptions = {
 const invalidStarter = (message: string, hint: string) =>
   new CliError({ code: 'SETUP_OPTIONS_INVALID', message, hint });
 
-const cliStarterFor = ({ source, command, url }: StarterOptions) => {
+/** The npm package the cli, mcp-stdio and plugin starters install. */
+const npmPackage = ({ interface: kind = 'mcp-http', source, url }: StarterOptions) => {
   const match = /^npm:(.+)@([^@]+)$/u.exec(source ?? '');
   if (!match || url) {
     throw invalidStarter(
-      '--interface cli needs --source npm:<package>@<exact-version> and takes no --url.',
-      'Repeat with, for example, --interface cli --source npm:semver@7.8.6.',
+      `--interface ${kind} needs --source npm:<package>@<exact-version> and takes no --url.`,
+      `Repeat with, for example, --interface ${kind} --source npm:semver@7.8.6.`,
     );
   }
-  return cliStarter({ package: match[1] ?? '', version: match[2] ?? '' }, command);
+  return { package: match[1] ?? '', version: match[2] ?? '' };
 };
 
-/** The starter for the chosen interface; no options keeps the MCP placeholder. */
-const chooseStarter = (options: StarterOptions) => {
-  const { interface: kind = 'mcp-http', source, command, url } = options;
-  if (kind === 'cli') {
-    return cliStarterFor(options);
-  }
+const remoteStarter = ({ source, command, url }: StarterOptions) => {
   if (source || command) {
     throw invalidStarter(
-      '--source and --command need --interface cli; --interface mcp-http takes only --url.',
+      '--source and --command need --interface cli, mcp-stdio or plugin; --interface mcp-http takes only --url.',
       'Use --interface cli --source npm:<package>@<version>, or --interface mcp-http --url https://<server>/mcp.',
     );
   }
   return url
     ? { ...evaluationStarter, interface: { ...evaluationStarter.interface, url } }
     : evaluationStarter;
+};
+
+/** The starter for the chosen interface; no options keeps the MCP placeholder. */
+const chooseStarter = (options: StarterOptions) => {
+  const { interface: kind = 'mcp-http', command } = options;
+  if (kind === 'cli') {
+    return cliStarter(npmPackage(options), command);
+  }
+  if (kind === 'mcp-stdio') {
+    return mcpStdioStarter(npmPackage(options), command);
+  }
+  if (kind === 'plugin') {
+    if (command) {
+      throw invalidStarter(
+        '--interface plugin takes no --command.',
+        'Repeat with only --interface plugin --source npm:<package>@<version>.',
+      );
+    }
+    return pluginStarter(npmPackage(options));
+  }
+  return remoteStarter(options);
 };
 
 const assertProjectDirectory = async () => {
@@ -151,23 +168,30 @@ const installSkills = async (
   }
 };
 
-const reviewNotes = (starter: ReturnType<typeof chooseStarter>) => {
-  const isCli = starter.interface.kind === 'cli';
-  let placeholders = '';
-  if (starter.interface.kind === 'mcp-http') {
-    placeholders =
-      starter.interface.url === evaluationStarter.interface.url
-        ? ' The MCP URL and tool name are placeholders to replace.'
-        : ' The MCP tool name is a placeholder to replace.';
-  }
-  return [
-    isCli
-      ? 'Replace the placeholder company and product, then write the task and requirements for your CLI.'
-      : 'Replace the placeholder company, MCP server and tool names with your own supported target, then review the task and requirements.',
-    `The starter runs Claude Code with ${starterAgent.model}; the server needs ${starterAgent.auth.key_env} set.${placeholders}`,
-    'Initialization makes no model calls. Executing the evaluation may incur provider charges.',
-  ];
+const replaceNote = {
+  cli: 'Replace the placeholder company and product, then write the task and requirements for your CLI.',
+  'mcp-http':
+    'Replace the placeholder company, MCP server and tool names with your own supported target, then review the task and requirements.',
+  'mcp-stdio':
+    'Replace the placeholder company and tool name, then review the task and requirements for your MCP server.',
+  plugin:
+    'Replace the placeholder company and tool name, then write the task and requirements for your plugin.',
 };
+
+const placeholderNote = ({ interface: target }: ReturnType<typeof chooseStarter>) => {
+  if (target.kind !== 'mcp-http') {
+    return '';
+  }
+  return target.url === evaluationStarter.interface.url
+    ? ' The MCP URL and tool name are placeholders to replace.'
+    : ' The MCP tool name is a placeholder to replace.';
+};
+
+const reviewNotes = (starter: ReturnType<typeof chooseStarter>) => [
+  replaceNote[starter.interface.kind],
+  `The starter runs Claude Code with ${starterAgent.model}; the server needs ${starterAgent.auth.key_env} set.${placeholderNote(starter)}`,
+  'Initialization makes no model calls. Executing the evaluation may incur provider charges.',
+];
 
 export const initializeEvaluation = async (
   packageRoot: string,

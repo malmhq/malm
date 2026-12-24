@@ -164,6 +164,96 @@ describe('server up on Docker Compose', () => {
     expect((await readEnvFile(composeEnvFile()))['MALM_PORT']).toBe('3200');
   });
 
+  const upWith = async (request: { publicOrigin?: string; publishAddress?: string }) => {
+    const recorded = await readServerState();
+    // An unfinished record runs the whole install again without asking a real API about the key.
+    if (recorded) {
+      await writeServerState({ ...recorded, status: 'in_progress' });
+    }
+    return serverUp(request, {
+      run: runner(respond()).run,
+      probe: probeReady,
+      portInUse: () => Promise.resolve(false),
+      socket: { path: '/var/run/docker.sock', runtime: 'engine' as const },
+      packageRoot,
+      sleep: () => Promise.resolve(),
+    });
+  };
+  const addresses = async () => {
+    const record = await readServerState();
+    return {
+      given: (await readEnvFile(composeEnvFile()))['MALM_ORIGIN'],
+      local: record?.origin,
+      public: record?.public_origin,
+    };
+  };
+
+  test('gives out the public address, keeps it, and drops it for the local one', async () => {
+    const local = 'http://127.0.0.1:3100';
+    await upWith({});
+    expect(await addresses()).toStrictEqual({ given: local, local, public: undefined });
+
+    const set = {
+      given: 'https://malm.example.com',
+      local,
+      public: 'https://malm.example.com',
+    };
+    const first = await upWith({ publicOrigin: 'https://malm.example.com/' });
+    expect(first.origin).toBe(local);
+    expect(await addresses()).toStrictEqual(set);
+    await upWith({});
+    expect(await addresses()).toStrictEqual(set);
+
+    await upWith({ publicOrigin: local });
+    expect(await addresses()).toStrictEqual({ given: local, local, public: undefined });
+  });
+
+  const whyRefused: unknown = expect.stringContaining('https');
+
+  test.each([
+    'http://malm.example.com',
+    'http://192.168.1.20:3100',
+    'https://malm.example.com/app',
+    'malm.example.com',
+  ])('refuses the public address %s and writes nothing', async (publicOrigin) => {
+    await expect(upWith({ publicOrigin })).rejects.toMatchObject({
+      code: 'ORIGIN_INVALID',
+      message: whyRefused,
+    });
+    expect(await readServerState()).toBeUndefined();
+  });
+
+  const published = async () =>
+    (await readFile(composeFile(), 'utf8')).match(/- \S+:\$\{MALM_PORT\}:3100/gu);
+  const loopback = '- 127.0.0.1:${MALM_PORT}:3100';
+
+  test('publishes on loopback alone unless told otherwise, and keeps the choice', async () => {
+    await upWith({});
+    expect(await published()).toStrictEqual([loopback]);
+
+    const first = await upWith({ publishAddress: '192.168.1.20' });
+    expect(first.warnings.join('\n')).toContain('without TLS');
+    await upWith({});
+    expect(await published()).toStrictEqual([loopback, '- 192.168.1.20:${MALM_PORT}:3100']);
+
+    await upWith({ publishAddress: '0.0.0.0' });
+    expect(await published()).toStrictEqual(['- 0.0.0.0:${MALM_PORT}:3100']);
+
+    await upWith({ publishAddress: '127.0.0.1' });
+    expect(await published()).toStrictEqual([loopback]);
+    expect((await readServerState())?.publish_address).toBeUndefined();
+  });
+
+  test.each(['localhost', '::', '192.168.1.20:80', 'x\n      - 0.0.0.0'])(
+    'refuses the publish address %j and writes nothing',
+    async (publishAddress) => {
+      await expect(upWith({ publishAddress })).rejects.toMatchObject({
+        code: 'PUBLISH_ADDRESS_INVALID',
+      });
+      expect(await readServerState()).toBeUndefined();
+    },
+  );
+
   test('reports an API that never answers', async () => {
     await expect(
       up({ run: runner(respond()).run, probe: () => Promise.reject(new Error('refused')) }),

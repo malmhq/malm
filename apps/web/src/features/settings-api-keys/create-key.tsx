@@ -1,4 +1,15 @@
-import { Badge, Button, CopyButton, FormDialog, InputField } from '@malmhq/design-system';
+import {
+  Badge,
+  Button,
+  CopyButton,
+  FormDialog,
+  InputField,
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@malmhq/design-system';
 import { CopyIcon, LockKeyIcon, PlusIcon } from '@phosphor-icons/react';
 import { useMutation } from '@tanstack/react-query';
 import type { SubmitEvent } from 'react';
@@ -10,6 +21,13 @@ import { formText } from '#/lib/format';
 
 const formId = 'create-api-key';
 const nameMaxLength = 32;
+const never = 'never';
+const lifetimes = [
+  ['30', '30 days'],
+  ['90', '90 days'],
+  ['365', '365 days'],
+  [never, 'No expiry'],
+] as const;
 
 const useCreateKey = ({
   client,
@@ -20,10 +38,10 @@ const useCreateKey = ({
   const [open, setOpen] = useState(false);
   // `gcTime: 0`: the secret leaves memory with the dialog.
   const create = useMutation({
-    mutationFn: async (name: string) => {
+    mutationFn: async (body: { name: string; expires_in_days: number | null }) => {
       const response = await client.POST('/v1/orgs/{orgId}/api-keys', {
         params: { path: { orgId: organizationId } },
-        body: { name },
+        body,
       });
       assertOk(response);
       return response.data;
@@ -48,8 +66,12 @@ const useCreateKey = ({
   const submit = useCallback(
     (event: SubmitEvent<HTMLFormElement>) => {
       event.preventDefault();
-      const name = formText(new FormData(event.currentTarget), 'name');
-      mutate(name);
+      const form = new FormData(event.currentTarget);
+      const lifetime = formText(form, 'lifetime');
+      mutate({
+        name: formText(form, 'name'),
+        expires_in_days: lifetime === never ? null : Number(lifetime),
+      });
     },
     [mutate],
   );
@@ -98,6 +120,24 @@ const CopyKeyDialog = ({
   );
 };
 
+const LifetimeField = () => (
+  <div className="flex flex-col gap-1.5">
+    <span className="text-sm font-medium text-foreground">Expires</span>
+    <Select name="lifetime" defaultValue="90">
+      <SelectTrigger aria-label="Expires" variant="form" className="w-full">
+        <SelectValue />
+      </SelectTrigger>
+      <SelectContent>
+        {lifetimes.map(([value, label]) => (
+          <SelectItem key={value} value={value}>
+            {label}
+          </SelectItem>
+        ))}
+      </SelectContent>
+    </Select>
+  </div>
+);
+
 /** "Create key", the name dialog, then the one time the key value is shown. */
 export const CreateKey = (props: Parameters<typeof useCreateKey>[0]) => {
   const { open, start, close, submit, create } = useCreateKey(props);
@@ -114,7 +154,7 @@ export const CreateKey = (props: Parameters<typeof useCreateKey>[0]) => {
       </Button>
       {create.data === undefined ? (
         <FormDialog open={open} onOpenChange={close} title="Create API key" action={createButton}>
-          <form id={formId} onSubmit={submit}>
+          <form id={formId} className="flex flex-col gap-4" onSubmit={submit}>
             <InputField
               label="Name"
               name="name"
@@ -123,6 +163,7 @@ export const CreateKey = (props: Parameters<typeof useCreateKey>[0]) => {
               autoComplete="off"
               error={create.error?.message}
             />
+            <LifetimeField />
           </form>
         </FormDialog>
       ) : (

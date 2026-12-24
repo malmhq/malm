@@ -47,6 +47,10 @@ platform=linux/$arch
 root=$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)
 cd "$root"
 
+# Baked into the API and controller logs, and added as a second tag on each built image.
+commit=$(git rev-parse HEAD)
+export MALM_COMMIT=$commit
+
 work=$(mktemp -d "${RUNNER_TEMP:-${TMPDIR:-/tmp}}/malm-server-images.XXXXXX")
 trap 'rm -rf -- "$work"' EXIT
 mkdir -- "$work/images"
@@ -94,11 +98,16 @@ copy_out() {
   printf '%s\n' "$copied"
 }
 # copy_built NAME LOCAL_IMAGE: copy a locally built image, tagged <version>-<arch>.
+# A push also tags it sha-<commit>-<arch>.
 copy_built() {
   local digest
   docker save --output "$work/images/image.tar" "$2"
   digest=$(copy_out "malm-$1" "$version-$arch" docker-archive:/images/image.tar)
   rm -f -- "$work/images/image.tar"
+  if [ "$push" = 1 ]; then
+    skopeo copy --quiet --preserve-digests "${skopeo_auth[@]}" \
+      "docker://$owner/malm-$1@$digest" "docker://$owner/malm-$1:sha-$commit-$arch" >&2
+  fi
   printf '%s/malm-%s@%s\n' "$owner" "$1" "$digest"
 }
 

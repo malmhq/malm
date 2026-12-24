@@ -211,6 +211,19 @@ const saveCommand = (command: Command, action: SaveAction) => {
     );
   if (action === 'add') {
     item
+      .addHelpText(
+        'after',
+        [
+          '',
+          'The value is never an argument. Give it in one of these ways:',
+          '  At a hidden prompt, in your own terminal:',
+          '    malm secrets add anthropic --use model',
+          '  From an environment variable:',
+          '    malm secrets add anthropic --use model --from-env ANTHROPIC_API_KEY',
+          '  From a pipe:',
+          '    printenv EXAMPLE_API_TOKEN | malm secrets add example-api --use trial --destination https://api.example.com --secret-stdin',
+        ].join('\n'),
+      )
       .requiredOption(
         '--use <use>',
         'Who receives the value: trial, model or sandbox. Name a model secret after its provider: anthropic, openai, deepseek or opencode-go',

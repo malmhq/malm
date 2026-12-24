@@ -14,6 +14,7 @@ export const planSignIns = malm
     {
       id: uuid('id').primaryKey(),
       org_id: uuid('org_id').notNull(),
+      // The user's id, or the API key's id for a sign-in a key started.
       user_id: text('user_id').notNull(),
       plan: text('plan').notNull(),
       encrypted_token: text('encrypted_token').notNull(),

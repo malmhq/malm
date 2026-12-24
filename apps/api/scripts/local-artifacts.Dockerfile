@@ -10,6 +10,7 @@ COPY . .
 RUN pnpm install --frozen-lockfile --ignore-scripts && pnpm rebuild esbuild
 
 FROM workspace AS api-build
+ARG MALM_COMMIT
 RUN pnpm --filter '@malm/api...' build
 
 FROM scratch AS api
@@ -17,6 +18,7 @@ COPY --from=api-build /workspace/.local/api-artifact /api-artifact
 
 FROM workspace AS controller-build
 ARG WITH_RUNTIME_IMAGES=0
+ARG MALM_COMMIT
 RUN --mount=type=secret,id=runtime-images \
     if [ "$WITH_RUNTIME_IMAGES" = 1 ]; then \
       test -f /run/secrets/runtime-images || exit 1; \

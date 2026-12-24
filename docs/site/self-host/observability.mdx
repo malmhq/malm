@@ -15,7 +15,7 @@ Malm's three server processes (the API, the controller and the report publisher)
 
 ## Logs
 
-Each process prints one JSON object per line on stdout or stderr. Almost every line has `timestamp`, `severity`, `service_name`, `service_version` and `event`. The exception is a startup crash of the API, which prints an uncaught error, not JSON. When known it also has `organization_id`, `evaluation_id`, `execution_id`, `trial_id`, `request_id`, and, when tracing is on, `trace_id` and `span_id`.
+Each process prints one JSON object per line on stdout or stderr. Almost every line has `timestamp`, `severity`, `service_name`, `service_version` and `event`. Release images also add `service_commit`, the commit they were built from. The exception is a startup crash of the API, which prints an uncaught error, not JSON. When known it also has `organization_id`, `evaluation_id`, `execution_id`, `trial_id`, `request_id`, and, when tracing is on, `trace_id` and `span_id`.
 
 Logs never contain request bodies, prompts, secret values or failure causes, only a stable code.
 
