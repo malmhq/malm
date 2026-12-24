@@ -61,17 +61,19 @@ export const readSetupSource = async (options: SetupOptions) => {
 /** eval.json paths may be written as ./x or x/; input paths are plain. */
 const plainPath = (path: string) => posix.normalize(path).replace(/\/$/u, '');
 
+/** Preparation folders are sample projects, so their files are held to the narrow check only. */
 const preparationPaths = async (directory: string, config: SetupConfig) => {
-  const paths: string[] = [];
+  const folders: string[] = [];
+  const scripts: string[] = [];
   for (const { preparation } of config.scenarios) {
     if (preparation?.directory) {
-      paths.push(...(await folderInputs(directory, plainPath(preparation.directory), 'Input')));
+      folders.push(...(await folderInputs(directory, plainPath(preparation.directory), 'Input')));
     }
     if (preparation?.script) {
-      paths.push(plainPath(preparation.script));
+      scripts.push(plainPath(preparation.script));
     }
   }
-  return paths;
+  return { folders, scripts };
 };
 
 const sourcePaths = async (directory: string, config: SetupConfig) => {
@@ -83,22 +85,29 @@ const sourcePaths = async (directory: string, config: SetupConfig) => {
     : [config.source.path];
 };
 
-/** The files eval.json itself names: setup scripts, preparation folders and scripts, a local source. */
-const configuredPaths = async (directory: string, config: SetupConfig) => [
-  ...(config.setup ?? []).flatMap((step) => (typeof step === 'string' ? [] : [step.script])),
-  ...(await preparationPaths(directory, config)),
-  ...(await sourcePaths(directory, config)),
-];
-
-/** The relative paths setup uploads: what eval.json names plus the declared inputs. */
+/**
+ * The relative paths setup uploads: what eval.json names (setup scripts, preparation folders and
+ * scripts, a local source) plus the declared inputs. `vetted` paths came from a folder or glob.
+ */
 export const inputPaths = async (
   directory: string,
   declaredInputs: string[],
   config: SetupConfig,
 ) => {
-  const paths = await configuredPaths(directory, config);
-  for (const entry of declaredInputs) {
-    paths.push(...(await expandInput(directory, plainPath(entry))));
+  const preparation = await preparationPaths(directory, config);
+  const paths = [
+    ...(config.setup ?? []).flatMap((step) => (typeof step === 'string' ? [] : [step.script])),
+    ...preparation.scripts,
+    ...(await sourcePaths(directory, config)),
+  ];
+  const vetted = [...preparation.folders];
+  for (const entry of declaredInputs.map(plainPath)) {
+    const expanded = await expandInput(directory, entry);
+    if (expanded) {
+      vetted.push(...expanded);
+    } else {
+      paths.push(entry);
+    }
   }
-  return [...new Set(paths)].sort();
+  return { paths: [...new Set([...paths, ...vetted])].sort(), vetted: new Set(vetted) };
 };

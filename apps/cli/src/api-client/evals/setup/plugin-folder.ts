@@ -2,13 +2,30 @@ import { glob, lstat, readdir, realpath } from 'node:fs/promises';
 import { join, sep } from 'node:path';
 import { excludedFromSnapshot, inputPathSchema, pluginDotNames } from '@malm/eval-contracts';
 import { CliError } from '../../../errors.ts';
-import { secretFile } from './files.ts';
+import { realSecretFile, secretFile } from './files.ts';
 
 /** Names a folder or glob never uploads: what snapshots exclude and other hidden files. */
 const skippedName = (name: string) =>
   excludedFromSnapshot(name) || (name.startsWith('.') && !pluginDotNames.has(name));
 
 type FolderKind = 'Plugin' | 'Input';
+
+const refuseSecret = (path: string) =>
+  new CliError({
+    code: 'INPUT_FORBIDDEN',
+    message: `Input file ${path} is a secret file (.env, a private key or a credentials file), and setup never uploads those.`,
+    hint: 'Move or remove the file, then repeat setup.',
+  });
+
+/** Whether a folder walk passes over this name; a secret file in an input folder is refused. */
+const passedOver = async (root: string, path: string, kind: FolderKind) => {
+  const name = path.slice(path.lastIndexOf('/') + 1);
+  // Checked before skipping: .env and key files are also names a snapshot leaves out.
+  if (kind === 'Input' && realSecretFile(name) && !(await lstat(join(root, path))).isDirectory()) {
+    throw refuseSecret(path);
+  }
+  return skippedName(name);
+};
 
 /** Refuse a walked file whose name setup cannot upload, naming the file. */
 const uploadablePath = (path: string, kind: FolderKind) => {
@@ -20,7 +37,7 @@ const uploadablePath = (path: string, kind: FolderKind) => {
       hint: `Rename the file or directory${instead} then repeat setup.`,
     });
   }
-  if (secretFile(path)) {
+  if (kind === 'Plugin' && secretFile(path)) {
     throw new CliError({
       code: 'INPUT_FORBIDDEN',
       message: `${kind} file ${path} has a credential-like name (auth, login, token, secret, cookie, credential or a key file), and setup never uploads those.`,
@@ -62,10 +79,10 @@ export const folderInputs = async (directory: string, path: string, kind: Folder
   const paths: string[] = [];
   const walk = async (relative: string): Promise<void> => {
     for (const name of (await readdir(join(root, relative))).sort()) {
-      if (skippedName(name)) {
+      const child = `${relative}/${name}`;
+      if (await passedOver(root, child, kind)) {
         continue;
       }
-      const child = `${relative}/${name}`;
       const info = await lstat(join(root, child));
       if (info.isSymbolicLink()) {
         throw new CliError({
@@ -92,20 +109,30 @@ export const folderInputs = async (directory: string, path: string, kind: Folder
   return paths;
 };
 
-/** One --input or inputs.json entry: a file, a folder or a glob. */
-export const expandInput = async (directory: string, entry: string) => {
-  if (!/[*?[{]/u.test(entry)) {
-    const info = await lstat(join(directory, entry)).catch(() => null);
-    // A missing or odd entry stays as it is: opening it reports the reason.
-    return info?.isDirectory() ? folderInputs(directory, entry, 'Input') : [entry];
-  }
+const globFiles = async (directory: string, pattern: string) => {
   const matches: string[] = [];
-  for await (const match of glob(entry, { cwd: directory })) {
-    const path = match.split(sep).join('/');
-    if (!path.split('/').some(skippedName) && !(await lstat(join(directory, path))).isDirectory()) {
+  for await (const match of glob(pattern, { cwd: directory })) {
+    const parts = match.split(sep);
+    const path = parts.join('/');
+    if (
+      !parts.slice(0, -1).some(skippedName) &&
+      !(await lstat(join(directory, path))).isDirectory() &&
+      !(await passedOver(directory, path, 'Input'))
+    ) {
       matches.push(path);
     }
   }
+  return matches;
+};
+
+/** The files a folder or glob entry names, or null for a single file. */
+export const expandInput = async (directory: string, entry: string) => {
+  if (!/[*?[{]/u.test(entry)) {
+    const info = await lstat(join(directory, entry)).catch(() => null);
+    // A missing or odd entry counts as a single file: opening it reports the reason.
+    return info?.isDirectory() ? folderInputs(directory, entry, 'Input') : null;
+  }
+  const matches = await globFiles(directory, entry);
   if (!matches.length) {
     throw new CliError({
       code: 'INPUT_PATH_INVALID',

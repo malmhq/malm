@@ -4,14 +4,15 @@ import type { z } from 'zod';
 import type { accountOptionsSchema } from '../../account.schema.ts';
 import { loadAccount, accountOptionArguments } from '../../account.ts';
 import { apiClientError } from '../../client.ts';
-import { writeLocalJson } from '../../files/local.ts';
-import type { setupOptionsSchema } from './setup.schema.ts';
+import { optionalLocalJson, writeLocalJson } from '../../files/local.ts';
+import { setupOperationSchema, type setupOptionsSchema } from './setup.schema.ts';
 import { extractSecretPins } from './lock.ts';
 import { openInputs } from './files.ts';
 import { jsonHash, syncDefinition } from './definition.ts';
 import { uploadInputs } from './upload.ts';
 import { setupFailure } from './errors.ts';
 import { inputPaths, parseSetupOptions, readSetupSource } from './source.ts';
+import type { SetupOptions, SetupSource } from './source.ts';
 import { prepareOperation } from './operation.ts';
 import type { SetupContext } from './operation.ts';
 import { assertConfigUnchanged, commitLockEntry } from './commit.ts';
@@ -93,6 +94,23 @@ const recoveryArgv = (context: SetupContext) => {
 
 type AccountOptions = z.infer<typeof accountOptionsSchema>;
 
+const openSetupInputs = async (options: SetupOptions, source: SetupSource) => {
+  const { paths, vetted } = await inputPaths(
+    source.directory,
+    source.declaredInputs,
+    source.config,
+  );
+  // A resume may list a folder's files one by one; the receipt holds only names already accepted.
+  const retained = options.resume
+    ? await optionalLocalJson(source.pending, setupOperationSchema)
+    : null;
+  const saved = source.config.source;
+  return openInputs(source.directory, paths, {
+    packed: saved?.kind === 'package' ? saved.path : undefined,
+    vetted: new Set([...vetted, ...(retained?.files.map((file) => file.path) ?? [])]),
+  });
+};
+
 const configureEvaluation = async (
   accountOptions: AccountOptions,
   raw: z.input<typeof setupOptionsSchema>,
@@ -101,12 +119,7 @@ const configureEvaluation = async (
 ) => {
   const options = parseSetupOptions(raw);
   const source = await readSetupSource(options);
-  const saved = source.config.source;
-  const files = await openInputs(
-    source.directory,
-    await inputPaths(source.directory, source.declaredInputs, source.config),
-    { packed: saved?.kind === 'package' ? saved.path : undefined },
-  );
+  const files = await openSetupInputs(options, source);
   listFiles?.(files.map((item) => item.descriptor.path));
   const context: SetupContext = {
     options,

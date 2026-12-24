@@ -501,7 +501,7 @@ malm eval setup --config ./eval.json --input 'fixtures/**'
 - This checks the file, uploads it and prints the eval ID. It runs nothing.
 - Setup uploads what `eval.json` names by itself: `setup` scripts, `preparation.directory`, `preparation.script` and a `local` or `package` source. It prints the files before it uploads them.
 - Add other files with `--input`, or `--input-manifest inputs.json` with `{ "files": [...] }`. Each entry is a file, a folder or a glob relative to `eval.json`. Quote a glob so your shell leaves it alone.
-- A folder or glob skips dependency, Git and build folders (such as `node_modules`, `.git`, `target`, `venv`) and hidden files other than plugin manifests. Setup refuses links, names that aren't letters, digits, `.`, `_` and `-`, and credential-like names (`auth`, `login`, `token`, `secret`, `cookie`, `credential` or key files). Empty folders aren't uploaded.
+- A folder or glob skips dependency, Git and build folders (such as `node_modules`, `.git`, `target`, `venv`) and hidden files other than plugin manifests. Setup refuses links, names that aren't letters, digits, `.`, `_` and `-`, and secret files: `.env` and `.env.*`, private keys (`id_rsa`, `id_ed25519`, `*.pem`, `*.key`, `*.p12`) and credential files such as `credentials.json`. Source files such as `src/auth.ts` upload. Empty folders aren't uploaded. A single file given by its own path is refused if its name reads like a credential.
 - If setup stops with no clear answer, run it again with `--resume`.
 - Setup writes `.malm/eval.lock.json`. **Commit it**: the next `setup` uses it to update the same eval.
 
