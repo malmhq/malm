@@ -16,6 +16,7 @@ const recordSummary = (state: ComposeServerState | undefined): Pick<ComposeStatu
           port: state.port,
           origin: state.origin,
           ...(state.public_origin ? { public_origin: state.public_origin } : {}),
+          ...(state.publish_address ? { publish_address: state.publish_address } : {}),
           profile: state.profile,
         },
       };

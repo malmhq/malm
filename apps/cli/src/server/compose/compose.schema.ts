@@ -71,6 +71,7 @@ export const composeStatusSchema = z.strictObject({
       port: z.number().int(),
       origin: z.url(),
       public_origin: z.url().optional(),
+      publish_address: z.ipv4().optional(),
       profile: z.literal('local'),
     }),
   ]),

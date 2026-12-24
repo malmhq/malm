@@ -624,11 +624,12 @@ Start Malm’s services on Docker Compose and expose the API on 127.0.0.1
 
 Options:
 
-| Option                     | Required | Description                                                                                                                                                                      | Default  |
-| -------------------------- | -------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------- |
-| `--source <directory>`     | No       | Malm source checkout to build images from                                                                                                                                        |          |
-| `--port <port>`            | No       | Loopback API port, 1024 to 65535. Without it, an existing server keeps its port; a running server cannot change port                                                             | `"3100"` |
-| `--public-origin <origin>` | No       | HTTPS address people reach the server at, through your own proxy. Sign-in pages, invite links and device login use it. It is kept; pass http://127.0.0.1:&lt;port&gt; to drop it |          |
+| Option                     | Required | Description                                                                                                                                                                                 | Default  |
+| -------------------------- | -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------- |
+| `--source <directory>`     | No       | Malm source checkout to build images from                                                                                                                                                   |          |
+| `--port <port>`            | No       | Loopback API port, 1024 to 65535. Without it, an existing server keeps its port; a running server cannot change port                                                                        | `"3100"` |
+| `--public-origin <origin>` | No       | HTTPS address people reach the server at, through your own proxy. Sign-in pages, invite links and device login use it. It is kept; pass http://127.0.0.1:&lt;port&gt; to drop it            |          |
+| `--publish-address <ipv4>` | No       | Also publish the API port on this network interface (0.0.0.0 for all), for a proxy on another machine or a private network. Loopback only without it. It is kept; pass 127.0.0.1 to drop it |          |
 
 ## `malm skills`
 

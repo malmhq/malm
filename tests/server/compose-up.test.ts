@@ -164,7 +164,7 @@ describe('server up on Docker Compose', () => {
     expect((await readEnvFile(composeEnvFile()))['MALM_PORT']).toBe('3200');
   });
 
-  const upWith = async (request: { publicOrigin?: string }) => {
+  const upWith = async (request: { publicOrigin?: string; publishAddress?: string }) => {
     const recorded = await readServerState();
     // An unfinished record runs the whole install again without asking a real API about the key.
     if (recorded) {
@@ -222,6 +222,37 @@ describe('server up on Docker Compose', () => {
     });
     expect(await readServerState()).toBeUndefined();
   });
+
+  const published = async () =>
+    (await readFile(composeFile(), 'utf8')).match(/- \S+:\$\{MALM_PORT\}:3100/gu);
+  const loopback = '- 127.0.0.1:${MALM_PORT}:3100';
+
+  test('publishes on loopback alone unless told otherwise, and keeps the choice', async () => {
+    await upWith({});
+    expect(await published()).toStrictEqual([loopback]);
+
+    const first = await upWith({ publishAddress: '192.168.1.20' });
+    expect(first.warnings.join('\n')).toContain('without TLS');
+    await upWith({});
+    expect(await published()).toStrictEqual([loopback, '- 192.168.1.20:${MALM_PORT}:3100']);
+
+    await upWith({ publishAddress: '0.0.0.0' });
+    expect(await published()).toStrictEqual(['- 0.0.0.0:${MALM_PORT}:3100']);
+
+    await upWith({ publishAddress: '127.0.0.1' });
+    expect(await published()).toStrictEqual([loopback]);
+    expect((await readServerState())?.publish_address).toBeUndefined();
+  });
+
+  test.each(['localhost', '::', '192.168.1.20:80', 'x\n      - 0.0.0.0'])(
+    'refuses the publish address %j and writes nothing',
+    async (publishAddress) => {
+      await expect(upWith({ publishAddress })).rejects.toMatchObject({
+        code: 'PUBLISH_ADDRESS_INVALID',
+      });
+      expect(await readServerState()).toBeUndefined();
+    },
+  );
 
   test('reports an API that never answers', async () => {
     await expect(

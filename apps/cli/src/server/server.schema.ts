@@ -21,6 +21,8 @@ export const serverAdminSchema = z.strictObject({
     .optional(),
 });
 
+export const publishAddressSchema = z.ipv4();
+
 /** The compose record: Malm's services on the user's Docker. */
 export const composeServerStateSchema = z.strictObject({
   schema_version: z.literal(2),
@@ -32,6 +34,8 @@ export const composeServerStateSchema = z.strictObject({
   origin: z.url(),
   // Set only when the operator gave the server an address other than `origin`.
   public_origin: z.url().optional(),
+  // Set only when the port is published beyond loopback.
+  publish_address: publishAddressSchema.optional(),
   profile: z.literal('local'),
   admin: serverAdminSchema.optional(),
   // The images this install runs, so `down --remove-images` deletes what it
@@ -55,6 +59,7 @@ export const serverUpOptionsSchema = z.object({
   port: z.coerce.number().int().min(1024).max(65535).default(3100),
   portExplicit: z.boolean().default(false),
   publicOrigin: z.string().min(1).optional(),
+  publishAddress: z.string().min(1).optional(),
 });
 
 /** The one JSON line `create-admin` prints. `passwordSet` is false when the admin already had a sign-in. */
