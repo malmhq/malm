@@ -40,34 +40,37 @@ const printInitializedDraft = (
   });
 };
 
-const fileReportFor = (mode: OutputMode) => ({
-  interactive: mode === 'human',
-  list: (paths: string[], skipped: Skipped[]) => {
-    if (mode === 'human') {
-      const left = skipped.map((item) => `${item.path} (${item.reason})`);
-      printProgress(
-        mode,
-        [
-          ...(paths.length ? ['Files to upload:', ...paths] : []),
-          ...(left.length ? ['Skipped, not uploaded:', ...left] : []),
-        ].join('\n'),
-      );
-    } else if (paths.length || skipped.length) {
-      console.log(JSON.stringify({ event: 'progress', stage: 'inputs', files: paths, skipped }));
-    }
-  },
-});
+/** Shows a person the files before upload; `skipped` also goes into the result. */
+const fileReportFor = (mode: OutputMode) => {
+  const skipped: Skipped[] = [];
+  return {
+    skipped,
+    interactive: mode === 'human',
+    list: (paths: string[], left: Skipped[]) => {
+      skipped.splice(0, skipped.length, ...left);
+      const lines = [
+        ...(paths.length ? ['Files to upload:', ...paths] : []),
+        ...(left.length ? ['Skipped, not uploaded:'] : []),
+        ...left.map((item) => `${item.path} (${item.reason})`),
+      ];
+      if (lines.length) {
+        printProgress(mode, lines.join('\n'));
+      }
+    },
+  };
+};
 
 const synchronize = async (
   query: z.input<typeof setupOptionsSchema>,
   { account, mode, packageRoot }: EvaluationCommandContext,
 ) => {
+  const report = fileReportFor(mode());
   const result = await setupAfterSkillRepair(packageRoot, resolve(query.config ?? 'eval.json'), {
-    operation: () => setupEvaluation(account(), query, fileReportFor(mode())),
+    operation: () => setupEvaluation(account(), query, report),
     account: account(),
   });
   printProgress(mode(), skillsInstalledNotice);
-  printResult(result, mode(), {
+  printResult({ ...result, skipped: report.skipped }, mode(), {
     title: 'Configuration and inputs synchronized',
     fields: [
       ['Evaluation', result.evaluation_id],

@@ -13,6 +13,7 @@ import { promisify } from 'node:util';
 import { afterAll, afterEach, describe, expect, test } from 'vitest';
 
 import { dataOf, malm } from './support/cli.ts';
+import type { CliResult } from './support/cli.ts';
 import {
   checkResults,
   downloadEvidence,
@@ -40,7 +41,7 @@ import {
   usePluginFolder,
   useSkippedAgentMatrix,
 } from './support/sandbox.ts';
-import { serverDownSchema, showSchema } from './support/shapes.schema.ts';
+import { serverDownSchema, showSchema, uploadSchema } from './support/shapes.schema.ts';
 import {
   addPlaceholderModelSecret,
   addPlaceholderOpenAiSecret,
@@ -91,6 +92,16 @@ const runEval = async (name: string, prepare?: Parameters<typeof setupSandboxEva
 };
 
 const passed = { watch: 0, check: 0, verdict: 'passed' };
+
+/** What the one JSON document of `eval setup` says it uploaded and left out. */
+const uploadOf = (setup: CliResult) => {
+  const data = dataOf(uploadSchema, setup);
+  return {
+    otherLines: setup.progress,
+    files: data.files.map((file) => file.path),
+    skipped: data.skipped,
+  };
+};
 
 const git = (cwd: string, ...args: string[]) => promisify(execFile)('git', ['-C', cwd, ...args]);
 
@@ -153,19 +164,14 @@ describe('inside the sandbox', () => {
       return [];
     });
     const uploaded = [...Object.keys(files), 'expected.sha256', 'seed.txt'];
-    expect({ outcome: run.outcome, progress: run.evaluation.setup.progress }).toStrictEqual({
+    expect({ outcome: run.outcome, ...uploadOf(run.evaluation.setup) }).toStrictEqual({
       outcome: passed,
-      progress: [
-        {
-          event: 'progress',
-          stage: 'inputs',
-          files: [...uploaded.map((path) => `files/${path}`), 'prepare.sh'].sort(),
-          skipped: [
-            { path: 'files/.env', reason: 'ignored by Git' },
-            { path: 'files/node_modules/', reason: 'ignored by Git' },
-            { path: 'files/prod.env.local', reason: 'ignored by Git' },
-          ],
-        },
+      otherLines: [],
+      files: [...uploaded.map((path) => `files/${path}`), 'prepare.sh'].sort(),
+      skipped: [
+        { path: 'files/.env', reason: 'ignored by Git' },
+        { path: 'files/node_modules/', reason: 'ignored by Git' },
+        { path: 'files/prod.env.local', reason: 'ignored by Git' },
       ],
     });
   });
@@ -179,17 +185,14 @@ describe('inside the sandbox', () => {
       });
       return [];
     });
-    expect(evaluation.setup.progress).toStrictEqual([
-      {
-        event: 'progress',
-        stage: 'inputs',
-        files: ['files/.editorconfig', 'files/seed.txt', 'prepare.sh'],
-        skipped: [
-          { path: 'files/.cache/', reason: 'hidden, outside a Git repository' },
-          { path: 'files/.tool', reason: 'hidden, outside a Git repository' },
-        ],
-      },
-    ]);
+    expect(uploadOf(evaluation.setup)).toStrictEqual({
+      otherLines: [],
+      files: ['files/.editorconfig', 'files/seed.txt', 'prepare.sh'],
+      skipped: [
+        { path: 'files/.cache/', reason: 'hidden, outside a Git repository' },
+        { path: 'files/.tool', reason: 'hidden, outside a Git repository' },
+      ],
+    });
   });
 
   test('2a.1 setup refuses a committed env file, key files and a double quote in a name', async () => {
@@ -213,10 +216,32 @@ describe('inside the sandbox', () => {
       'env.local': 'TOKEN=x\n',
       'service-account.json': '{}\n',
       '.docker/config.json': '{}\n',
+      'id_rsa copy': 'x\n',
+      'id_rsa (1)': 'x\n',
     };
     expect([await refusal(secrets), await refusal({ 'say "hi".txt': 'x\n' })]).toStrictEqual([
       { error: 'INPUT_FORBIDDEN', named: Object.keys(secrets) },
       { error: 'INPUT_PATH_INVALID', named: ['say "hi".txt'] },
+    ]);
+  });
+
+  test('2a.1 setup stops where a .git exists but Git cannot answer', async () => {
+    const stopped = async (broken: boolean, env: NodeJS.ProcessEnv) => {
+      const directory = await copyEval('setup-script');
+      await git(directory, 'init', '-q');
+      if (broken) {
+        await writeFile(join(directory, 'files/.git'), 'gitdir: /nowhere\n');
+      }
+      const run = await malm(stack.account, ['eval', 'setup', '--config', './eval.json'], {
+        cwd: directory,
+        env,
+      });
+      const cause = broken ? 'not a git repository' : 'git is not on PATH';
+      return { error: run.envelope.error?.code, told: run.envelope.error?.message.includes(cause) };
+    };
+    expect([await stopped(true, {}), await stopped(false, { PATH: '/nowhere' })]).toStrictEqual([
+      { error: 'INPUT_INVALID', told: true },
+      { error: 'INPUT_INVALID', told: true },
     ]);
   });
 
@@ -228,7 +253,7 @@ describe('inside the sandbox', () => {
     });
     expect({
       code: evaluation.setup.code,
-      uploaded: JSON.stringify(evaluation.setup.progress).includes('"plugin/dist/server.js"'),
+      uploaded: uploadOf(evaluation.setup).files.includes('plugin/dist/server.js'),
     }).toStrictEqual({ code: 0, uploaded: true });
   });
 

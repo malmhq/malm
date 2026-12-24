@@ -4,6 +4,7 @@ import { dirname, join, resolve } from 'node:path';
 import { promisify } from 'node:util';
 import { errorCode } from '@malm/os-compat';
 import { CliError } from '../../../errors.ts';
+import { printable } from './files.ts';
 import { gitFailureSchema } from './setup.schema.ts';
 
 const execute = promisify(execFile);
@@ -18,18 +19,23 @@ const insideRepository = async (directory: string): Promise<boolean> =>
   (await exists(join(directory, '.git'))) ||
   (dirname(directory) !== directory && (await insideRepository(dirname(directory))));
 
-/** Null when there is simply no work tree; any other failure stops setup. */
+/** Null only where no `.git` exists at or above the folder; any other failure stops setup. */
 const noWorkTree = async (error: unknown, directory: string) => {
   const stderr = gitFailureSchema.safeParse(error).data?.stderr ?? '';
-  const noGit = errorCode(error) === 'ENOENT' && !(await insideRepository(directory));
-  if (noGit || stderr.includes('not a git repository')) {
+  const missing = errorCode(error) === 'ENOENT';
+  // A broken .git also reads as "not a git repository", so the folders themselves decide.
+  if (
+    (missing || stderr.includes('not a git repository')) &&
+    !(await insideRepository(directory))
+  ) {
     return null;
   }
   // Uploading without the ignore rules could send an ignored secret.
+  const cause = missing ? 'git is not on PATH.' : printable(stderr.trim());
   throw new CliError({
     code: 'INPUT_INVALID',
-    message: `Git could not list the files to upload. ${stderr.trim()}`.trim(),
-    hint: 'Make git ls-files work in the folder, then repeat setup.',
+    message: `Git could not list the files to upload in ${printable(directory)}, which has a .git at or above it: ${cause}`,
+    hint: 'Install git or repair the repository so git ls-files works there, then repeat setup.',
   });
 };
 

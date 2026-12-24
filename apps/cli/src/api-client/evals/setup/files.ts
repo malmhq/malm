@@ -21,10 +21,13 @@ const envName = /^\.env(?![a-z0-9])|\.env$/iu;
 const envPart = /(?<![a-z0-9])env\.|\.env(?![a-z0-9])/iu;
 /** `next-env.d.ts` or Alembic's `env.py` are code, not env files. */
 const sourceName = /\.(?:[cm]?[jt]sx?|py|rb|go|rs|java|kt|php|cs|swift|mdx?)$/iu;
+/** A private key however it was copied: `id_rsa copy`, `id_rsa (1)`, `server.pem.bak`. */
+const keyCopy =
+  /(?<![a-z0-9])id_(?:rsa|ed25519|ecdsa|dsa)(?![a-z0-9])|\.(?:pem|key|p12|pfx|ppk|jks|keystore)(?:[ ~]|[-_.](?:bak|old|orig|backup|copy|save)$)/iu;
 /** Credential stores, state and history files and the usual names of downloaded cloud keys. */
 const secretNames = [
   /^\.?(?:credentials?(?:\.(?:json|ya?ml|toml|ini))?|(?:secrets?|token|auth|client_secrets?)\.(?:json|ya?ml|toml|ini)|cookies\.(?:json|txt))$/iu,
-  /(?:credentials|firebase-adminsdk).*\.json$|^(?:service[-_]?account|client_secret).*\.json$/iu,
+  /(?:credentials|firebase-adminsdk).*\.json$|^(?:service[-_ ]?account|client[-_ ]secret).*\.json$/iu,
   /^(?:[._]netrc|\.git-credentials|\.pgpass|\.htpasswd|\.envrc|\.dev\.vars|kubeconfig)$/iu,
   /^\.(?:dockercfg|boto|s3cfg|vault-token|secrets)$|^\..*_history$/iu,
   /\.(?:jks|keystore|ppk)$|\.tfstate(?:\.|$)|\.tfvars(?:\.json)?$/iu,
@@ -33,6 +36,12 @@ const secretNames = [
 const secretPaths =
   /(?:^|\/)(?:\.docker\/config\.json|\.kube\/config|\.config\/gh\/hosts\.ya?ml|\.secrets\/.*)$/iu;
 
+const envCopy = /^\.?env(?: - copy| copy| \(\d+\))/iu;
+const isEnvFile = (name: string) =>
+  envName.test(name) || envCopy.test(name) || (envPart.test(name) && !sourceName.test(name));
+const isPrivateKey = (name: string) =>
+  privateKeyName.test(name) || (keyCopy.test(name) && !sourceName.test(name));
+
 /** The narrow check for sample-project folders and globs: only paths that are secret files. */
 export const realSecretFile = (path: string) => {
   const name = path.slice(path.lastIndexOf('/') + 1);
@@ -40,9 +49,8 @@ export const realSecretFile = (path: string) => {
     return false;
   }
   return (
-    envName.test(name) ||
-    (envPart.test(name) && !sourceName.test(name)) ||
-    privateKeyName.test(name) ||
+    isEnvFile(name) ||
+    isPrivateKey(name) ||
     secretPaths.test(path) ||
     secretNames.some((pattern) => pattern.test(name))
   );

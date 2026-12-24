@@ -165,9 +165,7 @@ const malmCommand = async (loop: MalmLoop, request: MalmRequest): Promise<Comman
 
 const failureDetail = (stdout: string, code: number): string => {
   try {
-    const parsed = failureEnvelopeSchema.safeParse(
-      parseJson(stdout.trim().split('\n').at(-1) ?? ''),
-    );
+    const parsed = failureEnvelopeSchema.safeParse(parseJson(stdout));
     if (parsed.success) {
       const { code: failureCode, message, hint } = parsed.data.error;
       return `${failureCode}: ${message}${hint === undefined ? '' : ` Hint: ${hint}`}`;
@@ -185,8 +183,7 @@ const requireSuccess = (label: string, outcome: CommandOutcome): unknown => {
   if (outcome.code !== 0) {
     throw new Error(`${label} failed (${describeFailure(outcome)}). See the run logs.`);
   }
-  // Progress lines may come first; the envelope is always the last line.
-  const value = parseJson(outcome.stdout.trim().split('\n').at(-1) ?? '');
+  const value = parseJson(outcome.stdout);
   if (!isJsonObject(value)) {
     throw new Error(`${label} returned no JSON result. See the run logs.`);
   }
