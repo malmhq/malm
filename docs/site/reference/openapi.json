@@ -1340,13 +1340,32 @@
                 ]
               },
               "setup": {
-                "description": "Shell commands that install or configure the interface inside every trial sandbox, after Malm installs source and before the agent starts. Run as root with the trial secrets; a non-zero exit stops that trial as a setup failure. Never put secret values here. Each command is at most 4096 characters.",
+                "description": "Shell commands, or {\"script\": \"setup/x.sh\"} files beside eval.json, that install or configure the interface inside every trial sandbox, after Malm installs source and before the agent starts. Run as root with the trial secrets; a non-zero exit stops that trial as a setup failure. A script file runs with bash from a root-only copy of the uploaded inputs, so it can read the files beside it. Never put secret values here. Each command is at most 4096 characters.",
                 "maxItems": 32,
                 "type": "array",
                 "items": {
-                  "type": "string",
-                  "minLength": 1,
-                  "maxLength": 4096
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 4096
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "script": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 240,
+                          "description": "Path relative to eval.json of a Bash script. Setup uploads it by itself."
+                        }
+                      },
+                      "required": [
+                        "script"
+                      ],
+                      "additionalProperties": false
+                    }
+                  ]
                 }
               },
               "interface": {
@@ -3525,13 +3544,32 @@
                 ]
               },
               "setup": {
-                "description": "Shell commands that install or configure the interface inside every trial sandbox, after Malm installs source and before the agent starts. Run as root with the trial secrets; a non-zero exit stops that trial as a setup failure. Never put secret values here. Each command is at most 4096 characters.",
+                "description": "Shell commands, or {\"script\": \"setup/x.sh\"} files beside eval.json, that install or configure the interface inside every trial sandbox, after Malm installs source and before the agent starts. Run as root with the trial secrets; a non-zero exit stops that trial as a setup failure. A script file runs with bash from a root-only copy of the uploaded inputs, so it can read the files beside it. Never put secret values here. Each command is at most 4096 characters.",
                 "maxItems": 32,
                 "type": "array",
                 "items": {
-                  "type": "string",
-                  "minLength": 1,
-                  "maxLength": 4096
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 4096
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "script": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 240,
+                          "description": "Path relative to eval.json of a Bash script. Setup uploads it by itself."
+                        }
+                      },
+                      "required": [
+                        "script"
+                      ],
+                      "additionalProperties": false
+                    }
+                  ]
                 }
               },
               "interface": {
@@ -5781,13 +5819,32 @@
                 ]
               },
               "setup": {
-                "description": "Shell commands that install or configure the interface inside every trial sandbox, after Malm installs source and before the agent starts. Run as root with the trial secrets; a non-zero exit stops that trial as a setup failure. Never put secret values here. Each command is at most 4096 characters.",
+                "description": "Shell commands, or {\"script\": \"setup/x.sh\"} files beside eval.json, that install or configure the interface inside every trial sandbox, after Malm installs source and before the agent starts. Run as root with the trial secrets; a non-zero exit stops that trial as a setup failure. A script file runs with bash from a root-only copy of the uploaded inputs, so it can read the files beside it. Never put secret values here. Each command is at most 4096 characters.",
                 "maxItems": 32,
                 "type": "array",
                 "items": {
-                  "type": "string",
-                  "minLength": 1,
-                  "maxLength": 4096
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 4096
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "script": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 240,
+                          "description": "Path relative to eval.json of a Bash script. Setup uploads it by itself."
+                        }
+                      },
+                      "required": [
+                        "script"
+                      ],
+                      "additionalProperties": false
+                    }
+                  ]
                 }
               },
               "interface": {
@@ -12972,13 +13029,32 @@
                 ]
               },
               "setup": {
-                "description": "Shell commands that install or configure the interface inside every trial sandbox, after Malm installs source and before the agent starts. Run as root with the trial secrets; a non-zero exit stops that trial as a setup failure. Never put secret values here. Each command is at most 4096 characters.",
+                "description": "Shell commands, or {\"script\": \"setup/x.sh\"} files beside eval.json, that install or configure the interface inside every trial sandbox, after Malm installs source and before the agent starts. Run as root with the trial secrets; a non-zero exit stops that trial as a setup failure. A script file runs with bash from a root-only copy of the uploaded inputs, so it can read the files beside it. Never put secret values here. Each command is at most 4096 characters.",
                 "maxItems": 32,
                 "type": "array",
                 "items": {
-                  "type": "string",
-                  "minLength": 1,
-                  "maxLength": 4096
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 4096
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "script": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 240,
+                          "description": "Path relative to eval.json of a Bash script. Setup uploads it by itself."
+                        }
+                      },
+                      "required": [
+                        "script"
+                      ],
+                      "additionalProperties": false
+                    }
+                  ]
                 }
               },
               "interface": {
@@ -17845,13 +17921,32 @@
                 ]
               },
               "setup": {
-                "description": "Shell commands that install or configure the interface inside every trial sandbox, after Malm installs source and before the agent starts. Run as root with the trial secrets; a non-zero exit stops that trial as a setup failure. Never put secret values here. Each command is at most 4096 characters.",
+                "description": "Shell commands, or {\"script\": \"setup/x.sh\"} files beside eval.json, that install or configure the interface inside every trial sandbox, after Malm installs source and before the agent starts. Run as root with the trial secrets; a non-zero exit stops that trial as a setup failure. A script file runs with bash from a root-only copy of the uploaded inputs, so it can read the files beside it. Never put secret values here. Each command is at most 4096 characters.",
                 "maxItems": 32,
                 "type": "array",
                 "items": {
-                  "type": "string",
-                  "minLength": 1,
-                  "maxLength": 4096
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 4096
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "script": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 240,
+                          "description": "Path relative to eval.json of a Bash script. Setup uploads it by itself."
+                        }
+                      },
+                      "required": [
+                        "script"
+                      ],
+                      "additionalProperties": false
+                    }
+                  ]
                 }
               },
               "interface": {
@@ -25367,13 +25462,32 @@
                 ]
               },
               "setup": {
-                "description": "Shell commands that install or configure the interface inside every trial sandbox, after Malm installs source and before the agent starts. Run as root with the trial secrets; a non-zero exit stops that trial as a setup failure. Never put secret values here. Each command is at most 4096 characters.",
+                "description": "Shell commands, or {\"script\": \"setup/x.sh\"} files beside eval.json, that install or configure the interface inside every trial sandbox, after Malm installs source and before the agent starts. Run as root with the trial secrets; a non-zero exit stops that trial as a setup failure. A script file runs with bash from a root-only copy of the uploaded inputs, so it can read the files beside it. Never put secret values here. Each command is at most 4096 characters.",
                 "maxItems": 32,
                 "type": "array",
                 "items": {
-                  "type": "string",
-                  "minLength": 1,
-                  "maxLength": 4096
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 4096
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "script": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 240,
+                          "description": "Path relative to eval.json of a Bash script. Setup uploads it by itself."
+                        }
+                      },
+                      "required": [
+                        "script"
+                      ],
+                      "additionalProperties": false
+                    }
+                  ]
                 }
               },
               "interface": {
