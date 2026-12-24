@@ -44,7 +44,9 @@ retry of a trial is a new **attempt** with the same trial ID.
    image; the agent's setup runs the install script as root, then the agent
    adapter (`apps/evals/src/agents/`) runs the agent on the scenario. Proxies
    record every CLI and MCP call. A failed install is a setup failure for that
-   trial, never a failed grade.
+   trial, never a failed grade. On local Docker the sandbox's Compose project
+   ends in the execution id, so executions sharing a daemon never share a
+   sandbox.
 5. **Capture.** `controller/capture/` saves one immutable copy of the evidence
    to object storage and records it in `attempts`.
 6. **Grade.** `apps/evals/src/grading/grade-trial.ts` applies each requirement.

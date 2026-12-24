@@ -7,9 +7,11 @@ import socket
 from datetime import datetime, timezone
 from importlib.metadata import version
 from pathlib import Path
+from types import ModuleType
 from urllib.parse import urlparse
 
 from harbor import Job
+from harbor.environments.docker.docker import DockerEnvironment
 from harbor.models.environment_type import EnvironmentType
 from harbor.models.job.config import JobConfig
 from harbor.trial.hooks import TrialEvent
@@ -36,9 +38,9 @@ settings_module = registry.load_settings()
 # The launcher accepts Harbor's own local Docker environment and any other Harbor
 # environment through `harbor-providers.py`. A provider's Malm subclass
 # caps the sandbox lifetime and adds the model-key rule instead of Harbor's stock
-# class. Local Docker runs Harbor's stock environment: there is no provider
-# proxy, so the key is delivered into the sandbox.
-# Stock environments Malm adds no subclass to; Harbor builds its own class.
+# class. Local Docker has no provider proxy, so the key is delivered into the
+# sandbox; Malm's subclass of it only names the sandbox.
+# Environments a job config names by Harbor type rather than by provider.
 LOCAL_ENVIRONMENTS = {EnvironmentType.DOCKER}
 DIRECT_AGENTS = (
     'malm_agents:DirectClaudeCode',
@@ -49,6 +51,28 @@ DIRECT_AGENTS = (
 # host only, so the sandbox gets a placeholder that cannot authenticate anywhere.
 SANDBOX_PROXY_KEY_ENV = 'MALM_SANDBOX_PROXY_KEY'
 SANDBOX_PROXY_KEY = 'malm-sandbox-proxy-placeholder'
+
+
+def docker_session_id(session_id, settings):
+    """Harbor's name repeats in every execution of an evaluation, and one daemon holds them all."""
+    execution = ((settings or {}).get('labels') or {}).get('malm.io/execution')
+    return f'{session_id}__{execution}' if execution else session_id
+
+
+class ExecutionDockerEnvironment(DockerEnvironment):
+    """Harbor's Docker environment, with a compose project of this execution's own."""
+
+    def __init__(self, *args, session_id, malm_provider=None, **kwargs):
+        super().__init__(
+            *args, session_id=docker_session_id(session_id, malm_provider), malm_provider=malm_provider, **kwargs
+        )
+
+
+# Harbor loads an environment class by module name, and this file has no importable one.
+docker_module = ModuleType('malm_docker')
+docker_module.ExecutionDockerEnvironment = ExecutionDockerEnvironment
+ExecutionDockerEnvironment.__module__ = docker_module.__name__
+sys.modules[docker_module.__name__] = docker_module
 
 
 def read_job_config(raw):
@@ -68,7 +92,8 @@ def configure_environment(config, name=None):
         raise RuntimeError('Unsupported Malm environment adapter')
     if name is None:
         if environment.type in LOCAL_ENVIRONMENTS:
-            # Harbor constructs its own DockerEnvironment; Malm adds no subclass.
+            environment.import_path = 'malm_docker:ExecutionDockerEnvironment'
+            environment.type = None
             return 'local', None
         unknown = environment.type.value if environment.type is not None else 'unknown'
         raise RuntimeError(f'The {unknown} sandbox environment is not supported by Malm yet.')
@@ -148,9 +173,9 @@ def _sanitize_compose_project(name):
 
 
 def stock_docker_settings(config, kind):
-    """A stock Docker trial reports the labels the controller recorded before Harbor started it.
+    """A local Docker trial reports the labels the controller recorded before Harbor started it.
 
-    Harbor's own DockerEnvironment has no module of Malm's, so its settings come
+    Local Docker has no provider module, so its settings come
     from the job config; `kind` is the value `configure_environment` chose for it.
     """
     if kind not in ('docker', 'local'):
@@ -165,7 +190,7 @@ def trial_sandbox_report(kind, trial_name, provider_settings):
         settings = provider_settings or {'labels': {}}
         return {
             'kind': 'docker',
-            'id': _sanitize_compose_project(session_id),
+            'id': _sanitize_compose_project(docker_session_id(session_id, settings)),
             'labels': settings.get('labels', {}),
         }
     return None

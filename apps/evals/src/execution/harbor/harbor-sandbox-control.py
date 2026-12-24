@@ -44,7 +44,9 @@ def compose_project(labels):
     """The docker project for this attempt, exactly as Harbor names it."""
     trial = labels.get('malm.io/trial', '')
     attempt = labels.get('malm.io/attempt', '')
-    name = f'{trial}__a{attempt}__env'.lower()
+    execution = labels.get('malm.io/execution')
+    name = f'{trial}__a{attempt}__env' + (f'__{execution}' if execution else '')
+    name = name.lower()
     if not re.match(r'^[a-z0-9]', name):
         name = '0' + name
     return re.sub(r'[^a-z0-9_-]', '-', name)

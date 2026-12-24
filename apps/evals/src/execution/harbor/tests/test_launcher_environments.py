@@ -1,4 +1,4 @@
-"""The launcher accepts Harbor's stock environments by name and keeps the model key out."""
+"""The launcher accepts local Docker and registered providers and keeps the model key out."""
 
 import signal
 from collections import deque
@@ -6,7 +6,6 @@ import unittest
 from importlib.util import module_from_spec, spec_from_file_location
 from pathlib import Path
 
-from harbor.models.environment_type import EnvironmentType
 from harbor.models.trial.config import AgentConfig
 
 spec = spec_from_file_location(
@@ -73,7 +72,7 @@ class EnvironmentSelectionTest(unittest.TestCase):
                     'api.anthropic.com',
                 )
 
-    def test_a_stock_docker_environment_runs_harbors_own_class(self):
+    def test_a_local_docker_environment_runs_malms_subclass_of_harbors(self):
         config = job_config(
             {
                 'type': 'docker',
@@ -82,8 +81,8 @@ class EnvironmentSelectionTest(unittest.TestCase):
             }
         )
         self.assertEqual(module.configure_environment(config), ('local', None))
-        self.assertIsNone(config.environment.import_path)
-        self.assertEqual(config.environment.type, EnvironmentType.DOCKER)
+        self.assertEqual(config.environment.import_path, 'malm_docker:ExecutionDockerEnvironment')
+        self.assertIsNone(config.environment.type)
         self.assertEqual(config.environment.kwargs['malm_http_probe'], 'http://127.0.0.1:8788/mcp')
 
 
