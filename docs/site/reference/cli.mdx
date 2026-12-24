@@ -44,9 +44,13 @@ Subcommands: `malm ai-providers add chatgpt-plan`, `malm ai-providers add claude
 
 #### `malm ai-providers add chatgpt-plan`
 
-Upload the ChatGPT login from this machine (codex login) to the selected server as an encrypted organization secret; it lasts about 10 days, so run this again after that. An eval uses it only when a Codex agent in eval.json sets auth &#123;"kind": "chatgpt-plan"&#125;
+Sign in to ChatGPT in a browser to save the plan login on the selected server: prints an address and a code, then check with --poll. Needs no terminal and no local Codex. It lasts about 10 days, so run this again after that. An eval uses it only when a Codex agent in eval.json sets auth &#123;"kind": "chatgpt-plan"&#125;
 
-No arguments or options.
+Options:
+
+| Option                | Required | Description                                              | Default |
+| --------------------- | -------- | -------------------------------------------------------- | ------- |
+| `--poll <sign-in-id>` | No       | Check a started sign-in, and save it once it is approved |         |
 
 #### `malm ai-providers add claude-plan`
 
@@ -60,9 +64,13 @@ Options:
 
 #### `malm ai-providers add opencode-go-plan`
 
-Sign in to OpenCode for the OpenCode Go plan and upload the login to the selected server as an encrypted organization secret; Malm signs in in a temporary folder, separate from your OpenCode login. Needs an organization admin, an interactive terminal and OpenCode installed; OpenCode 1.x asks for a Go API key from the OpenCode console instead of a browser sign-in. It lasts about 30 days, so run this again after that. An eval uses it only when an opencode-go/... OpenCode agent in eval.json sets auth &#123;"kind": "opencode-go-plan"&#125;
+Sign in to OpenCode in a browser to save the OpenCode Go plan login on the selected server: prints an address and a code, then check with --poll. Needs no terminal and no local OpenCode. It lasts about 30 days, so run this again after that. An eval uses it only when an opencode-go/... OpenCode agent in eval.json sets auth &#123;"kind": "opencode-go-plan"&#125;
 
-No arguments or options.
+Options:
+
+| Option                | Required | Description                                              | Default |
+| --------------------- | -------- | -------------------------------------------------------- | ------- |
+| `--poll <sign-in-id>` | No       | Check a started sign-in, and save it once it is approved |         |
 
 ### `malm ai-providers list`
 

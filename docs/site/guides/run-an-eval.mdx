@@ -90,9 +90,12 @@ them yet.
 `chatgpt-plan` or `opencode-go-plan` (see [eval.json](/reference/eval-json)). Saving a login only makes
 it available: `malm ai-providers add claude-plan` for Claude (it opens `claude setup-token`, then you paste the token it prints into a hidden prompt,
 or pass `--from-env [VARIABLE]`, default `CLAUDE_CODE_OAUTH_TOKEN`), or `malm ai-providers add chatgpt-plan`
-for ChatGPT (it reads your Codex login, running `codex login` first when needed), or
-`malm ai-providers add opencode-go-plan` for OpenCode Go (it opens OpenCode's sign-in in a temporary folder, so it needs OpenCode installed and an interactive terminal; OpenCode 1.x asks for a Go API key from the OpenCode console instead). Each uploads the
-login to the selected server as an encrypted organization secret, from any machine. ChatGPT and OpenCode Go can also be connected in the web app under Settings, AI providers. Run `malm ai-providers list` to see what is saved and `malm ai-providers remove <name>` to remove one. A ChatGPT login
+for ChatGPT, or `malm ai-providers add opencode-go-plan` for OpenCode Go. The last two sign in through the
+server: the command prints an address and a code, you approve it in a browser on any machine, and the
+`--poll` command it names saves the login as an encrypted organization secret. They need no terminal and no
+local Codex or OpenCode, and work whether the CLI signed in with `malm login` or an API key. Enter a code only
+for a sign-in you started. Both can also be connected in the web app under Settings, AI providers. Run
+`malm ai-providers list` to see what is saved and `malm ai-providers remove <name>` to remove one. A ChatGPT login
 lasts about 10 days and an OpenCode Go login about 30 days: run the add command again after that. The execution uses a
 plan only where its frozen config names one. A plan login is delivered into every sandbox, so the
 agent can read it, and `malm eval execute --dry-run` warns about it, naming the login and the
@@ -103,11 +106,9 @@ A ChatGPT plan runs only the models Codex offers that account. Check one with
 `codex exec -m <model> "Reply ok"`; Codex refuses others as not supported with a ChatGPT account.
 
 An OpenCode Go plan is for an OpenCode agent on an `opencode-go/...` model: run
-`malm ai-providers add opencode-go-plan` once in your own terminal, then set `"auth": { "kind": "opencode-go-plan" }`,
+`malm ai-providers add opencode-go-plan` once, then set `"auth": { "kind": "opencode-go-plan" }`,
 remove the old model key from `env` if no `api-key` agent uses it, and run `malm eval setup` again.
-Malm signs in in its own temporary folder, separate from your OpenCode login, and never uploads the
-refresh token. With OpenCode 1.x it asks for a Go API key from the
-[OpenCode console](https://opencode.ai/docs/go/) instead, which does not expire.
+The refresh token is never saved.
 
 A Go API key (`opencode-go` model secret, `api-key` auth) and a plan sign-in both bill your Go
 subscription.
