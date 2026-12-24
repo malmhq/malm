@@ -5891,9 +5891,49 @@ export interface components {
         };
         executionSelectionInput: {
             trials?: string[];
+            build?: {
+                /** @constant */
+                kind: "npm";
+                /** @description Published npm package name that provides the interface executable. */
+                package: string;
+                /** @description Exact published npm version, not a tag or range. */
+                version: string;
+            } | {
+                /** @constant */
+                kind: "pypi";
+                /** @description Package name on PyPI that provides the interface executable. */
+                package: string;
+                /** @description Exact published Python version, not a range or URL. */
+                version: string;
+            } | {
+                /** @constant */
+                kind: "mcp-url";
+                /** Format: uri */
+                url: string;
+            };
         };
         executionSubmissionInput: {
             trials?: string[];
+            build?: {
+                /** @constant */
+                kind: "npm";
+                /** @description Published npm package name that provides the interface executable. */
+                package: string;
+                /** @description Exact published npm version, not a tag or range. */
+                version: string;
+            } | {
+                /** @constant */
+                kind: "pypi";
+                /** @description Package name on PyPI that provides the interface executable. */
+                package: string;
+                /** @description Exact published Python version, not a range or URL. */
+                version: string;
+            } | {
+                /** @constant */
+                kind: "mcp-url";
+                /** Format: uri */
+                url: string;
+            };
             /** Format: uuid */
             evaluation_id: string;
             /** Format: uuid */
@@ -8599,9 +8639,49 @@ export interface components {
         };
         executionSelection: {
             trials?: string[];
+            build?: {
+                /** @constant */
+                kind: "npm";
+                /** @description Published npm package name that provides the interface executable. */
+                package: string;
+                /** @description Exact published npm version, not a tag or range. */
+                version: string;
+            } | {
+                /** @constant */
+                kind: "pypi";
+                /** @description Package name on PyPI that provides the interface executable. */
+                package: string;
+                /** @description Exact published Python version, not a range or URL. */
+                version: string;
+            } | {
+                /** @constant */
+                kind: "mcp-url";
+                /** Format: uri */
+                url: string;
+            };
         };
         executionSubmission: {
             trials?: string[];
+            build?: {
+                /** @constant */
+                kind: "npm";
+                /** @description Published npm package name that provides the interface executable. */
+                package: string;
+                /** @description Exact published npm version, not a tag or range. */
+                version: string;
+            } | {
+                /** @constant */
+                kind: "pypi";
+                /** @description Package name on PyPI that provides the interface executable. */
+                package: string;
+                /** @description Exact published Python version, not a range or URL. */
+                version: string;
+            } | {
+                /** @constant */
+                kind: "mcp-url";
+                /** Format: uri */
+                url: string;
+            };
             /** Format: uuid */
             evaluation_id: string;
             /** Format: uuid */

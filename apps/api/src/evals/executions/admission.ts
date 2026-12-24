@@ -269,7 +269,7 @@ export const executionCredentialReadiness = async (
   config: EvalConfig,
   { sandbox }: { sandbox?: SandboxRefusal } = {},
 ) => {
-  const { connected, unsupported } = await secretCredentials(client, config);
+  const { connected, unsupported, refusedAddress } = await secretCredentials(client, config);
   const refusedSandbox = sandbox
     ? refusedSandboxBlocker(
         (await readSavedSandbox(client, sandbox.orgId)).provider,
@@ -285,7 +285,8 @@ export const executionCredentialReadiness = async (
       ...(await planBlockers(client, evalModelAgents(config))),
       ...(await modelSecretBlockers(client, config)),
       ...(await observationSecretBlockers(client, config)),
-      ...credentialBlockers(credentials),
+      // A refused address is already explained, so it gets no second, generic blocker.
+      ...credentialBlockers(credentials.filter((item) => !refusedAddress.has(item.reference))),
     ],
   };
 };

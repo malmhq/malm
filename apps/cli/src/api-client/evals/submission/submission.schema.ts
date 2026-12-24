@@ -13,21 +13,33 @@ export const executeOptionsSchema = z
     evaluation: resourceIdSchema,
     dryRun: z.boolean().default(false),
     trial: z.array(z.string().min(1).max(120)).default([]),
+    package: z.string().min(1).optional(),
+    mcpUrl: z.string().min(1).optional(),
     receipt: z.string().min(1).optional(),
     resume: z.string().min(1).optional(),
     ...runGitSchema.shape,
   })
   .strict()
   .superRefine((value, context) => {
-    const changed = value.receipt ?? value.commit ?? value.branch;
-    if (value.resume && (changed !== undefined || value.dryRun || value.trial.length)) {
+    const { receipt, dryRun, trial, commit, branch, package: spec, mcpUrl } = value;
+    const changes = [receipt, dryRun, trial.length, commit, branch, spec, mcpUrl];
+    if (value.resume && changes.some(Boolean)) {
       context.addIssue({
         code: 'custom',
         message:
-          'Resume only the original request, without new receipt, dry-run, trial, commit or branch flags.',
+          'Resume only the original request, without new receipt, dry-run, trial, build, commit or branch flags.',
       });
     }
+  })
+  .superRefine((value, context) => {
+    if (value.package && value.mcpUrl) {
+      context.addIssue({ code: 'custom', message: 'Give --package or --mcp-url, not both.' });
+    }
   });
+/** How a server without run builds refuses a request that carries one. */
+export const unknownBuildFieldSchema = z.object({
+  fields: z.array(z.object({ keys: z.array(z.string()).optional() })),
+});
 /** A deleted fork has no head repository. */
 const repository = z.object({ full_name: z.string() }).nullish();
 /** The part of the GitHub Actions event payload that names a pull request head. */

@@ -8,6 +8,7 @@ import { submissionFailure, isReportedAsIs } from './execute-failure.ts';
 import { dryRunOutput, submittedOutput } from './execute-output.ts';
 import { planRoles } from './plan-roles.ts';
 import {
+  buildFor,
   createReceipt,
   loadSavedReceipt,
   parseExecuteOptions,
@@ -17,9 +18,9 @@ import {
 import type { Target } from './execute-request.ts';
 import type { PlanRole } from './plan-roles.ts';
 import { acceptExecution } from './execute-response.ts';
-import type { executeOptionsSchema } from './submission.schema.ts';
+import { unknownBuildFieldSchema, type executeOptionsSchema } from './submission.schema.ts';
 import { CliError } from '../../../errors.ts';
-import { apiClientError } from '../../client.ts';
+import { ApiHttpError, apiClientError } from '../../client.ts';
 
 /** The first blocker the server preview reports, as the error the run stops with. */
 const failOnBlocker = (preview: Awaited<ReturnType<typeof requestPreview>>) => {
@@ -36,6 +37,21 @@ const failOnBlocker = (preview: Awaited<ReturnType<typeof requestPreview>>) => {
   }
 };
 
+const lacksBuildField = (error: ApiHttpError) =>
+  unknownBuildFieldSchema
+    .safeParse(error.response?.details)
+    .data?.fields.some((field) => field.keys?.includes('build')) ?? false;
+
+/** A server without run builds refuses the unknown field; it never runs the saved build instead. */
+export const refusedBuild = (error: unknown, { build }: { build?: unknown }) =>
+  build && error instanceof ApiHttpError && lacksBuildField(error)
+    ? new CliError({
+        code: 'SERVER_TOO_OLD',
+        message: 'The server is too old to take a build at run time. No execution was submitted.',
+        hint: 'Upgrade the server, or run without --package and --mcp-url.',
+      })
+    : undefined;
+
 /** The saved receipt a resume names, if this is a resume at all. */
 const savedReceipt = (
   options: z.infer<typeof executeOptionsSchema>,
@@ -47,9 +63,14 @@ const previewEvaluation = async (
   selection: Parameters<typeof requestPreview>[1],
   { roles, analyst }: { roles: PlanRole[]; analyst: EvalAgent | undefined },
 ) => {
-  const preview = await requestPreview(target, selection);
+  const preview = await requestPreview(target, selection).catch((error: unknown) => {
+    throw refusedBuild(error, selection) ?? error;
+  });
   failOnBlocker(preview);
-  return dryRunOutput(target, preview, { planRoles: roles, analyst });
+  return {
+    ...dryRunOutput(target, preview, { planRoles: roles, analyst }),
+    ...(selection.build ? { build: selection.build } : {}),
+  };
 };
 
 const submitExecution = async ({
@@ -72,12 +93,13 @@ const submitExecution = async ({
     return {
       ...submittedOutput(submission, execution, Boolean(options.resume)),
       ...(plans.length ? { plans } : {}),
+      ...(receipt.receipt.request.build ? { build: receipt.receipt.request.build } : {}),
     };
   } catch (error) {
     if (isReportedAsIs(error)) {
       throw error;
     }
-    throw submissionFailure(error, submission);
+    throw refusedBuild(error, receipt.receipt.request) ?? submissionFailure(error, submission);
   }
 };
 
@@ -92,7 +114,7 @@ const submitEvaluation = async (
   const options = parseExecuteOptions(raw);
   const account = await loadAccount(accountOptions);
   const target = { account, binding: scopeFor(account), id: options.evaluation };
-  const selection = selectionFor(options.trial);
+  const selection = selectionFor(options.trial, buildFor(options));
   const saved = await savedReceipt(options, target);
   const { config } = await readDefinition(account, options.evaluation);
   const roles = planRoles(config);

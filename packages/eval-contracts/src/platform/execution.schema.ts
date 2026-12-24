@@ -3,6 +3,7 @@ import { actorSchema, resourceIdSchema, traceparentSchema } from '@malm/contract
 import { trialSelectionManifestSchema } from './selection/manifest.schema.ts';
 import { executionVisibilitySchema } from './publication/publication.schema.ts';
 import { executionIssues } from './execution-issues.ts';
+import { npmSourceSchema, pypiSourceSchema, remoteUrl } from '../config/eval-source.schema.ts';
 import { hostedEvalConfigSchema } from './evaluation.schema.ts';
 import { runGitSchema } from './run-git.schema.ts';
 import {
@@ -25,9 +26,18 @@ import {
   executionAnalysisSchema,
 } from './execution-status.schema.ts';
 
+const mcpUrlBuildSchema = z.object({ kind: z.literal('mcp-url'), url: remoteUrl }).strict();
+/** A build tested by this run only; the saved evaluation keeps its own. */
+export const executionBuildSchema = z.discriminatedUnion('kind', [
+  npmSourceSchema,
+  pypiSourceSchema,
+  mcpUrlBuildSchema,
+]);
+export type ExecutionBuild = z.infer<typeof executionBuildSchema>;
 export const executionSelectionSchema = z
   .object({
     trials: z.array(z.string().min(1).max(120)).min(1).optional(),
+    build: executionBuildSchema.optional(),
   })
   .strict();
 export const executionSubmissionSchema = executionSelectionSchema

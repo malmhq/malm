@@ -16,6 +16,7 @@ import {
 } from './admission.ts';
 import { readInitialSubmissionReplay } from './history/replay.ts';
 import { definitionRowSchema, inputVersionRowSchema } from './records.schema.ts';
+import { applyExecutionBuild } from './execution-build.ts';
 import { recordAdmittedExecution } from './records.ts';
 import { v4 as randomUUID } from 'uuid';
 
@@ -244,8 +245,10 @@ export const submitExecution = async (request: SubmissionRequest) => {
   if (previous) {
     return previous;
   }
-  const definition = await readDefinition(tenant, evaluationId);
-  const ref = requireSealedInputs(definition, body);
+  const saved = await readDefinition(tenant, evaluationId);
+  const ref = requireSealedInputs(saved, body);
+  // Every check below and the run itself see the build given for this run only.
+  const definition = { ...saved, config: applyExecutionBuild(saved.config, body.build) };
   await requireAdmissible(request, definition);
   await requireVerifiedManifest(request, definition, ref);
   const id = randomUUID();

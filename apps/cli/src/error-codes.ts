@@ -177,6 +177,7 @@ export const cliErrorCodes = {
   SERVER_SECRETS_MISSING: 'The local server exists, but the values it was installed with are gone.',
   SERVER_SECRETS_PERMISSIONS: 'The local server compose values are readable by other users.',
   SERVER_STATE_INVALID: 'The local server record is unreadable.',
+  SERVER_TOO_OLD: 'The server is older than this command needs.',
   SETUP_CONFLICT: 'The cloud definition changed while setup was storing its receipt.',
   SETUP_CREATE_UNCERTAIN: 'The previous definition creation may have succeeded.',
   SETUP_DIRECTORY_UNAVAILABLE: 'The configuration directory does not exist or cannot be read.',
