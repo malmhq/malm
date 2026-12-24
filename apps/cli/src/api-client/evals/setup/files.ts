@@ -26,7 +26,7 @@ const secretNames = [
   /^\.?(?:credentials?(?:\.(?:json|ya?ml|toml|ini))?|(?:secrets?|token|auth|client_secrets?)\.(?:json|ya?ml|toml|ini)|cookies\.(?:json|txt))$/iu,
   /(?:credentials|firebase-adminsdk).*\.json$|^(?:service[-_]?account|client_secret).*\.json$/iu,
   /^(?:[._]netrc|\.git-credentials|\.pgpass|\.htpasswd|\.envrc|\.dev\.vars|kubeconfig)$/iu,
-  /^\.(?:dockercfg|yarnrc\.yml|boto|s3cfg|vault-token|secrets)$|^\..*_history$/iu,
+  /^\.(?:dockercfg|boto|s3cfg|vault-token|secrets)$|^\..*_history$/iu,
   /\.(?:jks|keystore|ppk)$|\.tfstate(?:\.|$)|\.tfvars(?:\.json)?$/iu,
 ];
 /** Files whose name alone is ordinary, so their folder decides. */
@@ -57,13 +57,14 @@ export const printable = (text: string) =>
 
 /** The broad check for plugin folders and single files: any name that reads as a credential. */
 export const secretFile = (value: string) =>
-  realSecretFile(value) ||
   value.split('/').some((part) => credentialWord.test(part) || privateKeyName.test(part));
 /** The one packed package the user named; its name may well say "auth" or "token". */
 type NameExemptions = {
   packed?: string | undefined;
   /** Paths a folder or glob already held to the narrow secret-file check. */
   vetted?: ReadonlySet<string>;
+  /** Plugin folder files, which are held to the broad check alone. */
+  plugin?: ReadonlySet<string>;
 };
 
 /** Refuse a parent directory that is missing, not a directory or a link. */
@@ -131,11 +132,13 @@ export const refusedSecrets = (found: string[]) => {
   });
 };
 
-const assertUploadableName = (path: string, exempt?: NameExemptions) => {
-  if (path === exempt?.packed) {
-    return;
-  }
-  if (realSecretFile(path) || (!exempt?.vetted?.has(path) && secretFile(path))) {
+/** Plugin files and single files meet the broad check; all but plugin files meet the narrow one. */
+const secretByName = (path: string, exempt: NameExemptions) =>
+  (!exempt.plugin?.has(path) && realSecretFile(path)) ||
+  (!exempt.vetted?.has(path) && secretFile(path));
+
+const assertUploadableName = (path: string, exempt: NameExemptions = {}) => {
+  if (path !== exempt.packed && secretByName(path, exempt)) {
     throw refusedSecrets([path]);
   }
 };

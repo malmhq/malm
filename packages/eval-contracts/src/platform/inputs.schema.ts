@@ -42,6 +42,7 @@ const refusedParts = new Set([
   '.git',
   '.malm',
   '.npmrc',
+  '.yarnrc.yml',
   '.pypirc',
   '.netrc',
   '.ssh',

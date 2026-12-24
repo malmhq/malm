@@ -40,7 +40,7 @@ const safeHiddenNames = new Set([
   '.python-version',
 ]);
 
-const credentialStores = new Set(['.npmrc', '.pypirc', '.netrc', '.ssh', '.aws']);
+const credentialStores = new Set(['.npmrc', '.yarnrc.yml', '.pypirc', '.netrc', '.ssh', '.aws']);
 const ownReasons = new Map([
   ['.git', 'Git data'],
   ['.malm', "Malm's own files"],
@@ -94,7 +94,8 @@ const verdict = async (root: string, entry: Entry, found: Found) => {
   if (own) {
     return own;
   }
-  const git = await found.git(entry.path);
+  // A plugin needs its built files, such as dist/, which most repositories ignore.
+  const git = found.kind === 'Plugin' ? 'outside' : await found.git(entry.path);
   if (await ignored(root, entry, git)) {
     return 'ignored by Git';
   }
@@ -123,13 +124,22 @@ const leftOut = (skipped: Skipped[]) =>
         .join(', ')}.`
     : '';
 
+/** Plugin file names: a letter or digit first, then letters, digits, ".", "_" and "-". */
+const pluginName = /^(?:[A-Za-z0-9][A-Za-z0-9._-]*|[A-Za-z0-9][A-Za-z0-9._+-]*\.(?:tgz|whl))$/u;
+const pluginPath = (path: string) =>
+  path.split('/').every((part) => pluginName.test(part) || pluginDotNames.has(part));
+
 /** Refuse a walked file whose name setup cannot upload, naming the file. */
 const uploadablePath = (path: string, kind: FolderKind) => {
   const instead = kind === 'Plugin' ? ', or load the plugin from a git-repository source,' : '';
-  if (!inputPathSchema.safeParse(path).success) {
+  const plugin = kind === 'Plugin';
+  if (!inputPathSchema.safeParse(path).success || (plugin && !pluginPath(path))) {
+    const rule = plugin
+      ? 'Each path segment must start with a letter or digit and use only letters, digits, ".", "_" and "-".'
+      : 'A name cannot hold a double quote, a backslash, or a control or text-direction character, pass 240 characters or be reserved.';
     throw new CliError({
       code: 'INPUT_PATH_INVALID',
-      message: `${kind} file ${printable(path)} has a name setup cannot upload: a double quote, a backslash, a control or text-direction character, more than 240 characters or a reserved name.`,
+      message: `${kind} file ${printable(path)} has a name setup cannot upload. ${rule}`,
       hint: `Rename the file or directory${instead} then repeat setup.`,
     });
   }

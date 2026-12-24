@@ -96,7 +96,7 @@ const recoveryArgv = (context: SetupContext) => {
 type AccountOptions = z.infer<typeof accountOptionsSchema>;
 
 const openSetupInputs = async (options: SetupOptions, source: SetupSource) => {
-  const { paths, vetted, skipped } = await inputPaths(
+  const { paths, vetted, plugin, skipped } = await inputPaths(
     source.directory,
     source.declaredInputs,
     source.config,
@@ -107,6 +107,7 @@ const openSetupInputs = async (options: SetupOptions, source: SetupSource) => {
     : null;
   const saved = source.config.source;
   const files = await openInputs(source.directory, paths, {
+    plugin,
     packed: saved?.kind === 'package' ? saved.path : undefined,
     vetted: new Set([...vetted, ...(retained?.files.map((file) => file.path) ?? [])]),
   });

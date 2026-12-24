@@ -120,6 +120,7 @@ export const inputPaths = async (
   return {
     paths: [...new Set([...paths, ...vetted])].sort(),
     vetted: new Set(vetted),
+    plugin: new Set(config.interface.kind === 'plugin' ? source.files : []),
     skipped: [...new Map(skipped.map((item) => [item.path, item])).values()],
   };
 };

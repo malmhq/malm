@@ -220,6 +220,18 @@ describe('inside the sandbox', () => {
     ]);
   });
 
+  test('2a.1 a plugin folder uploads its dist/ although Git ignores it', async () => {
+    const evaluation = await setupSandboxEval(stack.account, 'plugin', async (copy) => {
+      await writeFiles(copy, { '.gitignore': 'dist/\n', 'plugin/dist/server.js': 'x\n' });
+      await git(copy, 'init', '-q');
+      return usePluginFolder(copy);
+    });
+    expect({
+      code: evaluation.setup.code,
+      uploaded: JSON.stringify(evaluation.setup.progress).includes('"plugin/dist/server.js"'),
+    }).toStrictEqual({ code: 0, uploaded: true });
+  });
+
   test('2a.1 an eval.json setup script file runs as root and reads a file a glob uploaded', async () => {
     const run = await runEval('setup-file', () => Promise.resolve(['data/**']));
     expect(run.outcome).toStrictEqual(passed);
