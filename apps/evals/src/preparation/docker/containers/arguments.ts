@@ -2,7 +2,7 @@ import { EvaluationError } from '../../../execution/errors.ts';
 import { preparationErrors } from '../../errors.ts';
 import { lstat, realpath } from 'node:fs/promises';
 import { posix, resolve } from 'node:path';
-import { canonicalJson, toJsonValue } from '@malm/contracts';
+import { canonicalJson, toJsonValue, serverContainerLabels } from '@malm/contracts';
 import type { z } from 'zod';
 import type { PreparationOptions } from '../../prepare.schema.ts';
 import { OwnedContainerError, containerConfigSchema } from './containers.schema.ts';
@@ -231,6 +231,7 @@ const containerConfig = (preparation: PreparationOptions, parts: ConfigParts) =>
     Labels: {
       ...image.Config.Labels,
       'com.malm.evaluation-run': preparation.owner.execution_id,
+      ...serverContainerLabels(process.env),
       'com.malm.request-id': preparation.owner.request_id,
       'com.malm.preparation-operation': operation,
       'com.malm.preparation-kind': 'probe-v1',

@@ -55,18 +55,43 @@ describe('server down on Docker Compose', () => {
     expect(await pathExists(composeEnvFile())).toBe(false);
   });
 
-  test('removes labeled run containers and networks a killed run left behind', async () => {
+  test('removes the run containers and networks it labelled, and lists no other server’s', async () => {
     await installed();
-    const { calls, run } = runner((argv) =>
-      argv[1] === 'ps' || argv[1] === 'network' ? { stdout: 'abc123\ndef456\n' } : {},
-    );
+    const container = (id: string, server: string) => ({
+      Id: id,
+      Config: { Labels: { 'com.malm.server': server } },
+      Mounts: [],
+      NetworkSettings: { Networks: {} },
+    });
+    const { calls, run } = runner((argv) => {
+      if (argv[1] === 'ps') {
+        return { stdout: 'abc123\ndef456\n' };
+      }
+      if (argv[1] === 'inspect') {
+        return {
+          stdout: JSON.stringify([
+            container('abc123', 'malm-server'),
+            container('def456', 'other'),
+          ]),
+        };
+      }
+      return argv[2] === 'ls' ? { stdout: 'malm-review-1\n' } : {};
+    });
     await serverDown({}, { run });
-    const label = ['--quiet', '--filter', 'label=com.malm.evaluation-run'];
     expect(calls.slice(1)).toStrictEqual([
-      ['docker', 'ps', '--all', ...label],
-      ['docker', 'rm', '--force', 'abc123', 'def456'],
-      ['docker', 'network', 'ls', ...label],
-      ['docker', 'network', 'rm', 'abc123', 'def456'],
+      ['docker', 'ps', '--all', '--quiet', '--filter', 'label=com.malm.evaluation-run'],
+      ['docker', 'inspect', 'abc123', 'def456'],
+      [
+        'docker',
+        'network',
+        'ls',
+        '--format',
+        '{{.Name}}',
+        '--filter',
+        'label=com.malm.server=malm-server',
+      ],
+      ['docker', 'rm', '--force', 'abc123'],
+      ['docker', 'network', 'rm', 'malm-review-1'],
     ]);
   });
 

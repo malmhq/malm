@@ -1,3 +1,4 @@
+import { serverContainerLabels } from '@malm/contracts';
 import { mkdir, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { evalMcpForwarderComposeSchema } from '../proxies/forwarder-compose.schema.ts';
@@ -20,7 +21,10 @@ const trialCompose = (
     services: {
       main: {
         image: input.candidate.runtime.image_id,
-        labels: { 'com.malm.evaluation-run': input.executionId },
+        labels: {
+          'com.malm.evaluation-run': input.executionId,
+          ...serverContainerLabels(process.env),
+        },
         ...(profile
           ? {
               cpus: profile.main.cpu_millis / 1000,

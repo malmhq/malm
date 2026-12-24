@@ -1,3 +1,4 @@
+import { serverContainerLabels } from '@malm/contracts';
 import { join } from 'node:path';
 import type { acquireReviewCredentials } from './credentials.ts';
 import type { parseForwardedReviewer } from './forwarding/environment.ts';
@@ -37,6 +38,15 @@ export const hardeningArguments = (container: string, network: string) => [
   '/tmp:rw,nosuid,nodev,size=512m',
 ];
 
+/** Labels that let `malm server down` find what a killed review of this server left behind. */
+export const labelArguments = (executionId: string | undefined) => [
+  ...(executionId ? ['--label', `com.malm.evaluation-run=${executionId}`] : []),
+  ...Object.entries(serverContainerLabels(process.env)).flatMap(([name, value]) => [
+    '--label',
+    `${name}=${value}`,
+  ]),
+];
+
 export const mountArguments = (input: ReviewExecutionInput, scratch: string) => [
   '--mount',
   `type=bind,src=${input.snapshot},dst=/evidence,readonly`,
@@ -48,7 +58,7 @@ export const mountArguments = (input: ReviewExecutionInput, scratch: string) => 
   ...(input.planLogin
     ? ['--mount', `type=bind,src=${input.planLogin},dst=/run/malm-plan/login,readonly`]
     : []),
-  ...(input.executionId ? ['--label', `com.malm.evaluation-run=${input.executionId}`] : []),
+  ...labelArguments(input.executionId),
 ];
 
 export const environmentArguments = (

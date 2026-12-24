@@ -84,9 +84,10 @@ export const setupWaitingCanary = async (account: Account): Promise<Eval> => {
   return setupDirectory(account, directory);
 };
 
-/** The running trial sandboxes as `[execution, Compose project]`. */
-export const trialSandboxes = async (): Promise<[string, string][]> => {
-  const format = '{{.Label "com.malm.evaluation-run"}} {{.Label "com.docker.compose.project"}}';
+/** The running trial sandboxes as `[execution, Compose project, owning server]`. */
+export const trialSandboxes = async (): Promise<[string, string, string][]> => {
+  const format =
+    '{{.Label "com.malm.evaluation-run"}} {{.Label "com.docker.compose.project"}} {{.Label "com.malm.server"}}';
   const listed = await docker('docker', [
     'ps',
     '--filter',
@@ -95,8 +96,8 @@ export const trialSandboxes = async (): Promise<[string, string][]> => {
     format,
   ]);
   return names(listed.stdout).map((line) => {
-    const [execution = '', project = ''] = line.split(' ');
-    return [execution, project];
+    const [execution = '', project = '', server = ''] = line.split(' ');
+    return [execution, project, server];
   });
 };
 
@@ -207,6 +208,24 @@ export const evidenceProblems = async (output: string): Promise<string[]> => {
 
 const names = (...outputs: string[]) =>
   outputs.flatMap((output) => output.split('\n')).filter((name) => name.trim() !== '');
+
+/** A container labelled as another server's run, which this server's `down` must not touch. */
+export const otherServerContainer = async () => {
+  const { stdout } = await docker('docker', [
+    'create',
+    '--label',
+    'com.malm.evaluation-run=other',
+    '--label',
+    'com.malm.server=other',
+    'alpine',
+  ]);
+  const id = stdout.trim();
+  return {
+    exists: async () =>
+      (await docker('docker', ['ps', '--all', '--quiet', '--no-trunc'])).stdout.includes(id),
+    remove: () => docker('docker', ['rm', '--force', id]),
+  };
+};
 
 /** Containers and volumes still labelled as part of one Malm server's Compose project. */
 export const serverLeftovers = async (project: string): Promise<string[]> => {

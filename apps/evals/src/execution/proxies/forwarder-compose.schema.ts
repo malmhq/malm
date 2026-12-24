@@ -1,8 +1,11 @@
+import { serverLabel } from '@malm/contracts';
 import { z } from 'zod';
 import { mainLimits } from '@malm/eval-contracts';
 
 const text = z.string().min(1);
-const labels = z.object({ 'com.malm.evaluation-run': text }).strict();
+const labels = z
+  .object({ 'com.malm.evaluation-run': text, [serverLabel]: text.optional() })
+  .strict();
 const main = z
   .object({ labels, image: text.optional(), environment: z.record(text, text).optional() })
   .strict();
