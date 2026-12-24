@@ -62,6 +62,7 @@ class Fake(ThreadingHTTPServer):
         self.waits = []
         self.transfers = []
         self.jobs = []
+        self.job_scripts = None  # the directory that holds each job's script file
         self.direct = []  # the scripts run in one request
         self.direct_timeout = False
         self.full = False
@@ -193,9 +194,10 @@ class Handler(BaseHTTPRequestHandler):
             # COPYFILE_DISABLE keeps macOS tar from adding `._*` files.
             env = {**os.environ, 'PATH': f'{server.shims}:{os.environ["PATH"]}', 'COPYFILE_DISABLE': '1'}
             env.update(item.split('=', 1) for item in query.get('env', []))
-            process = subprocess.Popen(
-                ['bash', '-c', body.decode()], env=env, cwd=(query.get('cwd') or [None])[0]
-            )
+            # Like SlashInfra, keep the script in a file and run that file.
+            script = server.job_scripts / f'{len(server.jobs) + 1}.sh'
+            script.write_bytes(body)
+            process = subprocess.Popen(['bash', str(script)], env=env, cwd=(query.get('cwd') or [None])[0])
             server.jobs.append(process)
             return self.reply(200, str(len(server.jobs)).encode())
         process = server.jobs[int(args[1]) - 1]
@@ -246,6 +248,11 @@ class SlashInfraTest(unittest.IsolatedAsyncioTestCase):
             (shims / name).write_text('#!/bin/bash\n' + text)
             (shims / name).chmod(0o755)
         self.fake = Fake(shims)
+        self.fake.job_scripts = self.tmp / 'jobs'
+        self.fake.job_scripts.mkdir()
+        scripts = patch.object(module, 'JOB_SCRIPTS', str(self.fake.job_scripts))
+        scripts.start()
+        self.addCleanup(scripts.stop)
         Thread(target=self.fake.serve_forever, daemon=True).start()
         patcher = patch.dict(
             os.environ,
@@ -302,7 +309,25 @@ class SlashInfraTest(unittest.IsolatedAsyncioTestCase):
         )
         sudo = (self.tmp / 'shims/sudo.log').read_text()
         self.assertNotIn('s3cr3t-key', sudo)
-        self.assertNotIn('grep', sudo)
+        self.assertNotIn('launch-marker', sudo)
+
+    async def test_a_job_script_is_gone_before_its_command_runs(self):
+        environment = self.environment()
+        jobs = self.fake.job_scripts
+        (jobs / '9.sh').write_text('another job')
+        for _ in range(2):
+            result = await environment.exec(
+                f'ls {jobs}; grep -r s3cr3t {jobs}; true', cwd=str(self.tmp), env={'TOKEN': 's3cr3t'}
+            )
+            self.assertEqual((result.stdout, result.return_code), ('9.sh\n', 0))
+
+    async def test_a_command_does_not_run_when_its_job_script_cannot_be_removed(self):
+        environment = self.environment()
+        marker = self.tmp / 'ran'
+        with patch.object(module, 'JOB_SCRIPTS', str(self.tmp / 'elsewhere')):
+            with self.assertRaisesRegex(settings.ProviderError, 'was not run'):
+                await environment.exec(f'touch {marker}', cwd=str(self.tmp))
+        self.assertFalse(marker.exists())
 
     async def test_files_over_the_limit_move_in_parts(self):
         environment = self.environment()
