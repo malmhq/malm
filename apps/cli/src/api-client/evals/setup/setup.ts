@@ -60,6 +60,7 @@ const synchronize = async (context: SetupContext, accountOptions: AccountOptions
     config_sha256: jsonHash(saved.config),
     input_reference: reference,
     files: operation.files,
+    ...(source.references.length ? { references: source.references } : {}),
     ...extractSecretPins(saved.config),
   });
   return {

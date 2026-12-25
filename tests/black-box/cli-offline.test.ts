@@ -4,8 +4,10 @@
  * no model: every test runs the built CLI in a temporary home and checks the
  * exit code, the JSON envelope and the bytes of the file.
  */
-import { copyFile, mkdir, readFile, writeFile } from 'node:fs/promises';
+import { execFile } from 'node:child_process';
+import { copyFile, mkdir, readFile, symlink, writeFile } from 'node:fs/promises';
 import { join, relative } from 'node:path';
+import { promisify } from 'node:util';
 import { realpathSync } from 'node:fs';
 
 import { afterAll, beforeAll, describe, expect, test } from 'vitest';
@@ -324,5 +326,102 @@ describe('3.17 the envelope of the commands that need no server', () => {
       ),
     ].map(([command]) => command);
     expect(broken).toStrictEqual([]);
+  });
+});
+
+/** A canary whose product name, id and first prompt come from files beside it, in a Git repository. */
+const referencingEval = async () => {
+  const repository = await scratchDirectory('malm-black-box-reference-');
+  const directory = join(repository, 'evals');
+  await mkdir(directory);
+  await promisify(execFile)('git', ['-C', repository, 'init', '--quiet']);
+  await writeFile(join(repository, 'package.json'), '{"name":"semver","nested":{"a/b":[7]}}');
+  await writeFile(join(directory, 'prompt.md'), 'Say which version 1.2.3 bumps to.');
+  const canary = jsonObjectSchema.parse(
+    parseJson(
+      await readFile(
+        join(repoRoot, 'tests/acceptance/canary/evals/claude-cli-npm/eval.json'),
+        'utf8',
+      ),
+    ),
+  );
+  /** Checks the canary with `name` as the evaluation name. */
+  const check = async (name: unknown) => {
+    await writeFile(join(directory, 'eval.json'), JSON.stringify({ ...canary, name }));
+    return malm(account, ['format', 'eval.json', '--check'], { cwd: directory });
+  };
+  return { repository, directory, check };
+};
+
+const failure = (run: CliResult) => ({
+  code: run.envelope.error?.['code'],
+  message: run.envelope.error?.['message'],
+});
+
+describe('file references in eval.json', () => {
+  test('a text file and a JSON pointer are accepted, and format keeps the references', async () => {
+    const { directory, check } = await referencingEval();
+    const text = await check({ $file: 'prompt.md' });
+    const pointer = await check({ $file: '../package.json', pointer: '/nested/a~1b/0' });
+    const before = await readFile(join(directory, 'eval.json'), 'utf8');
+    const format = await malm(account, ['format', 'eval.json'], { cwd: directory });
+    expect({
+      text: text.code,
+      pointer: pointer.code,
+      format: format.code,
+      after: parseJson(await readFile(join(directory, 'eval.json'), 'utf8')),
+    }).toStrictEqual({ text: 0, pointer: 0, format: 0, after: parseJson(before) });
+  });
+
+  test('a reference that cannot be used is refused with a reason', async () => {
+    const { repository, directory, check } = await referencingEval();
+    await writeFile(join(directory, '.env'), 'KEY=fake');
+    await writeFile(join(directory, 'long.txt'), 'x'.repeat(200));
+    await symlink('/etc/hosts', join(directory, 'hosts.txt'));
+    await writeFile(join(repository, '.gitignore'), 'local.txt\n');
+    await writeFile(join(directory, 'local.txt'), 'ignored');
+    const namesEnvFile: unknown = expect.stringContaining('evals/.env');
+    const namesLongFile: unknown = expect.stringMatching(/name: .*\(from long\.txt\)/u);
+    const refused = async (reference: Record<string, string>) => failure(await check(reference));
+    expect({
+      outside: await refused({ $file: '../../outside.txt' }),
+      absolute: await refused({ $file: '/etc/hosts' }),
+      link: await refused({ $file: 'hosts.txt' }),
+      secret: await refused({ $file: '.env' }),
+      ignored: await refused({ $file: 'local.txt' }),
+      pointer: await refused({ $file: '../package.json', pointer: '/version' }),
+      object: await refused({ $file: '../package.json', pointer: '/nested' }),
+      tooLong: await refused({ $file: 'long.txt' }),
+    }).toStrictEqual({
+      outside: {
+        code: 'EVAL_REFERENCE_INVALID',
+        message: 'Referenced file ../../outside.txt is outside the repository.',
+      },
+      absolute: {
+        code: 'EVAL_REFERENCE_INVALID',
+        message: 'Referenced file /etc/hosts must be a path relative to eval.json.',
+      },
+      link: {
+        code: 'EVAL_REFERENCE_INVALID',
+        message: 'Referenced file hosts.txt is a link that points outside the repository.',
+      },
+      secret: { code: 'INPUT_FORBIDDEN', message: namesEnvFile },
+      ignored: {
+        code: 'EVAL_REFERENCE_INVALID',
+        message: 'Referenced file local.txt is left out of uploads: ignored by Git.',
+      },
+      pointer: {
+        code: 'EVAL_REFERENCE_INVALID',
+        message: '../package.json#/version: the file has no value at this pointer.',
+      },
+      object: {
+        code: 'EVAL_REFERENCE_INVALID',
+        message: '../package.json#/nested: the value at this pointer is not a string or a number.',
+      },
+      tooLong: {
+        code: 'INVALID_ARGUMENTS',
+        message: namesLongFile,
+      },
+    });
   });
 });

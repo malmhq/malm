@@ -217,6 +217,25 @@ A plugin can also load from Git, a marketplace or a folder: see [plugin sources]
 
 A `source` installs inside every trial, before the agent starts, from one shared runtime image. Nothing builds an image for the eval, so a source that compiles takes that build time on every trial. An `mcp-stdio` server can write inside the trial's workspace.
 
+## Values from a file
+
+Where `eval.json` takes a string, you can write a reference to a file, so the value stays in step with its source:
+
+```json
+"source": {
+  "kind": "npm",
+  "package": "semver",
+  "version": { "$file": "package.json", "pointer": "/version" }
+}
+```
+
+- `{ "$file": "prompt.md" }` is the file's whole text, trailing newline included.
+- With `pointer`, an [RFC 6901](https://www.rfc-editor.org/rfc/rfc6901) JSON pointer, the file is read as JSON and the value there is used. It must be a string or a number.
+- The path is relative to `eval.json` and stays inside the Git repository, or inside the folder of `eval.json` without Git.
+- Setup refuses a file it would not upload: a link, a [secret file](#upload-it), a file Git ignores and the other names a preparation folder leaves out. Secrets belong in `env`.
+- The CLI reads the files on your machine, at `malm eval setup`, `malm format` and `malm status`. The server gets only the values, and `.malm/eval.lock.json` records each file's path, pointer and hash. Run `malm eval setup` again after a file changes.
+- There is no `${...}` interpolation. A reference replaces a whole value.
+
 ## setup
 
 Optional shell commands that install or configure your product inside every trial, after Malm installs `source` and before the agent starts:

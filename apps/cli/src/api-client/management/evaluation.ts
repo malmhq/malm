@@ -1,10 +1,11 @@
 import { dirname, resolve, basename } from 'node:path';
 import type { z } from 'zod';
 import { CliError } from '../../errors.ts';
-import { evaluationSetupConfigSchema } from '@malm/eval-contracts';
-import { optionalLocalJson, readLocalJson } from '../files/local.ts';
+import type { evaluationSetupConfigSchema } from '@malm/eval-contracts';
+import { optionalLocalJson } from '../files/local.ts';
 import { jsonHash } from '../evals/setup/definition.ts';
 import { setupOperationSchema, evalLockSchema } from '../evals/setup/setup.schema.ts';
+import { readEvalConfig, type EvalReferences } from '../evals/setup/references.ts';
 import { evalLockPath, evalPendingPath, applySecretPins } from '../evals/setup/lock.ts';
 import { accountOptionsSchema } from '../account.schema.ts';
 import { accountGuidance, accountOptionArguments } from '../account.ts';
@@ -24,16 +25,20 @@ type Validation = {
 
 const readConfiguration = async (
   path: string,
-): Promise<{ config: Config | null; validation: Validation | null }> => {
+): Promise<{
+  config: Config | null;
+  references: EvalReferences;
+  validation: Validation | null;
+}> => {
   try {
-    const config = await readLocalJson(path, evaluationSetupConfigSchema, 1024 ** 2);
-    return { config, validation: null };
+    const { config, references } = await readEvalConfig(path);
+    return { config, references, validation: null };
   } catch (error) {
     if (!(error instanceof CliError)) {
       throw error;
     }
     const { code, message, hint, details } = error;
-    return { config: null, validation: { code, message, hint, details } };
+    return { config: null, references: [], validation: { code, message, hint, details } };
   }
 };
 
@@ -194,10 +199,15 @@ const resolveScope = async (selectedScope: unknown, pendingOperation: PendingOpe
   }
 };
 
-const matchesLock = (config: Config | null, entry: LockEntry | undefined) =>
+const matchesLock = (
+  config: Config | null,
+  references: EvalReferences,
+  entry: LockEntry | undefined,
+) =>
   Boolean(
     config &&
     entry &&
+    jsonHash(references) === jsonHash(entry.references ?? []) &&
     jsonHash({ ...applySecretPins(config, entry), evaluation_id: entry.evaluation_id }) ===
       entry.config_sha256,
   );
@@ -261,7 +271,7 @@ export const inspectEvaluation = async (
   account: AccountScope = {},
 ) => {
   const path = resolve(directory, selected);
-  const { config, validation } = await readConfiguration(path);
+  const { config, references, validation } = await readConfiguration(path);
   const setup = await readSetupState(path);
   const { pendingOperation, lockError } = setup;
   const selection = await selectRetained(path, account, setup);
@@ -270,7 +280,7 @@ export const inspectEvaluation = async (
     pendingOperation,
   );
   const { entry } = selection;
-  const matches = matchesLock(config, entry);
+  const matches = matchesLock(config, references, entry);
   const pendingMatches = matchesPending(config, pendingOperation);
   const prefix = ['malm', ...scope.args];
   const state: SetupStepState = {

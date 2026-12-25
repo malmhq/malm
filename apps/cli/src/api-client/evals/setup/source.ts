@@ -1,11 +1,12 @@
 import { basename, dirname, join, posix, resolve } from 'node:path';
 import { realpath } from 'node:fs/promises';
 import { CliError } from '../../../errors.ts';
-import { evaluationSetupConfigSchema, evaluationWriteSchema } from '@malm/eval-contracts';
+import { type evaluationSetupConfigSchema, evaluationWriteSchema } from '@malm/eval-contracts';
 import type { z } from 'zod';
 import { apiClientError } from '../../client.ts';
 import { readLocalJson } from '../../files/local.ts';
 import { setupOptionsSchema, inputInventorySchema } from './setup.schema.ts';
+import { readEvalConfig } from './references.ts';
 import { evalLockPath, evalPendingPath } from './lock.ts';
 import { expandInput, folderInputs } from './plugin-folder.ts';
 import type { Skipped } from './plugin-folder.ts';
@@ -48,7 +49,7 @@ export const readSetupSource = async (options: SetupOptions) => {
     configName = basename(path);
   const lock = evalLockPath(directory),
     pending = evalPendingPath(directory, configName);
-  const config = await readLocalJson(path, evaluationSetupConfigSchema, 1024 ** 2);
+  const { config, references } = await readEvalConfig(path);
   const definition = evaluationWriteSchema.parse({ config });
   const declaredInputs = options.inputManifest
     ? (await readLocalJson(resolve(options.inputManifest), inputInventorySchema)).files
@@ -56,7 +57,17 @@ export const readSetupSource = async (options: SetupOptions) => {
   if (Buffer.byteLength(JSON.stringify(definition)) > 1024 ** 2) {
     throw apiClientError('SETUP_TOO_LARGE', 'The evaluation definition exceeds 1 MiB.');
   }
-  return { directory, path, configName, lock, pending, config, definition, declaredInputs };
+  return {
+    directory,
+    path,
+    configName,
+    lock,
+    pending,
+    config,
+    references,
+    definition,
+    declaredInputs,
+  };
 };
 
 /** eval.json paths may be written as ./x or x/; input paths are plain. */
