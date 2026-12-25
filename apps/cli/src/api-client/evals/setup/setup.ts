@@ -13,6 +13,7 @@ import { uploadInputs } from './upload.ts';
 import { setupFailure } from './errors.ts';
 import { inputPaths, parseSetupOptions, readSetupSource } from './source.ts';
 import type { SetupOptions, SetupSource } from './source.ts';
+import type { Skipped } from './plugin-folder.ts';
 import { prepareOperation } from './operation.ts';
 import type { SetupContext } from './operation.ts';
 import { assertConfigUnchanged, commitLockEntry } from './commit.ts';
@@ -95,7 +96,7 @@ const recoveryArgv = (context: SetupContext) => {
 type AccountOptions = z.infer<typeof accountOptionsSchema>;
 
 const openSetupInputs = async (options: SetupOptions, source: SetupSource) => {
-  const { paths, vetted } = await inputPaths(
+  const { paths, vetted, plugin, skipped } = await inputPaths(
     source.directory,
     source.declaredInputs,
     source.config,
@@ -105,27 +106,35 @@ const openSetupInputs = async (options: SetupOptions, source: SetupSource) => {
     ? await optionalLocalJson(source.pending, setupOperationSchema)
     : null;
   const saved = source.config.source;
-  return openInputs(source.directory, paths, {
+  const files = await openInputs(source.directory, paths, {
+    plugin,
     packed: saved?.kind === 'package' ? saved.path : undefined,
     vetted: new Set([...vetted, ...(retained?.files.map((file) => file.path) ?? [])]),
   });
+  return { files, skipped };
 };
 
 const configureEvaluation = async (
   accountOptions: AccountOptions,
   raw: z.input<typeof setupOptionsSchema>,
-  /** Set for a person at the terminal: it may prompt, and is shown the files before upload. */
-  listFiles?: (paths: string[]) => void,
+  /** Shows the file list before anything uploads; `interactive` means a person may be prompted. */
+  report?: {
+    interactive: boolean;
+    list: (paths: string[], skipped: Skipped[]) => void;
+  },
 ) => {
   const options = parseSetupOptions(raw);
   const source = await readSetupSource(options);
-  const files = await openSetupInputs(options, source);
-  listFiles?.(files.map((item) => item.descriptor.path));
+  const { files, skipped } = await openSetupInputs(options, source);
+  report?.list(
+    files.map((item) => item.descriptor.path),
+    skipped,
+  );
   const context: SetupContext = {
     options,
     source,
     files,
-    interactive: listFiles !== undefined,
+    interactive: report?.interactive === true,
     progress: {
       continuationOptions: await accountOptionArguments(accountOptions),
       stage: 'authenticate',

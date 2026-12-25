@@ -5,11 +5,15 @@
  * The tests share one server and run in order, one execution at a time: two
  * executions at once name their trial containers alike and collide.
  */
+import { execFile } from 'node:child_process';
+import { createHash } from 'node:crypto';
 import { mkdir, writeFile } from 'node:fs/promises';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
+import { promisify } from 'node:util';
 import { afterAll, afterEach, describe, expect, test } from 'vitest';
 
 import { dataOf, malm } from './support/cli.ts';
+import type { CliResult } from './support/cli.ts';
 import {
   checkResults,
   downloadEvidence,
@@ -26,6 +30,7 @@ import type { Eval } from './support/runs.ts';
 import {
   addTrialSecret,
   controllerLog,
+  copyEval,
   filesContaining,
   recordedSecrets,
   setupSandboxEval,
@@ -36,7 +41,7 @@ import {
   usePluginFolder,
   useSkippedAgentMatrix,
 } from './support/sandbox.ts';
-import { serverDownSchema, showSchema } from './support/shapes.schema.ts';
+import { serverDownSchema, showSchema, uploadSchema } from './support/shapes.schema.ts';
 import {
   addPlaceholderModelSecret,
   addPlaceholderOpenAiSecret,
@@ -88,6 +93,25 @@ const runEval = async (name: string, prepare?: Parameters<typeof setupSandboxEva
 
 const passed = { watch: 0, check: 0, verdict: 'passed' };
 
+/** What the one JSON document of `eval setup` says it uploaded and left out. */
+const uploadOf = (setup: CliResult) => {
+  const data = dataOf(uploadSchema, setup);
+  return {
+    otherLines: setup.progress,
+    files: data.files.map((file) => file.path),
+    skipped: data.skipped,
+  };
+};
+
+const git = (cwd: string, ...args: string[]) => promisify(execFile)('git', ['-C', cwd, ...args]);
+
+const writeFiles = async (root: string, files: Record<string, string>) => {
+  for (const [path, body] of Object.entries(files)) {
+    await mkdir(dirname(join(root, path)), { recursive: true });
+    await writeFile(join(root, path), body);
+  }
+};
+
 describe('inside the sandbox', () => {
   test('server up, with the model secret and a trial secret stored', async () => {
     stack = await startStack();
@@ -108,30 +132,130 @@ describe('inside the sandbox', () => {
     expect(run.outcome).toStrictEqual(passed);
   });
 
-  test('2a.1 setup uploads src/auth.ts and .env.example in a preparation folder and refuses .env', async () => {
-    let directory = '';
-    const evaluation = await setupSandboxEval(stack.account, 'setup-script', async (copy) => {
-      directory = copy;
-      await mkdir(join(copy, 'files/src'));
-      await writeFile(join(copy, 'files/src/auth.ts'), 'export {};\n');
-      await writeFile(join(copy, 'files/.env.example'), 'TOKEN=\n');
+  test('2a.1 a Git folder reaches the trial with what Git keeps and lists what it ignores', async () => {
+    const files = {
+      '__init__.py': 'init\n',
+      'pages/_app.tsx': 'app\n',
+      'app/[id]/page.tsx': 'page\n',
+      'docs/my notes.md': 'notes\n',
+      'src/auth.ts': 'export {};\n',
+      '.env.example': 'TOKEN=\n',
+      '.gitignore': '.env\n*.local\nnode_modules/\n',
+      '.github/workflows/ci.yml': 'on: push\n',
+    };
+    const run = await runEval('setup-script', async (copy) => {
+      await writeFiles(join(copy, 'files'), {
+        ...files,
+        '.env': 'TOKEN=x\n',
+        'prod.env.local': 'TOKEN=x\n',
+        'node_modules/dep/index.js': 'x\n',
+      });
+      const sums = Object.entries(files).map(
+        ([path, body]) => `${createHash('sha256').update(body).digest('hex')}  ${path}`,
+      );
+      await writeFile(join(copy, 'files/expected.sha256'), `${sums.join('\n')}\n`);
+      // The trial fails here unless every kept file arrived intact and no ignored one did.
+      await writeFile(
+        join(copy, 'prepare.sh'),
+        'set -e\nsha256sum -c expected.sha256\ntest ! -e .env\ntest ! -e prod.env.local\ncp seed.txt prepared.txt\n',
+      );
+      await git(copy, 'init', '-q');
+      await git(copy, 'add', '.');
       return [];
     });
-    await writeFile(join(directory, 'files/.env'), 'TOKEN=x\n');
-    const refused = await malm(stack.account, ['eval', 'setup', '--config', './eval.json'], {
-      cwd: directory,
+    const uploaded = [...Object.keys(files), 'expected.sha256', 'seed.txt'];
+    expect({ outcome: run.outcome, ...uploadOf(run.evaluation.setup) }).toStrictEqual({
+      outcome: passed,
+      otherLines: [],
+      files: [...uploaded.map((path) => `files/${path}`), 'prepare.sh'].sort(),
+      skipped: [
+        { path: 'files/.env', reason: 'ignored by Git' },
+        { path: 'files/node_modules/', reason: 'ignored by Git' },
+        { path: 'files/prod.env.local', reason: 'ignored by Git' },
+      ],
+    });
+  });
+
+  test('2a.1 outside Git setup skips hidden files and lists them', async () => {
+    const evaluation = await setupSandboxEval(stack.account, 'setup-script', async (copy) => {
+      await writeFiles(join(copy, 'files'), {
+        '.cache/state': 'x\n',
+        '.tool': 'x\n',
+        '.editorconfig': 'root = true\n',
+      });
+      return [];
+    });
+    expect(uploadOf(evaluation.setup)).toStrictEqual({
+      otherLines: [],
+      files: ['files/.editorconfig', 'files/seed.txt', 'prepare.sh'],
+      skipped: [
+        { path: 'files/.cache/', reason: 'hidden, outside a Git repository' },
+        { path: 'files/.tool', reason: 'hidden, outside a Git repository' },
+      ],
+    });
+  });
+
+  test('2a.1 setup refuses a committed env file, key files and a double quote in a name', async () => {
+    const refusal = async (files: Record<string, string>) => {
+      const directory = await copyEval('setup-script');
+      await writeFiles(join(directory, 'files'), files);
+      await git(directory, 'init', '-q');
+      await git(directory, 'add', '.');
+      const run = await malm(stack.account, ['eval', 'setup', '--config', './eval.json'], {
+        cwd: directory,
+      });
+      return {
+        error: run.envelope.error?.code,
+        named: Object.keys(files).filter((path) =>
+          run.envelope.error?.message.includes(`files/${path}`),
+        ),
+      };
+    };
+    const secrets = {
+      '.env.production': 'TOKEN=x\n',
+      'env.local': 'TOKEN=x\n',
+      'service-account.json': '{}\n',
+      '.docker/config.json': '{}\n',
+      'id_rsa copy': 'x\n',
+      'id_rsa (1)': 'x\n',
+    };
+    expect([await refusal(secrets), await refusal({ 'say "hi".txt': 'x\n' })]).toStrictEqual([
+      { error: 'INPUT_FORBIDDEN', named: Object.keys(secrets) },
+      { error: 'INPUT_PATH_INVALID', named: ['say "hi".txt'] },
+    ]);
+  });
+
+  test('2a.1 setup stops where a .git exists but Git cannot answer', async () => {
+    const stopped = async (broken: boolean, env: NodeJS.ProcessEnv) => {
+      const directory = await copyEval('setup-script');
+      await git(directory, 'init', '-q');
+      if (broken) {
+        await writeFile(join(directory, 'files/.git'), 'gitdir: /nowhere\n');
+      }
+      const run = await malm(stack.account, ['eval', 'setup', '--config', './eval.json'], {
+        cwd: directory,
+        env,
+      });
+      // Git versions word a broken .git differently, so look for Malm's own words.
+      const cause = broken ? 'Git could not list the files to upload' : 'git is not on PATH';
+      return { error: run.envelope.error?.code, told: run.envelope.error?.message.includes(cause) };
+    };
+    expect([await stopped(true, {}), await stopped(false, { PATH: '/nowhere' })]).toStrictEqual([
+      { error: 'INPUT_INVALID', told: true },
+      { error: 'INPUT_INVALID', told: true },
+    ]);
+  });
+
+  test('2a.1 a plugin folder uploads its dist/ although Git ignores it', async () => {
+    const evaluation = await setupSandboxEval(stack.account, 'plugin', async (copy) => {
+      await writeFiles(copy, { '.gitignore': 'dist/\n', 'plugin/dist/server.js': 'x\n' });
+      await git(copy, 'init', '-q');
+      return usePluginFolder(copy);
     });
     expect({
-      uploaded: ['files/src/auth.ts', 'files/.env.example'].filter((path) =>
-        evaluation.setup.stdout.includes(path),
-      ),
-      ok: refused.envelope.ok,
-      error: refused.envelope.error?.code,
-    }).toStrictEqual({
-      uploaded: ['files/src/auth.ts', 'files/.env.example'],
-      ok: false,
-      error: 'INPUT_FORBIDDEN',
-    });
+      code: evaluation.setup.code,
+      uploaded: uploadOf(evaluation.setup).files.includes('plugin/dist/server.js'),
+    }).toStrictEqual({ code: 0, uploaded: true });
   });
 
   test('2a.1 an eval.json setup script file runs as root and reads a file a glob uploaded', async () => {

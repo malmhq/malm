@@ -8,6 +8,7 @@ import { readLocalJson } from '../../files/local.ts';
 import { setupOptionsSchema, inputInventorySchema } from './setup.schema.ts';
 import { evalLockPath, evalPendingPath } from './lock.ts';
 import { expandInput, folderInputs } from './plugin-folder.ts';
+import type { Skipped } from './plugin-folder.ts';
 
 export type SetupOptions = z.infer<typeof setupOptionsSchema>;
 export type SetupConfig = z.infer<typeof evaluationSetupConfigSchema>;
@@ -64,30 +65,34 @@ const plainPath = (path: string) => posix.normalize(path).replace(/\/$/u, '');
 /** Preparation folders are sample projects, so their files are held to the narrow check only. */
 const preparationPaths = async (directory: string, config: SetupConfig) => {
   const folders: string[] = [];
+  const skipped: Skipped[] = [];
   const scripts: string[] = [];
   for (const { preparation } of config.scenarios) {
     if (preparation?.directory) {
-      folders.push(...(await folderInputs(directory, plainPath(preparation.directory), 'Input')));
+      const found = await folderInputs(directory, plainPath(preparation.directory), 'Input');
+      folders.push(...found.files);
+      skipped.push(...found.skipped);
     }
     if (preparation?.script) {
       scripts.push(plainPath(preparation.script));
     }
   }
-  return { folders, scripts };
+  return { folders, scripts, skipped };
 };
 
 const sourcePaths = async (directory: string, config: SetupConfig) => {
   if (config.source?.kind !== 'local' && config.source?.kind !== 'package') {
-    return [];
+    return { files: [], skipped: [] };
   }
   return config.interface.kind === 'plugin'
     ? await folderInputs(directory, config.source.path, 'Plugin')
-    : [config.source.path];
+    : { files: [config.source.path], skipped: [] };
 };
 
 /**
  * The relative paths setup uploads: what eval.json names (setup scripts, preparation folders and
- * scripts, a local source) plus the declared inputs. `vetted` paths came from a folder or glob.
+ * scripts, a local source) plus the declared inputs. `vetted` paths came from a folder or glob;
+ * `skipped` is what a folder or glob left out.
  */
 export const inputPaths = async (
   directory: string,
@@ -95,19 +100,27 @@ export const inputPaths = async (
   config: SetupConfig,
 ) => {
   const preparation = await preparationPaths(directory, config);
+  const source = await sourcePaths(directory, config);
+  const skipped = [...preparation.skipped, ...source.skipped];
   const paths = [
     ...(config.setup ?? []).flatMap((step) => (typeof step === 'string' ? [] : [step.script])),
     ...preparation.scripts,
-    ...(await sourcePaths(directory, config)),
+    ...source.files,
   ];
   const vetted = [...preparation.folders];
   for (const entry of declaredInputs.map(plainPath)) {
     const expanded = await expandInput(directory, entry);
     if (expanded) {
-      vetted.push(...expanded);
+      vetted.push(...expanded.files);
+      skipped.push(...expanded.skipped);
     } else {
       paths.push(entry);
     }
   }
-  return { paths: [...new Set([...paths, ...vetted])].sort(), vetted: new Set(vetted) };
+  return {
+    paths: [...new Set([...paths, ...vetted])].sort(),
+    vetted: new Set(vetted),
+    plugin: new Set(config.interface.kind === 'plugin' ? source.files : []),
+    skipped: [...new Map(skipped.map((item) => [item.path, item])).values()],
+  };
 };

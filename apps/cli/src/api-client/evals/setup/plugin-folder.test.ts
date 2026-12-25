@@ -27,7 +27,7 @@ const folder = async () => {
 test('a plugin folder uploads its plugin files, without dependencies, Git data or other hidden files', async () => {
   const root = await folder();
   try {
-    expect(await folderInputs(root, 'plugin', 'Plugin')).toStrictEqual([
+    expect((await folderInputs(root, 'plugin', 'Plugin')).files).toStrictEqual([
       'plugin/.claude-plugin/plugin.json',
       'plugin/.lsp.json',
       'plugin/.mcp.json',

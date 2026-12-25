@@ -8,6 +8,7 @@ import { printProgress, printResult, shellArgument, type OutputMode } from '../.
 import { setupAfterSkillRepair, skillsInstalledNotice } from '../management/lifecycle.ts';
 import { initializeEvaluation } from './setup/initialize.ts';
 import { setupEvaluation } from './setup/setup.ts';
+import type { Skipped } from './setup/plugin-folder.ts';
 import { setupOptionsSchema } from './setup/setup.schema.ts';
 import type { EvaluationCommandContext } from './command-context.ts';
 
@@ -39,25 +40,37 @@ const printInitializedDraft = (
   });
 };
 
-const listFilesFor = (mode: OutputMode) =>
-  mode === 'human'
-    ? (paths: string[]) => {
-        if (paths.length) {
-          printProgress(mode, ['Files to upload:', ...paths].join('\n'));
-        }
+/** Shows a person the files before upload; `skipped` also goes into the result. */
+const fileReportFor = (mode: OutputMode) => {
+  const skipped: Skipped[] = [];
+  return {
+    skipped,
+    interactive: mode === 'human',
+    list: (paths: string[], left: Skipped[]) => {
+      skipped.splice(0, skipped.length, ...left);
+      const lines = [
+        ...(paths.length ? ['Files to upload:', ...paths] : []),
+        ...(left.length ? ['Skipped, not uploaded:'] : []),
+        ...left.map((item) => `${item.path} (${item.reason})`),
+      ];
+      if (lines.length) {
+        printProgress(mode, lines.join('\n'));
       }
-    : undefined;
+    },
+  };
+};
 
 const synchronize = async (
   query: z.input<typeof setupOptionsSchema>,
   { account, mode, packageRoot }: EvaluationCommandContext,
 ) => {
+  const report = fileReportFor(mode());
   const result = await setupAfterSkillRepair(packageRoot, resolve(query.config ?? 'eval.json'), {
-    operation: () => setupEvaluation(account(), query, listFilesFor(mode())),
+    operation: () => setupEvaluation(account(), query, report),
     account: account(),
   });
   printProgress(mode(), skillsInstalledNotice);
-  printResult(result, mode(), {
+  printResult({ ...result, skipped: report.skipped }, mode(), {
     title: 'Configuration and inputs synchronized',
     fields: [
       ['Evaluation', result.evaluation_id],

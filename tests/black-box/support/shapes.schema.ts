@@ -249,3 +249,9 @@ export const identitySchema = z.looseObject({ organization: z.looseObject({ id: 
 export const starterSchema = z
   .looseObject({ interface: z.looseObject({}), source: z.looseObject({}) })
   .transform(({ interface: target, source }) => ({ interface: target, source }));
+
+/** The files `eval setup` uploaded and what its folders left out. */
+export const uploadSchema = z.object({
+  files: z.array(z.object({ path: z.string() })),
+  skipped: z.array(z.object({ path: z.string(), reason: z.string() })),
+});
