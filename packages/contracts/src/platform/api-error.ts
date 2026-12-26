@@ -244,6 +244,10 @@ export const rerunNotPrepared = {
   hint: 'Run `malm eval execute` again to start a new execution.',
 } as const;
 
+/** A full disk reaches the API as a refused or unfinished write, with no word about space. */
+const objectStoreHint =
+  'Object storage refused or did not finish the request, which a full disk causes. If you run the server, check free space with docker system df, free some (docker image prune, docker builder prune, or a larger Docker disk), then retry. Otherwise report this correlation ID.';
+
 const codeHints: Readonly<Record<string, string>> = {
   EXECUTION_RERUN_NOT_PREPARED: rerunNotPrepared.hint,
   MODEL_GRANT_INVALID:
@@ -266,6 +270,9 @@ const codeHints: Readonly<Record<string, string>> = {
     'The operator model key lacks permission for this model or workspace. Use a key with access and run malm server down and malm server up; retrying will not help.',
   MODEL_PROVIDER_CREDIT_EXHAUSTED:
     'The provider account has no credit or quota. Add credit or use another key, then run malm server down and malm server up; retrying will not help.',
+  OBJECT_STORE_UNAVAILABLE: objectStoreHint,
+  OBJECT_STORE_TIMEOUT: objectStoreHint,
+  OBJECT_STORE_CANCELLED: objectStoreHint,
   ORIGIN_NOT_ALLOWED:
     'Send the request from the Malm web app, or use a CLI login or organization API key.',
   TRIAL_PLAN_SECRET_MISSING: 'Run malm ai-providers add <plan>, then run the evaluation again.',

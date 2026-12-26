@@ -170,6 +170,9 @@ export const progressEventSchema = z.strictObject({
   stages: stagesSchema,
 });
 
+/** One `{"event":"progress",…}` line of `server logs --json`. */
+export const logLineSchema = z.strictObject({ event: z.literal('progress'), line: z.string() });
+
 /** `execution show --watch`: the last status it read and why the watch ended. */
 export const watchSchema = z.looseObject({
   execution: statusSchema.nullable(),

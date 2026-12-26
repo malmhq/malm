@@ -326,3 +326,60 @@ describe('3.17 the envelope of the commands that need no server', () => {
     expect(broken).toStrictEqual([]);
   });
 });
+
+describe('server logs', () => {
+  test('3.12 --json prints each log line as progress and ends with the envelope', async () => {
+    // A stand-in for Docker: the command only has to relay what Compose prints.
+    const bin = await scratchDirectory('malm-black-box-docker-');
+    await writeFile(
+      join(bin, 'docker'),
+      '#!/bin/sh\necho "api-1  | one"\necho "api-1  | two" >&2\n',
+      { mode: 0o755 },
+    );
+    const run = await malm(account, ['server', 'logs', 'api', '--tail', '2'], {
+      env: { PATH: `${bin}:${process.env['PATH'] ?? ''}` },
+    });
+    expect({ code: run.code, ok: run.envelope.ok, data: run.envelope.data }).toStrictEqual({
+      code: 0,
+      ok: true,
+      data: { service: 'api' },
+    });
+    // stdout and stderr are two pipes, so their relative order is not fixed.
+    expect(run.progress).toHaveLength(2);
+    expect(run.progress).toStrictEqual(
+      expect.arrayContaining([
+        { event: 'progress', line: 'api-1  | one' },
+        { event: 'progress', line: 'api-1  | two' },
+      ]),
+    );
+  });
+});
+
+describe('eval setup', () => {
+  test('3.13 a setup script file that does not exist is refused by name', async () => {
+    const canary = jsonObjectSchema.parse(
+      parseJson(
+        await readFile(
+          join(repoRoot, 'tests/acceptance/canary/evals/claude-cli-npm/eval.json'),
+          'utf8',
+        ),
+      ),
+    );
+    const scenario = { id: 'a', prompt: 'Do the task.', expectations: [{ id: 'b', text: 'Ok.' }] };
+    const cases = {
+      'install.sh': { setup: [{ script: 'install.sh' }], scenarios: [scenario] },
+      'prepare.sh': { scenarios: [{ ...scenario, preparation: { script: 'prepare.sh' } }] },
+    };
+    for (const [missing, change] of Object.entries(cases)) {
+      const directory = await scratchDirectory('malm-black-box-missing-script-');
+      await writeFile(join(directory, 'eval.json'), JSON.stringify({ ...canary, ...change }));
+      const run = await malm(account, ['eval', 'setup', '--config', 'eval.json'], {
+        cwd: directory,
+      });
+      expect(run.envelope.error).toMatchObject({
+        code: 'INPUT_INVALID',
+        details: { stage: 'validate_input', input_path: missing },
+      });
+    }
+  });
+});

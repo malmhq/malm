@@ -4,6 +4,7 @@ import { createObjectStore } from '../../packages/object-storage/src/objects.ts'
 /** Loopback S3 protocol fixture for streamed reads and conditional writes. */
 export const startFakeS3 = async (bucket: string) => {
   const objects = new Map<string, Buffer>();
+  let full = false;
   const server = createServer((request, response) => {
     const path = new URL(request.url ?? '/', 'http://localhost').pathname;
     const key = decodeURIComponent(path.slice(bucket.length + 2));
@@ -11,6 +12,12 @@ export const startFakeS3 = async (bucket: string) => {
     request.on('data', (chunk: Buffer) => chunks.push(chunk));
     request.on('end', () => {
       if (request.method === 'PUT') {
+        // What the local object store answers once its disk is full.
+        if (full) {
+          response.writeHead(500, { 'content-type': 'application/xml' });
+          response.end('<Error><Code>InternalError</Code><Message>internal</Message></Error>');
+          return;
+        }
         if (request.headers['if-none-match'] === '*' && objects.has(key)) {
           response.writeHead(412, { 'content-type': 'application/xml' });
           response.end('<Error><Code>PreconditionFailed</Code><Message>exists</Message></Error>');
@@ -58,6 +65,9 @@ export const startFakeS3 = async (bucket: string) => {
     config,
     store,
     keys: () => [...objects.keys()],
+    setFull: (value: boolean) => {
+      full = value;
+    },
     close: async () => {
       store.close();
       await new Promise<void>((resolve, reject) =>

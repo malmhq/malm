@@ -23,11 +23,11 @@ To follow one execution, take its ID from `malm eval execute` and search each pr
 
 ```bash
 for service in api controller report-publisher; do
-  malm server logs "$service" --tail 100000 | grep '"execution_id":"<execution id>"'
+  malm server logs "$service" --tail 100000 | grep '<execution id>'
 done
 ```
 
-`malm server logs <service>` also takes `--follow`. See the [local server guide](/guides/local-server).
+Piped or with `--json`, each log line is a `{"event":"progress","line":…}` line and the last line is the command's result. `malm server logs <service>` also takes `--follow`. See the [local server guide](/guides/local-server).
 
 ## Health
 

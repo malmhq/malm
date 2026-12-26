@@ -100,7 +100,7 @@ const invocation = (account: Account, args: readonly string[], options: CliOptio
   };
 };
 
-/** The CLI's raw output, for a command whose stdout is not one envelope (`server logs`). */
+/** The CLI's raw output, for a command whose stdout is not one envelope. */
 export const malmRaw = (
   account: Account,
   args: readonly string[],
