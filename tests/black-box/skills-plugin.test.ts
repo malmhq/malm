@@ -107,7 +107,7 @@ describe('a plugin that is only a Skill', () => {
     expect([stack.up.code, model.code, other.code]).toStrictEqual([0, 0, 0]);
   });
 
-  test.for(harnesses)(
+  test.for([...harnesses, ...Array.from({ length: 5 }, () => harnesses[2] ?? harnesses[0]!)])(
     '$format: a used Skill passes the call limit, an unused one is product not used',
     async (harness) => {
       if (!stack) {
