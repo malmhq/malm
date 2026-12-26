@@ -115,6 +115,26 @@ const passedOver = async (root: string, path: string, found: Found) => {
   return reason !== null;
 };
 
+/** Checks from the top down, since a folder above the file may be the thing left out. */
+const passedOverAt = async (root: string, path: string, found: Found) => {
+  const parts = path.split('/');
+  let passed = false;
+  for (let depth = 1; !passed && depth <= parts.length; depth += 1) {
+    passed = await passedOver(root, parts.slice(0, depth).join('/'), found);
+  }
+  return passed;
+};
+
+/** Why a preparation folder under `root` would not upload this file, or null if it would. */
+export const uploadRefusal = async (root: string, path: string) => {
+  const found = nothingFound('Input', root);
+  await passedOverAt(root, path, found);
+  if (found.refused.length) {
+    throw refusedSecrets(found.refused);
+  }
+  return found.skipped[0]?.reason ?? null;
+};
+
 /** For an error about nothing to upload: what was left out, and why. */
 const leftOut = (skipped: Skipped[]) =>
   skipped.length
@@ -226,12 +246,7 @@ const globFiles = async (directory: string, pattern: string) => {
     if ((await lstat(join(directory, path))).isDirectory()) {
       continue;
     }
-    // A folder above the file may be the thing left out, so check from the top down.
-    let passed = false;
-    for (let depth = 1; !passed && depth <= parts.length; depth += 1) {
-      passed = await passedOver(directory, parts.slice(0, depth).join('/'), found);
-    }
-    if (!passed) {
+    if (!(await passedOverAt(directory, path, found))) {
       found.files.push(path);
     }
   }

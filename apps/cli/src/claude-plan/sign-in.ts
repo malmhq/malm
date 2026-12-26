@@ -1,0 +1,161 @@
+/** The server's plan sign-in, as the web app uses it: start it, then check it with --poll. */
+import {
+  planSignInSchema,
+  planSignInStatusSchema,
+  resourceIdSchema,
+  toJsonValue,
+} from '@malm/contracts';
+import { planDisplayName } from '@malm/eval-contracts';
+import { accountArguments } from '../api-client/account.ts';
+import { ApiHttpError, requestApiJson } from '../api-client/client.ts';
+import { listSecrets, type SecretAccount } from '../api-client/secrets/client.ts';
+import { CliError } from '../errors.ts';
+import { printResult, type OutputMode } from '../presentation.ts';
+
+export type SignInPlan = 'chatgpt-plan' | 'opencode-go-plan';
+type Context = { account: SecretAccount; plan: SignInPlan; mode: OutputMode };
+
+const root = (account: SecretAccount) =>
+  `/v1/orgs/${account.identity.organization.id}/plan-sign-ins`;
+
+/** `plan-sign-ins` shipped in 0.5.4; it has accepted an API key since 0.7.0. */
+const tooOld = (version: string) =>
+  new CliError({
+    code: 'PLAN_SIGN_IN_SERVER_TOO_OLD',
+    message: `This server is too old for this sign-in: it needs Malm server ${version} or newer.`,
+    hint: `Update the server to ${version} or newer, then run the command again.`,
+  });
+
+const serverTooOld = (error: unknown, account: SecretAccount) => {
+  if (!(error instanceof ApiHttpError)) {
+    return error;
+  }
+  if (error.status === 404) {
+    return tooOld('0.5.4');
+  }
+  // A member is refused before this, so a key that is refused is an older server's rule.
+  return error.status === 403 && account.identity.actor.kind === 'api-key'
+    ? tooOld('0.7.0')
+    : error;
+};
+
+const command = ({ account, plan }: Context, id: string) => [
+  'malm',
+  ...accountArguments(account),
+  'ai-providers',
+  'add',
+  plan,
+  '--poll',
+  id,
+];
+
+const startAgain = ({ plan }: Context) =>
+  `Run malm ai-providers list to see whether the plan was saved; if not, run malm ai-providers add ${plan} again.`;
+
+/** Starts a sign-in and prints what the person approves on the provider's own page. */
+export const startPlanSignIn = async (context: Context) => {
+  const { account, plan, mode } = context;
+  const started = await requestApiJson(
+    { origin: account.origin, key: account.key, path: root(account) },
+    planSignInSchema,
+    { method: 'POST', statuses: [201], json: toJsonValue({ plan }) },
+  ).catch((error: unknown) => {
+    throw serverTooOld(error, account);
+  });
+  const argv = command(context, started.id);
+  printResult(
+    {
+      status: 'pending',
+      plan,
+      server: account.origin,
+      ...started,
+      next_action: { argv, cwd: process.cwd() },
+    },
+    mode,
+    {
+      title: `Approve the ${planDisplayName(plan)} plan sign-in in your browser`,
+      fields: [
+        ['Server', account.origin],
+        ['Plan', planDisplayName(plan)],
+        ['Open', started.verification_uri],
+        ['Code', started.user_code],
+        ['Expires', started.expires_at],
+      ],
+      next: `Approving adds your plan to the server above; do not enter a code someone else sent you. After approving, run:\n${argv.join(' ')}`,
+    },
+  );
+};
+
+/** Asks the server once; it saves the login as soon as the provider has approved it. */
+export const pollPlanSignIn = async (context: Context, id: string) => {
+  const { account, plan, mode } = context;
+  if (!resourceIdSchema.safeParse(id).success) {
+    const again = ['malm', ...accountArguments(account), 'ai-providers', 'add', plan];
+    throw new CliError({
+      code: 'INVALID_ARGUMENTS',
+      message: 'The sign-in id after --poll is not valid.',
+      hint: `Start a new sign-in:\n${again.join(' ')}`,
+    });
+  }
+  const ended = (message: string) =>
+    new CliError({ code: 'PLAN_SIGN_IN_ENDED', message, hint: startAgain(context) });
+  const checked = await requestApiJson(
+    {
+      origin: account.origin,
+      key: account.key,
+      path: `${root(account)}/${encodeURIComponent(id)}/check`,
+    },
+    planSignInStatusSchema,
+    { method: 'POST' },
+  ).catch((error: unknown) => {
+    throw error instanceof ApiHttpError && error.status === 404
+      ? ended('This sign-in is over: it was finished, replaced or never started.')
+      : error;
+  });
+  if (checked.status === 'expired') {
+    throw ended('The code expired before it was approved.');
+  }
+  if (checked.status === 'denied') {
+    throw new CliError({
+      code: 'PLAN_SIGN_IN_DENIED',
+      message: 'The sign-in was refused at the provider, so nothing was saved.',
+      hint: `Run malm ai-providers add ${plan} again.`,
+    });
+  }
+  if (checked.status === 'pending') {
+    const argv = command(context, id);
+    printResult(
+      {
+        status: 'pending',
+        plan,
+        server: account.origin,
+        id,
+        interval_seconds: checked.interval_seconds,
+        next_action: { argv, cwd: process.cwd() },
+      },
+      mode,
+      {
+        title: 'Not approved yet',
+        fields: [
+          ['Server', account.origin],
+          ['Plan', planDisplayName(plan)],
+        ],
+        next: `Approve the code in your browser, wait ${String(checked.interval_seconds)} seconds, then run:\n${argv.join(' ')}`,
+      },
+    );
+    return;
+  }
+  const { items } = await listSecrets(account);
+  const saved = items.find((item) => item.name === plan && item.status === 'active');
+  if (!saved) {
+    throw ended('The sign-in was approved, but the plan is not saved now.');
+  }
+  printResult(saved, mode, {
+    title: `${planDisplayName(plan)} plan login saved`,
+    fields: [
+      ['Secret', saved.name],
+      ['Revision', String(saved.revision)],
+    ],
+    next: `Run malm ai-providers list to see it, then malm eval execute --evaluation <id>; an agent runs on the plan only when eval.json names it ("auth": {"kind": "${plan}"}). Run this command again in about ${plan === 'chatgpt-plan' ? '10' : '30'} days.`,
+  });
+};
