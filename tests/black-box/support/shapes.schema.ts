@@ -228,7 +228,12 @@ export const evalFileSchema = z.record(z.string(), z.unknown());
 /** An `eval.json` read to grow its agents and scenarios. */
 export const matrixFileSchema = z.looseObject({
   agents: z.looseObject({ trials: z.array(z.looseObject({})) }),
-  scenarios: z.array(z.looseObject({ preparation: z.unknown().optional() })),
+  scenarios: z.array(
+    z.looseObject({
+      preparation: z.unknown().optional(),
+      requirements: z.array(z.looseObject({ id: z.string() })),
+    }),
+  ),
 });
 
 /** The execution record a download keeps: the eval's env entries, secrets by name. */
