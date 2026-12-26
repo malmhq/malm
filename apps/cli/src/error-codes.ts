@@ -51,6 +51,7 @@ export const cliErrorCodes = {
   EVALUATIONS_UNAVAILABLE: 'Could not read a valid evaluation page.',
   EVALUATION_SCOPE_INVALID: 'The evaluation response does not match this account.',
   EVAL_CONFIG_MISSING: 'The evaluation configuration file does not exist.',
+  EVAL_REFERENCE_INVALID: 'A {"$file": …} reference in eval.json cannot be resolved.',
   EXECUTION_OPTIONS_INVALID: 'The execution options are invalid.',
   EXECUTION_REJECTED: 'The API rejected the execution submission.',
   EXECUTION_SCOPE_INVALID:

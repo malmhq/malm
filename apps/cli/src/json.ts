@@ -1,7 +1,7 @@
 import { readFile } from 'node:fs/promises';
 import { basename } from 'node:path';
-import { parseJson, zodIssueDetails, type RuntimeValue } from '@malm/contracts';
-import { evaluationSetupConfigSchema } from '@malm/eval-contracts';
+import { parseJson, type RuntimeValue } from '@malm/contracts';
+import { parseEvalConfig } from './api-client/evals/setup/references.ts';
 import { CliError } from './errors.ts';
 import { writeFileAtomic } from './files.ts';
 
@@ -20,9 +20,9 @@ export const formatWorkflowJson = async (
   label = basename(path),
 ): Promise<string[]> => {
   const value = parseJson(await readFile(path, 'utf8'));
-  const checked = evaluationSetupConfigSchema.safeParse(value);
+  const checked = await parseEvalConfig(path, value);
   if (!checked.success) {
-    const details = zodIssueDetails(checked.error.issues);
+    const { details } = checked;
     const problems = details.fields.map(
       (field) => `${field.path.join('.') || '(root)'}: ${field.message}`,
     );
@@ -37,7 +37,7 @@ export const formatWorkflowJson = async (
   if (!check) {
     await writeFileAtomic(path, formatJson(value));
   }
-  const secrets = Object.values(checked.data.env ?? {}).flatMap((entry) =>
+  const secrets = Object.values(checked.config.env ?? {}).flatMap((entry) =>
     'secret' in entry ? [entry.secret] : [],
   );
   return [...new Set(secrets)];
