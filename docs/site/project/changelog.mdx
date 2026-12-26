@@ -9,6 +9,39 @@ breaks an existing setup. See [Versioning and stability](/project/versioning).
 
 New releases are added here automatically.
 
+## [0.7.0](https://github.com/malmhq/malm/compare/v0.6.5...v0.7.0) (2026-12-26)
+
+
+### ⚠ BREAKING CHANGES
+
+* expires_at is null for a key without expiry in the API and `api-keys` JSON.
+
+### Features
+
+* **api:** let an API key start a plan sign-in ([#916](https://github.com/malmhq/malm/issues/916)) ([8935eba](https://github.com/malmhq/malm/commit/8935eba6b795d91e80a7dcb19dff7a4f9d500d19)), closes [#594](https://github.com/malmhq/malm/issues/594)
+* **api:** report the build commit in logs and image tags ([#911](https://github.com/malmhq/malm/issues/911)) ([5b3f149](https://github.com/malmhq/malm/commit/5b3f14967892913378551bc1e8fa02dc4da51a66))
+* choose how long an API key lives, or that it does not expire ([#925](https://github.com/malmhq/malm/issues/925)) ([f995fd2](https://github.com/malmhq/malm/commit/f995fd210daf01f524bc6f8eb2c35685aedbe349)), closes [#499](https://github.com/malmhq/malm/issues/499)
+* **cli:** check and format several eval files, folders and globs ([#912](https://github.com/malmhq/malm/issues/912)) ([a5e43cf](https://github.com/malmhq/malm/commit/a5e43cfb9a4abe3e6b0c852ab0a828dbe60b54a6)), closes [#710](https://github.com/malmhq/malm/issues/710) [#719](https://github.com/malmhq/malm/issues/719)
+* **cli:** give the local server a public address with server up --public-origin ([#913](https://github.com/malmhq/malm/issues/913)) ([470e3de](https://github.com/malmhq/malm/commit/470e3deebb0d8a2c589507512747629d27f283d0)), closes [#499](https://github.com/malmhq/malm/issues/499)
+* **cli:** publish the local server on another interface and pass TRUSTED_PROXY ([#918](https://github.com/malmhq/malm/issues/918)) ([9c79307](https://github.com/malmhq/malm/commit/9c79307d0c765e085600caa0a2cb80fbcf596df8))
+* **cli:** sign in to ChatGPT and OpenCode Go through the server ([#920](https://github.com/malmhq/malm/issues/920)) ([3664c14](https://github.com/malmhq/malm/commit/3664c148efb9fec087fa836d5ae5d145c23c52ee))
+* **cli:** turn off the automatic Skill install, and repair a deleted Skill ([#932](https://github.com/malmhq/malm/issues/932)) ([0e1eb17](https://github.com/malmhq/malm/commit/0e1eb176ab2bc9f2db882d87f62f757c4185c3d1))
+* **cli:** use the server's Claude sign-in when it has one ([#922](https://github.com/malmhq/malm/issues/922)) ([f564a83](https://github.com/malmhq/malm/commit/f564a837242d998d8d276e134da803c0fd28d671))
+* **evals:** let an eval ask for Docker inside the trial sandbox ([#935](https://github.com/malmhq/malm/issues/935)) ([7c19f7b](https://github.com/malmhq/malm/commit/7c19f7bbe4c7144875aa922e08e4d48ee29c12a5))
+* **evals:** run setup script files and upload what eval.json names ([#924](https://github.com/malmhq/malm/issues/924)) ([d20f56d](https://github.com/malmhq/malm/commit/d20f56d2c0a86d333f74f2948dbbec448d838caa))
+* **evals:** take eval.json values from files with $file references ([#931](https://github.com/malmhq/malm/issues/931)) ([85636bb](https://github.com/malmhq/malm/commit/85636bb937d4e31ba4f77cbf5aa5137c30e19385))
+
+
+### Bug Fixes
+
+* **api:** report a sandbox secret the server cannot decrypt as a key problem ([#933](https://github.com/malmhq/malm/issues/933)) ([2e1ad15](https://github.com/malmhq/malm/commit/2e1ad15ce0ebfdccd367700dcbe5e705ddd8c1b1))
+* **cli:** never print the local admin password ([#923](https://github.com/malmhq/malm/issues/923)) ([fc29f10](https://github.com/malmhq/malm/commit/fc29f10cabf30406dfa4fd00c5223bbea2bbac0b)), closes [#594](https://github.com/malmhq/malm/issues/594)
+* **cli:** recover from unknown commands and start plugin and stdio evals ([#919](https://github.com/malmhq/malm/issues/919)) ([3f4de5c](https://github.com/malmhq/malm/commit/3f4de5c40401fcb5fc25fe699a36f8bd713f05a0)), closes [#719](https://github.com/malmhq/malm/issues/719)
+* **cli:** suggest the real command for init, auth and mcp, and reject unknown --help ([#928](https://github.com/malmhq/malm/issues/928)) ([91449fa](https://github.com/malmhq/malm/commit/91449fa092bce0b19032b9377a3b7f265bfe8987))
+* **evals:** upload sample projects as they are on disk and refuse more secret files ([#929](https://github.com/malmhq/malm/issues/929)) ([ca335f6](https://github.com/malmhq/malm/commit/ca335f6fc8284ed09df529798a6dad1b0e2fd1eb))
+* **web:** link the Cloud onboarding guide in the agent prompt on Malm Cloud ([#907](https://github.com/malmhq/malm/issues/907)) ([d431f91](https://github.com/malmhq/malm/commit/d431f91cde803b62b7e387bc0ab4cda45c3cf9f3))
+* **web:** match the plan sign-in footer to the design and tie select labels to their triggers ([#930](https://github.com/malmhq/malm/issues/930)) ([3dc5331](https://github.com/malmhq/malm/commit/3dc5331cf505671b5b1ce293388b5328047e5471))
+
 ## [0.6.5](https://github.com/malmhq/malm/compare/v0.6.4...v0.6.5) (2026-12-24)
 
 
