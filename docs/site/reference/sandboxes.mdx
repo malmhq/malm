@@ -82,10 +82,14 @@ Only E2B and SlashInfra support it. On Docker (local) and Modal, `malm eval run`
 any sandbox is created, with `SANDBOX_DOCKER_UNSUPPORTED`.
 
 **The agent has root inside such a sandbox.** Access to the Docker daemon is root access, so the
-agent can read and change every file in the sandbox, including the install and `setup` files
-and Malm's command recorder. Treat what such a trial reports about its own sandbox as less
-certain. The model API key stays outside the sandbox on both providers. A plan login and the
-secrets `eval.json` names are inside it, and the agent can read them, with or without Docker.
+agent can read and change every file in the sandbox. That includes:
+
+- It can read the setup script, the uploaded files and a plan login. It can also read the secrets
+  `eval.json` names, as it can with Docker off.
+- It could change the recording that counts its calls to your product. Treat call counts from such
+  trials with that in mind.
+
+The model API key and your sandbox provider keys are not reachable: they stay outside the sandbox.
 
 ## Secrets for a provider
 
