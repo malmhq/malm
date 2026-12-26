@@ -168,7 +168,7 @@ const olderServer = async (status: 403 | 404) => {
 
 test.each([
   [404, '0.5.4'],
-  [403, '0.6.6'],
+  [403, '0.7.0'],
 ] as const)(
   'a server that answers %s is named as too old',
   async (status, version) => {

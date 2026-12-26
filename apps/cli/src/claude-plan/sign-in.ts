@@ -13,7 +13,7 @@ type Context = { account: SecretAccount; plan: SignInPlan; mode: OutputMode };
 const root = (account: SecretAccount) =>
   `/v1/orgs/${account.identity.organization.id}/plan-sign-ins`;
 
-/** `plan-sign-ins` shipped in 0.5.4; it has accepted an API key since 0.6.6. */
+/** `plan-sign-ins` shipped in 0.5.4; it has accepted an API key since 0.7.0. */
 const tooOld = (version: string) =>
   new CliError({
     code: 'PLAN_SIGN_IN_SERVER_TOO_OLD',
@@ -30,7 +30,7 @@ const serverTooOld = (error: unknown, account: SecretAccount) => {
   }
   // A member is refused before this, so a key that is refused is an older server's rule.
   return error.status === 403 && account.identity.actor.kind === 'api-key'
-    ? tooOld('0.6.6')
+    ? tooOld('0.7.0')
     : error;
 };
 

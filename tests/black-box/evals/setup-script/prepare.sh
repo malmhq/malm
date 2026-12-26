@@ -1,2 +1,2 @@
 #!/usr/bin/env bash
-printf prepared > prepared.txt
+cp seed.txt prepared.txt

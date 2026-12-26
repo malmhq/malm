@@ -102,12 +102,14 @@ export const cliErrorCodes = {
   ORGANIZATION_UNAVAILABLE: 'The organization is not active.',
   ORIGIN_INVALID: 'The API origin is not a valid HTTPS origin.',
   ORIGIN_MISMATCH: 'The saved credential belongs to a different API origin.',
-  ORIGIN_REQUIRED: 'No API origin was chosen and no local server is recorded.',
+  ORIGIN_REQUIRED:
+    'No API origin was chosen and no local server is recorded. Run malm server up, or malm login --api-origin <origin>.',
   PLAN_SIGN_IN_DENIED: 'The plan sign-in was refused at the provider.',
   PLAN_SIGN_IN_ENDED: 'The plan sign-in expired or is already over.',
   PLAN_SIGN_IN_SERVER_TOO_OLD: 'The server is too old for this plan sign-in.',
   PORT_IN_USE: 'A port the local server needs is already in use.',
   PORT_MISMATCH: 'The running local server publishes a different port than requested.',
+  PUBLISH_ADDRESS_INVALID: 'The publish address is not an IPv4 address.',
   PUBLISH_CANCELLED: 'Publishing was cancelled and the run stays private.',
   PUBLISH_CONFIRMATION_REQUIRED: 'Publishing a run makes its results readable by anyone.',
   RENDERING_BASELINE_UNAVAILABLE:

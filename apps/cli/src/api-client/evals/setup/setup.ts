@@ -4,14 +4,16 @@ import type { z } from 'zod';
 import type { accountOptionsSchema } from '../../account.schema.ts';
 import { loadAccount, accountOptionArguments } from '../../account.ts';
 import { apiClientError } from '../../client.ts';
-import { writeLocalJson } from '../../files/local.ts';
-import type { setupOptionsSchema } from './setup.schema.ts';
+import { optionalLocalJson, writeLocalJson } from '../../files/local.ts';
+import { setupOperationSchema, type setupOptionsSchema } from './setup.schema.ts';
 import { extractSecretPins } from './lock.ts';
 import { openInputs } from './files.ts';
 import { jsonHash, syncDefinition } from './definition.ts';
 import { uploadInputs } from './upload.ts';
 import { setupFailure } from './errors.ts';
 import { inputPaths, parseSetupOptions, readSetupSource } from './source.ts';
+import type { SetupOptions, SetupSource } from './source.ts';
+import type { Skipped } from './plugin-folder.ts';
 import { prepareOperation } from './operation.ts';
 import type { SetupContext } from './operation.ts';
 import { assertConfigUnchanged, commitLockEntry } from './commit.ts';
@@ -93,24 +95,46 @@ const recoveryArgv = (context: SetupContext) => {
 
 type AccountOptions = z.infer<typeof accountOptionsSchema>;
 
+const openSetupInputs = async (options: SetupOptions, source: SetupSource) => {
+  const { paths, vetted, plugin, skipped } = await inputPaths(
+    source.directory,
+    source.declaredInputs,
+    source.config,
+  );
+  // A resume may list a folder's files one by one; the receipt holds only names already accepted.
+  const retained = options.resume
+    ? await optionalLocalJson(source.pending, setupOperationSchema)
+    : null;
+  const saved = source.config.source;
+  const files = await openInputs(source.directory, paths, {
+    plugin,
+    packed: saved?.kind === 'package' ? saved.path : undefined,
+    vetted: new Set([...vetted, ...(retained?.files.map((file) => file.path) ?? [])]),
+  });
+  return { files, skipped };
+};
+
 const configureEvaluation = async (
   accountOptions: AccountOptions,
   raw: z.input<typeof setupOptionsSchema>,
-  interactive = false,
+  /** Shows the file list before anything uploads; `interactive` means a person may be prompted. */
+  report?: {
+    interactive: boolean;
+    list: (paths: string[], skipped: Skipped[]) => void;
+  },
 ) => {
   const options = parseSetupOptions(raw);
   const source = await readSetupSource(options);
-  const saved = source.config.source;
-  const files = await openInputs(
-    source.directory,
-    await inputPaths(source.directory, source.declaredInputs, source.config),
-    { packed: saved?.kind === 'package' ? saved.path : undefined },
+  const { files, skipped } = await openSetupInputs(options, source);
+  report?.list(
+    files.map((item) => item.descriptor.path),
+    skipped,
   );
   const context: SetupContext = {
     options,
     source,
     files,
-    interactive,
+    interactive: report?.interactive === true,
     progress: {
       continuationOptions: await accountOptionArguments(accountOptions),
       stage: 'authenticate',

@@ -23,8 +23,9 @@ export const bundleOptions = (root: string): BuildOptions => ({
     '@malm/contracts': resolve(root, 'packages/contracts/src/index.ts'),
     '@malm/eval-contracts': resolve(root, 'packages/eval-contracts/src/index.ts'),
   },
-  // The root package carries the release version.
+  // The root package carries the release version; an image build also passes its commit.
   define: {
+    MALM_COMMIT: JSON.stringify(process.env['MALM_COMMIT'] ?? ''),
     MALM_VERSION: JSON.stringify(
       z
         .object({ version: z.string().min(1) })

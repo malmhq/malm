@@ -127,7 +127,7 @@ export const usePublicationServer = ({ webOrigin }: { webOrigin?: string } = {})
     const org = await auth.auth.api.createOrganization({
       body: { name: 'Publication', slug: randomUUID(), userId: user.id },
     });
-    const { key } = await auth.createOrganizationApiKey(org.id, user.id, 'flow test');
+    const { key } = await auth.createOrganizationApiKey(org.id, user.id, { name: 'flow test' });
     const run = await createFinishedExecution({
       admin,
       controller,

@@ -139,7 +139,12 @@ const Actions = ({
         <Button key="save" type="submit" form={formId} size="sm" disabled={saving}>
           Save key
         </Button>
-      ) : null}
+      ) : (
+        // Never enabled: the dialog closes itself once the provider approves.
+        <Button key="done" size="sm" disabled>
+          Done
+        </Button>
+      )}
     </>
   );
 };
@@ -203,7 +208,8 @@ export const ConnectDialog = ({
       open
       onOpenChange={openChange}
       title={dialogTitle(provider, steps.step)}
-      cancel={steps.step !== 'key'}
+      // A reconnect has no Back, so Cancel stays as its way out.
+      cancel={steps.step === 'choose' || (steps.step === 'plan' && !steps.canGoBack)}
       lead={
         <span className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-muted text-foreground">
           {provider.logo}

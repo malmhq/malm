@@ -94,11 +94,9 @@ const setInitialPassword = async (
       password: await context.password.hash(password),
     });
   }
-  const key = await instance.createOrganizationApiKey(
-    state.organization.id,
-    state.user.id,
-    localCliKeyName,
-  );
+  const key = await instance.createOrganizationApiKey(state.organization.id, state.user.id, {
+    name: localCliKeyName,
+  });
   // Only the newest local CLI key stays valid, so an interrupted run leaves no unused key behind.
   await context.adapter.deleteMany({
     model: 'apikey',

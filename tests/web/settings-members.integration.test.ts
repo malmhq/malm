@@ -70,6 +70,16 @@ test.skipIf(!dbUrl)('an admin invites, changes a role, removes and cancels', asy
   const page = await membersPage(owner.email);
   const newcomer = `new-${owner.organizationId}@example.test`;
 
+  await page.getByRole('button', { name: 'Invite' }).click();
+  await page.getByRole('dialog').getByText('Role', { exact: true }).click();
+  // The list opens with focus inside; closing it leaves the select focused.
+  await page.getByRole('option', { name: 'Member' }).waitFor();
+  await page.keyboard.press('Escape');
+  await expect
+    .poll(() => page.evaluate('document.activeElement.labels?.[0]?.textContent'))
+    .toBe('Role');
+  await page.getByRole('button', { name: 'Cancel' }).click();
+
   await invite(page, newcomer);
   await expect.poll(() => page.getByText('Invited ').count()).toBe(1);
   await join(page, 'Sara Lind');
