@@ -109,8 +109,7 @@ them yet.
 
 `eval.json` alone picks each agent's credential: `auth` is `api-key`, `claude-plan`,
 `chatgpt-plan` or `opencode-go-plan` (see [eval.json](/reference/eval-json)). Saving a login only makes
-it available: `malm ai-providers add claude-plan` for Claude (it opens `claude setup-token`, then you paste the token it prints into a hidden prompt,
-or pass `--from-env [VARIABLE]`, default `CLAUDE_CODE_OAUTH_TOKEN`), or `malm ai-providers add chatgpt-plan`
+it available: `malm ai-providers add claude-plan` for Claude (where the server has the Claude browser sign-in it works like the two below; elsewhere it opens `claude setup-token`, then you paste the token it prints into a hidden prompt; `--from-env [VARIABLE]`, default `CLAUDE_CODE_OAUTH_TOKEN`, uploads a token you already have), or `malm ai-providers add chatgpt-plan`
 for ChatGPT, or `malm ai-providers add opencode-go-plan` for OpenCode Go. The last two sign in through the
 server: the command prints an address and a code, you approve it in a browser on any machine, and the
 `--poll` command it names saves the login as an encrypted organization secret. They need no terminal and no

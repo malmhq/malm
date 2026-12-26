@@ -12,7 +12,7 @@ import { listSecrets, type SecretAccount } from '../api-client/secrets/client.ts
 import { CliError } from '../errors.ts';
 import { printResult, type OutputMode } from '../presentation.ts';
 
-export type SignInPlan = 'chatgpt-plan' | 'opencode-go-plan';
+export type SignInPlan = 'claude-plan' | 'chatgpt-plan' | 'opencode-go-plan';
 type Context = { account: SecretAccount; plan: SignInPlan; mode: OutputMode };
 
 const root = (account: SecretAccount) =>
@@ -52,7 +52,19 @@ const command = ({ account, plan }: Context, id: string) => [
 const startAgain = ({ plan }: Context) =>
   `Run malm ai-providers list to see whether the plan was saved; if not, run malm ai-providers add ${plan} again.`;
 
-/** Starts a sign-in and prints what the person approves on the provider's own page. */
+/**
+ * Why this server cannot start a Claude sign-in: not configured (501), or older than the flow
+ * (400 and 404, or a refused key). Claude then falls back to a pasted setup token.
+ */
+const noClaudeSignIn = (error: unknown, account: SecretAccount) =>
+  error instanceof ApiHttpError &&
+  ([400, 404, 501].includes(error.status) ||
+    (error.status === 403 && account.identity.actor.kind === 'api-key'));
+
+/**
+ * Starts a sign-in and prints what the person approves on the provider's own page. Returns
+ * false, having printed nothing, when the server has no Claude sign-in.
+ */
 export const startPlanSignIn = async (context: Context) => {
   const { account, plan, mode } = context;
   const started = await requestApiJson(
@@ -60,8 +72,14 @@ export const startPlanSignIn = async (context: Context) => {
     planSignInSchema,
     { method: 'POST', statuses: [201], json: toJsonValue({ plan }) },
   ).catch((error: unknown) => {
+    if (plan === 'claude-plan' && noClaudeSignIn(error, account)) {
+      return undefined;
+    }
     throw serverTooOld(error, account);
   });
+  if (started === undefined) {
+    return false;
+  }
   const argv = command(context, started.id);
   printResult(
     {
@@ -84,6 +102,13 @@ export const startPlanSignIn = async (context: Context) => {
       next: `Approving adds your plan to the server above; do not enter a code someone else sent you. After approving, run:\n${argv.join(' ')}`,
     },
   );
+  return true;
+};
+
+const renewal: Record<SignInPlan, string> = {
+  'claude-plan': '',
+  'chatgpt-plan': ' Run this command again in about 10 days.',
+  'opencode-go-plan': ' Run this command again in about 30 days.',
 };
 
 /** Asks the server once; it saves the login as soon as the provider has approved it. */
@@ -156,6 +181,6 @@ export const pollPlanSignIn = async (context: Context, id: string) => {
       ['Secret', saved.name],
       ['Revision', String(saved.revision)],
     ],
-    next: `Run malm ai-providers list to see it, then malm eval execute --evaluation <id>; an agent runs on the plan only when eval.json names it ("auth": {"kind": "${plan}"}). Run this command again in about ${plan === 'chatgpt-plan' ? '10' : '30'} days.`,
+    next: `Run malm ai-providers list to see it, then malm eval execute --evaluation <id>; an agent runs on the plan only when eval.json names it ("auth": {"kind": "${plan}"}).${renewal[plan]}`,
   });
 };
