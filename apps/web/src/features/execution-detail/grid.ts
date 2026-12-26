@@ -1,4 +1,4 @@
-import { modelLabel } from '#/components/agent-icons';
+import { agentModelLabel } from '@malm/eval-contracts/model-label';
 import { countKinds } from '#/components/executions/execution-status';
 import type { StatusChipKind } from '#/components/executions/execution-status';
 import type { components } from '#/lib/api-schema.gen';
@@ -46,7 +46,7 @@ export const finishedGrid = (results: Results): Grid => ({
     key: agentKey(agent),
     kind: agent.coding_agent,
     kinds: [agent.coding_agent],
-    model: modelLabel(agent),
+    model: agentModelLabel(agent),
   })),
   rows: results.scenarios.map(({ id }) => ({
     scenario: id,
@@ -85,7 +85,7 @@ export const runningGrid = (execution: Execution): Grid => {
       key: String(index),
       kind: agent.harness,
       kinds: [agent.harness],
-      model: modelLabel(agent),
+      model: agentModelLabel(agent),
     })),
     rows: scenarios.map(({ id }) => ({
       scenario: id,

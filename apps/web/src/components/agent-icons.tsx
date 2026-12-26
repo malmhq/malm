@@ -49,10 +49,6 @@ const agents: Record<string, { name: string; asset: BrandAssetData }> = {
   'opencode-go-plan': { name: 'OpenCode', asset: opencodeAsset },
 };
 
-/** The model, naming the host only when it is not the lab's own API. */
-export const modelLabel = ({ model, host }: { model: string; host?: string }) =>
-  host === undefined || model.startsWith(`${host}/`) ? model : `${model} (${host})`;
-
 /** The display name of an agent kind, or the kind itself when it is not one the API returns. */
 export const agentName = (kind: string) => agents[kind]?.name ?? kind;
 

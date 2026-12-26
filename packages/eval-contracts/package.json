@@ -5,7 +5,8 @@
   "license": "Apache-2.0",
   "type": "module",
   "exports": {
-    ".": "./dist/src/index.js"
+    ".": "./dist/src/index.js",
+    "./model-label": "./src/platform/model/label.ts"
   },
   "scripts": {
     "build": "tsc --project tsconfig.json",
