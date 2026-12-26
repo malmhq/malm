@@ -31,11 +31,14 @@ export const composeLogService = (value: string): ComposeLogService => {
 
 const logsOptionsSchema = serverLogsOptionsSchema.pick({ tail: true, follow: true });
 
-/** `malm server logs`: attach this terminal to one service's output. */
+/** `malm server logs`: attach this terminal to one service's output, or pass each line to `onLine`. */
 export const serverLogs = async (
   service: ComposeLogService,
   raw: z.input<typeof logsOptionsSchema>,
-  dependencies: { stream?: (argv: string[]) => Promise<number> } = {},
+  dependencies: {
+    stream?: typeof streamProcess;
+    onLine?: ((line: string) => void) | undefined;
+  } = {},
 ): Promise<void> => {
   const parsed = logsOptionsSchema.safeParse(raw);
   if (!parsed.success) {
@@ -57,7 +60,7 @@ export const serverLogs = async (
   );
   let code: number;
   try {
-    code = await stream(argv);
+    code = await stream(argv, { onLine: dependencies.onLine });
   } catch {
     throw serverError(
       'DOCKER_UNAVAILABLE',

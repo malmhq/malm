@@ -1,4 +1,5 @@
 import { spawn } from 'node:child_process';
+import { createInterface } from 'node:readline';
 import type { z } from 'zod';
 import { cliErrors } from '../errors.ts';
 import type { processResultSchema } from './server.schema.ts';
@@ -17,25 +18,29 @@ export type StreamChild = {
   kill(signal: 'SIGINT' | 'SIGTERM'): boolean;
   once(event: 'error', listener: (error: Error) => void): unknown;
   once(event: 'close', listener: (code: number | null) => void): unknown;
+  stdout?: NodeJS.ReadableStream | null;
+  stderr?: NodeJS.ReadableStream | null;
 };
 
 export type SpawnStreamChild = (
   command: string,
   args: string[],
-  options: { stdio: ['ignore', 'inherit', 'inherit'] },
+  options: { stdio: ['ignore', 'inherit' | 'pipe', 'inherit' | 'pipe'] },
 ) => StreamChild;
 
 /**
  * Spawn one command with its output attached to this terminal, so long output
  * streams instead of being buffered. SIGINT and SIGTERM are forwarded to the
  * child, so a Ctrl-C or a kill of this CLI stops the container rather than
- * leaving it running. A child killed by either signal is a clean stop.
+ * leaving it running. A child killed by either signal is a clean stop. With
+ * `onLine`, each output line goes to the caller instead of the terminal.
  */
 export const streamProcess = (
   argv: string[],
   dependencies: {
     spawn?: SpawnStreamChild;
     signals?: SignalSource;
+    onLine?: ((line: string) => void) | undefined;
   } = {},
 ): Promise<number> => {
   const [command, ...args] = argv;
@@ -45,9 +50,14 @@ export const streamProcess = (
   const spawnChild: SpawnStreamChild = dependencies.spawn ?? spawn;
   const signals = dependencies.signals ?? process;
   return new Promise((resolve, reject) => {
-    const child = spawnChild(command, args, {
-      stdio: ['ignore', 'inherit', 'inherit'],
-    });
+    const { onLine } = dependencies;
+    const output = onLine ? 'pipe' : 'inherit';
+    const child = spawnChild(command, args, { stdio: ['ignore', output, output] });
+    for (const stream of [child.stdout, child.stderr]) {
+      if (onLine && stream) {
+        createInterface({ input: stream }).on('line', onLine);
+      }
+    }
     let forwarded = false;
     const listeners = forwardedSignals.map((signal) => {
       const listener = () => {

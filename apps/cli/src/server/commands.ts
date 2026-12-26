@@ -175,7 +175,7 @@ const registerStatus = (server: Command, mode: () => OutputMode): void => {
     });
 };
 
-const registerLogs = (server: Command): void => {
+const registerLogs = (server: Command, mode: () => OutputMode): void => {
   server
     .command('logs')
     .description('Stream one service’s logs')
@@ -183,10 +183,34 @@ const registerLogs = (server: Command): void => {
     .option('--tail <lines>', 'Lines of history before streaming', '200')
     .option('--follow', 'Keep streaming new lines')
     .action(async (target: string, raw: { tail?: string; follow?: boolean }) => {
-      await serverLogs(composeLogService(target), {
-        tail: raw.tail ?? '200',
-        follow: raw.follow === true,
-      });
+      const service = composeLogService(target);
+      const json = mode() === 'json';
+      if (json) {
+        // A reader that left, as in `| head -1`, is a stop: serverLogs ends Docker on SIGTERM.
+        process.stdout.on('error', (error: NodeJS.ErrnoException) => {
+          if (error.code !== 'EPIPE') {
+            throw error;
+          }
+          process.emit('SIGTERM', 'SIGTERM');
+        });
+      }
+      await serverLogs(
+        service,
+        { tail: raw.tail ?? '200', follow: raw.follow === true },
+        {
+          onLine: json
+            ? (line) => {
+                process.stdout.write(`${JSON.stringify({ event: 'progress', line })}\n`);
+              }
+            : undefined,
+        },
+      );
+      if (json) {
+        printResult({ service }, 'json', {
+          title: `${service} logs`,
+          next: 'Run malm server status to see which services are running.',
+        });
+      }
     });
 };
 
@@ -232,6 +256,6 @@ export const registerServerCommands = (
   registerUp(server, mode, packageRoot);
   registerDown(server, mode);
   registerStatus(server, mode);
-  registerLogs(server);
+  registerLogs(server, mode);
   registerReset(server, mode, packageRoot);
 };

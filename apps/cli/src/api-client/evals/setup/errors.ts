@@ -85,7 +85,9 @@ const failureHint = (cause: CliError | null, context: SetupFailureContext, next:
     return known;
   }
   if (context.pending) {
-    return `Resume the original setup: ${next.map(shellArgument).join(' ')}. ${lostResponseHint}`;
+    // The server says what to check first; resuming alone would fail again.
+    const fix = cause?.code === 'OBJECT_STORE_UNAVAILABLE' ? `${cause.hint} ` : '';
+    return `${fix}Resume the original setup: ${next.map(shellArgument).join(' ')}. ${lostResponseHint}`;
   }
   return cause?.hint ?? 'Correct the local prerequisite or account access, then repeat setup.';
 };
