@@ -8,6 +8,7 @@ import { pluginInspectionSchema } from '../preparation/prepared-eval-candidate.s
 import { independentReviewingSummarySchema } from './automatic-judgment.schema.ts';
 import { gradingPolicySchema } from './grading-policy.schema.ts';
 import { evaluationTakeawaySchema } from './evaluation-analysis.schema.ts';
+import { checkResultsSchema } from './grade.schema.ts';
 import { trialCheckDetailsSchema } from './trial-details.schema.ts';
 
 export const evaluationArtifactSchemaVersion = '0.2.0' as const;
@@ -154,6 +155,7 @@ const trialSchema = z
       .optional(),
     trace: traceArtifactReferenceSchema,
     findings: z.array(findingSchema),
+    interface_calls: checkResultsSchema.shape.interface_calls,
     reviews: z.array(reviewSchema),
     limitations: z.array(text),
     feedback: feedbackSchema.nullable(),

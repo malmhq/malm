@@ -491,7 +491,7 @@ Requirements:
 | `mcp`        | An MCP tool was called, with matching arguments and result                                            |
 | `tool`       | A plugin's own OpenCode tool (not MCP) was called, with matching arguments and result. OpenCode only. |
 | `file`       | A file exists, isn't empty, or has a given `sha256`                                                   |
-| `call-limit` | The agent made at most `max_calls` calls to the interface                                             |
+| `call-limit` | The agent made 1 to `max_calls` calls to the interface                                                |
 | `sequence`   | The listed requirements passed, in that order                                                         |
 
 A `sequence` lists at least two different `cli`, `mcp` or `tool` requirements, and each must expect success.

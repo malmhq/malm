@@ -90,6 +90,11 @@ const toFindings = (entry: TrialEntry, { secrets, traces }: ArtifactSources) => 
   );
 };
 
+const toInterfaceCalls = (entry: TrialEntry) => {
+  const calls = entry.grade?.checks.interface_calls;
+  return calls ? { interface_calls: calls } : {};
+};
+
 const toTrial = (entry: TrialEntry, sources: ArtifactSources) => {
   const tracePaths = sources.tracePaths ?? new Map<string, string>();
   return {
@@ -114,6 +119,7 @@ const toTrial = (entry: TrialEntry, sources: ArtifactSources) => {
       ? { status: 'available', path: tracePaths.get(entry.trial.trial_id) }
       : { status: 'unavailable' },
     findings: toFindings(entry, sources),
+    ...toInterfaceCalls(entry),
     reviews: toReviews(entry),
     limitations: entry.grade?.limitations ?? [],
     feedback: toFeedback(entry),

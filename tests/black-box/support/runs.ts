@@ -18,6 +18,7 @@ import {
   rerunSchema,
   resultsSchema,
   setupSchema,
+  oneScenarioSchema,
   showSchema,
 } from './shapes.schema.ts';
 
@@ -99,6 +100,30 @@ export const setupVenvCanary = async (account: Account): Promise<Eval> => {
     join(directory, 'eval.json'),
     text.replace('Run exactly', () => `${fill} Run exactly`),
   );
+  return setupDirectory(account, directory);
+};
+
+/**
+ * The CLI canary as two scenarios without a call limit: one agent runs `echo` then the product, the
+ * other only `echo`.
+ */
+export const setupCallCountCanary = async (account: Account): Promise<Eval> => {
+  const directory = await scratchDirectory('malm-black-box-calls-');
+  const text = await readFile(join(canaryEvals, 'claude-cli-npm', 'eval.json'), 'utf8');
+  const canary = oneScenarioSchema.parse(JSON.parse(text));
+  const [scenario] = canary.scenarios;
+  const scripted = (id: string, ...commands: string[]) => ({
+    ...scenario,
+    id,
+    // The limit is the only requirement, so it alone decides the trial.
+    requirements: [{ id: 'budget', kind: 'call-limit', max_calls: 3 }],
+    prompt: commands.map((command) => `fake-run: \`${command}\``).join(' '),
+  });
+  const scenarios = [
+    scripted('uses-product', 'echo start', 'semver 1.2.3'),
+    scripted('ignores-product', 'echo 1.2.3'),
+  ];
+  await writeFile(join(directory, 'eval.json'), JSON.stringify({ ...canary, scenarios }));
   return setupDirectory(account, directory);
 };
 

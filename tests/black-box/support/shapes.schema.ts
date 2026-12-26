@@ -245,6 +245,41 @@ export const packageVersionSchema = z.object({ version: z.string() });
 /** `GET /v1/me`: the organization a credential acts in. */
 export const identitySchema = z.looseObject({ organization: z.looseObject({ id: z.string() }) });
 
+/** `execution results`: each trial's two call counts. */
+export const callCountsSchema = z.looseObject({
+  results: z.looseObject({
+    execution: z.looseObject({
+      trials: z.array(
+        z.looseObject({
+          scenario_id: z.string(),
+          result: z.string(),
+          facts: z.looseObject({ actions: z.number() }),
+          interface_calls: z.looseObject({ confirmed_calls: z.number(), coverage: z.string() }),
+        }),
+      ),
+    }),
+  }),
+});
+
+/** `execution results`: each trial's verdict, interface calls and findings. */
+export const skillResultsSchema = z.looseObject({
+  results: z.looseObject({
+    execution: z.looseObject({
+      trials: z.array(
+        z.looseObject({
+          scenario_id: z.string(),
+          result: z.string(),
+          interface_calls: z.looseObject({ confirmed_calls: z.number(), coverage: z.string() }),
+          findings: z.array(z.looseObject({ explanation: z.string() })),
+        }),
+      ),
+    }),
+  }),
+});
+
+/** A canary `eval.json` with its one scenario, to copy it. */
+export const oneScenarioSchema = z.looseObject({ scenarios: z.tuple([z.looseObject({})]) });
+
 /** What an `eval setup --init` starter installs and tests. */
 export const starterSchema = z
   .looseObject({ interface: z.looseObject({}), source: z.looseObject({}) })

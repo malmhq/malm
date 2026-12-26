@@ -83,11 +83,17 @@ const directedSteps = (prompt: string, names: string[]): Step[] => {
       ...(names.includes('ToolSearch')
         ? [{ name: 'ToolSearch', input: { query: `select:${tool}`, max_results: 1 } }]
         : []),
-      { name: tool, input: toolInputSchema.parse(JSON.parse(match[2] ?? '{}')) },
+      // OpenCode quotes its prompt argument, so the quotes arrive escaped.
+      {
+        name: tool,
+        input: toolInputSchema.parse(JSON.parse((match[2] ?? '{}').replaceAll('\\"', '"'))),
+      },
     ];
   });
+  // OpenCode names its shell tool in lower case.
+  const shell = names.includes('bash') ? 'bash' : 'Bash';
   const run = [...prompt.matchAll(/fake-run: `([^`]+)`/gu)].map((match) => ({
-    name: 'Bash',
+    name: shell,
     input: { command: match[1] ?? '', description: 'Run command' },
   }));
   return [...mcp, ...run];
@@ -107,7 +113,7 @@ const stepsFor = (body: Body): Step[] => {
   const names = body.tools?.map((tool) => tool.name) ?? [];
   const prompt = firstPrompt(body.messages);
   const task = firstUserText(body.messages);
-  if (/fake-(run|mcp): /u.test(task) && names.includes('Bash')) {
+  if (/fake-(run|mcp): /u.test(task) && names.some((name) => /^bash$/iu.test(name))) {
     return directedSteps(task, names);
   }
   if (prompt.includes('sequential-thinking MCP server') && names.includes('Bash')) {

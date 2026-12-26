@@ -4,6 +4,7 @@ import {
   mcpObservationSchema,
   shellSubmissionSchema,
   nativeToolObservationSchema,
+  skillObservationSchema,
 } from '../../evidence/observations.schema.ts';
 import type { readHarborTrajectory } from '../../evidence/harbor/read-harbor-evidence.ts';
 
@@ -12,6 +13,7 @@ export const callObservationsSchema = z.object({
   cli: z.array(cliObservationSchema),
   mcp: z.array(mcpObservationSchema),
   native_tools: z.array(nativeToolObservationSchema).optional(),
+  skills: z.array(skillObservationSchema).optional(),
   call_coverage: z.enum(['complete', 'partial', 'unavailable']),
   limitations: z.array(z.string()),
 });
@@ -22,6 +24,11 @@ export const taskTrajectorySchema =
 export type TaskTrajectory = z.infer<typeof taskTrajectorySchema>;
 
 export const recordedOutputSchema = z.json();
+
+export const skillArgumentsSchema = z.looseObject({
+  skill: z.string().optional(),
+  name: z.string().optional(),
+});
 
 export const failedMcpBatchSchema = z.object({
   results: z

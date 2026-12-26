@@ -183,6 +183,9 @@ const checkObservationConsistency = (observations: ObservationSet, context: z.Re
   }
 };
 
+/** A task call that loaded or invoked a Skill of the plugin under test. */
+export const skillObservationSchema = z.object({ id: z.string(), evidence }).strict();
+
 /** Source readers supply facts, never check verdicts. Null means unknown, not zero. */
 export const gradingObservationsSchema = z
   .object({
@@ -190,6 +193,7 @@ export const gradingObservationsSchema = z
     cli: z.array(cliObservationSchema),
     mcp: z.array(mcpObservationSchema),
     native_tools: z.array(nativeToolObservationSchema).optional(),
+    skills: z.array(skillObservationSchema).optional(),
     files: z.array(fileObservationSchema),
     call_coverage: z
       .enum(['complete', 'partial', 'unavailable'])

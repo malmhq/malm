@@ -11,7 +11,10 @@ import { checkCommandResult } from './cli/check-command-result.ts';
 import { checkToolResult } from './mcp/check-tool-result.ts';
 import { checkOutputFile } from './shared/check-output-file.ts';
 import { checkCallSequence } from './sequence/check-call-sequence.ts';
-import { checkInterfaceCallCount } from './shared/check-interface-call-count.ts';
+import {
+  checkInterfaceCallCount,
+  countInterfaceCalls,
+} from './shared/check-interface-call-count.ts';
 import { scenarioResult } from './shared/scenario-result.ts';
 
 const checkRequirement = (
@@ -91,6 +94,7 @@ export const gradeTrial = ({
       findings: (scenario.requirements ?? []).map((requirement) =>
         gradeRequirement(requirement, scenario, observations),
       ),
+      interface_calls: countInterfaceCalls(observations),
     },
     limitations: observations.limitations,
   });
