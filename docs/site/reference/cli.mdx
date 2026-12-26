@@ -56,13 +56,14 @@ Options:
 
 #### `malm ai-providers add claude-plan`
 
-Upload a Claude plan token to the selected server as an encrypted organization secret; the value is never printed. Malm opens claude setup-token, then you paste the token it prints. Needs an organization admin. An eval uses it only when an agent in eval.json sets auth &#123;"kind": "claude-plan"&#125;, and it is delivered into whichever sandbox runs the trial
+Save a Claude plan login on the selected server. Where the server has the Claude browser sign-in, it prints an address and a code, then check with --poll. Elsewhere it takes a setup token: Malm opens claude setup-token, then you paste the token it prints; the value is never printed. An eval uses it only when an agent in eval.json sets auth &#123;"kind": "claude-plan"&#125;, and it is delivered into whichever sandbox runs the trial
 
 Options:
 
-| Option                  | Required | Description                                                                                                                        | Default |
-| ----------------------- | -------- | ---------------------------------------------------------------------------------------------------------------------------------- | ------- |
-| `--from-env [variable]` | No       | Read the token from this environment variable (default: CLAUDE_CODE_OAUTH_TOKEN) instead of opening claude setup-token and pasting |         |
+| Option                  | Required | Description                                                                                                    | Default |
+| ----------------------- | -------- | -------------------------------------------------------------------------------------------------------------- | ------- |
+| `--poll <sign-in-id>`   | No       | Check a started sign-in, and save it once it is approved                                                       |         |
+| `--from-env [variable]` | No       | Upload the setup token from this environment variable (default: CLAUDE_CODE_OAUTH_TOKEN) instead of signing in |         |
 
 #### `malm ai-providers add opencode-go-plan`
 
@@ -654,7 +655,7 @@ Subcommands: `malm skills install`.
 
 ### `malm skills install`
 
-Install the Malm Skills for your whole user account. The CLI already does this at install and at the first command; run this to repair them (malm eval setup --init adds them to one project)
+Install the Malm Skills for your whole user account. The CLI already does this at install and at the first command; run this to repair them (malm eval setup --init adds them to one project). MALM_SKIP_SKILLS_INSTALL=1 turns the automatic installation and upgrades off
 
 Options:
 
