@@ -30,14 +30,27 @@ afterEach(async ({ task }) => {
   }
   const { project, home } = stack.account;
   await mkdir(logs, { recursive: true });
-  // `docker cp` reads as the daemon: on Linux the runner cannot read the controller's files.
-  await promisify(execFile)('docker', [
-    'cp',
-    `${project}-controller-1:${home}/server/controller/runs`,
-    join(logs, 'controller-runs'),
-  ]).catch((error: unknown) => {
+  // One archive: the controller's files are read-only, and on Linux not the runner's to read.
+  const archive = await promisify(execFile)(
+    'docker',
+    [
+      'exec',
+      `${project}-controller-1`,
+      'tar',
+      '-czf',
+      '-',
+      '-C',
+      `${home}/server/controller/runs`,
+      '.',
+    ],
+    { encoding: 'buffer', maxBuffer: 512 * 1024 * 1024 },
+  ).catch((error: unknown) => {
     console.warn(`Controller runs were not saved: ${String(error)}`);
+    return undefined;
   });
+  if (archive) {
+    await writeFile(join(logs, 'controller-runs.tar.gz'), archive.stdout);
+  }
 });
 
 afterAll(async () => {
@@ -107,7 +120,7 @@ describe('a plugin that is only a Skill', () => {
     expect([stack.up.code, model.code, other.code]).toStrictEqual([0, 0, 0]);
   });
 
-  test.for([...harnesses, ...Array.from({ length: 5 }, () => harnesses[2] ?? harnesses[0]!)])(
+  test.for(harnesses)(
     '$format: a used Skill passes the call limit, an unused one is product not used',
     async (harness) => {
       if (!stack) {
