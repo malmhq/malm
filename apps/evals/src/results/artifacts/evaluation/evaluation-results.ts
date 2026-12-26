@@ -97,6 +97,7 @@ const toInterfaceCalls = (entry: TrialEntry) => {
 
 const toTrial = (entry: TrialEntry, sources: ArtifactSources) => {
   const tracePaths = sources.tracePaths ?? new Map<string, string>();
+  const { harness, model, host } = entry.coding_agent;
   return {
     trial_id: entry.trial.trial_id,
     attempt: entry.trial.attempt,
@@ -104,8 +105,9 @@ const toTrial = (entry: TrialEntry, sources: ArtifactSources) => {
     repetition: entry.trial.repetition,
     execution_status: entry.trial.status,
     ...toTrialTimes(entry),
-    coding_agent: entry.coding_agent.kind,
-    model: entry.coding_agent.model,
+    coding_agent: harness,
+    model,
+    host,
     auth_method: entry.auth_method,
     ...(entry.trial.observed_coding_agent_version
       ? { coding_agent_version: entry.trial.observed_coding_agent_version }
@@ -145,8 +147,9 @@ const toExecution = (execution: Execution, sources: ArtifactSources) => ({
   summary: execution.summary,
   ...(execution.takeaway ? { takeaway: execution.takeaway } : {}),
   coding_agents: execution.agents.map((agent) => ({
-    coding_agent: agent.kind,
+    coding_agent: agent.harness,
     model: agent.model,
+    host: agent.host,
     summary: agent.summary,
     auth_method: agent.auth_method,
   })),

@@ -19,7 +19,7 @@ test('cancellation preserves the first completed judgment and never launches pen
     const fixture = await createReviewFixture(home);
     const selected = await selectSavedReviews(fixture.executionId, {
       codingAgent: 'claude',
-      model: 'fixture-model',
+      model: 'anthropic/fixture-model',
       config: { ...fixture.config, settings: { repetitions: 1, concurrency: 1 } },
     });
     const controller = new AbortController();

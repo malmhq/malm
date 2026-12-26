@@ -41,7 +41,7 @@ describe.skipIf(!dbUrl)('execution list through HTTP and PostgreSQL', () => {
       );
     }
     await suite.admin.execute(
-      sql`UPDATE malm.executions SET config=jsonb_set(jsonb_set(config,'{agents,trials,0,kind}','"claude"'),'{agents,trials,0,model}','"sonnet"') WHERE id=${running}::uuid`,
+      sql`UPDATE malm.executions SET config=jsonb_set(jsonb_set(jsonb_set(config,'{agents,trials,0,harness}','"claude"'),'{agents,trials,0,model}','"anthropic/sonnet"'),'{agents,trials,0,host}','"anthropic"') WHERE id=${running}::uuid`,
     );
     await suite.admin.execute(
       sql`UPDATE malm.executions SET config=jsonb_set(config,'{scenarios,0,id}','"other-scenario"') WHERE id=${cancelled}::uuid`,
@@ -65,7 +65,7 @@ describe.skipIf(!dbUrl)('execution list through HTTP and PostgreSQL', () => {
       product_version: null,
       commit: null,
       branch: null,
-      agents: [{ kind: 'opencode', model: 'deepseek/deepseek-flash' }],
+      agents: [{ harness: 'opencode', model: 'deepseek/deepseek-flash', host: 'deepseek' }],
       trials_total: 1,
       trials_done: 0,
       trials_passed: null,
@@ -128,7 +128,7 @@ describe.skipIf(!dbUrl)('execution list through HTTP and PostgreSQL', () => {
           id: running,
           status: 'running',
           evaluation_name: config.name,
-          agents: [{ kind: 'claude', model: 'sonnet' }],
+          agents: [{ harness: 'claude', model: 'anthropic/sonnet', host: 'anthropic' }],
           trials_total: 1,
         },
       ],

@@ -79,7 +79,7 @@ const configuredAgents = (input: WriteJobInput, installScriptPath: string) =>
     }
     if (input.candidate.kind === 'plugin') {
       configured.agent.kwargs['plugin'] = configureEvaluationPlugin(agent, input.candidate);
-      if (agent.kind === 'opencode') {
+      if (agent.harness === 'opencode') {
         const existing = configured.agent.kwargs['opencode_config'];
         configured.agent.kwargs['opencode_config'] = {
           ...(isJsonObject(existing) ? existing : {}),

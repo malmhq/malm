@@ -12,8 +12,9 @@ test('reviewer version inspection uses a non-root writable home with networking 
     .mockResolvedValueOnce({ stdout: imageId, stderr: '' })
     .mockResolvedValueOnce({ stdout: `${opencodeVersion}\n`, stderr: '' });
   const runtime = await prepareReviewRuntime({
-    kind: 'opencode',
+    harness: 'opencode',
     model: 'deepseek/deepseek-flash',
+    host: 'deepseek' as const,
     auth: { kind: 'api-key', key_env: 'DEEPSEEK_API_KEY' },
   });
   const image: unknown = expect.stringMatching(/^malm-judge:[a-f0-9]{64}$/u);
@@ -44,8 +45,9 @@ test('reviewer version inspection uses a non-root writable home with networking 
 });
 
 const claude = {
-  kind: 'claude',
-  model: 'claude-sonnet-5-6',
+  harness: 'claude',
+  model: 'anthropic/claude-sonnet-5-6',
+  host: 'anthropic' as const,
   auth: { kind: 'api-key', key_env: 'ANTHROPIC_API_KEY' },
 } as const;
 

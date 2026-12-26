@@ -7,8 +7,9 @@ import { icon } from './icons.ts';
 import { trial as reportTrial } from './fixtures/render-trial-summary.fixture.ts';
 
 const agent: ReportTrial['coding_agent'] = {
-  kind: 'codex',
-  model: 'test-model',
+  harness: 'codex',
+  model: 'openai/test-model',
+  host: 'openai' as const,
   auth: { kind: 'api-key', key_env: 'TEST_MODEL_KEY' },
 };
 
@@ -87,7 +88,7 @@ for (const result of ['passed', 'failed'] as const) {
     expect(content).toMatch(/>View details</u);
     expect(content.replaceAll(/<[^>]*>/gu, '')).not.toMatch(/Passed|Failed|\d+%/u);
     expect(groups).toStrictEqual([
-      { id: 'case-0-0', title: 'list-items — codex / test-model', trials: [entry] },
+      { id: 'case-0-0', title: 'list-items — codex / openai/test-model', trials: [entry] },
     ]);
   });
 }
@@ -214,7 +215,7 @@ test('an agent with no repetitions remains incomplete and reports missing metric
   );
   expect(groups[1]).toStrictEqual({
     id: 'case-0-1',
-    title: 'list-items — codex / test-model',
+    title: 'list-items — codex / openai/test-model',
     trials: [],
   });
 });

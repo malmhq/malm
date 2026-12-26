@@ -131,8 +131,9 @@ describe.skipIf(!dbUrl)('a disconnected model key at the sandbox provider', () =
         keysFile: undefined,
         orgId: org,
         agent: {
-          kind: 'claude',
-          model: 'claude-sonnet-5-5',
+          harness: 'claude',
+          model: 'anthropic/claude-sonnet-5-5',
+          host: 'anthropic' as const,
           auth: { kind: 'api-key', key_env: 'MODEL_KEY' },
         },
       }),

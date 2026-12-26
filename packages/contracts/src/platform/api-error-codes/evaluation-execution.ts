@@ -49,6 +49,10 @@ export const evaluationExecutionErrorCodes = {
     status: 409,
     meaning: 'Fresh saved work requires its live owner.',
   },
+  EXECUTION_PREDATES_AGENT_SHAPE: {
+    status: 409,
+    meaning: 'The run was made before the current agent shape and must be run again.',
+  },
   EXECUTION_PREPARATION_DENIED: {
     status: 409,
     meaning: 'Preparation cannot start under the current policy.',

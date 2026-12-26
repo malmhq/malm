@@ -5,15 +5,18 @@ import { expect, test, vi } from 'vitest';
 import { claudeVersion } from '../../../agents/claude/installation.ts';
 import { codexVersion } from '../../../agents/codex/installation.ts';
 import { opencodeVersion } from '../../../agents/opencode/installation.ts';
+import { evalAgentSchema } from '@malm/eval-contracts';
 import { evaluationRuntimeFile } from '../../../runtime-file.ts';
 import { reviewRuntimeRecipe } from '../runtime/prepare-runtime.ts';
 import { providerReviewDefinition } from './definition.ts';
 
-const agent = (kind: 'claude' | 'codex' | 'opencode', model = 'fixture-model') => ({
-  kind,
-  model,
-  auth: { kind: 'api-key' as const, key_env: 'REVIEWER_KEY' },
-});
+const labs = { claude: 'anthropic', codex: 'openai', opencode: 'deepseek' };
+const agent = (harness: keyof typeof labs) =>
+  evalAgentSchema.parse({
+    harness,
+    model: `${labs[harness]}/fixture-model`,
+    auth: { kind: 'api-key', key_env: 'REVIEWER_KEY' },
+  });
 
 test('the reviewer Dockerfile replays only allowed instructions and its identity follows the script', async () => {
   const { dockerfile } = await providerReviewDefinition(agent('claude'));
@@ -48,9 +51,7 @@ test('the reviewer Dockerfile replays only allowed instructions and its identity
 test('each reviewer kind installs its own pinned client', async () => {
   const versions = { claude: claudeVersion, codex: codexVersion, opencode: opencodeVersion };
   for (const kind of ['claude', 'codex', 'opencode'] as const) {
-    const { dockerfile, files } = await providerReviewDefinition(
-      agent(kind, 'anthropic/claude-sonnet-5-5'),
-    );
+    const { dockerfile, files } = await providerReviewDefinition(agent(kind));
     expect(dockerfile).toContain(`RUN bash /tmp/malm/install-${kind}.sh`);
     expect(files[`install-${kind}.sh`]).toContain(versions[kind]);
     expect(files[`install-${kind}.sh`]).toContain(`/usr/local/bin/${kind}`);

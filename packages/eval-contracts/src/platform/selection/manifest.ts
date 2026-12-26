@@ -48,11 +48,22 @@ const isValidCursor = (frozen: TrialSelectionManifest, offset: number, limit: nu
 export const trialSelectionBatch = (
   executionId: string,
   config: EvalConfig,
-  { manifest, offset, limit }: { manifest: TrialSelectionManifest; offset: number; limit: number },
+  {
+    manifest,
+    offset,
+    limit,
+    sealedConfigSha256,
+  }: {
+    manifest: TrialSelectionManifest;
+    offset: number;
+    limit: number;
+    /** Set for a run sealed before its stored config was rewritten. */
+    sealedConfigSha256?: string | undefined;
+  },
 ) => {
   const frozen = trialSelectionManifestSchema.parse(manifest);
   if (
-    frozen.config_sha256 !== canonicalJson(toJsonValue(config)).hash ||
+    frozen.config_sha256 !== (sealedConfigSha256 ?? canonicalJson(toJsonValue(config)).hash) ||
     frozen.matrix_size !== trialMatrixSize(config) ||
     !isValidCursor(frozen, offset, limit)
   ) {

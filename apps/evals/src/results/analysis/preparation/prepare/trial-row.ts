@@ -33,8 +33,9 @@ const reviewRows = (grade: Grade | null): ResultsTrial['reviews'] =>
   ) ?? [];
 
 export const agentColumns = (agent: TrialAgent) => ({
-  coding_agent: agent.kind,
+  coding_agent: agent.harness,
   model: agent.model,
+  host: agent.host,
   auth_method: agent.auth.kind,
 });
 

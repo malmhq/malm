@@ -8,7 +8,7 @@ import { listSandboxes } from '../sandboxes/client.ts';
 import { sandboxFactWarnings } from '../sandboxes/fact-warnings.ts';
 import { planLoginInSandboxWarning } from '../sandboxes/plan-login-warning.ts';
 import type { PlanAuth } from '@malm/eval-contracts';
-import { planDisplayName } from '@malm/eval-contracts';
+import { agentModelLabel, planDisplayName } from '@malm/eval-contracts';
 import { executionSummary } from './execution/access.ts';
 import { detectGit } from './submission/github-git.ts';
 import { executeEvaluation } from './submission/execute.ts';
@@ -111,7 +111,7 @@ const previewFields = (result: Preview) => [
     ? [
         [
           'Analysis',
-          `One analysis starts when the report is ready, run by ${result.analysis.kind} ${result.analysis.model}.`,
+          `One analysis starts when the report is ready, run by ${result.analysis.harness} ${agentModelLabel(result.analysis)}.`,
         ] as const,
       ]
     : []),

@@ -187,7 +187,7 @@ const signInDescriptions: Record<SignInPlan, string> = {
   'chatgpt-plan':
     'Sign in to ChatGPT in a browser to save the plan login on the selected server: prints an address and a code, then check with --poll. Needs no terminal and no local Codex. It lasts about 10 days, so run this again after that. An eval uses it only when a Codex agent in eval.json sets auth {"kind": "chatgpt-plan"}',
   'opencode-go-plan':
-    'Sign in to OpenCode in a browser to save the OpenCode Go plan login on the selected server: prints an address and a code, then check with --poll. Needs no terminal and no local OpenCode. It lasts about 30 days, so run this again after that. An eval uses it only when an opencode-go/... OpenCode agent in eval.json sets auth {"kind": "opencode-go-plan"}',
+    'Sign in to OpenCode in a browser to save the OpenCode Go plan login on the selected server: prints an address and a code, then check with --poll. Needs no terminal and no local OpenCode. It lasts about 30 days, so run this again after that. An eval uses it only when an OpenCode agent with "host": "opencode-go" in eval.json sets auth {"kind": "opencode-go-plan"}',
 };
 
 const registerSignIn = (

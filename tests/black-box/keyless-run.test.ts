@@ -12,7 +12,7 @@ import { join } from 'node:path';
 
 import { afterAll, afterEach, describe, expect, test } from 'vitest';
 
-import { dataOf, malm, malmRaw } from './support/cli.ts';
+import { dataOf, malm } from './support/cli.ts';
 import { buildWheel, packTarball } from './support/packages.ts';
 import { scratchDirectory } from './support/scratch.ts';
 import {
@@ -54,6 +54,7 @@ import {
   serverStatusSchema,
   statusSchema,
   trialTimesSchema,
+  logLineSchema,
 } from './support/shapes.schema.ts';
 import { addPlaceholderModelSecret, startStack } from './support/stack.ts';
 import type { Stack } from './support/stack.ts';
@@ -373,9 +374,9 @@ describe('keyless end-to-end run', () => {
     const execution = await executeEval(stack.account, evaluation);
     await watchExecution(stack.account, execution);
     const results = await malm(stack.account, ['execution', 'results', execution]);
-    const logs = await malmRaw(stack.account, ['server', 'logs', 'controller', '--tail', '100000']);
-    const reviews = logs.stdout
-      .split('\n')
+    const logs = await malm(stack.account, ['server', 'logs', 'controller', '--tail', '100000']);
+    const reviews = logs.progress
+      .map((event) => logLineSchema.parse(event).line)
       .filter((line) => line.includes(execution) && line.includes('"controller_automatic_review"'));
     const cause = 'The saved expectation contains credential material.';
     expect({

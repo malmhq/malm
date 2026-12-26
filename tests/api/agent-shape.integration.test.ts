@@ -1,0 +1,132 @@
+import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { randomUUID } from 'node:crypto';
+import { jsonObjectSchema, parseJson } from '@malm/contracts';
+import { afterAll, beforeAll, describe, expect, test } from 'vitest';
+import { buildServers } from '../../apps/api/src/server.ts';
+import { unusedBuiltIn } from '../../apps/api/src/auth/built-in/unused.fixture.ts';
+import { dbUrl, openDisposablePostgres, runCli } from '../support/disposable-postgres.fixture.ts';
+import { startFakeS3 } from '../support/object-storage.fixture.ts';
+import { enrollOrganization } from '../support/organizations.fixture.ts';
+
+const key = (key_env: string) => ({ kind: 'api-key', key_env });
+const claude = {
+  harness: 'claude',
+  model: 'anthropic/claude-sonnet-5-6',
+  auth: key('ANTHROPIC_API_KEY'),
+};
+const codex = { harness: 'codex', model: 'openai/gpt-5.5', auth: key('OPENAI_API_KEY') };
+const opencode = {
+  harness: 'opencode',
+  model: 'zai/glm-5',
+  host: 'opencode-go',
+  auth: { kind: 'opencode-go-plan' },
+};
+
+describe.skipIf(!dbUrl)('an eval that names a harness, model, host and auth', () => {
+  const org = randomUUID();
+  let database: Awaited<ReturnType<typeof openDisposablePostgres>>;
+  let servers: Awaited<ReturnType<typeof buildServers>>;
+  let storage: Awaited<ReturnType<typeof startFakeS3>>;
+  let origin: string;
+  let directory: string;
+
+  const cli = (args: string[]) =>
+    runCli(origin, args, {
+      env: {
+        PATH: process.env['PATH'],
+        HOME: directory,
+        MALM_HOME: directory,
+        MALM_API_KEY: 'malm_key',
+      },
+      cwd: join(directory, 'project'),
+    });
+
+  const writeEval = async (agent: { auth: { kind: string; key_env?: string | undefined } }) => {
+    const smoke = jsonObjectSchema.parse(
+      parseJson(await readFile('tests/support/context7-smoke.json', 'utf8')),
+    );
+    // A plan agent declares no env entry; a key agent declares its key_env.
+    const { key_env: name } = agent.auth;
+    const config = {
+      ...smoke,
+      agents: { trials: [agent] },
+      env: name ? { [name]: { kind: 'env', from_env: name } } : {},
+    };
+    await writeFile(join(directory, 'project', 'eval.json'), JSON.stringify(config));
+  };
+
+  beforeAll(async () => {
+    database = await openDisposablePostgres('agent_shape');
+    storage = await startFakeS3('agent-shape');
+    await enrollOrganization(database.admin, org, 'Shape');
+    servers = await buildServers({
+      storage: { store: storage.store, bucket: 'agent-shape' },
+      ...unusedBuiltIn,
+      pool: await database.connect('malm_api'),
+      verifyBuiltInApiKey: () =>
+        Promise.resolve({ actor: { kind: 'api-key', id: 'fixture-key' }, org_id: org }),
+    });
+    origin = await servers.publicApi.listen({ host: '127.0.0.1', port: 0 });
+    directory = await mkdtemp(join(tmpdir(), 'malm-agent-shape-'));
+    await mkdir(join(directory, 'project'));
+  }, 120000);
+
+  afterAll(async () => {
+    await servers.publicApi.close();
+    await servers.privateApi.close();
+    await servers.telemetry.shutdown();
+    await storage.close();
+    await database.close();
+    await rm(directory, { recursive: true, force: true });
+  });
+
+  // The preview stops at the first credential the server lacks, named after the host.
+  test.each([
+    { agent: claude, asks: 'no active model secret named \\"anthropic\\"' },
+    { agent: codex, asks: 'no active model secret named \\"openai\\"' },
+    { agent: opencode, asks: 'OpenCode Go plan login' },
+  ])(
+    '$agent.harness validates, syncs and previews',
+    async ({ agent, asks }) => {
+      await writeEval(agent);
+      expect(await cli(['format', 'eval.json', '--check'])).toMatchObject({ code: 0 });
+      const setup = await cli(['eval', 'setup']);
+      expect(setup.code, setup.stdout).toBe(0);
+      const data = jsonObjectSchema.parse(jsonObjectSchema.parse(parseJson(setup.stdout))['data']);
+      const preview = await cli([
+        'eval',
+        'execute',
+        '--evaluation',
+        JSON.stringify(data['evaluation_id']).slice(1, -1),
+        '--dry-run',
+      ]);
+      expect(preview.stdout).toContain(asks);
+    },
+    60000,
+  );
+
+  test.each([
+    {
+      name: 'a harness that cannot run the lab',
+      agent: { harness: 'claude', model: 'openai/gpt-5.5', auth: key('ANTHROPIC_API_KEY') },
+      shows: 'Claude Code runs anthropic/... models only',
+    },
+    {
+      name: 'an auth the harness cannot use',
+      agent: { harness: 'codex', model: 'openai/gpt-5.5', auth: { kind: 'claude-plan' } },
+      shows: 'chatgpt-plan',
+    },
+    {
+      name: 'the old shape',
+      agent: { kind: 'claude', model: 'claude-sonnet-5-5', auth: key('ANTHROPIC_API_KEY') },
+      shows: 'Write each agent as',
+    },
+  ])('refuses $name and shows what is allowed', async ({ agent, shows }) => {
+    await writeEval(agent);
+    const refused = await cli(['format', 'eval.json', '--check']);
+    expect(refused.code).not.toBe(0);
+    expect(refused.stdout + refused.stderr).toContain(shows);
+  });
+});

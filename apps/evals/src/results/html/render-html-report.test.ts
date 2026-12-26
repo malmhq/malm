@@ -41,9 +41,10 @@ const results = (): EvaluationResults => {
           working_directory: '/workspace',
         },
         summary,
-        agents: ['provider/model-a', 'provider/model-b'].map((model) => ({
-          kind: 'codex',
+        agents: ['openai/model-a', 'openai/model-b'].map((model) => ({
+          harness: 'codex' as const,
           model,
+          host: 'openai' as const,
           auth: { kind: 'api-key', key_env: 'TEST_MODEL_KEY' },
           auth_method: 'api-key',
           summary,
@@ -82,11 +83,11 @@ test('each configuration has its own harness and exact model column header', asy
       .filter((column) => column.includes('Codex'))
       .map((column) => ({
         harness: column.includes('Codex'),
-        models: column.match(/provider\/model-[ab]/gu),
+        models: column.match(/openai\/model-[ab]/gu),
       })),
   ).toStrictEqual([
-    { harness: true, models: ['provider/model-a'] },
-    { harness: true, models: ['provider/model-b'] },
+    { harness: true, models: ['openai/model-a'] },
+    { harness: true, models: ['openai/model-b'] },
   ]);
   expect(headers).not.toMatch(/scope="colgroup"|colspan="2"/u);
 });

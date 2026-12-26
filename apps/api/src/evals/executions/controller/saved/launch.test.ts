@@ -10,8 +10,9 @@ vi.mock('../runtime/provider-runtime.ts', () => ({ deliveredModelKey: delivered 
 const { localModelKey, savedChildFailure } = await import('./launch.ts');
 
 const agent = {
-  kind: 'claude' as const,
-  model: 'claude-sonnet-5-5',
+  harness: 'claude' as const,
+  model: 'anthropic/claude-sonnet-5-5',
+  host: 'anthropic' as const,
   auth: { kind: 'api-key' as const, key_env: 'ANTHROPIC_API_KEY' },
 };
 const run = (sandboxHeaderProxy: boolean) => ({

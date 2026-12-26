@@ -109,8 +109,9 @@ const trialFixture = (): Trial => ({
   },
   record_status: 'available',
   coding_agent: {
-    kind: 'codex',
-    model: 'test/model',
+    harness: 'codex',
+    model: 'openai/test/model',
+    host: 'openai' as const,
     auth: { kind: 'api-key', key_env: 'TEST_MODEL_KEY' },
   },
   auth_method: 'api-key',
@@ -169,8 +170,9 @@ const executionFixture = (summary: Summary): Execution => ({
   summary,
   agents: [
     {
-      kind: 'codex',
-      model: 'test/model',
+      harness: 'codex',
+      model: 'openai/test/model',
+      host: 'openai' as const,
       auth: { kind: 'api-key', key_env: 'TEST_MODEL_KEY' },
       auth_method: 'api-key',
       summary,

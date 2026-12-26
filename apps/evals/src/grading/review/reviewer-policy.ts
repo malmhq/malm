@@ -10,8 +10,8 @@ import {
 import type { ReviewSelectionOptions, ReviewerChoice } from './review-options.schema.ts';
 
 const defaults = {
-  codex: 'gpt-6.1-sol',
-  claude: 'claude-opus-5-5',
+  codex: 'openai/gpt-6.1-sol',
+  claude: 'anthropic/claude-opus-5-5',
   opencode: 'deepseek/deepseek-v4-pro',
 };
 
@@ -19,19 +19,12 @@ const defaults = {
 const reviewAccess = (configured: EvalAgent[]): EvalAgent[] => {
   const access = [...configured];
   for (const entry of configured) {
-    if (entry.kind !== 'opencode') {
+    if (entry.harness !== 'opencode') {
       continue;
     }
-    const provider = entry.model.split('/')[0];
-    const client = provider === 'openai' ? 'codex' : provider === 'anthropic' ? 'claude' : null;
-    if (client && !configured.some((item) => item.kind === client)) {
-      access.push(
-        evalAgentSchema.parse({
-          kind: client,
-          model: entry.model.slice(entry.model.indexOf('/') + 1),
-          auth: entry.auth,
-        }),
-      );
+    const client = entry.host === 'openai' ? 'codex' : entry.host === 'anthropic' ? 'claude' : null;
+    if (client && !configured.some((item) => item.harness === client)) {
+      access.push(evalAgentSchema.parse({ harness: client, model: entry.model, auth: entry.auth }));
     }
   }
   return access;
@@ -40,7 +33,8 @@ const reviewAccess = (configured: EvalAgent[]): EvalAgent[] => {
 const choice = (reviewer: EvalAgent, source: ReviewerChoice['source']): ReviewerChoice => ({
   reviewer,
   source,
-  reasoning_effort: reviewer.kind === 'codex' && reviewer.model === defaults.codex ? 'high' : null,
+  reasoning_effort:
+    reviewer.harness === 'codex' && reviewer.model === defaults.codex ? 'high' : null,
 });
 
 const credential = (entries: EvalAgent[]) => {
@@ -53,25 +47,30 @@ const credential = (entries: EvalAgent[]) => {
 
 const overrideModel = (selected: EvalAgent, options: ReviewSelectionOptions) =>
   options.model ??
-  (selected.kind === 'opencode' && !selected.model.startsWith('deepseek/')
+  (selected.harness === 'opencode' && selected.host !== 'deepseek'
     ? selected.model
-    : defaults[selected.kind]);
+    : defaults[selected.harness]);
 
 const explicitReviewer = (access: EvalAgent[], options: ReviewSelectionOptions): ReviewerChoice => {
   const candidates = access.filter((entry) =>
     options.codingAgent
-      ? entry.kind === options.codingAgent
-      : entry.model === options.model || defaults[entry.kind] === options.model,
+      ? entry.harness === options.codingAgent
+      : entry.model === options.model || defaults[entry.harness] === options.model,
   );
   const exact = candidates.filter((entry) => entry.model === options.model);
   const entries = exact.length ? exact : candidates;
-  const clients = new Set(entries.map((entry) => entry.kind));
+  const clients = new Set(entries.map((entry) => entry.harness));
   const selected = credential(entries);
   if (!selected || clients.size !== 1) {
     throw new EvaluationError(gradingErrors.reviewerAgentRequired());
   }
   const model = overrideModel(selected, options);
-  if (selected.kind === 'opencode' && model.split('/')[0] !== selected.model.split('/')[0]) {
+  // OpenCode Go serves several labs; a lab's own API serves only its models.
+  if (
+    selected.harness === 'opencode' &&
+    selected.host !== 'opencode-go' &&
+    !model.startsWith(`${selected.host}/`)
+  ) {
     throw new EvaluationError(gradingErrors.opencodeOverrideProvider());
   }
   return choice({ ...selected, model }, 'explicit');

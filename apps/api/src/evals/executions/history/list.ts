@@ -84,7 +84,11 @@ const listItem = async (client: Transaction, org: string, row: unknown) => {
     product_version: source && 'version' in source ? source.version : null,
     commit,
     branch,
-    agents: execution.config_snapshot.agents.trials.map(({ kind, model }) => ({ kind, model })),
+    agents: execution.config_snapshot.agents.trials.map(({ harness, model, host }) => ({
+      harness,
+      model,
+      host,
+    })),
     trials_total: total,
     trials_done: trials.completed + trials.failed + trials.cancelled + trials.unknown,
     trials_passed: verdict === null ? null : verdicts.passed,
@@ -119,7 +123,7 @@ const passRateFilter = (passRate: string) => {
 const filters = (query: z.infer<typeof executionListQuerySchema>) => {
   const { status, agent, scenario, passRate, created_after, created_before } = query;
   return sql`${passRate ? passRateFilter(passRate) : sql``}${status ? sql` AND e.status=${status}` : sql``}
-       ${agent ? sql` AND e.config->'agents'->'trials' @> jsonb_build_array(jsonb_build_object('kind',${agent}::text))` : sql``}
+       ${agent ? sql` AND e.config->'agents'->'trials' @> jsonb_build_array(jsonb_build_object('harness',${agent}::text))` : sql``}
        ${scenario ? sql` AND e.config->'scenarios' @> jsonb_build_array(jsonb_build_object('id',${scenario}::text))` : sql``}
        ${created_after ? sql` AND e.created_at>=${created_after}::timestamptz` : sql``}
        ${created_before ? sql` AND e.created_at<${created_before}::timestamptz` : sql``}`;

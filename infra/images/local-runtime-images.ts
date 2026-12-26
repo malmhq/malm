@@ -20,14 +20,21 @@ const config: Pick<EvalConfig, 'agents'> = {
   agents: {
     trials: [
       {
-        kind: 'claude',
+        harness: 'claude',
         model: 'anthropic/claude-sonnet-4',
+        host: 'anthropic' as const,
         auth: { kind: 'api-key', key_env: 'BUILD_ONLY' },
       },
-      { kind: 'codex', model: 'openai/gpt-5.5', auth: { kind: 'api-key', key_env: 'BUILD_ONLY' } },
       {
-        kind: 'opencode',
+        harness: 'codex',
+        model: 'openai/gpt-5.5',
+        host: 'openai' as const,
+        auth: { kind: 'api-key', key_env: 'BUILD_ONLY' },
+      },
+      {
+        harness: 'opencode',
         model: 'deepseek/deepseek-flash',
+        host: 'deepseek' as const,
         auth: { kind: 'api-key', key_env: 'BUILD_ONLY' },
       },
     ],
@@ -79,7 +86,7 @@ const buildReviewerImages = async (): Promise<Entry[]> => {
     await prepareReviewRuntime(reviewer);
     entries.push({
       kind: 'judge',
-      installations: [`${reviewer.kind}@${clientVersion}`],
+      installations: [`${reviewer.harness}@${clientVersion}`],
       reference,
     });
   }
