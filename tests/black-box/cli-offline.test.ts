@@ -346,8 +346,8 @@ const referencingEval = async () => {
     ),
   );
   /** Checks the canary with `name` as the evaluation name. */
-  const check = async (name: unknown) => {
-    await writeFile(join(directory, 'eval.json'), JSON.stringify({ ...canary, name }));
+  const check = async (name: unknown, fields: Record<string, unknown> = {}) => {
+    await writeFile(join(directory, 'eval.json'), JSON.stringify({ ...canary, ...fields, name }));
     return malm(account, ['format', 'eval.json', '--check'], { cwd: directory });
   };
   return { repository, directory, check };
@@ -371,6 +371,21 @@ describe('file references in eval.json', () => {
       format: format.code,
       after: parseJson(await readFile(join(directory, 'eval.json'), 'utf8')),
     }).toStrictEqual({ text: 0, pointer: 0, format: 0, after: parseJson(before) });
+  });
+
+  test('a text reference drops one final line ending and no more', async () => {
+    const { directory, check } = await referencingEval();
+    /** An npm version must be exact, so it passes only when no line ending is left on it. */
+    const versioned = async (text: string) => {
+      await writeFile(join(directory, 'VERSION'), text);
+      const source = { kind: 'npm', package: 'semver', version: { $file: 'VERSION' } };
+      return (await check('version', { source })).code;
+    };
+    expect({
+      lf: await versioned('1.2.3\n'),
+      crlf: await versioned('1.2.3\r\n'),
+      two: await versioned('1.2.3\n\n'),
+    }).toStrictEqual({ lf: 0, crlf: 0, two: 2 });
   });
 
   test('a reference that cannot be used is refused with a reason', async () => {

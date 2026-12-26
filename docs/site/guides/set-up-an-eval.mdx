@@ -229,7 +229,7 @@ Where `eval.json` takes a string, you can write a reference to a file, so the va
 }
 ```
 
-- `{ "$file": "prompt.md" }` is the file's whole text, trailing newline included.
+- `{ "$file": "prompt.md" }` is the file's text without one final line ending (`\n` or `\r\n`).
 - With `pointer`, an [RFC 6901](https://www.rfc-editor.org/rfc/rfc6901) JSON pointer, the file is read as JSON and the value there is used. It must be a string or a number.
 - The path is relative to `eval.json` and stays inside the Git repository, or inside the folder of `eval.json` without Git.
 - Setup refuses a file it would not upload: a link, a [secret file](#upload-it), a file Git ignores and the other names a preparation folder leaves out. Secrets belong in `env`.

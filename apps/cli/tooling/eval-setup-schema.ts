@@ -5,7 +5,7 @@ import { evaluationAuthoringJsonSchema, evaluationSchemaUrl } from '@malm/eval-c
 const fileReference = {
   type: 'object',
   description:
-    'Takes the value from a file beside eval.json: its text, or with pointer the string or number at that RFC 6901 JSON pointer.',
+    'Takes the value from a file beside eval.json: its text without one final line ending, or with pointer the string or number at that RFC 6901 JSON pointer.',
   properties: { $file: { type: 'string' }, pointer: { type: 'string' } },
   required: ['$file'],
   additionalProperties: false,

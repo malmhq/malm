@@ -131,7 +131,9 @@ const resolveReferences = async (directory: string, authored: JsonValue) => {
       sha256,
     };
     used.push({ at, reference: recorded });
-    return reference.pointer === undefined ? text : pick(text, reference.pointer, label(recorded));
+    return reference.pointer === undefined
+      ? text.replace(/\r?\n$/u, '')
+      : pick(text, reference.pointer, label(recorded));
   };
   const walk = async (value: JsonValue, at: string[]): Promise<JsonValue> => {
     if (Array.isArray(value)) {
