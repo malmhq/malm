@@ -114,7 +114,7 @@ const invocation = (account: Account, args: readonly string[], options: CliOptio
   };
 };
 
-/** The CLI's raw output, for a command whose stdout is not one envelope (`server logs`). */
+/** The CLI's raw output, for a command whose stdout is not one envelope. */
 export const malmRaw = (
   account: Account,
   args: readonly string[],
@@ -199,6 +199,25 @@ export const startMalm = (account: Account, args: readonly string[], options: Cl
       return code === null ? null : readResult(code, stdout, stderr);
     },
   };
+};
+
+/** Run the CLI as `malm … | head -1` does: read the first output, then close the pipe. */
+export const malmIntoClosedPipe = (
+  account: Account,
+  args: readonly string[],
+  options: CliOptions = {},
+): Promise<{ code: number | null; stderr: string }> => {
+  const { argv, cwd, env } = invocation(account, args, options);
+  const child = spawn(process.execPath, argv, { cwd, env, timeout: 30_000 });
+  let stderr = '';
+  child.stderr.setEncoding('utf8').on('data', (chunk: string) => (stderr += chunk));
+  child.stdout.once('data', () => child.stdout.destroy());
+  return new Promise((resolve, reject) => {
+    child.once('error', reject);
+    child.once('close', (code) => {
+      resolve({ code, stderr });
+    });
+  });
 };
 
 /** The organization key `malm server up` wrote under the home. */
