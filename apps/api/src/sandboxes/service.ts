@@ -18,7 +18,11 @@ import {
 import type { Database, Transaction } from '../database/connection.ts';
 import { sandboxSelections } from '../evals/database/tables/sandbox-selections.ts';
 import { secrets } from '../evals/database/tables/secrets.ts';
-import { readCredentialsPayload, type SecretCipher } from '../secrets/encryption.ts';
+import {
+  readCredentialsPayload,
+  secretKeyUnavailable,
+  type SecretCipher,
+} from '../secrets/encryption.ts';
 import { secretNotFound } from '../secrets/oauth-errors.ts';
 import { keyRejected } from './key-rejected.ts';
 import { invalidVariables, missingVariables, secretHolders } from './holders.ts';
@@ -52,7 +56,7 @@ export const readSandboxSelection = async (
 
 /**
  * This organization's active sandbox secrets, decrypted here for their variable names only. A row
- * that cannot be decrypted holds nothing, so one bad row never fails the listing.
+ * that cannot be read holds nothing, so one bad row never fails the listing.
  */
 const sandboxSecretTexts = async (
   db: Transaction | Database,
@@ -77,8 +81,9 @@ const sandboxSecretTexts = async (
   ).map((row) => {
     try {
       return { name: row.name, text: readCredentialsPayload(cipher, row).value };
-    } catch {
-      return { name: row.name, text: undefined };
+    } catch (error) {
+      const undecryptable = error instanceof ApiError && error.code === 'SECRET_KEY_UNAVAILABLE';
+      return { name: row.name, text: undefined, undecryptable };
     }
   });
 
@@ -90,6 +95,8 @@ export const sandboxSettings = async (
 ): Promise<SandboxSettings> => {
   const selection = await readSavedSandbox(db, orgId);
   const candidates = cipher ? await sandboxSecretTexts(db, orgId, cipher) : [];
+  // A secret records no provider, so one that cannot be decrypted may be any unready provider's.
+  const keyUnavailable = !cipher || candidates.some(({ undecryptable }) => undecryptable);
   const providers = sandboxProviderNames.map((provider): SandboxProviderInfo => {
     const profile = sandboxProfile(provider);
     const { credentials } = profile;
@@ -111,7 +118,7 @@ export const sandboxSettings = async (
       secret: holder?.name ?? null,
       blocker: ready
         ? null
-        : !cipher
+        : keyUnavailable
           ? 'server_key_unavailable'
           : candidates.length === 0
             ? 'secret_missing'
@@ -211,15 +218,14 @@ const onlyReadySecretName = async (
     cipher,
   }: { orgId: string; provider: SandboxProvider; cipher: SecretCipher | undefined },
 ) => {
-  const ready = cipher
-    ? secretHolders(
-        sandboxProfile(provider),
-        await sandboxSecretTexts(db, orgId, cipher),
-        await readSavedSandbox(db, orgId),
-      )
-    : [];
+  const candidates = cipher ? await sandboxSecretTexts(db, orgId, cipher) : [];
+  const saved = await readSavedSandbox(db, orgId);
+  const ready = secretHolders(sandboxProfile(provider), candidates, saved);
   if (ready.length === 1 && ready[0]) {
     return ready[0].name;
+  }
+  if (ready.length === 0 && candidates.some(({ undecryptable }) => undecryptable)) {
+    throw secretKeyUnavailable();
   }
   throw new ApiError({
     status: 409,

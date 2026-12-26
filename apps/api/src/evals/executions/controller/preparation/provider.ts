@@ -8,6 +8,7 @@ import {
   providerKeyPath,
   readSandboxCredentials,
   removeProviderKeyFile,
+  requireDockerCapableProvider,
   writeProviderKeyFile,
 } from '../sandbox/provider-profile.ts';
 import { providerPreparationRecord } from '../reviewers/provider.ts';
@@ -23,9 +24,11 @@ export const providerPreparation = async ({
   pool,
   action,
   directory,
+  request,
 }: PreparationContext) => {
   const scope = action.scope;
   const selection = await readControllerSandboxSelection(pool, scope.org_id);
+  requireDockerCapableProvider(selection.provider, request.config);
   if (isLocalSandbox(selection.provider)) {
     return undefined;
   }

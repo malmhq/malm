@@ -225,7 +225,7 @@ const writeTaskEnvironment = async (
 };
 
 const writeProviderTaskEnvironment = async (input: WriteJobInput) => {
-  const definition = await sandboxEnvironmentDefinition();
+  const definition = await sandboxEnvironmentDefinition(input.config.environment);
   for (const task of input.taskDirectories) {
     const environment = join(task, 'environment');
     await mkdir(environment, { recursive: true, mode: 0o700 });
