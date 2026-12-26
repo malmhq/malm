@@ -26,16 +26,15 @@ Not covered yet: advisories for Python packages, unpinned transitive Python depe
 | apps/api/deployment | @aws-sdk/xml-builder | 3.972.43 | Apache-2.0 |
 | apps/api/deployment | @aws/lambda-invoke-store | 0.3.0 | Apache-2.0 |
 | apps/api/deployment | @babel/runtime | 7.29.20 | MIT |
-| apps/api/deployment | @better-auth/api-key | 1.7.31 | MIT |
-| apps/api/deployment | @better-auth/core | 1.7.31 | MIT |
-| apps/api/deployment | @better-auth/core | 1.7.32 | MIT |
-| apps/api/deployment | @better-auth/drizzle-adapter | 1.7.31 | MIT |
-| apps/api/deployment | @better-auth/kysely-adapter | 1.7.31 | MIT |
-| apps/api/deployment | @better-auth/memory-adapter | 1.7.31 | MIT |
-| apps/api/deployment | @better-auth/mongo-adapter | 1.7.31 | MIT |
-| apps/api/deployment | @better-auth/prisma-adapter | 1.7.31 | MIT |
-| apps/api/deployment | @better-auth/telemetry | 1.7.31 | MIT |
-| apps/api/deployment | @better-auth/utils | 0.5.3 | MIT |
+| apps/api/deployment | @better-auth/api-key | 1.7.29 | MIT |
+| apps/api/deployment | @better-auth/core | 1.7.29 | MIT |
+| apps/api/deployment | @better-auth/drizzle-adapter | 1.7.29 | MIT |
+| apps/api/deployment | @better-auth/kysely-adapter | 1.7.29 | MIT |
+| apps/api/deployment | @better-auth/memory-adapter | 1.7.29 | MIT |
+| apps/api/deployment | @better-auth/mongo-adapter | 1.7.29 | MIT |
+| apps/api/deployment | @better-auth/prisma-adapter | 1.7.29 | MIT |
+| apps/api/deployment | @better-auth/telemetry | 1.7.29 | MIT |
+| apps/api/deployment | @better-auth/utils | 0.5.1 | MIT |
 | apps/api/deployment | @better-fetch/fetch | 1.3.3 | MIT |
 | apps/api/deployment | @fastify/accept-negotiator | 2.1.3 | MIT |
 | apps/api/deployment | @fastify/ajv-compiler | 4.0.7 | MIT |
@@ -136,9 +135,8 @@ Not covered yet: advisories for Python packages, unpinned transitive Python depe
 | apps/api/deployment | axios | 1.21.1 | MIT |
 | apps/api/deployment | balanced-match | 4.0.4 | MIT |
 | apps/api/deployment | base64-js | 1.5.1 | MIT |
-| apps/api/deployment | better-auth | 1.7.31 | MIT |
+| apps/api/deployment | better-auth | 1.7.29 | MIT |
 | apps/api/deployment | better-call | 1.4.6 | MIT |
-| apps/api/deployment | better-call | 1.4.9 | MIT |
 | apps/api/deployment | bidi-js | 1.1.0 | MIT |
 | apps/api/deployment | bowser | 2.15.1 | MIT |
 | apps/api/deployment | brace-expansion | 5.1.5 | MIT |
@@ -212,7 +210,7 @@ Not covered yet: advisories for Python packages, unpinned transitive Python depe
 | apps/api/deployment | is-fullwidth-code-point | 3.0.0 | MIT |
 | apps/api/deployment | is-url | 1.2.4 | MIT |
 | apps/api/deployment | jay-peg | 1.1.2 | MIT |
-| apps/api/deployment | jose | 6.3.1 | MIT |
+| apps/api/deployment | jose | 6.2.19 | MIT |
 | apps/api/deployment | js-tokens | 4.0.0 | MIT |
 | apps/api/deployment | json-schema-ref-resolver | 3.0.1 | MIT |
 | apps/api/deployment | json-schema-resolver | 3.0.0 | MIT |
@@ -410,16 +408,15 @@ Not covered yet: advisories for Python packages, unpinned transitive Python depe
 | pnpm workspace | @base-ui/react | 1.7.0 | MIT |
 | pnpm workspace | @base-ui/utils | 0.3.2 | MIT |
 | pnpm workspace | @bcoe/v8-coverage | 1.0.2 | MIT |
-| pnpm workspace | @better-auth/api-key | 1.7.31 | MIT |
-| pnpm workspace | @better-auth/core | 1.7.31 | MIT |
-| pnpm workspace | @better-auth/drizzle-adapter | 1.7.31 | MIT |
-| pnpm workspace | @better-auth/kysely-adapter | 1.7.31 | MIT |
-| pnpm workspace | @better-auth/memory-adapter | 1.7.31 | MIT |
-| pnpm workspace | @better-auth/mongo-adapter | 1.7.31 | MIT |
-| pnpm workspace | @better-auth/prisma-adapter | 1.7.31 | MIT |
-| pnpm workspace | @better-auth/telemetry | 1.7.31 | MIT |
+| pnpm workspace | @better-auth/api-key | 1.7.29 | MIT |
+| pnpm workspace | @better-auth/core | 1.7.29 | MIT |
+| pnpm workspace | @better-auth/drizzle-adapter | 1.7.29 | MIT |
+| pnpm workspace | @better-auth/kysely-adapter | 1.7.29 | MIT |
+| pnpm workspace | @better-auth/memory-adapter | 1.7.29 | MIT |
+| pnpm workspace | @better-auth/mongo-adapter | 1.7.29 | MIT |
+| pnpm workspace | @better-auth/prisma-adapter | 1.7.29 | MIT |
+| pnpm workspace | @better-auth/telemetry | 1.7.29 | MIT |
 | pnpm workspace | @better-auth/utils | 0.5.1 | MIT |
-| pnpm workspace | @better-auth/utils | 0.5.3 | MIT |
 | pnpm workspace | @better-fetch/fetch | 1.3.3 | MIT |
 | pnpm workspace | @drizzle-team/brocli | 0.10.2 | Apache-2.0 |
 | pnpm workspace | @esbuild-kit/core-utils | 3.3.2 | MIT |
@@ -659,7 +656,7 @@ Not covered yet: advisories for Python packages, unpinned transitive Python depe
 | pnpm workspace | bail | 2.0.2 | MIT |
 | pnpm workspace | balanced-match | 4.0.4 | MIT |
 | pnpm workspace | base64-js | 1.5.1 | MIT |
-| pnpm workspace | better-auth | 1.7.31 | MIT |
+| pnpm workspace | better-auth | 1.7.29 | MIT |
 | pnpm workspace | better-call | 1.4.6 | MIT |
 | pnpm workspace | bidi-js | 1.1.0 | MIT |
 | pnpm workspace | bowser | 2.15.0 | MIT |
