@@ -33,7 +33,8 @@ test('result artifacts retain outcomes and feedback without private paths or raw
       coding_agents: [
         {
           coding_agent: 'codex',
-          model: 'test/model',
+          model: 'openai/test/model',
+          host: 'openai',
           auth_method: 'api-key',
           summary: expectedSummary,
         },
@@ -49,7 +50,8 @@ test('result artifacts retain outcomes and feedback without private paths or raw
           started_at: '2026-09-22T10:00:10.000Z',
           finished_at: '2026-09-22T10:00:50.000Z',
           coding_agent: 'codex',
-          model: 'test/model',
+          model: 'openai/test/model',
+          host: 'openai',
           auth_method: 'api-key',
           coding_agent_version: 'codex 1.0.0',
           result: 'passed',

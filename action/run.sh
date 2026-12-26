@@ -106,7 +106,7 @@ numbers='
       base: (if $base == null then null else {execution_id: $base_id} + ($base | counts) end),
       results: [
         .series[]
-        | {scenario_id, agent: .kind, model,
+        | {scenario_id, agent: .harness, model,
            base: (.points | map(select(.execution_id == $base_id)) | first),
            now: (.points | map(select(.execution_id == $id)) | first)}
         | select(.base != null or .now != null)

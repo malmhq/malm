@@ -55,12 +55,12 @@ const runtimeLookup = (
 ): ReviewLoop['runtimeFor'] => {
   const runtimes = new Map<string, Promise<ReviewRuntime>>();
   return (reviewer) => {
-    let runtime = runtimes.get(reviewer.kind);
+    let runtime = runtimes.get(reviewer.harness);
     if (!runtime) {
       runtime = options.runtime
         ? Promise.resolve(options.runtime)
         : (options.prepareRuntime ?? prepareReviewRuntime)(reviewer, executionOptions.signal);
-      runtimes.set(reviewer.kind, runtime);
+      runtimes.set(reviewer.harness, runtime);
     }
     return runtime;
   };

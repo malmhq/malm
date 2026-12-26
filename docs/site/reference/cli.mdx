@@ -67,7 +67,7 @@ Options:
 
 #### `malm ai-providers add opencode-go-plan`
 
-Sign in to OpenCode in a browser to save the OpenCode Go plan login on the selected server: prints an address and a code, then check with --poll. Needs no terminal and no local OpenCode. It lasts about 30 days, so run this again after that. An eval uses it only when an opencode-go/... OpenCode agent in eval.json sets auth &#123;"kind": "opencode-go-plan"&#125;
+Sign in to OpenCode in a browser to save the OpenCode Go plan login on the selected server: prints an address and a code, then check with --poll. Needs no terminal and no local OpenCode. It lasts about 30 days, so run this again after that. An eval uses it only when an OpenCode agent with "host": "opencode-go" in eval.json sets auth &#123;"kind": "opencode-go-plan"&#125;
 
 Options:
 
@@ -301,7 +301,7 @@ Options:
 | ------------------------- | -------- | -------------------------------------------------------------------------------------------- | ------- |
 | `--evaluation <id>`       | No       | Only this evaluation’s executions                                                            |         |
 | `--status <status>`       | No       | Only executions with this status                                                             |         |
-| `--agent <kind>`          | No       | Only executions that ran this agent kind                                                     |         |
+| `--agent <kind>`          | No       | Only executions that ran this harness: claude, codex or opencode                             |         |
 | `--scenario <id>`         | No       | Only executions that ran this scenario                                                       |         |
 | `--created-after <time>`  | No       | Only executions created after this time (ISO 8601: 2026-12-01 or 2026-12-01T10:00:00+02:00)  |         |
 | `--created-before <time>` | No       | Only executions created before this time (ISO 8601: 2026-12-01 or 2026-12-01T10:00:00+02:00) |         |

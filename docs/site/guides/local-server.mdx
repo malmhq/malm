@@ -36,6 +36,30 @@ Run `up` again at any time: it upgrades in place and keeps your data, because Po
 
 To upgrade, run `malm update` (it updates the npm-installed CLI), then `malm server up`. Let running executions finish first: an upgrade ends any with a trial or review left with `CONTROLLER_RELEASE_REPLACED`. One with only its report left gets the report from the new version.
 
+### Upgrading from 0.6 to 0.7
+
+This upgrade rewrites every stored agent to the new `harness`, `model` and `host` shape. Before you run `malm server up`:
+
+1. Let every run finish. A run still queued, preparing, running or writing its report ends as failed with `CONTROLLER_RELEASE_REPLACED`; run it again.
+2. Run this read-only check. It lists unfinished runs, and stored configs the migration would refuse:
+
+```bash
+docker exec -i malm-server-postgresql-1 psql -U malm_migrator -d malm <<'SQL'
+SET row_security = off;
+SELECT 'unfinished' AS problem, id::text FROM malm.executions WHERE status NOT IN ('completed','failed','cancelled')
+UNION ALL
+SELECT 'unreadable after 0033: ' || t, id::text FROM (
+  SELECT 'evaluation' AS t, id, config FROM malm.evaluations UNION ALL SELECT 'execution', id, config FROM malm.executions) x
+WHERE EXISTS (SELECT 1 FROM jsonb_path_query(config->'agents', 'strict $.**.model') m WHERE m #>> '{}' ~ '\s')
+   OR (SELECT count(*) <> count(DISTINCT (a->>'kind', CASE a->>'kind' WHEN 'claude' THEN regexp_replace(a->>'model','^anthropic/','') WHEN 'codex' THEN regexp_replace(a->>'model','^openai/','') ELSE a->>'model' END))
+       FROM jsonb_array_elements(config->'agents'->'trials') a);
+SQL
+```
+
+`malm server up` stops the controller, API and report publisher before the database migration, so the old release writes nothing after it. The migration changes all rows or none. If it finds a row it cannot convert, it names the table and id and stops; read that with `docker logs malm-server-migrate-1`. The server stays stopped: to get the old one back, run `npm install -g @malmhq/malm@0.6`, then `malm server up`.
+
+The migration locks the evaluations, executions and analyses tables until it ends. If you run your own API against the database instead of `malm server up`, stop it and the controller first: from about 4,000 evaluations and 4,000 executions the migration takes longer than the API's 5-second statement timeout.
+
 The API listens on `http://127.0.0.1:3100`, or on the port you gave `--port`.
 
 To let other people and machines use this server, put HTTPS in front of it and give it that address with `--public-origin`: see [Run a shared server](/self-host/shared-server).

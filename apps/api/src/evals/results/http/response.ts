@@ -83,8 +83,8 @@ export const toResultsResponse = (
     if (!first) {
       return [];
     }
-    const { scenario_id, coding_agent, model, auth_method } = first;
-    return { scenario_id, coding_agent, model, auth_method, ...trialCounts(trials) };
+    const { scenario_id, coding_agent, model, host, auth_method } = first;
+    return { scenario_id, coding_agent, model, host, auth_method, ...trialCounts(trials) };
   });
   return executionResultsResponseSchema.parse({
     ...document,

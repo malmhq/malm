@@ -24,6 +24,7 @@ export const controllerExecutionSnapshotSchema = z
 
 export const controllerExecutionResultRowSchema = controllerExecutionSnapshotSchema.extend({
   config_snapshot: hostedEvalConfigSchema,
+  sealed_config_sha256: z.string().nullish(),
   input_manifest: inputReferenceSchema,
   selection_manifest: trialSelectionManifestSchema.nullable(),
   preparation: preparedEvalCandidateSchema.nullable(),

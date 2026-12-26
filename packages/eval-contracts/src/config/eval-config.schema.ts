@@ -79,19 +79,19 @@ export const evalAuthoringEnvValueSchema = z.union(
   },
 );
 
-/** One entry per agent and model; shared by the stored and authoring schemas. */
+/** One entry per harness, model and host; shared by the stored and authoring schemas. */
 export const evalAgentPairRefinement = (
-  agents: readonly { kind: string; model: string }[],
+  agents: readonly { harness: string; model: string; host: string }[],
   context: z.RefinementCtx,
 ) => {
   const seen = new Set<string>();
   agents.forEach((entry, index) => {
-    const key = JSON.stringify([entry.kind, entry.model]);
+    const key = JSON.stringify([entry.harness, entry.model, entry.host]);
     if (seen.has(key)) {
       context.addIssue({
         code: 'custom',
         path: [index],
-        message: 'Duplicate agent/model pair. Keep one entry per kind and model.',
+        message: 'Duplicate agent. Keep one entry per harness, model and host.',
       });
     }
     seen.add(key);

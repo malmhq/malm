@@ -40,6 +40,11 @@ export const executions = malm
       org_id: uuid('org_id').notNull(),
       evaluation_id: uuid('evaluation_id').notNull(),
       config: typedJson(hostedEvalConfigSchema, 'executions.config').notNull(),
+      /**
+       * The hash sealed checkpoints name for a run made before eval.json named a harness and host,
+       * whose `config` a migration rewrote; null for every other run.
+       */
+      sealed_config_sha256: text('sealed_config_sha256'),
       inputs: typedJson(inputReferenceSchema, 'executions.inputs'),
       selection: typedJson(storedExecutionSelectionSchema, 'executions.selection').notNull(),
       git: typedJson(runGitSchema, 'executions.git'),

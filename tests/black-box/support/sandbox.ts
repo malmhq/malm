@@ -93,8 +93,8 @@ export const useSkippedAgentMatrix = async (directory: string) => {
     path,
     JSON.stringify({
       ...config,
-      // One entry per kind and model; the fake answers any model name.
-      agents: { trials: [agent, { ...agent, model: 'claude-haiku-5-5' }] },
+      // One entry per harness, model and host; the fake answers any model name.
+      agents: { trials: [agent, { ...agent, model: 'anthropic/claude-haiku-5-5' }] },
       scenarios: [working, failing],
     }),
   );

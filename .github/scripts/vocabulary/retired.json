@@ -96,5 +96,11 @@
     "replacement": "local server release",
     "scope": "code",
     "paths": ["^apps/cli/src/(?!.*\\.(?:test|fixture)\\.ts$)"]
+  },
+  {
+    "id": "opencode-go-model",
+    "pattern": "opencode-go/\\.\\.\\.",
+    "replacement": "\"host\": \"opencode-go\"",
+    "paths": ["^docs/site/", "^apps/cli/(src|skills)/"]
   }
 ]

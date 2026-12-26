@@ -1,3 +1,4 @@
+import { agentModelLabel } from '@malm/eval-contracts';
 import { escapeHtml as html, type ReportTrial } from '../state/html-format.ts';
 import {
   renderTrialSummary,
@@ -50,8 +51,8 @@ const renderMetadata = (entry: ReportTrial, context: TrialDetailContext) => {
   const menuId = `${trial.trial_id}-attempts`;
   const attempts = context.attempts ?? [entry];
   return `<div class="attempt-metadata">
-      <div class="harness-identity">${context.harnessLogo}<div><span>Harness</span><p>${harnessNames[entry.coding_agent.kind]}${trial.observed_coding_agent_version ? ` ${html(trial.observed_coding_agent_version)}` : ''}</p></div></div>
-      <div><span>Model</span><p class="mono">${html(entry.coding_agent.model)}</p></div>
+      <div class="harness-identity">${context.harnessLogo}<div><span>Harness</span><p>${harnessNames[entry.coding_agent.harness]}${trial.observed_coding_agent_version ? ` ${html(trial.observed_coding_agent_version)}` : ''}</p></div></div>
+      <div><span>Model</span><p class="mono">${html(agentModelLabel(entry.coding_agent))}</p></div>
       <div><span>Authentication</span><p>${html(authLabel(entry))}</p></div>
       <div><span>Interface</span><p class="interface-identity">${interfaceIcon(context.interface)}${html(context.candidateName)}</p></div>
       <div><span>Task time</span><p class="mono">${taskTime(entry)}</p></div>

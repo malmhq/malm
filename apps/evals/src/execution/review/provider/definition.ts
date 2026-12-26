@@ -40,8 +40,8 @@ const contextFiles = async (installation: (typeof installations)[keyof typeof in
  * only one stage, so the reviewer image's pinned layers are composed directly here.
  */
 export const providerReviewDefinition = async (agent: EvalAgent) => {
-  const installation = installations[agent.kind];
-  const package_ = agent.kind === 'opencode' ? ` opencode-ai@${opencodeVersion}` : '';
+  const installation = installations[agent.harness];
+  const package_ = agent.harness === 'opencode' ? ` opencode-ai@${opencodeVersion}` : '';
   const steps = [
     `FROM ${reviewerBase}`,
     'COPY review-install.sh review-adapter.py model-proxy.py opencode_backend.py /opt/malm/',

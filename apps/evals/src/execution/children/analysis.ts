@@ -92,7 +92,7 @@ try {
     ? analysisPreparationSchema.parse(raw)
     : analysisExecutionSchema.parse(raw);
   const reviewer = input.reviewer;
-  const settings = analystSettings(reviewer, reviewer.kind === 'codex' ? 'high' : null);
+  const settings = analystSettings(reviewer, reviewer.harness === 'codex' ? 'high' : null);
   const identity = analysisSourceIdentity(input.source);
   if (settings.sha256 !== input.settings_sha256 || identity.sha256 !== input.source_sha256) {
     throw new EvaluationError(childFailures.analysisRuntimeDiffers);

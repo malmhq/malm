@@ -82,8 +82,9 @@ ENTRYPOINT []
       const outcome = await analyzeBundleEvidence(
         prepared,
         {
-          kind: 'claude',
-          model: 'fixture-model',
+          harness: 'claude',
+          model: 'anthropic/fixture-model',
+          host: 'anthropic' as const,
           auth: { kind: 'api-key', key_env: 'TEST_KEY' },
         },
         {

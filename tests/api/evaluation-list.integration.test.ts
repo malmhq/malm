@@ -49,8 +49,8 @@ const configFor = (name: string, evaluation: string, scenarios: number) =>
   );
 
 const agents = [
-  { kind: 'codex', model: 'model-a' },
-  { kind: 'claude', model: 'model-b' },
+  { harness: 'codex', model: 'openai/model-a', host: 'openai' },
+  { harness: 'claude', model: 'anthropic/model-b', host: 'anthropic' },
 ];
 const inputs = JSON.stringify({
   key: 'inputs/manifest',

@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { modelProviderSchema } from '../platform/model/route.schema.ts';
 import { sha256Schema } from '../platform/inputs.schema.ts';
 
 const id = z
@@ -137,6 +138,8 @@ export const analysisReviewerSchema = z
   .object({
     coding_agent: z.enum(['codex', 'claude', 'opencode']),
     model: z.string().min(1),
+    /** Absent in analyses saved before eval.json named a host. */
+    host: modelProviderSchema.optional(),
     reasoning_effort: z.enum(['high']).nullable().optional(),
   })
   .strict();

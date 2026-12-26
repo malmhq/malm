@@ -351,6 +351,9 @@ importers:
       '@fontsource-variable/inter':
         specifier: 5.3.2
         version: 5.3.2
+      '@malm/eval-contracts':
+        specifier: workspace:*
+        version: link:../../packages/eval-contracts
       '@malmhq/design-system':
         specifier: 0.7.0
         version: 0.7.0(@types/react-dom@19.3.0(@types/react@19.3.4))(@types/react@19.3.4)(embla-carousel@8.6.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(supports-color@10.2.2)

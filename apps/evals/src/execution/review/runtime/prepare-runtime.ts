@@ -56,7 +56,7 @@ const reviewerClients = {
 
 /** One recipe identity shared by CI publication and hosted reviewer selection. */
 export const reviewRuntimeRecipe = async (reviewer: EvalAgent) => {
-  const { installation, version: clientVersion, npm } = reviewerClients[reviewer.kind];
+  const { installation, version: clientVersion, npm } = reviewerClients[reviewer.harness];
   const clientPackage = `${npm}@${clientVersion}`;
   const files = [
     'provider/review-install.sh',
@@ -93,7 +93,7 @@ type ReviewRecipe = Awaited<ReturnType<typeof reviewRuntimeRecipe>>;
 const catalogImage = async (reviewer: EvalAgent, recipe: ReviewRecipe) => {
   const catalog = await readRuntimeImages();
   const selected = selectRuntimeImage(catalog.images, 'judge', [
-    `${reviewer.kind}@${recipe.clientVersion}`,
+    `${reviewer.harness}@${recipe.clientVersion}`,
   ]);
   if (selected.reference !== recipe.image) {
     throw new EvaluationError(reviewFailures.reviewerCatalogDiffers);
@@ -167,7 +167,7 @@ const requireClientVersion = async (reviewer: EvalAgent, image: string, clientVe
     '--env',
     'HOME=/home/malm',
     image,
-    reviewer.kind,
+    reviewer.harness,
     '--version',
   ]);
   if (!version.stdout.includes(clientVersion)) {

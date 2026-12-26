@@ -45,8 +45,9 @@ const frameHeaders = (body: string) => frameReportHeaders(Buffer.byteLength(body
 
 const reportHtml = async (): Promise<string> => {
   const agent: ReportTrial['coding_agent'] = {
-    kind: 'codex',
-    model: 'browser-model',
+    harness: 'codex',
+    model: 'openai/browser-model',
+    host: 'openai' as const,
     auth: { kind: 'api-key', key_env: 'TEST_KEY' },
   };
   const trials = (['passed', 'failed', 'not_graded'] as const).map(

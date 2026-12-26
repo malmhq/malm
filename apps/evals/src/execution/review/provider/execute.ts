@@ -4,7 +4,7 @@ import { join } from 'node:path';
 import { promisify } from 'node:util';
 import type { z } from 'zod';
 import { parseJson } from '@malm/contracts';
-import { sandboxProviderKeyRejectedCause } from '@malm/eval-contracts';
+import { harnessModel, sandboxProviderKeyRejectedCause } from '@malm/eval-contracts';
 import type { providerReviewSandboxSchema } from '@malm/eval-contracts';
 import { evidenceDigest } from '../../../evidence/review/package-evidence.ts';
 import { createDiagnosticRedactor } from '../../../evidence/utils/diagnostic-redactor.ts';
@@ -72,8 +72,8 @@ const adapterRequest = async (
     dockerfile: definition.dockerfile,
     files: definition.files,
     request: {
-      agent: input.reviewer.kind === 'claude' ? 'claude-code' : input.reviewer.kind,
-      model: input.reviewer.model,
+      agent: input.reviewer.harness === 'claude' ? 'claude-code' : input.reviewer.harness,
+      model: harnessModel(input.reviewer),
       version: input.runtime.client_version,
       prompt: input.prompt,
       schema: input.schema,

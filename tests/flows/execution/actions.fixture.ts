@@ -45,7 +45,7 @@ const config: EvalConfig = hostedEvalConfigSchema.parse({
   agents: {
     trials: [
       {
-        kind: 'opencode',
+        harness: 'opencode',
         model: 'deepseek/deepseek-flash',
         auth: { kind: 'api-key', key_env: 'MODEL_KEY' },
       },

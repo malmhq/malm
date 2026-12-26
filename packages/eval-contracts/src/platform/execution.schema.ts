@@ -256,6 +256,8 @@ export const executionSchema = z
     evaluation_id: resourceIdSchema,
     visibility: executionVisibilitySchema,
     config_snapshot: hostedEvalConfigSchema,
+    /** Only on a run made before agents named a harness, model and host: its sealed config hash. */
+    sealed_config_sha256: sha256Schema.optional(),
     input_manifest: inputReferenceSchema,
     selected_trials: z.array(trialSelectionSchema),
     selection_manifest: trialSelectionManifestSchema.optional(),

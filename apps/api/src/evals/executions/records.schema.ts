@@ -22,17 +22,22 @@ export const executionRowSchema = z
     updated_at: z.coerce.date(),
     cancel_requested_at: z.coerce.date().nullable(),
     selection_manifest: trialSelectionManifestSchema.nullable().optional(),
+    sealed_config_sha256: z.string().nullish(),
   })
   .strip()
-  .transform(({ id, created_at, updated_at, cancel_requested_at, selection_manifest, ...value }) =>
-    executionSchema.parse({
-      ...value,
-      ...(selection_manifest ? { selection_manifest } : {}),
-      id,
-      created_at: created_at.toISOString(),
-      updated_at: updated_at.toISOString(),
-      cancel_requested_at: cancel_requested_at?.toISOString() ?? null,
-    }),
+  .transform(
+    ({ id, created_at, updated_at, cancel_requested_at, selection_manifest, ...value }) => {
+      const { sealed_config_sha256, ...execution } = value;
+      return executionSchema.parse({
+        ...execution,
+        ...(selection_manifest ? { selection_manifest } : {}),
+        ...(sealed_config_sha256 ? { sealed_config_sha256 } : {}),
+        id,
+        created_at: created_at.toISOString(),
+        updated_at: updated_at.toISOString(),
+        cancel_requested_at: cancel_requested_at?.toISOString() ?? null,
+      });
+    },
   );
 export const definitionRowSchema = z.object({
   config: hostedEvalConfigSchema,

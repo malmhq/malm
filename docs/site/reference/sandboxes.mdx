@@ -17,7 +17,7 @@ choose, so a run on a hosted provider doesn't use local Docker. The local Malm s
 
 A reviewer is the trial's own agent unless `eval.json` sets `agents.reviewer`, and the analyst is the
 chosen trial agent unless it sets `agents.analyst`. Each uses the credential its `auth` names (a plan login,
-or the `model` secret named after the model's provider). No other model or credential is
+or the `model` secret named after the agent's `host`). No other model or credential is
 used as a fallback.
 
 ## Set up a provider

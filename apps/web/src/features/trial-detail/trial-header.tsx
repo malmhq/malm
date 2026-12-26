@@ -9,6 +9,7 @@ import {
 import { useMemo } from 'react';
 import type { ReactNode } from 'react';
 
+import { agentModelLabel } from '@malm/eval-contracts/model-label';
 import { agentName, AgentIcons } from '#/components/agent-icons';
 import { StatusChip } from '#/components/executions/execution-status';
 import { PageHeader } from '#/components/page-header';
@@ -62,7 +63,7 @@ export const TrialHeader = ({
           {agentName(trial.coding_agent)}
           <Badge variant="chip">
             {modelMark(trial.model)}
-            {trial.model}
+            {agentModelLabel(trial)}
           </Badge>
         </span>
         <Badge variant="chip">

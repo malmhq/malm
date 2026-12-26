@@ -67,6 +67,7 @@ const selectedTrialIds = (context: Evidence, selection: SelectionManifest, ids: 
   if (!selected.length) {
     for (let offset = 0; offset < selection.count; offset += 250) {
       const batch = trialSelectionBatch(context.execution.id, context.execution.config_snapshot, {
+        sealedConfigSha256: context.execution.sealed_config_sha256,
         manifest: selection,
         offset,
         limit: 250,

@@ -22,7 +22,9 @@ test('pinned overrides and cancellation stop the chain', async () => {
       const controller = new AbortController();
       const selected = await selectSavedReviews(fixture.executionId, {
         trials: [trial],
-        ...(mode === 'explicit' ? { codingAgent: 'claude', model: 'custom-review-model' } : {}),
+        ...(mode === 'explicit'
+          ? { codingAgent: 'claude', model: 'anthropic/custom-review-model' }
+          : {}),
       });
       let calls = 0;
       const result = await executeReviews(selected, {
@@ -48,7 +50,7 @@ test('pinned overrides and cancellation stop the chain', async () => {
       expect(result.attempts.length).toStrictEqual(1);
       expect(result.status).toStrictEqual(mode === 'cancelled' ? 'cancelled' : 'error');
       if (mode === 'explicit') {
-        expect(result.attempts[0]?.reviewer.model).toStrictEqual('custom-review-model');
+        expect(result.attempts[0]?.reviewer.model).toStrictEqual('anthropic/custom-review-model');
       }
     }
   } finally {

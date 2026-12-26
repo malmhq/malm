@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { sha256Schema } from '../platform/inputs.schema.ts';
+import { modelProviderSchema } from '../platform/model/route.schema.ts';
 import { evalAuthMethodSchema } from '../config/eval-agent.schema.ts';
 import { evaluationCompanySchema } from '../config/eval-config.schema.ts';
 import { pluginFormatSchema } from '../config/eval-requirements.schema.ts';
@@ -132,6 +133,8 @@ const trialSchema = z
     finished_at: dateTime.optional(),
     coding_agent: z.enum(['codex', 'claude', 'opencode']),
     model: text,
+    /** Absent in results written before eval.json named a host. */
+    host: modelProviderSchema.optional(),
     auth_method: evalAuthMethodSchema,
     coding_agent_version: text.optional(),
     result: z.enum(['passed', 'failed', 'ungradable', 'error', 'not_graded']),
@@ -184,6 +187,8 @@ export const evaluationResultsArtifactSchema = z
             .object({
               coding_agent: z.enum(['codex', 'claude', 'opencode']),
               model: text,
+              /** Absent in results written before eval.json named a host. */
+              host: modelProviderSchema.optional(),
               auth_method: evalAuthMethodSchema,
               summary: evaluationSummarySchema,
             })

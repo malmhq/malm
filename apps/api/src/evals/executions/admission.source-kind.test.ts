@@ -18,8 +18,8 @@ const configWith = (source: unknown, target: unknown = { kind: 'cli', command: '
     agents: {
       trials: [
         {
-          kind: 'claude',
-          model: 'claude-sonnet-5-5',
+          harness: 'claude',
+          model: 'anthropic/claude-sonnet-5-5',
           auth: { kind: 'api-key', key_env: 'FIXTURE_KEY' },
         },
       ],

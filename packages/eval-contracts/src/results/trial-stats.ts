@@ -25,11 +25,17 @@ type CellTrial = {
   scenario_id: string;
   coding_agent: string;
   model: string;
+  host?: string | undefined;
   auth_method: string;
 };
 /** What makes trials repetitions of one another: one cell, one median group. */
-export const cellKey = ({ scenario_id, coding_agent, model, auth_method }: CellTrial): string =>
-  JSON.stringify([scenario_id, coding_agent, model, auth_method]);
+export const cellKey = ({
+  scenario_id,
+  coding_agent,
+  model,
+  host,
+  auth_method,
+}: CellTrial): string => JSON.stringify([scenario_id, coding_agent, model, host, auth_method]);
 
 /** The counts and status of one set of trials, such as one scenario and agent cell. */
 export const trialCounts = (trials: readonly { result: string; grade_status: string }[]) => {

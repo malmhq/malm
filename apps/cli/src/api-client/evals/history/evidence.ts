@@ -8,7 +8,7 @@ import type { accountOptionsSchema } from '../../account.schema.ts';
 import type { executionIdSchema } from '../execution/execution.schema.ts';
 import { loadAccount } from '../../account.ts';
 import { readExecution } from '../execution/access.ts';
-import { jsonHash } from '../setup/definition.ts';
+import { jsonHash, sealedConfigHash } from '../setup/definition.ts';
 import { apiClientError, requestApiJson } from '../../client.ts';
 
 const checkpoint = async (
@@ -62,7 +62,7 @@ const outOfScope = (
 ) =>
   identityMismatch(manifest, execution) ||
   !('protocol' in manifest) ||
-  manifest.config_sha256 !== jsonHash(execution.config_snapshot) ||
+  manifest.config_sha256 !== sealedConfigHash(execution) ||
   manifest.input_sha256 !== execution.input_manifest.sha256 ||
   ('kind' in manifest && manifest.kind === 'grade') ||
   !manifest.attempts.some((item) => item.trial_id === ids.trial && item.attempt === ids.attempt) ||

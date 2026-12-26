@@ -9,7 +9,7 @@ import type { Evaluation } from '#/features/evaluation-detail/evaluation-data';
 import { formatDate, interfaceLabel } from '#/lib/format';
 
 const agentKinds = ({ config }: Evaluation) => [
-  ...new Set(config.agents.trials.map(({ kind }) => kind)),
+  ...new Set(config.agents.trials.map(({ harness }) => harness)),
 ];
 
 export const EvaluationHeader = ({

@@ -21,8 +21,8 @@ export const observationConfig = (declared: boolean) =>
     agents: {
       trials: [
         {
-          kind: 'codex',
-          model: 'model-a',
+          harness: 'codex',
+          model: 'openai/model-a',
           auth: { kind: 'api-key', key_env: 'FIRST_KEY' },
         },
       ],

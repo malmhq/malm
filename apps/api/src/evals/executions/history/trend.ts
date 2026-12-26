@@ -23,7 +23,13 @@ const buildTrend = (runs: ExecutionRow[], trials: Trial[], compared?: string) =>
   const byExecution = Map.groupBy(trials, (trial) => trial.execution_id);
   const series = new Map<
     string,
-    { scenario_id: string; kind: string; model: string; points: Map<string, Count> }
+    {
+      scenario_id: string;
+      harness: string;
+      model: string;
+      host: string;
+      points: Map<string, Count>;
+    }
   >();
   const executions = runs.map((run) => {
     const totals = { passed: 0, failed: 0, total: 0 };
@@ -33,9 +39,10 @@ const buildTrend = (runs: ExecutionRow[], trials: Trial[], compared?: string) =>
       if (scenario_id === undefined || !agent) {
         throw new InvariantError('A trial is outside its execution configuration.');
       }
-      const { kind, model } = agent;
-      const key = JSON.stringify([scenario_id, kind, model]);
-      const own = series.get(key) ?? { scenario_id, kind, model, points: new Map<string, Count>() };
+      const { harness, model, host } = agent;
+      const key = JSON.stringify([scenario_id, harness, model, host]);
+      const points = new Map<string, Count>();
+      const own = series.get(key) ?? { scenario_id, harness, model, host, points };
       series.set(key, own);
       const point = own.points.get(run.id) ?? { passed: 0, failed: 0, total: 0 };
       own.points.set(run.id, point);

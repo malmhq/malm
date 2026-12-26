@@ -5,6 +5,8 @@ import { materializationScopeSchema, materializationRowSchema } from './material
 import { controllerGateRowSchema } from './ownership.schema.ts';
 import { scopeControllerSecrets } from './credential-gates.ts';
 import { InvariantError } from '@malm/contracts';
+import { controllerLogger } from '../../../observability/logger.ts';
+import type { ControllerLoop } from './loop-state.ts';
 
 /** Incomplete selections are expanded independently of trial admission in bounded transactions. */
 export const pendingControllerMaterializations = async (pool: Database) => {
@@ -79,3 +81,30 @@ export const materializeControllerExecution = (
     );
     return { cursor, complete };
   });
+
+/** One run that cannot be expanded must not stop the pass for every other one. */
+export const materializePendingExecutions = async (
+  loop: Pick<ControllerLoop, 'pool' | 'shutdown' | 'report'>,
+) => {
+  const { pool, shutdown, report } = loop;
+  for (const item of await pendingControllerMaterializations(pool)) {
+    shutdown.signal.throwIfAborted();
+    try {
+      await materializeControllerExecution(pool, item.org_id, item.execution_id);
+    } catch (error) {
+      controllerLogger.error({
+        event: 'controller_materialization_failed',
+        organization_id: item.org_id,
+        execution_id: item.execution_id,
+      });
+      await report(error);
+      // To the back of the queue: discovery takes the oldest few, so it must not keep its place.
+      await pool.transaction(async (client) => {
+        await scopeControllerSecrets(client, item.org_id);
+        await client.execute(
+          sql`UPDATE malm.executions SET updated_at=clock_timestamp() WHERE org_id=${item.org_id}::uuid AND id=${item.execution_id}::uuid`,
+        );
+      });
+    }
+  }
+};

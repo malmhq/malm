@@ -5,7 +5,9 @@ import { evalAgentCredentialEnv, type EvalAgent } from '@malm/eval-contracts';
 export const requireCredentialEnv = (agent: EvalAgent): string => {
   const name = evalAgentCredentialEnv(agent);
   if (name === undefined) {
-    throw new InvariantError(`The ${agent.kind} agent pays with a plan login and has no API key.`);
+    throw new InvariantError(
+      `The ${agent.harness} agent pays with a plan login and has no API key.`,
+    );
   }
   return name;
 };

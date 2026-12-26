@@ -7,8 +7,9 @@ import { acquireReviewCredentials, readPlanLoginSecrets } from './credentials.ts
 
 const nonce = 'n'.repeat(43);
 const claude: EvalAgent = {
-  kind: 'claude',
-  model: 'claude-sonnet-5-5',
+  harness: 'claude',
+  model: 'anthropic/claude-sonnet-5-5',
+  host: 'anthropic' as const,
   auth: { kind: 'api-key', key_env: 'ANTHROPIC_API_KEY' },
 };
 

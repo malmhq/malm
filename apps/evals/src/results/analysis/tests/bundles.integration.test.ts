@@ -33,7 +33,12 @@ const expectStrictCodexAnalysis = async (
 ) => {
   const result = await analyzeBundleEvidence(
     prepared,
-    { kind: 'codex', model: 'fixture-model', auth: { kind: 'api-key', key_env: 'TEST_KEY' } },
+    {
+      harness: 'codex',
+      model: 'openai/fixture-model',
+      host: 'openai' as const,
+      auth: { kind: 'api-key', key_env: 'TEST_KEY' },
+    },
     {
       credential: 'fixture-secret',
       outputDirectory: output,
@@ -108,7 +113,12 @@ const expectProviderRefusalShown = async (
   const output = join(root, 'refused');
   const result = await analyzeBundleEvidence(
     prepared,
-    { kind: 'claude', model: 'fixture-model', auth: { kind: 'api-key', key_env: 'TEST_KEY' } },
+    {
+      harness: 'claude',
+      model: 'anthropic/fixture-model',
+      host: 'anthropic' as const,
+      auth: { kind: 'api-key', key_env: 'TEST_KEY' },
+    },
     {
       credential: 'fixture-secret',
       outputDirectory: output,
@@ -230,8 +240,9 @@ test('comparison namespaces colliding trial IDs, preserves source bytes and orig
     const result = await analyzeBundleEvidence(
       prepared,
       {
-        kind: 'claude',
-        model: 'fixture-model',
+        harness: 'claude',
+        model: 'anthropic/fixture-model',
+        host: 'anthropic' as const,
         auth: { kind: 'api-key', key_env: 'TEST_KEY' },
       },
       {
@@ -297,8 +308,9 @@ test('comparison namespaces colliding trial IDs, preserves source bytes and orig
       analyzeBundleEvidence(
         prepared,
         {
-          kind: 'claude',
-          model: 'fixture-model',
+          harness: 'claude',
+          model: 'anthropic/fixture-model',
+          host: 'anthropic' as const,
           auth: { kind: 'api-key', key_env: 'TEST_KEY' },
         },
         { credential: 'fixture-secret', outputDirectory: output },
@@ -396,7 +408,12 @@ test('a failed analyst saves its redacted cause in the analysis message', async 
     const output = join(root, 'review');
     const result = await analyzeBundleEvidence(
       await prepareBundleAnalysis([directory]),
-      { kind: 'claude', model: 'fixture-model', auth: { kind: 'api-key', key_env: 'TEST_KEY' } },
+      {
+        harness: 'claude',
+        model: 'anthropic/fixture-model',
+        host: 'anthropic' as const,
+        auth: { kind: 'api-key', key_env: 'TEST_KEY' },
+      },
       {
         credential: 'fixture-secret',
         outputDirectory: output,
@@ -440,7 +457,12 @@ const failedAnalystMessage = async (error: string, logs: string[]) => {
     const output = join(root, 'review');
     await analyzeBundleEvidence(
       await prepareBundleAnalysis([directory]),
-      { kind: 'claude', model: 'fixture-model', auth: { kind: 'api-key', key_env: 'TEST_KEY' } },
+      {
+        harness: 'claude',
+        model: 'anthropic/fixture-model',
+        host: 'anthropic' as const,
+        auth: { kind: 'api-key', key_env: 'TEST_KEY' },
+      },
       {
         credential: 'fixture-secret',
         outputDirectory: output,

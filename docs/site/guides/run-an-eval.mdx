@@ -23,10 +23,10 @@ First [set up the eval](/guides/set-up-an-eval) and note its eval ID.
     an `api-key` agent (`SANDBOX_MODEL_SECRET_MISSING`) or a `from_env` value that is not an agent's
     model key blocks the preview itself, so it fails before you submit.
 
-    An `api-key` agent needs the organization's `model` secret named after its model provider; add it
+    An `api-key` agent needs the organization's `model` secret named after its `host` (the model's lab unless set); add it
     with `malm secrets add <anthropic|openai|deepseek|opencode-go> --use model --from-env <VARIABLE>`. `opencode-go` takes
     a key from the OpenCode console and bills your OpenCode Go subscription. The model itself is the
-    one in `eval.json`; an OpenCode model must start with one of those providers.
+    one in `eval.json`, written as `lab/model`.
 
   </Step>
   <Step title="Run">
@@ -125,7 +125,7 @@ sandbox. An API key stays outside a sandbox only with a header proxy (E2B, Slash
 A ChatGPT plan runs only the models Codex offers that account. Check one with
 `codex exec -m <model> "Reply ok"`; Codex refuses others as not supported with a ChatGPT account.
 
-An OpenCode Go plan is for an OpenCode agent on an `opencode-go/...` model: run
+An OpenCode Go plan is for an OpenCode agent with `"host": "opencode-go"`: run
 `malm ai-providers add opencode-go-plan` once, then set `"auth": { "kind": "opencode-go-plan" }`,
 remove the old model key from `env` if no `api-key` agent uses it, and run `malm eval setup` again.
 The refresh token is never saved.
@@ -140,11 +140,11 @@ Code on an API key:
 
 ```json
 "agents": {
-  "trials": [{ "kind": "claude", "model": "claude-sonnet-5-5", "auth": { "kind": "claude-plan" } }],
-  "reviewer": { "kind": "codex", "model": "gpt-6-luna", "auth": { "kind": "chatgpt-plan" } },
+  "trials": [{ "harness": "claude", "model": "anthropic/claude-sonnet-5-5", "auth": { "kind": "claude-plan" } }],
+  "reviewer": { "harness": "codex", "model": "openai/gpt-6-luna", "auth": { "kind": "chatgpt-plan" } },
   "analyst": {
-    "kind": "claude",
-    "model": "claude-sonnet-5-5",
+    "harness": "claude",
+    "model": "anthropic/claude-sonnet-5-5",
     "auth": { "kind": "api-key", "key_env": "ANTHROPIC_API_KEY" }
   }
 },

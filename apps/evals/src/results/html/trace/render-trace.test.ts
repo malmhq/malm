@@ -252,8 +252,9 @@ test('renderTrace refuses to render when redaction metadata is malformed and no 
     },
     grade_status: 'unavailable',
     coding_agent: {
-      kind: 'codex',
-      model: 'test',
+      harness: 'codex',
+      model: 'openai/test',
+      host: 'openai' as const,
       auth: { kind: 'api-key', key_env: 'TEST_KEY' },
     },
     scenario: { id: 'test', prompt: 'Test', requirements: [] },

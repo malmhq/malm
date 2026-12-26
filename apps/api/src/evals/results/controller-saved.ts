@@ -1,3 +1,4 @@
+import { sealedConfigHash } from './sealed-config.ts';
 import { sql } from 'drizzle-orm';
 import type { Transaction } from '../../database/connection.ts';
 import {
@@ -63,7 +64,7 @@ export const readControllerSavedResultRow = async (
 ) => {
   const { org, evaluation, execution, trial, attempt, gradeId } = scope;
   const result =
-    await client.execute(sql`SELECT e.config AS config,s.preparation AS candidate,e.inputs AS input_manifest,g.native_checkpoint,g.checkpoint,g.outcome,g.grade_id AS grade_id
+    await client.execute(sql`SELECT e.config AS config,e.sealed_config_sha256,s.preparation AS candidate,e.inputs AS input_manifest,g.native_checkpoint,g.checkpoint,g.outcome,g.grade_id AS grade_id
     FROM malm.trial_actions g JOIN malm.executions e ON e.org_id=g.org_id AND e.id=g.execution_id
     JOIN malm.execution_states s ON s.org_id=g.org_id AND s.execution_id=g.execution_id
     JOIN malm.attempts t ON t.org_id=g.org_id AND t.execution_id=g.execution_id AND t.trial_id=g.trial_id AND t.attempt=g.attempt
@@ -148,7 +149,7 @@ const manifestSourceDiffers = (manifest: SavedManifest, row: SavedResultRow) => 
     manifest.source_checkpoint.sha256 !== head.source_sha256 ||
     original.trial_id !== head.trial_id ||
     original.attempt !== head.attempt ||
-    original.config_sha256 !== canonicalJson(toJsonValue(row.config)).hash ||
+    original.config_sha256 !== sealedConfigHash(row) ||
     original.input_sha256 !== row.input_manifest.sha256 ||
     original.preparation_sha256 !== canonicalJson(toJsonValue(row.candidate)).hash
   );

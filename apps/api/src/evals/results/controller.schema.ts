@@ -14,6 +14,7 @@ import { trialCaptureStateSchema } from '../executions/controller/capture/trial-
 export const controllerResultRowSchema = controllerScopeSchema.extend({
   evaluation_id: z.uuid(),
   config_snapshot: hostedEvalConfigSchema,
+  sealed_config_sha256: z.string().nullish(),
   input_manifest: inputReferenceSchema,
   preparation: preparedEvalCandidateSchema,
   checkpoint: checkpointReferenceSchema.nullable(),

@@ -43,8 +43,8 @@ export const validConfig = () => ({
   agents: {
     trials: [
       {
-        kind: 'codex' as const,
-        model: 'gpt-5',
+        harness: 'codex' as const,
+        model: 'openai/gpt-5',
         auth: { kind: 'api-key' as const, key_env: 'OPENAI_API_KEY' },
       },
     ],

@@ -1,5 +1,6 @@
 // What the PDF says, worked out from the results answer alone. No I/O, no new counting.
 import {
+  agentModelLabel,
   cellKey,
   type AnalystOutput,
   type executionResultsResponseSchema,
@@ -80,6 +81,10 @@ const cost = (trials: Trial[]) => {
 
 const decided = (trial: Trial) => trial.result === 'passed' || trial.result === 'failed';
 
+// Results written before eval.json named a host carry none.
+const hostedModel = ({ model, host }: { model: string; host?: string | undefined }) =>
+  host === undefined ? model : agentModelLabel({ model, host });
+
 /** Names each agent column, with the model only when one agent appears twice. */
 const labeller = (columns: Results['execution']['coding_agents'], trials: Trial[]) => {
   const perCell = Map.groupBy(trials, cellKey);
@@ -88,7 +93,7 @@ const labeller = (columns: Results['execution']['coding_agents'], trials: Trial[
     const repeated = (perCell.get(cellKey(trial))?.length ?? 0) > 1;
     return [
       agentNames[trial.coding_agent],
-      ...(twice ? [trial.model] : []),
+      ...(twice ? [hostedModel(trial)] : []),
       ...(repeated ? [`repetition ${String(trial.repetition)}`] : []),
     ].join(', ');
   };
@@ -208,7 +213,7 @@ export const reportData = (input: ReportInput): ReportData => {
       : {}),
     columns: columns.map((column) => ({
       name: agentNames[column.coding_agent],
-      model: column.model,
+      model: hostedModel(column),
     })),
     rows: execution.scenarios.map(({ id }) => ({
       scenario: id,
@@ -220,6 +225,7 @@ export const reportData = (input: ReportInput): ReportData => {
               trial.scenario_id === id &&
               trial.coding_agent === column.coding_agent &&
               trial.model === column.model &&
+              trial.host === column.host &&
               trial.auth_method === column.auth_method,
           ),
         ),

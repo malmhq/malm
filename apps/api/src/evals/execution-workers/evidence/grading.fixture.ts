@@ -25,8 +25,8 @@ export const sourcePath = `${directory}/sources/source-0.json`;
 const expectation = 'The agent wrote the result.';
 const at = '2026-12-01T00:00:00.000Z';
 const reviewer = {
-  kind: 'codex',
-  model: 'gpt-5.5',
+  harness: 'codex',
+  model: 'openai/gpt-5.5',
   auth: { kind: 'api-key', key_env: 'FIXTURE_KEY' },
 } as const;
 

@@ -13,8 +13,9 @@ import { verifyAnalysisTabs } from './report-analysis.browser.ts';
 
 test('report navigation, repetitions, tooltips, themes and print work in Chrome', async () => {
   const agent: ReportTrial['coding_agent'] = {
-    kind: 'codex',
-    model: 'browser-model',
+    harness: 'codex',
+    model: 'openai/browser-model',
+    host: 'openai' as const,
     auth: { kind: 'api-key', key_env: 'TEST_KEY' },
   };
   const trials = (['passed', 'failed', 'not_graded'] as const).map(

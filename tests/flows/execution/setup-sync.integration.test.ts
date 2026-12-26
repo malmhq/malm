@@ -41,8 +41,9 @@ const config = {
   agents: {
     trials: [
       {
-        kind: 'opencode',
+        harness: 'opencode',
         model: 'deepseek/deepseek-flash',
+        host: 'deepseek',
         auth: { kind: 'api-key', key_env: 'MODEL_KEY' },
       },
     ],

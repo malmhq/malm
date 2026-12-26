@@ -160,6 +160,16 @@ export const savedActionRoutes = (
               message: 'Use the current acknowledged parent checkpoint.',
             });
           }
+          // Its sealed records hold the old agent shape, which no saved action can read.
+          if (row.predates_agent_shape) {
+            throw new ApiError({
+              status: 409,
+              code: 'EXECUTION_PREDATES_AGENT_SHAPE',
+              message:
+                'This run was made before eval.json named a harness, model and host, so it can no longer be graded, reviewed, rendered or rerun. Its results and report still open.',
+              hint: 'Run the evaluation again with malm eval execute.',
+            });
+          }
           const admission = { action, request, reply, params, body, hash };
           await checkSavedActionSources(routes, admission, row);
           execution = await admitSavedAction(routes, admission);

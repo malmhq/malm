@@ -13,7 +13,7 @@ and its neighbours).
 | --- | --- |
 | `interface` | `cli`, `mcp-stdio`, `mcp-http` or `plugin`, with a `source` (npm, PyPI, local, download, git repository or marketplace) except for `mcp-http`. |
 | `setup` | Optional shell commands that install or configure the interface inside every trial, after Malm installs `source` and before the agent starts. |
-| `agents` | `trials[]`: `kind` `claude`, `codex` or `opencode`, a `model` and its `auth` (`api-key`, `claude-plan`, `chatgpt-plan` or `opencode-go-plan`). Each kind and model pair appears once. Optional `reviewer` and `analyst` override who reviews and analyses. |
+| `agents` | `trials[]`: `harness` `claude`, `codex` or `opencode`, a `model` as `lab/model`, a `host` (the lab unless set) and `auth` (`api-key`, `claude-plan`, `chatgpt-plan` or `opencode-go-plan`). Each harness, model and host appears once. Optional `reviewer` and `analyst` override who reviews and analyses. |
 | `scenarios[]` | `id`, `prompt`, optional `preparation`, and at least one requirement or expectation. |
 | `requirements[]` | Deterministic rules on what the agent did: `cli`, `mcp`, `tool`, `file`, `call-limit`, `sequence`. |
 | `expectations[]` | `{ id, text }` statements an AI review decides after the trial. |

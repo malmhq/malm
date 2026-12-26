@@ -122,7 +122,7 @@ export const readGradingEvidence = async (
       path: join(root, harborEvidenceLayout.taskTrajectory),
       target,
       active,
-      agent: agent.kind,
+      agent: agent.harness,
       candidate: execution.candidate,
     }),
     readFileObservations(directory, join(root, harborEvidenceLayout.taskArtifacts), {

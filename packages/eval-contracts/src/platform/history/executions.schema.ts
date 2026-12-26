@@ -17,7 +17,7 @@ export const executionListQuerySchema = evaluationListQuerySchema
   .extend({
     evaluation_id: resourceIdSchema.optional(),
     status: executionStatusSchema.optional(),
-    /** An agent kind (`claude`, `codex`, `opencode`) the execution ran. */
+    /** A harness (`claude`, `codex`, `opencode`) the execution ran. */
     agent: z.string().min(1).max(120).optional(),
     /** A scenario id the execution ran. */
     scenario: z.string().min(1).max(120).optional(),
@@ -71,7 +71,9 @@ export const executionListItemSchema = z
     /** The commit and branch the run was started for; null when none was recorded. */
     commit: z.string().nullable(),
     branch: z.string().nullable(),
-    agents: z.array(z.object({ kind: z.string(), model: z.string() }).strict()),
+    agents: z.array(
+      z.object({ harness: z.string(), model: z.string(), host: z.string() }).strict(),
+    ),
     trials_total: z.number().int().nonnegative(),
     /** Trials that ended, whatever the outcome. */
     trials_done: z.number().int().nonnegative(),

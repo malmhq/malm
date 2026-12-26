@@ -10,7 +10,7 @@ type PreviewOutput = Awaited<ReturnType<typeof requestPreview>> & {
   organization_id: string;
   dry_run: boolean;
   plan_roles: PlanRole[];
-  analysis: { agent_index: 0; kind: EvalAgent['kind']; model: string } | null;
+  analysis: { agent_index: 0; harness: EvalAgent['harness']; model: string; host: string } | null;
   next_action?: undefined;
   receipt_path?: undefined;
 };
@@ -25,7 +25,9 @@ export const dryRunOutput = (
     organization_id: binding.organization_id,
     dry_run: true,
     ...preview,
-    analysis: analyst ? { agent_index: 0, kind: analyst.kind, model: analyst.model } : null,
+    analysis: analyst
+      ? { agent_index: 0, harness: analyst.harness, model: analyst.model, host: analyst.host }
+      : null,
     plan_roles: planRoles,
   };
 };

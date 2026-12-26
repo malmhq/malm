@@ -14,8 +14,9 @@ export const config = {
   agents: {
     trials: [
       {
-        kind: 'codex' as const,
-        model: 'gpt-5.5',
+        harness: 'codex' as const,
+        model: 'openai/gpt-5.5',
+        host: 'openai',
         auth: { kind: 'api-key', key_env: 'EXAMPLE_API_KEY' },
       },
     ],

@@ -1,6 +1,6 @@
 import { readFile } from 'node:fs/promises';
 import { planLoginSecrets } from '@malm/contracts';
-import { modelKeyVariable, modelProviderSchema, type EvalAgent } from '@malm/eval-contracts';
+import { modelKeyVariable, type EvalAgent } from '@malm/eval-contracts';
 import { EvaluationError } from '../errors.ts';
 import { reviewFailures } from './errors.ts';
 
@@ -13,17 +13,7 @@ export const acquireReviewCredentials = (reviewer: EvalAgent, credential: string
     // A plan reviewer sends no key: it reads its own login and the nonce only redacts its output.
     return { environment: {}, secrets: [credential] };
   }
-  const provider =
-    reviewer.kind === 'opencode'
-      ? reviewer.model.split('/')[0]
-      : reviewer.kind === 'codex'
-        ? 'openai'
-        : 'anthropic';
-  const supported = modelProviderSchema.safeParse(provider);
-  if (!supported.success) {
-    throw new EvaluationError(reviewFailures.opencodeCredentialsUnsupported);
-  }
-  return { environment: { [modelKeyVariable[supported.data]]: credential }, secrets: [credential] };
+  return { environment: { [modelKeyVariable[reviewer.host]]: credential }, secrets: [credential] };
 };
 
 /** A delivered plan login, whole and by credential field, so output can be redacted by value. */

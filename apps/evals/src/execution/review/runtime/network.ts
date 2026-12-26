@@ -16,18 +16,17 @@ export class ReviewCleanupError extends Error {}
 
 /** The only hosts a reviewer's egress proxy lets through. */
 const reviewModelHosts = (reviewer: EvalAgent) => {
-  const provider = reviewer.kind === 'opencode' ? reviewer.model.split('/')[0] : reviewer.kind;
-  if (provider === 'deepseek') {
+  if (reviewer.host === 'deepseek') {
     return ['api.deepseek.com'];
   }
-  if (provider === 'opencode-go') {
+  if (reviewer.host === 'opencode-go') {
     return ['opencode.ai'];
   }
   // Codex on a ChatGPT plan talks to the ChatGPT backend, not the API.
   if (reviewer.auth.kind === 'chatgpt-plan') {
     return ['chatgpt.com'];
   }
-  return provider === 'codex' || provider === 'openai' ? ['api.openai.com'] : ['api.anthropic.com'];
+  return reviewer.host === 'openai' ? ['api.openai.com'] : ['api.anthropic.com'];
 };
 
 /** An internal reviewer network reaches the internet only through a model-host allowlist proxy. */
