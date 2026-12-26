@@ -261,6 +261,22 @@ export const callCountsSchema = z.looseObject({
   }),
 });
 
+/** `execution results`: each trial's verdict, interface calls and findings. */
+export const skillResultsSchema = z.looseObject({
+  results: z.looseObject({
+    execution: z.looseObject({
+      trials: z.array(
+        z.looseObject({
+          scenario_id: z.string(),
+          result: z.string(),
+          interface_calls: z.looseObject({ confirmed_calls: z.number(), coverage: z.string() }),
+          findings: z.array(z.looseObject({ explanation: z.string() })),
+        }),
+      ),
+    }),
+  }),
+});
+
 /** A canary `eval.json` with its one scenario, to copy it. */
 export const oneScenarioSchema = z.looseObject({ scenarios: z.tuple([z.looseObject({})]) });
 

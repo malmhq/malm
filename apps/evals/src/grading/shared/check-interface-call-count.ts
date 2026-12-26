@@ -11,6 +11,7 @@ const uniqueEvidence = (observations: GradingObservations): CheckFinding['eviden
       ...observations.mcp,
       ...(observations.native_tools ?? []),
       ...observations.shell,
+      ...(observations.skills ?? []),
     ].flatMap((observation) => observation.evidence),
   ].filter(
     (reference, index, references) =>
@@ -28,7 +29,8 @@ export const countInterfaceCalls = (observations: GradingObservations) => ({
       (call) => call.source === 'recorder' || call.execution.status === 'known',
     ).length +
     observations.mcp.length +
-    (observations.native_tools?.length ?? 0),
+    (observations.native_tools?.length ?? 0) +
+    (observations.skills?.length ?? 0),
   coverage: observations.call_coverage,
 });
 
