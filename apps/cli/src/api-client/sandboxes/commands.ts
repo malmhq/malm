@@ -102,15 +102,15 @@ const missing = (info: SandboxProviderInfo): { message: string; hint: string } |
       };
     case 'server_key_unavailable':
       return {
-        message: `The server has no key for ${info.name}.`,
-        hint: 'Ask whoever runs the Malm server to configure it, then run malm sandboxes show for the details.',
+        message: `The server cannot use a stored key for ${info.name}: its secret encryption key file is missing or is not the one the secret was saved with.`,
+        hint: `Ask whoever runs the Malm server to restore that file (SECRET_KEYS_FILE; a local server keeps it in ~/.malm/server/compose/secret-keys.json). If it is lost and the server has another, save the key again: malm secrets add <new name> --use sandbox, then malm sandboxes use ${info.name} --secret <new name>.`,
       };
   }
 };
 
 const showNext = (info: SandboxProviderInfo, commands: readonly string[]): string => {
   if (info.blocker === 'server_key_unavailable') {
-    return 'Ask whoever runs the Malm server to add the secret key file, then run malm sandboxes show again.';
+    return 'Ask whoever runs the Malm server to restore its secret encryption key file (secret-keys.json), then run malm sandboxes show again.';
   }
   const run = `Run, in order: ${commands.join(' ; ')}`;
   return info.blocker === 'variables_missing'
