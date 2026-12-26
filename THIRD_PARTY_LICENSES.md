@@ -26,15 +26,16 @@ Not covered yet: advisories for Python packages, unpinned transitive Python depe
 | apps/api/deployment | @aws-sdk/xml-builder | 3.972.43 | Apache-2.0 |
 | apps/api/deployment | @aws/lambda-invoke-store | 0.3.0 | Apache-2.0 |
 | apps/api/deployment | @babel/runtime | 7.29.20 | MIT |
-| apps/api/deployment | @better-auth/api-key | 1.7.29 | MIT |
-| apps/api/deployment | @better-auth/core | 1.7.29 | MIT |
-| apps/api/deployment | @better-auth/drizzle-adapter | 1.7.29 | MIT |
-| apps/api/deployment | @better-auth/kysely-adapter | 1.7.29 | MIT |
-| apps/api/deployment | @better-auth/memory-adapter | 1.7.29 | MIT |
-| apps/api/deployment | @better-auth/mongo-adapter | 1.7.29 | MIT |
-| apps/api/deployment | @better-auth/prisma-adapter | 1.7.29 | MIT |
-| apps/api/deployment | @better-auth/telemetry | 1.7.29 | MIT |
-| apps/api/deployment | @better-auth/utils | 0.5.1 | MIT |
+| apps/api/deployment | @better-auth/api-key | 1.7.31 | MIT |
+| apps/api/deployment | @better-auth/core | 1.7.31 | MIT |
+| apps/api/deployment | @better-auth/core | 1.7.32 | MIT |
+| apps/api/deployment | @better-auth/drizzle-adapter | 1.7.31 | MIT |
+| apps/api/deployment | @better-auth/kysely-adapter | 1.7.31 | MIT |
+| apps/api/deployment | @better-auth/memory-adapter | 1.7.31 | MIT |
+| apps/api/deployment | @better-auth/mongo-adapter | 1.7.31 | MIT |
+| apps/api/deployment | @better-auth/prisma-adapter | 1.7.31 | MIT |
+| apps/api/deployment | @better-auth/telemetry | 1.7.31 | MIT |
+| apps/api/deployment | @better-auth/utils | 0.5.3 | MIT |
 | apps/api/deployment | @better-fetch/fetch | 1.3.3 | MIT |
 | apps/api/deployment | @fastify/accept-negotiator | 2.1.3 | MIT |
 | apps/api/deployment | @fastify/ajv-compiler | 4.0.7 | MIT |
@@ -135,8 +136,9 @@ Not covered yet: advisories for Python packages, unpinned transitive Python depe
 | apps/api/deployment | axios | 1.21.1 | MIT |
 | apps/api/deployment | balanced-match | 4.0.4 | MIT |
 | apps/api/deployment | base64-js | 1.5.1 | MIT |
-| apps/api/deployment | better-auth | 1.7.29 | MIT |
+| apps/api/deployment | better-auth | 1.7.31 | MIT |
 | apps/api/deployment | better-call | 1.4.6 | MIT |
+| apps/api/deployment | better-call | 1.4.9 | MIT |
 | apps/api/deployment | bidi-js | 1.1.0 | MIT |
 | apps/api/deployment | bowser | 2.15.1 | MIT |
 | apps/api/deployment | brace-expansion | 5.1.5 | MIT |
@@ -179,7 +181,7 @@ Not covered yet: advisories for Python packages, unpinned transitive Python depe
 | apps/api/deployment | fast-uri | 3.1.9 | BSD-3-Clause |
 | apps/api/deployment | fast-uri | 3.1.9 | BSD-3-Clause |
 | apps/api/deployment | fast-uri | 4.2.3 | BSD-3-Clause |
-| apps/api/deployment | fastify | 5.12.8 | MIT |
+| apps/api/deployment | fastify | 5.12.10 | MIT |
 | apps/api/deployment | fastify-plugin | 6.0.1 | MIT |
 | apps/api/deployment | fastify-type-provider-zod | 7.0.0 | MIT |
 | apps/api/deployment | fastq | 1.20.3 | ISC |
@@ -210,7 +212,7 @@ Not covered yet: advisories for Python packages, unpinned transitive Python depe
 | apps/api/deployment | is-fullwidth-code-point | 3.0.0 | MIT |
 | apps/api/deployment | is-url | 1.2.4 | MIT |
 | apps/api/deployment | jay-peg | 1.1.2 | MIT |
-| apps/api/deployment | jose | 6.2.19 | MIT |
+| apps/api/deployment | jose | 6.3.1 | MIT |
 | apps/api/deployment | js-tokens | 4.0.0 | MIT |
 | apps/api/deployment | json-schema-ref-resolver | 3.0.1 | MIT |
 | apps/api/deployment | json-schema-resolver | 3.0.0 | MIT |
@@ -311,6 +313,7 @@ Not covered yet: advisories for Python packages, unpinned transitive Python depe
 | apps/api/deployment | zod | 4.6.7 | MIT |
 | apps/evals/deployment | @noble/hashes | 2.4.0 | MIT |
 | apps/evals/deployment | @puppeteer/browsers | 3.3.0 | Apache-2.0 |
+| apps/evals/deployment | @puppeteer/browsers | 3.3.3 | Apache-2.0 |
 | apps/evals/deployment | @visulima/redact | 5.0.0 | MIT |
 | apps/evals/deployment | agent-base | 6.0.2 | MIT |
 | apps/evals/deployment | ansi-regex | 6.4.0 | MIT |
@@ -353,7 +356,7 @@ Not covered yet: advisories for Python packages, unpinned transitive Python depe
 | apps/evals/deployment | mime-db | 1.52.0 | MIT |
 | apps/evals/deployment | mime-types | 2.1.35 | MIT |
 | apps/evals/deployment | mitt | 3.0.1 | MIT |
-| apps/evals/deployment | modern-tar | 0.8.6 | MIT |
+| apps/evals/deployment | modern-tar | 0.8.7 | MIT |
 | apps/evals/deployment | ms | 2.1.3 | MIT |
 | apps/evals/deployment | node-addon-api | 8.9.2 | MIT |
 | apps/evals/deployment | node-gyp-build | 4.8.4 | MIT |
@@ -369,7 +372,7 @@ Not covered yet: advisories for Python packages, unpinned transitive Python depe
 | apps/evals/deployment | typed-query-selector | 2.12.3 | MIT |
 | apps/evals/deployment | uc.micro | 3.0.0 | MIT |
 | apps/evals/deployment | uuid | 14.0.3 | MIT |
-| apps/evals/deployment | web-tree-sitter | 0.27.2 | MIT |
+| apps/evals/deployment | web-tree-sitter | 0.27.3 | MIT |
 | apps/evals/deployment | webdriver-bidi-protocol | 1.0.2 | Apache-2.0 |
 | apps/evals/deployment | wrap-ansi | 9.0.2 | MIT |
 | apps/evals/deployment | ws | 8.23.0 | MIT |
@@ -407,15 +410,16 @@ Not covered yet: advisories for Python packages, unpinned transitive Python depe
 | pnpm workspace | @base-ui/react | 1.7.0 | MIT |
 | pnpm workspace | @base-ui/utils | 0.3.2 | MIT |
 | pnpm workspace | @bcoe/v8-coverage | 1.0.2 | MIT |
-| pnpm workspace | @better-auth/api-key | 1.7.29 | MIT |
-| pnpm workspace | @better-auth/core | 1.7.29 | MIT |
-| pnpm workspace | @better-auth/drizzle-adapter | 1.7.29 | MIT |
-| pnpm workspace | @better-auth/kysely-adapter | 1.7.29 | MIT |
-| pnpm workspace | @better-auth/memory-adapter | 1.7.29 | MIT |
-| pnpm workspace | @better-auth/mongo-adapter | 1.7.29 | MIT |
-| pnpm workspace | @better-auth/prisma-adapter | 1.7.29 | MIT |
-| pnpm workspace | @better-auth/telemetry | 1.7.29 | MIT |
+| pnpm workspace | @better-auth/api-key | 1.7.31 | MIT |
+| pnpm workspace | @better-auth/core | 1.7.31 | MIT |
+| pnpm workspace | @better-auth/drizzle-adapter | 1.7.31 | MIT |
+| pnpm workspace | @better-auth/kysely-adapter | 1.7.31 | MIT |
+| pnpm workspace | @better-auth/memory-adapter | 1.7.31 | MIT |
+| pnpm workspace | @better-auth/mongo-adapter | 1.7.31 | MIT |
+| pnpm workspace | @better-auth/prisma-adapter | 1.7.31 | MIT |
+| pnpm workspace | @better-auth/telemetry | 1.7.31 | MIT |
 | pnpm workspace | @better-auth/utils | 0.5.1 | MIT |
+| pnpm workspace | @better-auth/utils | 0.5.3 | MIT |
 | pnpm workspace | @better-fetch/fetch | 1.3.3 | MIT |
 | pnpm workspace | @drizzle-team/brocli | 0.10.2 | Apache-2.0 |
 | pnpm workspace | @esbuild-kit/core-utils | 3.3.2 | MIT |
@@ -450,7 +454,7 @@ Not covered yet: advisories for Python packages, unpinned transitive Python depe
 | pnpm workspace | @js-sdsl/ordered-map | 4.4.2 | MIT |
 | pnpm workspace | @lukeed/ms | 2.0.2 | MIT |
 | pnpm workspace | @malmhq/design-system | 0.7.0 | Apache-2.0 |
-| pnpm workspace | @napi-rs/keyring | 2.1.2 | MIT |
+| pnpm workspace | @napi-rs/keyring | 2.1.3 | MIT |
 | pnpm workspace | @noble/ciphers | 2.4.0 | MIT |
 | pnpm workspace | @noble/hashes | 2.4.0 | MIT |
 | pnpm workspace | @opentelemetry/api | 1.10.0 | Apache-2.0 |
@@ -495,6 +499,7 @@ Not covered yet: advisories for Python packages, unpinned transitive Python depe
 | pnpm workspace | @protobufjs/pool | 1.1.0 | BSD-3-Clause |
 | pnpm workspace | @protobufjs/utf8 | 1.1.2 | BSD-3-Clause |
 | pnpm workspace | @puppeteer/browsers | 3.3.0 | Apache-2.0 |
+| pnpm workspace | @puppeteer/browsers | 3.3.3 | Apache-2.0 |
 | pnpm workspace | @radix-ui/number | 1.1.3 | MIT |
 | pnpm workspace | @radix-ui/primitive | 1.1.7 | MIT |
 | pnpm workspace | @radix-ui/react-accessible-icon | 1.1.15 | MIT |
@@ -654,7 +659,7 @@ Not covered yet: advisories for Python packages, unpinned transitive Python depe
 | pnpm workspace | bail | 2.0.2 | MIT |
 | pnpm workspace | balanced-match | 4.0.4 | MIT |
 | pnpm workspace | base64-js | 1.5.1 | MIT |
-| pnpm workspace | better-auth | 1.7.29 | MIT |
+| pnpm workspace | better-auth | 1.7.31 | MIT |
 | pnpm workspace | better-call | 1.4.6 | MIT |
 | pnpm workspace | bidi-js | 1.1.0 | MIT |
 | pnpm workspace | bowser | 2.15.0 | MIT |
@@ -745,7 +750,7 @@ Not covered yet: advisories for Python packages, unpinned transitive Python depe
 | pnpm workspace | fast-querystring | 1.1.2 | MIT |
 | pnpm workspace | fast-uri | 3.1.9 | BSD-3-Clause |
 | pnpm workspace | fast-uri | 4.2.3 | BSD-3-Clause |
-| pnpm workspace | fastify | 5.12.8 | MIT |
+| pnpm workspace | fastify | 5.12.10 | MIT |
 | pnpm workspace | fastify-plugin | 6.0.1 | MIT |
 | pnpm workspace | fastify-type-provider-zod | 7.0.0 | MIT |
 | pnpm workspace | fastq | 1.20.3 | ISC |
@@ -875,6 +880,7 @@ Not covered yet: advisories for Python packages, unpinned transitive Python depe
 | pnpm workspace | minipass | 7.1.3 | BlueOak-1.0.0 |
 | pnpm workspace | mitt | 3.0.1 | MIT |
 | pnpm workspace | modern-tar | 0.8.6 | MIT |
+| pnpm workspace | modern-tar | 0.8.7 | MIT |
 | pnpm workspace | module-details-from-path | 1.0.4 | MIT |
 | pnpm workspace | ms | 2.1.3 | MIT |
 | pnpm workspace | nanoid | 3.3.20 | MIT |
@@ -960,7 +966,7 @@ Not covered yet: advisories for Python packages, unpinned transitive Python depe
 | pnpm workspace | scheduler | 0.25.0-rc-603e6108-20241029 | MIT |
 | pnpm workspace | scheduler | 0.28.0 | MIT |
 | pnpm workspace | secure-json-parse | 4.1.1 | BSD-3-Clause |
-| pnpm workspace | semver | 7.8.5 | ISC |
+| pnpm workspace | semver | 7.8.6 | ISC |
 | pnpm workspace | seroval | 1.9.4 | MIT |
 | pnpm workspace | seroval-plugins | 1.9.1 | MIT |
 | pnpm workspace | set-cookie-parser | 3.2.1 | MIT |
@@ -979,7 +985,7 @@ Not covered yet: advisories for Python packages, unpinned transitive Python depe
 | pnpm workspace | string_decoder | 1.3.0 | MIT |
 | pnpm workspace | string-width | 4.2.3 | MIT |
 | pnpm workspace | string-width | 7.2.0 | MIT |
-| pnpm workspace | string-width | 8.2.2 | MIT |
+| pnpm workspace | string-width | 8.3.0 | MIT |
 | pnpm workspace | stringify-entities | 4.0.5 | MIT |
 | pnpm workspace | strip-ansi | 6.0.1 | MIT |
 | pnpm workspace | strip-ansi | 7.2.0 | MIT |
@@ -1000,7 +1006,7 @@ Not covered yet: advisories for Python packages, unpinned transitive Python depe
 | pnpm workspace | trough | 2.2.0 | MIT |
 | pnpm workspace | tslib | 2.3.0 | 0BSD |
 | pnpm workspace | tslib | 2.9.1 | 0BSD |
-| pnpm workspace | tsx | 4.23.15 | MIT |
+| pnpm workspace | tsx | 4.23.16 | MIT |
 | pnpm workspace | typed-query-selector | 2.12.4 | MIT |
 | pnpm workspace | uc.micro | 3.0.0 | MIT |
 | pnpm workspace | undici-types | 6.21.0 | MIT |
@@ -1023,7 +1029,7 @@ Not covered yet: advisories for Python packages, unpinned transitive Python depe
 | pnpm workspace | vite | 8.3.7 | MIT |
 | pnpm workspace | vitest | 5.1.2 | MIT |
 | pnpm workspace | web-namespaces | 2.0.1 | MIT |
-| pnpm workspace | web-tree-sitter | 0.27.2 | MIT |
+| pnpm workspace | web-tree-sitter | 0.27.3 | MIT |
 | pnpm workspace | webdriver-bidi-protocol | 1.0.2 | Apache-2.0 |
 | pnpm workspace | why-is-node-running | 3.2.1 | MIT |
 | pnpm workspace | wrap-ansi | 7.0.0 | MIT |
