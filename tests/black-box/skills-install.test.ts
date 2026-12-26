@@ -6,7 +6,7 @@
  */
 import { execFile } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { mkdir, readFile, readdir, stat, symlink, writeFile } from 'node:fs/promises';
+import { mkdir, readFile, readdir, rm, stat, symlink, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { promisify } from 'node:util';
 
@@ -14,7 +14,11 @@ import { afterAll, beforeAll, describe, expect, test } from 'vitest';
 
 import { repoRoot } from './support/cli.ts';
 import { removeScratch, scratchDirectory } from './support/scratch.ts';
-import { packageVersionSchema, skillsMarkerSchema } from './support/shapes.schema.ts';
+import {
+  packageVersionSchema,
+  skillsMarkerSchema,
+  accountSkillsSchema,
+} from './support/shapes.schema.ts';
 
 const exec = promisify(execFile);
 
@@ -150,5 +154,42 @@ describe('the Skills the packed package installs', () => {
     );
     await install(setup, []);
     expect(await snapshot(setup.home)).toStrictEqual(installed(version));
+  }, 300_000);
+
+  test('D. a Skill or link deleted from the account is put back by the next command', async () => {
+    const setup = await newHome();
+    await install(setup, []);
+    await rm(join(setup.home, '.agents/skills/malm-run-eval'), { recursive: true });
+    await rm(join(setup.home, '.claude/skills/malm-get-started'));
+    await exec(join(setup.prefix, 'bin/malm'), ['status', '--json'], {
+      cwd: setup.home,
+      env: setup.env,
+    });
+    expect(await snapshot(setup.home)).toStrictEqual(installed(version));
+  }, 300_000);
+
+  test('E. MALM_SKIP_SKILLS_INSTALL=1 stops both automatic installs and says so', async () => {
+    const setup = await newHome();
+    const off = { ...setup, env: { ...setup.env, MALM_SKIP_SKILLS_INSTALL: '1' } };
+    const npm = await install(off, ['--foreground-scripts']);
+    const malm = async (args: string[]) => {
+      const run = await exec(join(setup.prefix, 'bin/malm'), [...args, '--json'], {
+        cwd: setup.home,
+        env: off.env,
+      });
+      return accountSkillsSchema.parse(JSON.parse(run.stdout)).data;
+    };
+    const status = await malm(['status']);
+    expect(`${npm.stdout}${npm.stderr}`).toContain('MALM_SKIP_SKILLS_INSTALL');
+    expect(status.account_skills).toContain('MALM_SKIP_SKILLS_INSTALL');
+    expect(await snapshot(setup.home)).toStrictEqual({
+      agents: [],
+      claude: [],
+      broken: [],
+      markerVersion: null,
+    });
+    await malm(['skills', 'install', '--global']);
+    expect(await snapshot(setup.home)).toStrictEqual(installed(version));
+    expect((await malm(['status'])).account_skills).toBeUndefined();
   }, 300_000);
 });

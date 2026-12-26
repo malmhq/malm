@@ -1,4 +1,4 @@
-import { existsSync } from 'node:fs';
+import { existsSync, readdirSync } from 'node:fs';
 import { lstat, readFile, realpath } from 'node:fs/promises';
 import { parseJson } from '@malm/contracts';
 import { homedir } from 'node:os';
@@ -28,6 +28,20 @@ export type LifecycleResult = z.infer<typeof lifecycleResultSchema>;
 const sharedAgents = ['codex', 'claude', 'opencode', 'cursor'];
 export const hasManagedSkills = (projectDir: string): boolean =>
   existsSync(join(projectDir, '.agents/skills/.malm-managed.json'));
+
+/** MALM_SKIP_SKILLS_INSTALL=1: never install into the account by itself; explicit commands still do. */
+export const skillsAutoInstallOff = (): boolean => process.env['MALM_SKIP_SKILLS_INSTALL'] === '1';
+
+export const skillsAutoInstallOffNotice =
+  'MALM_SKIP_SKILLS_INSTALL=1 turns the automatic installation off. Run malm skills install --global to install them.';
+
+/** Whether any bundled Skill, or its Claude Code link, is absent from the account. */
+export const accountSkillsMissing = (packageRoot: string): boolean =>
+  readdirSync(join(packageRoot, 'skills')).some((name) =>
+    ['.agents', '.claude'].some(
+      (folder) => !existsSync(join(homedir(), folder, 'skills', name, 'SKILL.md')),
+    ),
+  );
 
 export const packageIdentity = async (
   packageRoot: string,

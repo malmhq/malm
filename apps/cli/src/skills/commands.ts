@@ -2,22 +2,25 @@ import type { Command } from 'commander';
 import { homedir } from 'node:os';
 import { resolve } from 'node:path';
 import { printProgress, printResult, startWorkflow, type OutputMode } from '../presentation.ts';
-import { hasManagedSkills, setupLifecycle } from './skill-lifecycle.ts';
+import { accountSkillsMissing, setupLifecycle, skillsAutoInstallOff } from './skill-lifecycle.ts';
 
 export const registerSkillsCommands = (
   program: Command,
   mode: () => OutputMode,
   packageRoot: string,
 ): void => {
-  // First use: npm runs the postinstall script, but pnpm and bun skip it, so install the Skills here.
+  // npm runs the postinstall script, but pnpm and bun skip it, and a Skill can be deleted later.
   program.hook('preAction', async (_program, action) => {
     if (action === program || (action.parent?.name() === 'skills' && action.name() === 'install')) {
       return;
     }
-    if (hasManagedSkills(homedir())) {
+    if (skillsAutoInstallOff()) {
       return;
     }
     try {
+      if (!accountSkillsMissing(packageRoot)) {
+        return;
+      }
       await setupLifecycle(homedir(), packageRoot, 'global');
       printProgress(
         mode(),
@@ -32,7 +35,7 @@ export const registerSkillsCommands = (
     .description('Manage the Malm Skills for your agent')
     .command('install')
     .description(
-      'Install the Malm Skills for your whole user account. The CLI already does this at install and at the first command; run this to repair them (malm eval setup --init adds them to one project)',
+      'Install the Malm Skills for your whole user account. The CLI already does this at install and at the first command; run this to repair them (malm eval setup --init adds them to one project). MALM_SKIP_SKILLS_INSTALL=1 turns the automatic installation off',
     )
     .requiredOption('--global', 'Install for every project of this user account')
     .action(async () => {
