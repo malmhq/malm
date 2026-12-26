@@ -14,6 +14,7 @@ import { setupFailure } from './errors.ts';
 import { inputPaths, parseSetupOptions, readSetupSource } from './source.ts';
 import type { SetupOptions, SetupSource } from './source.ts';
 import type { Skipped } from './plugin-folder.ts';
+import type { ReferenceUse } from './references.ts';
 import { prepareOperation } from './operation.ts';
 import type { SetupContext } from './operation.ts';
 import { assertConfigUnchanged, commitLockEntry } from './commit.ts';
@@ -60,6 +61,7 @@ const synchronize = async (context: SetupContext, accountOptions: AccountOptions
     config_sha256: jsonHash(saved.config),
     input_reference: reference,
     files: operation.files,
+    ...(source.references.length ? { references: source.references } : {}),
     ...extractSecretPins(saved.config),
   });
   return {
@@ -120,7 +122,7 @@ const configureEvaluation = async (
   /** Shows the file list before anything uploads; `interactive` means a person may be prompted. */
   report?: {
     interactive: boolean;
-    list: (paths: string[], skipped: Skipped[]) => void;
+    list: (paths: string[], skipped: Skipped[], references: ReferenceUse[]) => void;
   },
 ) => {
   const options = parseSetupOptions(raw);
@@ -129,6 +131,7 @@ const configureEvaluation = async (
   report?.list(
     files.map((item) => item.descriptor.path),
     skipped,
+    source.uses,
   );
   const context: SetupContext = {
     options,
