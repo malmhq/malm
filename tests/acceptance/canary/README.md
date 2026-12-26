@@ -19,7 +19,7 @@ malm eval execute --evaluation EVAL_ID
 Each folder holds one `eval.json` with one agent, one scenario and one trial.
 Names start with the agent; the driver reads it from the name and expects a pass unless the name contains `-fail-`.
 
-- CLI: npm `semver`, PyPI `sqlite-utils`, an uploaded script (`claude-cli-local`) and a downloaded `jq`
+- CLI: npm `semver`, PyPI `sqlite-utils`, an uploaded script (`claude-cli-local`, which also runs a setup script file) and a downloaded `jq`
   with its SHA-256 (`claude-cli-download`). The jq URL is the arm64 build, so run on an arm64 host or
   change the URL and checksum.
 - `claude-cli-slashinfra`: the `si` CLI of SlashInfra (a pinned release binary, Linux x64 for the

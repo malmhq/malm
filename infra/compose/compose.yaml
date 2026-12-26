@@ -116,6 +116,8 @@ services:
       API_PORT: '3100'
       API_PRIVATE_HOST: 0.0.0.0
       API_PRIVATE_PORT: '3101'
+      # IPs or CIDR ranges of the operator's own reverse proxy, set when running `malm server up`; empty ignores X-Forwarded-For.
+      TRUSTED_PROXY: ${TRUSTED_PROXY:-}
       # A local server accepts a loopback http OAuth redirect.
       LOCAL_PLAN_SECRETS: '1'
       S3_ENDPOINT: http://object-store:8333

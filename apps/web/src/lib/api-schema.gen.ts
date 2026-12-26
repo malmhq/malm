@@ -3418,6 +3418,7 @@ export interface components {
         };
         apiKeyCreateInput: {
             name: string;
+            expires_in_days?: number | null;
         };
         apiKeyCreatedInput: {
             id: string;
@@ -3426,8 +3427,7 @@ export interface components {
             key: string;
             /** Format: date-time */
             created_at: string;
-            /** Format: date-time */
-            expires_at: string;
+            expires_at: string | null;
         };
         apiKeyListInput: {
             items: {
@@ -3436,8 +3436,7 @@ export interface components {
                 start: string;
                 /** Format: date-time */
                 created_at: string;
-                /** Format: date-time */
-                expires_at: string;
+                expires_at: string | null;
                 last_used_at: string | null;
                 created_by: string | null;
             }[];
@@ -3545,8 +3544,11 @@ export interface components {
                     /** @description Exact plugin version the marketplace lists. Preparation fails on a mismatch. */
                     version: string;
                 };
-                /** @description Shell commands that install or configure the interface inside every trial sandbox, after Malm installs source and before the agent starts. Run as root with the trial secrets; a non-zero exit stops that trial as a setup failure. Never put secret values here. Each command is at most 4096 characters. */
-                setup?: string[];
+                /** @description Shell commands, or {"script": "setup/x.sh"} files beside eval.json, that install or configure the interface inside every trial sandbox, after Malm installs source and before the agent starts. Run as root with the trial secrets; a non-zero exit stops that trial as a setup failure. A script file runs with bash from a root-only copy of the uploaded inputs, so it can read the files beside it. Never put secret values here. Each command is at most 4096 characters. */
+                setup?: (string | {
+                    /** @description Path relative to eval.json of a Bash script. Setup uploads it by itself. */
+                    script: string;
+                })[];
                 interface: {
                     /** @constant */
                     kind: "cli";
@@ -4130,8 +4132,11 @@ export interface components {
                     /** @description Exact plugin version the marketplace lists. Preparation fails on a mismatch. */
                     version: string;
                 };
-                /** @description Shell commands that install or configure the interface inside every trial sandbox, after Malm installs source and before the agent starts. Run as root with the trial secrets; a non-zero exit stops that trial as a setup failure. Never put secret values here. Each command is at most 4096 characters. */
-                setup?: string[];
+                /** @description Shell commands, or {"script": "setup/x.sh"} files beside eval.json, that install or configure the interface inside every trial sandbox, after Malm installs source and before the agent starts. Run as root with the trial secrets; a non-zero exit stops that trial as a setup failure. A script file runs with bash from a root-only copy of the uploaded inputs, so it can read the files beside it. Never put secret values here. Each command is at most 4096 characters. */
+                setup?: (string | {
+                    /** @description Path relative to eval.json of a Bash script. Setup uploads it by itself. */
+                    script: string;
+                })[];
                 interface: {
                     /** @constant */
                     kind: "cli";
@@ -4721,8 +4726,11 @@ export interface components {
                     /** @description Exact plugin version the marketplace lists. Preparation fails on a mismatch. */
                     version: string;
                 };
-                /** @description Shell commands that install or configure the interface inside every trial sandbox, after Malm installs source and before the agent starts. Run as root with the trial secrets; a non-zero exit stops that trial as a setup failure. Never put secret values here. Each command is at most 4096 characters. */
-                setup?: string[];
+                /** @description Shell commands, or {"script": "setup/x.sh"} files beside eval.json, that install or configure the interface inside every trial sandbox, after Malm installs source and before the agent starts. Run as root with the trial secrets; a non-zero exit stops that trial as a setup failure. A script file runs with bash from a root-only copy of the uploaded inputs, so it can read the files beside it. Never put secret values here. Each command is at most 4096 characters. */
+                setup?: (string | {
+                    /** @description Path relative to eval.json of a Bash script. Setup uploads it by itself. */
+                    script: string;
+                })[];
                 interface: {
                     /** @constant */
                     kind: "cli";
@@ -6282,8 +6290,11 @@ export interface components {
                     /** @description Exact plugin version the marketplace lists. Preparation fails on a mismatch. */
                     version: string;
                 };
-                /** @description Shell commands that install or configure the interface inside every trial sandbox, after Malm installs source and before the agent starts. Run as root with the trial secrets; a non-zero exit stops that trial as a setup failure. Never put secret values here. Each command is at most 4096 characters. */
-                setup?: string[];
+                /** @description Shell commands, or {"script": "setup/x.sh"} files beside eval.json, that install or configure the interface inside every trial sandbox, after Malm installs source and before the agent starts. Run as root with the trial secrets; a non-zero exit stops that trial as a setup failure. A script file runs with bash from a root-only copy of the uploaded inputs, so it can read the files beside it. Never put secret values here. Each command is at most 4096 characters. */
+                setup?: (string | {
+                    /** @description Path relative to eval.json of a Bash script. Setup uploads it by itself. */
+                    script: string;
+                })[];
                 interface: {
                     /** @constant */
                     kind: "cli";
@@ -7260,6 +7271,7 @@ export interface components {
         };
         apiKeyCreate: {
             name: string;
+            expires_in_days?: number | null;
         };
         apiKeyCreated: {
             id: string;
@@ -7268,8 +7280,7 @@ export interface components {
             key: string;
             /** Format: date-time */
             created_at: string;
-            /** Format: date-time */
-            expires_at: string;
+            expires_at: string | null;
         };
         apiKeyList: {
             items: {
@@ -7278,8 +7289,7 @@ export interface components {
                 start: string;
                 /** Format: date-time */
                 created_at: string;
-                /** Format: date-time */
-                expires_at: string;
+                expires_at: string | null;
                 last_used_at: string | null;
                 created_by: string | null;
             }[];
@@ -7445,8 +7455,11 @@ export interface components {
                     /** @description Exact plugin version the marketplace lists. Preparation fails on a mismatch. */
                     version: string;
                 };
-                /** @description Shell commands that install or configure the interface inside every trial sandbox, after Malm installs source and before the agent starts. Run as root with the trial secrets; a non-zero exit stops that trial as a setup failure. Never put secret values here. Each command is at most 4096 characters. */
-                setup?: string[];
+                /** @description Shell commands, or {"script": "setup/x.sh"} files beside eval.json, that install or configure the interface inside every trial sandbox, after Malm installs source and before the agent starts. Run as root with the trial secrets; a non-zero exit stops that trial as a setup failure. A script file runs with bash from a root-only copy of the uploaded inputs, so it can read the files beside it. Never put secret values here. Each command is at most 4096 characters. */
+                setup?: (string | {
+                    /** @description Path relative to eval.json of a Bash script. Setup uploads it by itself. */
+                    script: string;
+                })[];
                 interface: {
                     /** @constant */
                     kind: "cli";
@@ -9069,8 +9082,11 @@ export interface components {
                     /** @description Exact plugin version the marketplace lists. Preparation fails on a mismatch. */
                     version: string;
                 };
-                /** @description Shell commands that install or configure the interface inside every trial sandbox, after Malm installs source and before the agent starts. Run as root with the trial secrets; a non-zero exit stops that trial as a setup failure. Never put secret values here. Each command is at most 4096 characters. */
-                setup?: string[];
+                /** @description Shell commands, or {"script": "setup/x.sh"} files beside eval.json, that install or configure the interface inside every trial sandbox, after Malm installs source and before the agent starts. Run as root with the trial secrets; a non-zero exit stops that trial as a setup failure. A script file runs with bash from a root-only copy of the uploaded inputs, so it can read the files beside it. Never put secret values here. Each command is at most 4096 characters. */
+                setup?: (string | {
+                    /** @description Path relative to eval.json of a Bash script. Setup uploads it by itself. */
+                    script: string;
+                })[];
                 interface: {
                     /** @constant */
                     kind: "cli";

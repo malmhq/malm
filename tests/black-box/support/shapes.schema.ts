@@ -127,6 +127,9 @@ export const formatSchema = z.looseObject({
   formatted: z.literal(true).optional(),
 });
 
+/** The files one `malm format` run checked. */
+export const filesSchema = z.looseObject({ files: z.array(z.string()) });
+
 /** The paths `malm format` lists for a file that fails the schema. */
 export const formatDetailsSchema = z.looseObject({
   fields: z.array(z.looseObject({ path: z.array(z.union([z.string(), z.number()])) })),
@@ -241,3 +244,23 @@ export const packageVersionSchema = z.object({ version: z.string() });
 
 /** `GET /v1/me`: the organization a credential acts in. */
 export const identitySchema = z.looseObject({ organization: z.looseObject({ id: z.string() }) });
+
+/** What an `eval setup --init` starter installs and tests. */
+export const starterSchema = z
+  .looseObject({ interface: z.looseObject({}), source: z.looseObject({}) })
+  .transform(({ interface: target, source }) => ({ interface: target, source }));
+
+/** The files `eval setup` uploaded and what its folders left out. */
+export const uploadSchema = z.object({
+  files: z.array(z.object({ path: z.string() })),
+  skipped: z.array(z.object({ path: z.string(), reason: z.string() })),
+});
+
+export const namedSchema = z.looseObject({ config: z.looseObject({ name: z.string() }) });
+export const synchronizationSchema = z.looseObject({
+  last_synchronization: z.looseObject({ matches_local_configuration: z.boolean() }),
+});
+export const referencesSchema = z.looseObject({ references: z.array(z.looseObject({})) });
+export const lockReferencesSchema = z.looseObject({
+  entries: z.array(z.looseObject({ references: z.array(z.looseObject({})) })),
+});

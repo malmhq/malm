@@ -172,22 +172,35 @@ const renderEvalJsonReference = async (filePath: string): Promise<string> => {
     '',
     `The schema's \`$id\` is \`${evaluationSchemaUrl}\`. \`malm eval setup --init\` writes that URL as \`$schema\` for editor discovery. The CLI installs the schema with the \`malm-run-eval\` Skill, and these docs include a copy at [/schemas/eval/v1.json](/schemas/eval/v1.json). For offline editor validation, point \`$schema\` at the installed copy, for example \`"$schema": "./.agents/skills/malm-run-eval/references/eval-config.schema.json"\` from an \`eval.json\` at the project root.`,
     '',
+    'A string can also come from a file: `{"$file": "relative/path"}`, with an optional `pointer`. See [Values from a file](/guides/set-up-an-eval#values-from-a-file).',
+    '',
     'Paths use `.` for object keys, `[]` for array items, `.*` for any key of a map, and `[cli]` or `[field+equals]` for one variant of a choice, named by its type value or its required keys. A `json` type accepts any JSON value.',
     '',
     'The schema accepts `claude`, `codex` and `opencode` agents. The local server runs all three. Its model keys are in [Run the local server](/guides/local-server#model-keys).',
     '',
+    'To check that an agent used a Skill, see [Check that a Skill was used](/guides/write-scenarios#check-that-a-skill-was-used).',
+    '',
     '## Fields',
     '',
-    ...table(
-      ['Path', 'Type', 'Required', 'Description'],
-      rows.map((row) => [
-        code(row.path),
-        code(row.type),
-        row.required ? 'Yes' : 'No',
-        [row.description, ...row.rules].filter(Boolean).join(' '),
-      ]),
-    ),
   ];
+  // One short table per top-level field, so a reader or a truncated tool output can find its section.
+  const sections = Map.groupBy(rows, (row) => row.path.split(/[.[]/u)[0] ?? row.path);
+  for (const [field, fieldRows] of sections) {
+    lines.push(
+      `### ${code(field)}`,
+      '',
+      ...table(
+        ['Path', 'Type', 'Required', 'Description'],
+        fieldRows.map((row) => [
+          code(row.path),
+          code(row.type),
+          row.required ? 'Yes' : 'No',
+          [row.description, ...row.rules].filter(Boolean).join(' '),
+        ]),
+      ),
+      '',
+    );
+  }
   return formatMdx(filePath, lines.join('\n'));
 };
 

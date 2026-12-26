@@ -11,14 +11,13 @@ import { AgentPrompt } from '/snippets/agent-prompt.jsx';
   prompt="Set up a Malm eval for my product. First study the product: its repo, docs, specs and README, and the interface's real commands, flags or tools from its help or tool list. Propose scenarios a real user would ask, covering main jobs, multi-step tasks, failures and sign-in, each with a way to tell it succeeded. Ask me only what you could not find out: which agents and models to compare and how the product authenticates (nothing, an API key or OAuth: for the last two I type the secret myself, as /reference/secrets shows). Write eval.json, upload it with malm eval setup and tell me the eval ID."
 />
 
-An eval is a folder with one `eval.json` and any files the agent needs.
+An eval is a folder with one `eval.json` and any files the agent needs. Run this in the folder that should hold it, usually your project root:
 
 ```bash
-mkdir my-eval && cd my-eval
 malm eval setup --init
 ```
 
-`--init` writes a starter `eval.json` for a remote HTTP MCP server and installs the Malm Skills in the project. Add `--url <url>` to set the server. For a CLI, run `malm eval setup --init --interface cli --source npm:<package>@<exact-version>` instead, with `--command <name>` if the executable has another name. `--init` never overwrites an existing `eval.json`. Edit the file, then [upload it](#upload-it).
+`--init` writes a starter `eval.json` for a remote HTTP MCP server and installs the Malm Skills in the project. Add `--url <url>` to set the server. For a CLI, run `malm eval setup --init --interface cli --source npm:<package>@<exact-version>` instead; use `--interface mcp-stdio` for a local MCP server or `--interface plugin` for a plugin, with the same `--source`. Add `--command <name>` if a CLI or local server's executable has another name. `--init` never overwrites an existing `eval.json`. Edit the file, then [upload it](#upload-it).
 
 ## Full examples
 
@@ -214,16 +213,47 @@ A plugin can also load from Git, a marketplace or a folder: see [plugin sources]
 
 A `source` installs inside every trial, before the agent starts, from one shared runtime image. Nothing builds an image for the eval, so a source that compiles takes that build time on every trial. An `mcp-stdio` server can write inside the trial's workspace.
 
+## Values from a file
+
+Where `eval.json` takes a string, you can write a reference to a file, so the value stays in step with its source:
+
+```json
+"source": {
+  "kind": "npm",
+  "package": "semver",
+  "version": { "$file": "package.json", "pointer": "/version" }
+}
+```
+
+- `{ "$file": "prompt.md" }` is the file's text without one final line ending (`\n` or `\r\n`).
+- With `pointer`, an [RFC 6901](https://www.rfc-editor.org/rfc/rfc6901) JSON pointer, the file is read as JSON and the value there is used. It must be a string or a number.
+- The path is relative to `eval.json` and stays inside the Git repository, or inside the folder of `eval.json` without Git.
+- Setup refuses a file it would not upload: a link, a [secret file](#upload-it), a file Git ignores and the other names a preparation folder leaves out. Secrets belong in `env`.
+- The CLI reads the files on your machine, at `malm eval setup`, `malm format` and `malm status`. The server gets only the values, and `.malm/eval.lock.json` records each file's path, pointer and hash. Run `malm eval setup` again after a file changes.
+- Before anything is sent, setup lists each referenced file, pointer and `eval.json` field (`data.references` with `--json`), never the value.
+- There is no `${...}` interpolation. A reference replaces a whole value.
+
 ## setup
 
 Optional shell commands that install or configure your product inside every trial, after Malm installs `source` and before the agent starts:
 
 ```json
-"setup": ["npm install -g my-cli@1.4.2"]
+"setup": ["npm install -g my-cli@1.4.2", { "script": "setup/patch-cli.sh" }]
 ```
+
+An item is a command or `{"script": "..."}`, a Bash script beside `eval.json`. Setup uploads the script by itself. It runs from a root-only copy of the uploaded files, so it can read them: `"$(dirname "$0")/patch.diff"` is a file beside the script. Upload such a file with `--input`.
+
+Use `setup` or a scenario's `preparation.script`:
+
+|        | `setup`                              | `scenarios[].preparation.script`        |
+| ------ | ------------------------------------ | --------------------------------------- |
+| User   | root                                 | `malm`, the agent's user                |
+| Runs   | every trial, after `source` installs | that scenario's trials, before the task |
+| Use it | to install or change the product     | to prepare the task's workspace         |
 
 - Commands run in each trial, so the same setup always precedes the same task. Use them for an extra install step or a config file the interface needs.
 - They run as root in the sandbox and can see the trial's own `trial` secrets under the names in `env`. Never put a secret value in `setup`.
+- On the local Docker sandbox, a setup command or script can't install system packages with `apt-get`, because the container drops the privileges `apt` needs. `npm install -g` and other installs that need no extra privileges work.
 - A non-zero exit stops that trial as a setup failure with its log (`TRIAL_SETUP_FAILED`). It is never graded as a failed task.
 - There is no setup timeout: the sandbox's lifetime is the only limit. Setting up once and copying the result into every trial is not supported yet, so keep `setup` fast.
 - Before an execution's first trial, preparation runs the install and these commands once, in a container on the server's machine or in the selected provider's sandbox. A broken install stops the execution with `PREPARATION_FAILED` and the start of the log, before any trial runs.
@@ -285,8 +315,8 @@ Each plugin source is pinned, and the report records it with the SHA-256 of the 
 - `url` must be a public HTTPS clone URL. Private repositories, SSH and credentials in the URL aren't supported. Git submodules, symlinks and Git LFS files are refused.
 - A `git-repository` plugin loads every file under `directory`; `include` narrows it to the listed files and folders.
 - A `marketplace` repository needs `.claude-plugin/marketplace.json`. The plugin must live in a folder of that repository, and its version, from its `plugin.json` or else its marketplace entry, must equal `version`. Plugins the marketplace loads from another repository are refused: use `git-repository` with that repository's commit.
-- `malm eval setup` uploads a `local` folder's files with the eval inputs and keeps their executable bits. It skips the names listed below and hidden files other than `.claude-plugin`, `.codex-plugin`, `.mcp.json` and `.lsp.json`. It refuses links, names that aren't letters, digits, `.`, `_` and `-`, and credential-like names (`auth`, `login`, `token`, `secret`, `cookie`, `credential` or key files). Each error names the file: rename it, or load the plugin from `git-repository`.
-- Git, marketplace and folder plugins never load `.git`, `.malm`, `node_modules`, `target`, `venv`, `.venv`, `__pycache__`, `.npmrc`, `.pypirc`, `.netrc`, `.ssh`, `.aws`, `.env` files or `*.key`, `*.pem`, `*.p12` and `*.pfx` files. Setup skips them silently. Keep files the plugin needs out of these names.
+- `malm eval setup` uploads a `local` folder's files with the eval inputs and keeps their executable bits, including files Git ignores, such as a built `dist/`. It skips the names listed below and hidden files other than `.claude-plugin`, `.codex-plugin`, `.mcp.json` and `.lsp.json`, and lists what it skipped. It refuses links, names that aren't letters, digits, `.`, `_` and `-`, and credential-like names (`auth`, `login`, `token`, `secret`, `cookie`, `credential` or key files). Each error names the file: rename it, or load the plugin from `git-repository`.
+- Git, marketplace and folder plugins never load `.git`, `.malm`, `node_modules`, `target`, `venv`, `.venv`, `__pycache__`, `.npmrc`, `.pypirc`, `.netrc`, `.ssh`, `.aws`, `.env` files or `*.key`, `*.pem`, `*.p12` and `*.pfx` files. Keep files the plugin needs out of these names.
 
 ## agents
 
@@ -449,7 +479,7 @@ See [Write good scenarios](/guides/write-scenarios) for how to choose them.
 - **`prompt`**: write it like a real user. Describe the goal, not the commands.
 - **`requirements`**: automatic checks against what the agent actually did.
 - **`expectations`**: statements a separate AI reviewer grades after the trial, for things evidence can't show. Prefer requirements when you can.
-- **`preparation`**: `script` runs a setup script before the task, and `directory` copies a folder into the working directory. Setup uploads only `source.path` by itself: pass the script and each file in the directory with `--input` or `--input-manifest`. A directory path is rejected.
+- **`preparation`**: `script` runs a setup script before the task as the `malm` user, and `directory` copies a folder into the working directory. Setup uploads both by itself. See [setup](#setup) for steps that need root.
 
 Requirements:
 
@@ -479,14 +509,36 @@ A `sequence` lists at least two different `cli`, `mcp` or `tool` requirements, a
 
 What the agent says about its own work never counts.
 
-## Upload it
+## Check it offline
+
+`malm format --check` validates `eval.json` with no server or sign-in. It also takes several files, a folder (every `eval.json` inside it) or a quoted glob, so one command checks a whole repository in CI:
 
 ```bash
-malm eval setup --config ./eval.json --input fixtures/example.json
+malm format --check evaluations/
+```
+
+Without `--check`, it also rewrites each valid file formatted. `node_modules` is skipped.
+
+## Upload it
+
+Check the file first. This needs no server or sign-in:
+
+```bash
+malm format --check ./eval.json
+```
+
+Then upload it:
+
+```bash
+malm eval setup --config ./eval.json --input 'fixtures/**'
 ```
 
 - This checks the file, uploads it and prints the eval ID. It runs nothing.
-- List each file with `--input`, or use `--input-manifest inputs.json` with `{ "files": [...] }`. Relative paths only.
+- Setup uploads what `eval.json` names by itself: `setup` scripts, `preparation.directory`, `preparation.script` and a `local` or `package` source. It prints the files before it uploads them.
+- Add other files with `--input`, or `--input-manifest inputs.json` with `{ "files": [...] }`. Each entry is a file, a folder or a glob relative to `eval.json`. Quote a glob so your shell leaves it alone.
+- In a Git work tree, a preparation or `--input` folder uploads what Git doesn't ignore, hidden files included; outside one, hidden files stay behind except `.gitignore`, `.gitattributes`, `.github`, `.editorconfig`, `.dockerignore`, `.nvmrc`, `.python-version`, plugin manifests and env templates. It also leaves out `.git`, `.malm`, dependency and build folders (`node_modules`, `target`, `venv`, `.venv`, `__pycache__`) and `.npmrc`, `.yarnrc.yml`, `.pypirc`, `.ssh` and `.aws`, and lists each skipped name with the reason (`data.skipped` with `--json`). A submodule or nested repository follows its own ignore rules, and a broken `.git` stops setup.
+- Setup refuses links and, even when committed, files that look secret by name: env files (`.env*`, `*.env`, `env.local`, `app.env.production`; `.env.example`, `.env.sample` and `.env.template` upload), private keys (`id_rsa`, `*.pem`, `*.key`, `*.p12`, `*.ppk`, `*.jks`), credential files (`*credentials*.json`, `service-account*.json`, `client_secret*.json`, `*firebase-adminsdk*.json`, `secrets.*`, `.secrets`, `.netrc`, `_netrc`, `.git-credentials`, `.pgpass`, `.htpasswd`, `.envrc`, `.dev.vars`, `.dockercfg`, `.docker/config.json`, `.kube/config`, `kubeconfig`, `.config/gh/hosts.yml`, `.boto`, `.s3cfg`, `.vault-token`), Terraform state and variables (`*.tfstate`, `*.tfvars`) and shell history. Source files such as `src/auth.ts` upload.
+- In a glob, `*` and `**` don't match hidden names; a pattern that ends in `/**` means the whole folder, hidden files included. Empty folders aren't uploaded. A single file given by its own path is refused if its name reads like a credential.
 - If setup stops with no clear answer, run it again with `--resume`.
 - Setup writes `.malm/eval.lock.json`. **Commit it**: the next `setup` uses it to update the same eval.
 

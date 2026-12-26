@@ -4,18 +4,22 @@
  * no model: every test runs the built CLI in a temporary home and checks the
  * exit code, the JSON envelope and the bytes of the file.
  */
-import { copyFile, readFile, writeFile } from 'node:fs/promises';
-import { join } from 'node:path';
+import { execFile } from 'node:child_process';
+import { copyFile, mkdir, readFile, symlink, writeFile } from 'node:fs/promises';
+import { join, relative } from 'node:path';
+import { promisify } from 'node:util';
+import { realpathSync } from 'node:fs';
 
 import { afterAll, beforeAll, describe, expect, test } from 'vitest';
 
 import { dataOf, malm, repoRoot } from './support/cli.ts';
-import type { Account } from './support/cli.ts';
+import type { Account, CliResult } from './support/cli.ts';
 import { emptyServer } from './support/lifecycle.ts';
 import { writeIndentedCanary } from './support/runs.ts';
 import { removeScratch, scratchDirectory } from './support/scratch.ts';
 import {
   failureEnvelopeSchema,
+  filesSchema,
   formatDetailsSchema,
   formatSchema,
   jsonObjectSchema,
@@ -182,7 +186,79 @@ describe('malm format', () => {
   });
 });
 
+/** A folder with a valid eval.json at two depths and an installed package's own, broken one. */
+const evalTree = async () => {
+  const directory = await scratchDirectory('malm-black-box-format-tree-');
+  for (const folder of ['evals/a', 'evals/b/nested', 'evals/node_modules/pkg']) {
+    await mkdir(join(directory, folder), { recursive: true });
+  }
+  await writeIndentedCanary(join(directory, 'evals/a'));
+  await writeIndentedCanary(join(directory, 'evals/b/nested'));
+  await writeFile(join(directory, 'evals/node_modules/pkg/eval.json'), '{}');
+  return directory;
+};
+
+describe('malm format on several files, folders and globs', () => {
+  const found = (directory: string, run: CliResult) =>
+    dataOf(filesSchema, run).files.map((file) => relative(realpathSync(directory), file));
+  const both = ['evals/a/eval.json', 'evals/b/nested/eval.json'];
+
+  test('3.6 a folder, a glob and several files each check every eval.json once', async () => {
+    const directory = await evalTree();
+    for (const paths of [['evals'], ['evals/*/**/eval.json'], ['evals/*'], [...both, 'evals/a']]) {
+      const run = await malm(account, ['format', '--check', ...paths], { cwd: directory });
+      expect({
+        paths,
+        code: run.code,
+        files: run.code === 0 && found(directory, run),
+      }).toStrictEqual({ paths, code: 0, files: both });
+    }
+  });
+
+  test('3.7 --check with no path checks ./eval.json and says setup needs a server', async () => {
+    const { directory } = await indentedEval();
+    const run = await malm(account, ['format', '--check'], { cwd: directory });
+    expect({ code: run.code, files: found(directory, run) }).toStrictEqual({
+      code: 0,
+      files: ['eval.json'],
+    });
+    expect(run.envelope.next).toContain('malm server up');
+  });
+
+  test('3.8 every bad file is named, and the good ones are still formatted', async () => {
+    const directory = await evalTree();
+    const before = await readFile(join(directory, 'evals/a/eval.json'), 'utf8');
+    await writeFile(join(directory, 'evals/one.json'), '{}');
+    await writeFile(join(directory, 'evals/two.json'), '{ not json');
+    const run = await malm(account, ['format', 'evals', 'evals/*.json'], { cwd: directory });
+    expect({
+      code: run.code,
+      error: run.envelope.error?.code,
+      formatted: (await readFile(join(directory, 'evals/a/eval.json'), 'utf8')) !== before,
+    }).toStrictEqual({ code: 2, error: 'INVALID_ARGUMENTS', formatted: true });
+    expect(run.envelope.error?.message).toContain('evals/one.json is not a valid evaluation');
+    expect(run.envelope.error?.message).toContain('evals/two.json is not valid JSON.');
+  });
+
+  test('3.9 nothing to check is an error, and format without a path never guesses', async () => {
+    const directory = await scratchDirectory('malm-black-box-format-empty-');
+    for (const args of [['--check', '.'], ['--check', 'none/*.json'], ['--check'], []]) {
+      const run = await malm(account, ['format', ...args], { cwd: directory });
+      expect({ args, code: run.code, error: run.envelope.error?.code }).toStrictEqual({
+        args,
+        code: 2,
+        error: 'INVALID_ARGUMENTS',
+      });
+    }
+  });
+});
+
 describe('commands that fail before they reach a server', () => {
+  test('--help names the offline check for eval.json', async () => {
+    const run = await malm(account, ['--help']);
+    expect(run.stdout).toContain('malm format --check ./eval.json');
+  });
+
   test('3.10 show --timeout without --watch is EXECUTION_OPTIONS_INVALID, not silently ignored', async () => {
     const run = await malm(account, [
       'execution',
@@ -254,5 +330,130 @@ describe('3.17 the envelope of the commands that need no server', () => {
       ),
     ].map(([command]) => command);
     expect(broken).toStrictEqual([]);
+  });
+});
+
+/** A canary whose product name, id and first prompt come from files beside it, in a Git repository. */
+const referencingEval = async () => {
+  const repository = await scratchDirectory('malm-black-box-reference-');
+  const directory = join(repository, 'evals');
+  await mkdir(directory);
+  await promisify(execFile)('git', ['-C', repository, 'init', '--quiet']);
+  await writeFile(join(repository, 'package.json'), '{"name":"semver","nested":{"a/b":[7]}}');
+  await writeFile(join(directory, 'prompt.md'), 'Say which version 1.2.3 bumps to.');
+  const canary = jsonObjectSchema.parse(
+    parseJson(
+      await readFile(
+        join(repoRoot, 'tests/acceptance/canary/evals/claude-cli-npm/eval.json'),
+        'utf8',
+      ),
+    ),
+  );
+  /** Checks the canary with `name` as the evaluation name. */
+  const check = async (name: unknown, fields: Record<string, unknown> = {}) => {
+    await writeFile(join(directory, 'eval.json'), JSON.stringify({ ...canary, ...fields, name }));
+    return malm(account, ['format', 'eval.json', '--check'], { cwd: directory });
+  };
+  return { repository, directory, check };
+};
+
+const failure = (run: CliResult) => ({
+  code: run.envelope.error?.['code'],
+  message: run.envelope.error?.['message'],
+});
+
+describe('file references in eval.json', () => {
+  test('a text file and a JSON pointer are accepted, and format keeps the references', async () => {
+    const { directory, check } = await referencingEval();
+    const text = await check({ $file: 'prompt.md' });
+    const pointer = await check({ $file: '../package.json', pointer: '/nested/a~1b/0' });
+    const before = await readFile(join(directory, 'eval.json'), 'utf8');
+    const format = await malm(account, ['format', 'eval.json'], { cwd: directory });
+    expect({
+      text: text.code,
+      pointer: pointer.code,
+      format: format.code,
+      after: parseJson(await readFile(join(directory, 'eval.json'), 'utf8')),
+    }).toStrictEqual({ text: 0, pointer: 0, format: 0, after: parseJson(before) });
+  });
+
+  test('a text reference drops one final line ending and no more', async () => {
+    const { directory, check } = await referencingEval();
+    /** An npm version must be exact, so it passes only when no line ending is left on it. */
+    const versioned = async (text: string) => {
+      await writeFile(join(directory, 'VERSION'), text);
+      const source = { kind: 'npm', package: 'semver', version: { $file: 'VERSION' } };
+      return (await check('version', { source })).code;
+    };
+    expect({
+      lf: await versioned('1.2.3\n'),
+      crlf: await versioned('1.2.3\r\n'),
+      two: await versioned('1.2.3\n\n'),
+    }).toStrictEqual({ lf: 0, crlf: 0, two: 2 });
+  });
+
+  test('a reference that cannot be used is refused with a reason', async () => {
+    const { repository, directory, check } = await referencingEval();
+    await writeFile(join(directory, '.env'), 'KEY=fake');
+    await writeFile(join(directory, 'long.txt'), 'x'.repeat(200));
+    await symlink('/etc/hosts', join(directory, 'hosts.txt'));
+    await writeFile(join(repository, '.gitignore'), 'local.txt\n');
+    await writeFile(join(directory, 'local.txt'), 'ignored');
+    await symlink('prompt.md', join(directory, 'inside.txt'));
+    const namesEnvFile: unknown = expect.stringMatching(
+      /^eval\.json: name \(\.env\): .*evals\/\.env/u,
+    );
+    const namesLongFile: unknown = expect.stringMatching(/name: .*\(from long\.txt\)/u);
+    const namesInsideLink: unknown = expect.stringMatching(/^eval\.json: name \(inside\.txt\): /u);
+    const anyCode: unknown = expect.any(String);
+    const refused = async (reference: Record<string, string>) => failure(await check(reference));
+    expect({
+      outside: await refused({ $file: '../../outside.txt' }),
+      absolute: await refused({ $file: '/etc/hosts' }),
+      link: await refused({ $file: 'hosts.txt' }),
+      secret: await refused({ $file: '.env' }),
+      insideLink: await refused({ $file: 'inside.txt' }),
+      ignored: await refused({ $file: 'local.txt' }),
+      pointer: await refused({ $file: '../package.json', pointer: '/version' }),
+      object: await refused({ $file: '../package.json', pointer: '/nested' }),
+      tooLong: await refused({ $file: 'long.txt' }),
+    }).toStrictEqual({
+      outside: {
+        code: 'EVAL_REFERENCE_INVALID',
+        message:
+          'eval.json: name (../../outside.txt): Referenced file ../../outside.txt is outside the repository.',
+      },
+      absolute: {
+        code: 'EVAL_REFERENCE_INVALID',
+        message:
+          'eval.json: name (/etc/hosts): Referenced file /etc/hosts must be a path relative to eval.json.',
+      },
+      link: {
+        code: 'EVAL_REFERENCE_INVALID',
+        message:
+          'eval.json: name (hosts.txt): Referenced file hosts.txt is a link that points outside the repository.',
+      },
+      secret: { code: 'INPUT_FORBIDDEN', message: namesEnvFile },
+      insideLink: { code: anyCode, message: namesInsideLink },
+      ignored: {
+        code: 'EVAL_REFERENCE_INVALID',
+        message:
+          'eval.json: name (local.txt): Referenced file local.txt is left out of uploads: ignored by Git.',
+      },
+      pointer: {
+        code: 'EVAL_REFERENCE_INVALID',
+        message:
+          'eval.json: name (../package.json#/version): The file has no value at this pointer.',
+      },
+      object: {
+        code: 'EVAL_REFERENCE_INVALID',
+        message:
+          'eval.json: name (../package.json#/nested): The value at this pointer is not a string or a number.',
+      },
+      tooLong: {
+        code: 'INVALID_ARGUMENTS',
+        message: namesLongFile,
+      },
+    });
   });
 });

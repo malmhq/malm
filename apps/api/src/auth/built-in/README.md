@@ -84,7 +84,7 @@ manage keys. The routes are in `api-key-routes.ts` and the rules in `api-key.ts`
   Better Auth's defaults: `HttpOnly`, `SameSite=Lax` and host-only.
 - CLI access tokens last one hour and refresh tokens 30 days. Only SHA-256 hashes
   are stored, and reusing a refresh token revokes the whole login (`cli-token.ts`).
-- API keys expire after 90 days, carry the `malm_` prefix and are stored as
+- API keys expire after 90 days unless the admin picks 1 to 365 days or no expiry, carry the `malm_` prefix and are stored as
   hashes; the secret is shown once (`api-key.ts`).
 - Membership is re-read from `auth.member` on every request, so removing a
   member ends their access at once (`membership.ts`).

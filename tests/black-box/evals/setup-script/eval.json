@@ -46,6 +46,7 @@
       "id": "setup-script",
       "prompt": "Run semver. fake-run: `semver 1.2.3`",
       "preparation": {
+        "directory": "files",
         "script": "prepare.sh"
       },
       "requirements": [

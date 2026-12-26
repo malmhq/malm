@@ -288,7 +288,7 @@ export const createOrganizationKey = async (
   name = 'continuous integration',
 ) => {
   const { builtInAuth } = fixture();
-  return builtInAuth.createOrganizationApiKey(organizationId, userId, name);
+  return builtInAuth.createOrganizationApiKey(organizationId, userId, { name });
 };
 
 export const meWithKey = async (key: string) => {

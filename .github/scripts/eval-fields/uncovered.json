@@ -23,6 +23,5 @@
   "scenarios[].requirements[].match.arguments[].from",
   "scenarios[].requirements[].match.arguments[].from_path",
   "scenarios[].requirements[].expect.sha256",
-  "setup",
   "$schema"
 ]

@@ -20,7 +20,9 @@ const setupOptionFields = z
     evaluation: resourceIdSchema.optional(),
     resume: z.boolean().default(false),
     interface: z
-      .enum(['cli', 'mcp-http'], { error: 'Use --interface cli or mcp-http.' })
+      .enum(['cli', 'mcp-http', 'mcp-stdio', 'plugin'], {
+        error: 'Use --interface cli, mcp-http, mcp-stdio or plugin.',
+      })
       .optional(),
     source: z.string().optional(),
     command: z.string().optional(),
@@ -66,6 +68,23 @@ export const setupOptionsSchema = setupOptionFields.superRefine((value, context)
     context.addIssue({ code: 'custom', message });
   }
 });
+/** eval.json as written, before its references are resolved. */
+export const authoredJsonSchema = z.json();
+
+/** A value in eval.json taken from a file: `{"$file": "package.json", "pointer": "/version"}`. */
+export const fileReferenceSchema = z.strictObject({
+  $file: z.string().min(1),
+  pointer: z
+    .string()
+    .regex(/^(?:\/(?:[^~]|~[01])*)?$/u, 'Write an RFC 6901 pointer such as /version.')
+    .optional(),
+});
+
+/** What the lock records about one reference, so a changed source file is seen. */
+export const lockReferenceSchema = z
+  .object({ path: z.string(), pointer: z.string().optional(), sha256: sha256Schema })
+  .strict();
+
 export const setupBindingSchema = z
   .object({
     origin: z.string(),
@@ -101,6 +120,8 @@ export const evalLockEntrySchema = evalLockScopeSchema
     config_sha256: sha256Schema,
     input_reference: inputReferenceSchema,
     files: z.array(inputFileSchema),
+    /** The files eval.json takes values from; left out when it has no reference. */
+    references: z.array(lockReferenceSchema).optional(),
     /** Environment secret pins, keyed by environment variable name. */
     secrets: z.record(z.string(), secretPinSchema),
     /** Observation secret pins, keyed by scenario id. */
@@ -137,10 +158,22 @@ export const uploadFileReplySchema = z
   .object({ uploaded: z.number().int().min(0), sha256: sha256Schema })
   .strict();
 
+/** A file, folder or glob: the same safe relative path, with glob characters allowed. */
+const inputEntrySchema = z
+  .string()
+  .refine(
+    (value) =>
+      inputPathSchema.safeParse(value.replace(/\/$/u, '').replaceAll(/[*?[\]{},]/gu, 'a')).success,
+    'Name a file, folder or glob by a safe path relative to eval.json.',
+  );
+
 export const inputInventorySchema = z
   .object({
     files: z
-      .array(inputPathSchema)
+      .array(inputEntrySchema)
       .refine((files) => new Set(files).size === files.length, 'Select each input once.'),
   })
   .strict();
+
+/** What a failed `git` run says on stderr. */
+export const gitFailureSchema = z.object({ stderr: z.string() });

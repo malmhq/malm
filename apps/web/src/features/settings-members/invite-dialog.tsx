@@ -10,7 +10,7 @@ import {
 } from '@malmhq/design-system';
 import { useMutation } from '@tanstack/react-query';
 import { getRouteApi } from '@tanstack/react-router';
-import { useCallback, useState } from 'react';
+import { useCallback, useId, useState } from 'react';
 import type { ChangeEvent, SyntheticEvent } from 'react';
 import { z } from 'zod';
 
@@ -68,6 +68,7 @@ const useInvite = () => {
 };
 
 const RoleField = ({ role, onChange }: { role: Role; onChange: (role: Role) => void }) => {
+  const id = useId();
   const handleValueChange = useCallback(
     (value: string) => {
       onChange(value === 'admin' ? 'admin' : 'member');
@@ -76,9 +77,11 @@ const RoleField = ({ role, onChange }: { role: Role; onChange: (role: Role) => v
   );
   return (
     <div className="flex flex-col gap-1.5">
-      <span className="text-sm font-medium text-foreground">Role</span>
+      <label className="text-sm font-medium text-foreground" htmlFor={id}>
+        Role
+      </label>
       <Select value={role} onValueChange={handleValueChange}>
-        <SelectTrigger aria-label="Role" variant="form" className="w-full">
+        <SelectTrigger id={id} variant="form" className="w-full">
           <SelectValue />
         </SelectTrigger>
         <SelectContent>

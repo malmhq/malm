@@ -15,6 +15,8 @@ export const INSTALL_DIRECTORY = '/opt/malm/install';
 export const UPLOAD_DIRECTORY = `${INSTALL_DIRECTORY}/upload`;
 /** The file the sandbox executes; every trial runs it as root before the agent starts. */
 export const INSTALL_SCRIPT_NAME = 'install.sh';
+/** The sandbox copy of the evaluation's inputs, where setup script files run from. */
+const SETUP_INPUTS_DIRECTORY = `${UPLOAD_DIRECTORY}/inputs`;
 
 /**
  * The trial's own secret names a setup step may read. An agent's credential is
@@ -80,6 +82,8 @@ export type InstallPlanInput = {
   executable?: { path: string; sha256: string; command: string } | undefined;
   /** The project folder preparation staged for a plugin or a Git build. */
   project?: StagedProject | undefined;
+  /** The copy of the uploaded inputs, staged when eval.json setup names a script file. */
+  inputs?: string | undefined;
 };
 
 const projectUpload = (project: StagedProject): InstallUpload => ({
@@ -276,6 +280,11 @@ const recorderLines = (commands: readonly string[]) =>
       `candidate="$(command -v ${command})" && test -n "$candidate" && mv "$candidate" "$(dirname "$candidate")/.malm-real-${command}" && cp /opt/malm-cli-recorder.mjs "$candidate" && chmod 755 "$candidate"`,
   );
 
+const setupLines = (config: EvalConfig) =>
+  (config.setup ?? []).map((step) =>
+    typeof step === 'string' ? step : `bash ${quote(`${SETUP_INPUTS_DIRECTORY}/${step.script}`)}`,
+  );
+
 /**
  * The install script every trial runs as root after the sandbox starts and before
  * the agent's timer: Malm's own source install, then the evaluation's setup
@@ -292,7 +301,10 @@ export const buildInstallPlan = (input: InstallPlanInput): InstallPlan => {
   if (input.executable) {
     uploads.push(executableUpload(input.executable.path));
   }
-  const setup = input.config.setup ?? [];
+  if (input.inputs) {
+    uploads.push({ source: input.inputs, target: SETUP_INPUTS_DIRECTORY });
+  }
+  const setup = setupLines(input.config);
   if (!lines.length && !setup.length && !commands.length) {
     return {
       script: '',

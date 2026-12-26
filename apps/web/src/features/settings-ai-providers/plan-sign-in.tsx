@@ -191,12 +191,19 @@ const Code = ({
 };
 
 /** The code, the link to the provider's own page and how long the code lasts. */
-export const PlanSignIn = ({ signIn, status, error, service }: SignIn & { service: Service }) => (
-  <div className="flex flex-col gap-4">
-    {signIn === undefined ? null : <Code signIn={signIn} status={status} service={service} />}
-    {signIn === undefined && error === undefined ? (
-      <p className="text-sm text-muted-foreground">Starting sign-in…</p>
-    ) : null}
-    {error === undefined ? null : <ErrorLine>{error}</ErrorLine>}
-  </div>
-);
+export const PlanSignIn = ({ signIn, status, error, service }: SignIn & { service: Service }) => {
+  const { apiAddress } = useRouteContext({ from: '/_authenticated/settings' });
+  return (
+    <div className="flex flex-col gap-4">
+      {/* A device code can be phished: say what approving it connects, and to which server. */}
+      <p className="text-sm text-muted-foreground">
+        Connects your {service.label} plan to {new URL(apiAddress).host}
+      </p>
+      {signIn === undefined ? null : <Code signIn={signIn} status={status} service={service} />}
+      {signIn === undefined && error === undefined ? (
+        <p className="text-sm text-muted-foreground">Starting sign-in…</p>
+      ) : null}
+      {error === undefined ? null : <ErrorLine>{error}</ErrorLine>}
+    </div>
+  );
+};

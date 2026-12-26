@@ -28,9 +28,6 @@ const apiKeyFields = {
   updatedAt: 'updated_at',
 } as const;
 
-/** Every key lives 90 days; a customer creates a replacement before that. */
-export const ORGANIZATION_API_KEY_LIFETIME_SECONDS = 90 * 24 * 60 * 60;
-
 /**
  * The api-key plugin's endpoint types are intentionally not part of the instance
  * type: its full generated type pushes the exported `createBuiltInAuth` return
@@ -41,12 +38,8 @@ export const organizationApiKeys = (): BetterAuthPlugin =>
   apiKey({
     references: 'organization',
     defaultPrefix: 'malm_',
-    // A fixed lifetime keeps the promise in the docs: a client-supplied
-    // `expiresIn` is refused rather than silently shortened or extended.
-    keyExpiration: {
-      defaultExpiresIn: ORGANIZATION_API_KEY_LIFETIME_SECONDS,
-      disableCustomExpiresTime: true,
-    },
+    // No plugin default: `apiKeyCreator` owns the lifetime, so it can ask for none.
+    keyExpiration: { minExpiresIn: 1, maxExpiresIn: 365 },
     // `apiKeyCreator` records who created the key.
     enableMetadata: true,
     // `malm_` plus four characters, to tell keys apart in the list.

@@ -8,6 +8,9 @@ import { printProgress, printResult, shellArgument, type OutputMode } from '../.
 import { setupAfterSkillRepair, skillsInstalledNotice } from '../management/lifecycle.ts';
 import { initializeEvaluation } from './setup/initialize.ts';
 import { setupEvaluation } from './setup/setup.ts';
+import type { Skipped } from './setup/plugin-folder.ts';
+import type { ReferenceUse } from './setup/references.ts';
+import { printable } from './setup/files.ts';
 import { setupOptionsSchema } from './setup/setup.schema.ts';
 import type { EvaluationCommandContext } from './command-context.ts';
 
@@ -39,16 +42,44 @@ const printInitializedDraft = (
   });
 };
 
+/** Shows a person what leaves the machine; `skipped` and `references` also go into the result. */
+const fileReportFor = (mode: OutputMode) => {
+  const skipped: Skipped[] = [];
+  const references: ReferenceUse[] = [];
+  return {
+    skipped,
+    references,
+    interactive: mode === 'human',
+    list: (paths: string[], left: Skipped[], used: ReferenceUse[]) => {
+      skipped.splice(0, skipped.length, ...left);
+      references.splice(0, references.length, ...used);
+      const lines = [
+        ...(paths.length ? ['Files to upload:', ...paths] : []),
+        ...(used.length ? ['Values read from files, sent to the server:'] : []),
+        ...used.map(({ path, pointer, field }) =>
+          printable(`${pointer === undefined ? path : `${path}#${pointer}`} (${field})`),
+        ),
+        ...(left.length ? ['Skipped, not uploaded:'] : []),
+        ...left.map((item) => `${item.path} (${item.reason})`),
+      ];
+      if (lines.length) {
+        printProgress(mode, lines.join('\n'));
+      }
+    },
+  };
+};
+
 const synchronize = async (
   query: z.input<typeof setupOptionsSchema>,
   { account, mode, packageRoot }: EvaluationCommandContext,
 ) => {
+  const report = fileReportFor(mode());
   const result = await setupAfterSkillRepair(packageRoot, resolve(query.config ?? 'eval.json'), {
-    operation: () => setupEvaluation(account(), query, mode() === 'human'),
+    operation: () => setupEvaluation(account(), query, report),
     account: account(),
   });
   printProgress(mode(), skillsInstalledNotice);
-  printResult(result, mode(), {
+  printResult({ ...result, references: report.references, skipped: report.skipped }, mode(), {
     title: 'Configuration and inputs synchronized',
     fields: [
       ['Evaluation', result.evaluation_id],
@@ -91,15 +122,15 @@ export const registerEvaluationSetup = (
     )
     .option(
       '--interface <kind>',
-      'With --init: starter interface, cli or mcp-http (default mcp-http)',
+      'With --init: starter interface, cli, mcp-http, mcp-stdio or plugin (default mcp-http)',
     )
     .option(
       '--source <source>',
-      'With --init --interface cli (required): npm:<package>@<exact-version>',
+      'With --init --interface cli, mcp-stdio or plugin (required): npm:<package>@<exact-version>',
     )
     .option(
       '--command <name>',
-      'With --init --interface cli: the executable the package installs (default: package name)',
+      'With --init --interface cli or mcp-stdio: the executable the package installs (default: package name)',
     )
     .option('--url <url>', 'With --init --interface mcp-http: the remote MCP server URL')
     .option(
@@ -108,13 +139,13 @@ export const registerEvaluationSetup = (
     )
     .option(
       '--input <path>',
-      'Input-relative file to upload; repeat for each file',
+      'Input-relative file, folder or glob to upload; repeat for more',
       (value: string, previous: string[]) => [...previous, value],
       [],
     )
     .option(
       '--input-manifest <file>',
-      'JSON file with {files: [...]}; entries are relative to eval.json, manifest path to cwd',
+      'JSON file with {files: [...]} of files, folders or globs relative to eval.json; its own path is relative to cwd',
     )
     .option(
       '--refresh-secrets',

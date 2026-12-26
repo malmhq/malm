@@ -46,11 +46,33 @@ export const evaluationStarter = {
   ],
 } as const;
 
+type NpmPackage = { package: string; version: string };
+
+const unscopedName = (name: string) => name.replace(/^@[^/]+\//u, '');
+
+/** Starter for an npm-installed local MCP server; the command defaults to the unscoped package name. */
+export const mcpStdioStarter = (source: NpmPackage, command = unscopedName(source.package)) => ({
+  ...evaluationStarter,
+  interface: { kind: 'mcp-stdio' as const, server_name: command, command },
+  source: { kind: 'npm', ...source },
+});
+
+/** Starter for a plugin published on npm; Malm detects its format from the package files. */
+export const pluginStarter = (source: NpmPackage) => ({
+  ...evaluationStarter,
+  name: 'Your plugin evaluation',
+  interface: { kind: 'plugin' as const },
+  source: { kind: 'npm', ...source },
+  scenarios: [
+    {
+      ...evaluationStarter.scenarios[0],
+      prompt: `${starterPromptLead} with one task your plugin supports. Do not modify anything, and summarize the observable result.`,
+    },
+  ],
+});
+
 /** Starter for an npm-installed CLI: `source` pins the package; the command defaults to its unscoped name. */
-export const cliStarter = (
-  source: { package: string; version: string },
-  command = source.package.replace(/^@[^/]+\//u, ''),
-) => {
+export const cliStarter = (source: NpmPackage, command = unscopedName(source.package)) => {
   return {
     ...evaluationStarter,
     name: `${command} evaluation`,

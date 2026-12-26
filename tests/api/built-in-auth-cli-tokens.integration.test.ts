@@ -267,7 +267,7 @@ test.skipIf(!dbUrl)(
       name: created.name,
       start: created.start,
       secretPrefix: created.key.slice(0, 'malm_'.length),
-      lifetimeDays: Math.round((Date.parse(created.expires_at) - Date.now()) / 86_400_000),
+      lifetimeDays: Math.round((Date.parse(created.expires_at ?? '') - Date.now()) / 86_400_000),
     }).toStrictEqual({
       name: 'continuous integration',
       start: created.start,

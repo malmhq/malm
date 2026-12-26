@@ -90,7 +90,7 @@ test.skipIf(!dbUrl)(
     expect({
       secretPrefix: key.key.slice(0, 'malm_'.length),
       name: key.name,
-      lifetimeDays: Math.round((Date.parse(key.expires_at) - Date.now()) / 86_400_000),
+      lifetimeDays: Math.round((Date.parse(key.expires_at ?? '') - Date.now()) / 86_400_000),
     }).toStrictEqual({
       secretPrefix: 'malm_',
       name: 'continuous integration',
