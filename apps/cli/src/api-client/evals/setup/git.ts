@@ -15,19 +15,20 @@ const exists = (path: string) =>
     () => false,
   );
 
-const insideRepository = async (directory: string): Promise<boolean> =>
-  (await exists(join(directory, '.git'))) ||
-  (dirname(directory) !== directory && (await insideRepository(dirname(directory))));
+/** The nearest folder at or above `directory` that holds a `.git`, or null. */
+export const repositoryRoot = async (directory: string): Promise<string | null> => {
+  if (await exists(join(directory, '.git'))) {
+    return directory;
+  }
+  return dirname(directory) === directory ? null : repositoryRoot(dirname(directory));
+};
 
 /** Null only where no `.git` exists at or above the folder; any other failure stops setup. */
 const noWorkTree = async (error: unknown, directory: string) => {
   const stderr = gitFailureSchema.safeParse(error).data?.stderr ?? '';
   const missing = errorCode(error) === 'ENOENT';
   // A broken .git also reads as "not a git repository", so the folders themselves decide.
-  if (
-    (missing || stderr.includes('not a git repository')) &&
-    !(await insideRepository(directory))
-  ) {
+  if ((missing || stderr.includes('not a git repository')) && !(await repositoryRoot(directory))) {
     return null;
   }
   // Uploading without the ignore rules could send an ignored secret.
