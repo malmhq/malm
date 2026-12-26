@@ -74,8 +74,34 @@ const startProject = async (context: ComposeContext): Promise<void> => {
     throw new CliError({
       code: 'COMPOSE_UP_FAILED',
       message: 'The local server did not start.',
-      hint: 'Run malm server logs api to read what Docker reported, fix it, then run malm server up again.',
+      hint: 'Run malm server logs api, or docker logs malm-server-migrate-1 if the migration failed, fix what it reports, then run malm server up again.',
       details: stderr ? { stderr } : {},
+    });
+  }
+};
+
+/**
+ * Compose runs the migration while the old containers still serve, and a row the old release writes
+ * after it cannot be read. So an upgrade stops them first.
+ */
+const stopBeforeUpgrade = async (context: ComposeContext): Promise<void> => {
+  const { existing, install } = context;
+  if (existing === undefined) {
+    return;
+  }
+  if (existing.status === 'ready' && existing.images?.api === install.images.api) {
+    return;
+  }
+  const stopped = await composeProcess(
+    context.run,
+    await composeArgv('stop', 'controller', 'api', 'report-publisher'),
+  );
+  if (stopped.code !== 0) {
+    throw new CliError({
+      code: 'COMPOSE_UP_FAILED',
+      message: 'The running server could not be stopped for the upgrade.',
+      hint: 'Run malm server logs api to read what Docker reported, fix it, then run malm server up again.',
+      details: { stderr: redactToolOutput(stopped.stderr) },
     });
   }
 };
@@ -155,6 +181,7 @@ export const composeUp = async (
       status: 'in_progress',
     }),
   );
+  await stopBeforeUpgrade(context);
   await startProject(context);
   await waitForApi({ probe: context.probe, origin: context.origin, sleep: context.sleep });
   const identity = serverAdminFor(context.existing);

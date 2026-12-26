@@ -1,7 +1,10 @@
 import { z } from 'zod';
 import {
+  controllerActionClaimSchema,
+  controllerExecutionActionSchema,
   controllerFailureCauseSchema,
   controllerScopeSchema,
+  executionResourcesSchema,
   sandboxIntentSchema,
   sandboxSchema,
 } from '@malm/eval-contracts';
@@ -27,3 +30,14 @@ export const releasedAttemptRowSchema = z.object({
   bytes: z.coerce.number().int(),
   operations: z.coerce.number().int(),
 });
+
+/** The current request's action, if this controller owns one. */
+export const currentActionRowSchema = z.object({
+  action: controllerExecutionActionSchema.nullable(),
+  old_shape: z.boolean(),
+});
+
+/** What the action of a run no controller had claimed is made from. */
+export const unclaimedExecutionRowSchema = controllerActionClaimSchema
+  .omit({ controller_id: true })
+  .extend({ resources: executionResourcesSchema, cancelled: z.boolean() });

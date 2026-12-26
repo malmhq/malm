@@ -7,10 +7,7 @@ import { admitTrialAttempts } from './admission.ts';
 import { startNextAnalysis } from './analysis-jobs.ts';
 import type { ExecutionControllerConfig } from './config.schema.ts';
 import type { ControllerLoop } from './loop-state.ts';
-import {
-  materializeControllerExecution,
-  pendingControllerMaterializations,
-} from './materialization.ts';
+import { materializePendingExecutions } from './materialization.ts';
 import { readControllerAnalysisWaiting, readControllerCounts } from './monitoring.ts';
 import { controllerGateRowSchema } from './ownership.schema.ts';
 import { activeModelSecretNames, modelKeyNeeded } from './model-secret.ts';
@@ -78,7 +75,7 @@ const refreshControllerCounts = (loop: ControllerLoop) => {
 
 /** One coordination pass: parent actions, analysis, materialization, recovery, admission. */
 const runControllerIteration = async (loop: ControllerLoop) => {
-  const { config, pool, shutdown, retryAfter, report } = loop;
+  const { config, pool, retryAfter, report } = loop;
   clearExpiredRetries(retryAfter);
   refreshControllerCounts(loop);
   if (!loop.ownAttemptsRequeued) {
@@ -95,10 +92,7 @@ const runControllerIteration = async (loop: ControllerLoop) => {
     launchParentAction(loop, parent);
   }
   await startNextAnalysis(loop);
-  for (const item of await pendingControllerMaterializations(pool)) {
-    shutdown.signal.throwIfAborted();
-    await materializeControllerExecution(pool, item.org_id, item.execution_id);
-  }
+  await materializePendingExecutions(loop);
   await resumePendingRecoveries(loop);
   await admitTrialAttempts(loop);
   if (!retryAfter.has('provider-secrets')) {

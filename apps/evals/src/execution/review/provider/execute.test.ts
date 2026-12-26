@@ -52,14 +52,18 @@ afterEach(async () => {
   await rm(directory, { recursive: true, force: true });
 });
 
-const run = async (planLogin: string | undefined, modelSecret = false) => {
+const run = async (
+  planLogin: string | undefined,
+  modelSecret = false,
+  agent: EvalAgent = reviewer,
+) => {
   const snapshot = join(directory, 'snapshot');
   await mkdir(snapshot);
   await writeFile(join(snapshot, 'manifest.json'), '{}');
   await executeProviderReview(
     {
       runtime: { image_id: 'image', client_version: '1.0.0', rewardkit_version: '0.2.3' },
-      reviewer,
+      reviewer: agent,
       snapshot,
       prompt: 'review',
       schema: {},
@@ -112,6 +116,17 @@ test('a proxied key reviewer sends the placeholder in its credential variable', 
   expect(sentRequest()['model_environment']).toStrictEqual({
     OPENAI_API_KEY: 'malm-sandbox-proxy-placeholder',
   });
+});
+
+test('an OpenCode Go reviewer is asked for the opencode-go model with its key', async () => {
+  await run(undefined, false, {
+    harness: 'opencode',
+    model: 'zai/glm-5',
+    host: 'opencode-go',
+    auth: { kind: 'api-key', key_env: 'OPENCODE_API_KEY' },
+  });
+  expect(sentRequest()['request']).toMatchObject({ model: 'opencode-go/glm-5' });
+  expect(sentRequest()['model_environment']).toStrictEqual({ OPENCODE_API_KEY: nonce });
 });
 
 test('a sandbox with no header proxy carries the delivered key', async () => {

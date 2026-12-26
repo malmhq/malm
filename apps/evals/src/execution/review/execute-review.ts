@@ -6,6 +6,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { promisify } from 'node:util';
 import { parseJson, InvariantError } from '@malm/contracts';
+import { harnessModel } from '@malm/eval-contracts';
 import { createDiagnosticRedactor } from '../../evidence/utils/diagnostic-redactor.ts';
 import { acquireReviewCredentials, readPlanLoginSecrets } from './credentials.ts';
 import { readReviewerLogs } from './read-reviewer-logs.ts';
@@ -64,7 +65,7 @@ const writeRequestFiles = async (input: ReviewExecutionInput, scratch: string) =
     join(scratch, 'request/request.json'),
     JSON.stringify({
       agent: input.reviewer.harness === 'claude' ? 'claude-code' : input.reviewer.harness,
-      model: input.reviewer.model,
+      model: harnessModel(input.reviewer),
       version: input.runtime.client_version,
       prompt: input.prompt,
       schema: input.schema,
