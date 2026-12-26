@@ -260,6 +260,7 @@ export const namedSchema = z.looseObject({ config: z.looseObject({ name: z.strin
 export const synchronizationSchema = z.looseObject({
   last_synchronization: z.looseObject({ matches_local_configuration: z.boolean() }),
 });
+export const referencesSchema = z.looseObject({ references: z.array(z.looseObject({})) });
 export const lockReferencesSchema = z.looseObject({
   entries: z.array(z.looseObject({ references: z.array(z.looseObject({})) })),
 });

@@ -234,6 +234,7 @@ Where `eval.json` takes a string, you can write a reference to a file, so the va
 - The path is relative to `eval.json` and stays inside the Git repository, or inside the folder of `eval.json` without Git.
 - Setup refuses a file it would not upload: a link, a [secret file](#upload-it), a file Git ignores and the other names a preparation folder leaves out. Secrets belong in `env`.
 - The CLI reads the files on your machine, at `malm eval setup`, `malm format` and `malm status`. The server gets only the values, and `.malm/eval.lock.json` records each file's path, pointer and hash. Run `malm eval setup` again after a file changes.
+- Before anything is sent, setup lists each referenced file, pointer and `eval.json` field (`data.references` with `--json`), never the value.
 - There is no `${...}` interpolation. A reference replaces a whole value.
 
 ## setup

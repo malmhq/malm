@@ -395,14 +395,20 @@ describe('file references in eval.json', () => {
     await symlink('/etc/hosts', join(directory, 'hosts.txt'));
     await writeFile(join(repository, '.gitignore'), 'local.txt\n');
     await writeFile(join(directory, 'local.txt'), 'ignored');
-    const namesEnvFile: unknown = expect.stringContaining('evals/.env');
+    await symlink('prompt.md', join(directory, 'inside.txt'));
+    const namesEnvFile: unknown = expect.stringMatching(
+      /^eval\.json: name \(\.env\): .*evals\/\.env/u,
+    );
     const namesLongFile: unknown = expect.stringMatching(/name: .*\(from long\.txt\)/u);
+    const namesInsideLink: unknown = expect.stringMatching(/^eval\.json: name \(inside\.txt\): /u);
+    const anyCode: unknown = expect.any(String);
     const refused = async (reference: Record<string, string>) => failure(await check(reference));
     expect({
       outside: await refused({ $file: '../../outside.txt' }),
       absolute: await refused({ $file: '/etc/hosts' }),
       link: await refused({ $file: 'hosts.txt' }),
       secret: await refused({ $file: '.env' }),
+      insideLink: await refused({ $file: 'inside.txt' }),
       ignored: await refused({ $file: 'local.txt' }),
       pointer: await refused({ $file: '../package.json', pointer: '/version' }),
       object: await refused({ $file: '../package.json', pointer: '/nested' }),
@@ -410,28 +416,35 @@ describe('file references in eval.json', () => {
     }).toStrictEqual({
       outside: {
         code: 'EVAL_REFERENCE_INVALID',
-        message: 'Referenced file ../../outside.txt is outside the repository.',
+        message:
+          'eval.json: name (../../outside.txt): Referenced file ../../outside.txt is outside the repository.',
       },
       absolute: {
         code: 'EVAL_REFERENCE_INVALID',
-        message: 'Referenced file /etc/hosts must be a path relative to eval.json.',
+        message:
+          'eval.json: name (/etc/hosts): Referenced file /etc/hosts must be a path relative to eval.json.',
       },
       link: {
         code: 'EVAL_REFERENCE_INVALID',
-        message: 'Referenced file hosts.txt is a link that points outside the repository.',
+        message:
+          'eval.json: name (hosts.txt): Referenced file hosts.txt is a link that points outside the repository.',
       },
       secret: { code: 'INPUT_FORBIDDEN', message: namesEnvFile },
+      insideLink: { code: anyCode, message: namesInsideLink },
       ignored: {
         code: 'EVAL_REFERENCE_INVALID',
-        message: 'Referenced file local.txt is left out of uploads: ignored by Git.',
+        message:
+          'eval.json: name (local.txt): Referenced file local.txt is left out of uploads: ignored by Git.',
       },
       pointer: {
         code: 'EVAL_REFERENCE_INVALID',
-        message: '../package.json#/version: the file has no value at this pointer.',
+        message:
+          'eval.json: name (../package.json#/version): The file has no value at this pointer.',
       },
       object: {
         code: 'EVAL_REFERENCE_INVALID',
-        message: '../package.json#/nested: the value at this pointer is not a string or a number.',
+        message:
+          'eval.json: name (../package.json#/nested): The value at this pointer is not a string or a number.',
       },
       tooLong: {
         code: 'INVALID_ARGUMENTS',

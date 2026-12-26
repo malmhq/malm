@@ -49,7 +49,7 @@ export const readSetupSource = async (options: SetupOptions) => {
     configName = basename(path);
   const lock = evalLockPath(directory),
     pending = evalPendingPath(directory, configName);
-  const { config, references } = await readEvalConfig(path);
+  const { config, references, uses } = await readEvalConfig(path);
   const definition = evaluationWriteSchema.parse({ config });
   const declaredInputs = options.inputManifest
     ? (await readLocalJson(resolve(options.inputManifest), inputInventorySchema)).files
@@ -65,6 +65,7 @@ export const readSetupSource = async (options: SetupOptions) => {
     pending,
     config,
     references,
+    uses,
     definition,
     declaredInputs,
   };

@@ -19,6 +19,8 @@ import {
 export type EvalReferences = z.infer<typeof lockReferenceSchema>[];
 type Reference = z.infer<typeof fileReferenceSchema>;
 type Used = { at: string[]; reference: EvalReferences[number] };
+/** One eval.json field that takes its value from a file; never the value itself. */
+export type ReferenceUse = { path: string; pointer?: string | undefined; field: string };
 
 const maximumBytes = 1024 ** 2;
 
@@ -31,6 +33,22 @@ const referenceFailure = (message: string) =>
     message,
     hint: 'Correct the {"$file": …} reference in eval.json or the file it names, then repeat the same command.',
   });
+
+const fieldName = (at: string[]) => printable(at.join('.') || '(root)');
+
+/** Adds which eval.json field, and which reference, a failure belongs to. */
+const locate = (error: unknown, place: string) =>
+  error instanceof CliError
+    ? new CliError(
+        {
+          code: error.code,
+          message: `${place}: ${error.message}`,
+          hint: error.hint,
+          details: error.details,
+        },
+        'external',
+      )
+    : error;
 
 const outside = (root: string, target: string) => {
   const path = relative(root, target);
@@ -99,30 +117,30 @@ const step = (value: JsonValue | undefined, token: string) => {
   return isJsonObject(value) && Object.hasOwn(value, key) ? value[key] : undefined;
 };
 
-const pick = (text: string, pointer: string, shown: string) => {
+const pick = (text: string, pointer: string) => {
   let value: JsonValue | undefined;
   try {
     value = parseJson(text);
   } catch {
-    throw referenceFailure(`${shown}: the file is not valid JSON.`);
+    throw referenceFailure('The file is not valid JSON.');
   }
   for (const token of pointer.split('/').slice(1)) {
     value = step(value, token);
   }
   if (value === undefined) {
-    throw referenceFailure(`${shown}: the file has no value at this pointer.`);
+    throw referenceFailure('The file has no value at this pointer.');
   }
   if (typeof value !== 'string' && typeof value !== 'number') {
-    throw referenceFailure(`${shown}: the value at this pointer is not a string or a number.`);
+    throw referenceFailure('The value at this pointer is not a string or a number.');
   }
   return String(value);
 };
 
 /** Replaces every `{"$file": …}` in the authored JSON with the value it names. */
-const resolveReferences = async (directory: string, authored: JsonValue) => {
+const resolveReferences = async (directory: string, file: string, authored: JsonValue) => {
   const used: Used[] = [];
   const root = (await repositoryRoot(directory)) ?? directory;
-  const resolveOne = async (reference: Reference, at: string[]) => {
+  const readOne = async (reference: Reference, at: string[]) => {
     const path = await referencedPath(directory, root, reference.$file);
     const { text, sha256 } = await readReferenced(root, path);
     const recorded = {
@@ -133,7 +151,13 @@ const resolveReferences = async (directory: string, authored: JsonValue) => {
     used.push({ at, reference: recorded });
     return reference.pointer === undefined
       ? text.replace(/\r?\n$/u, '')
-      : pick(text, reference.pointer, label(recorded));
+      : pick(text, reference.pointer);
+  };
+  const resolveOne = async (reference: Reference, at: string[]) => {
+    const named = label({ path: reference.$file, pointer: reference.pointer });
+    return readOne(reference, at).catch((error: unknown) => {
+      throw locate(error, `${file}: ${fieldName(at)} (${named})`);
+    });
   };
   const walk = async (value: JsonValue, at: string[]): Promise<JsonValue> => {
     if (Array.isArray(value)) {
@@ -150,7 +174,7 @@ const resolveReferences = async (directory: string, authored: JsonValue) => {
       const reference = fileReferenceSchema.safeParse(value);
       if (!reference.success) {
         throw referenceFailure(
-          `${at.join('.')}: a file reference is {"$file": "relative/path"} with an optional "pointer" such as "/version".`,
+          `${file}: ${fieldName(at)}: a file reference is {"$file": "relative/path"} with an optional "pointer" such as "/version".`,
         );
       }
       return resolveOne(reference.data, at);
@@ -165,7 +189,12 @@ const resolveReferences = async (directory: string, authored: JsonValue) => {
   const references = [
     ...new Map(used.map(({ reference }) => [label(reference), reference])).values(),
   ];
-  return { value, used, references };
+  const uses: ReferenceUse[] = used.map(({ at, reference: { path, pointer } }) => ({
+    path,
+    pointer,
+    field: at.join('.'),
+  }));
+  return { value, used, references, uses };
 };
 
 /**
@@ -174,10 +203,11 @@ const resolveReferences = async (directory: string, authored: JsonValue) => {
  */
 export const parseEvalConfig = async (path: string, authored: JsonValue) => {
   const directory = await realpath(dirname(resolve(path)));
-  const { value, used, references } = await resolveReferences(directory, authored);
+  const file = printable(relative(process.cwd(), resolve(path)));
+  const { value, used, references, uses } = await resolveReferences(directory, file, authored);
   const parsed = evaluationSetupConfigSchema.safeParse(value);
   if (parsed.success) {
-    return { success: true as const, config: parsed.data, references };
+    return { success: true as const, config: parsed.data, references, uses };
   }
   const details = zodIssueDetails(parsed.error.issues);
   const sources: string[] = [];
@@ -187,7 +217,7 @@ export const parseEvalConfig = async (path: string, authored: JsonValue) => {
       return field;
     }
     const from = label(source.reference);
-    sources.push(`${field.path.join('.')} comes from ${from}: ${field.message}`);
+    sources.push(`${file}: ${field.path.join('.')} comes from ${from}: ${field.message}`);
     return { ...field, message: `${field.message} (from ${from})` };
   });
   return { success: false as const, details: { ...details, fields }, sources };
@@ -208,5 +238,5 @@ export const readEvalConfig = async (path: string) => {
       details: { path, ...result.details },
     });
   }
-  return { config: result.config, references: result.references };
+  return { config: result.config, references: result.references, uses: result.uses };
 };

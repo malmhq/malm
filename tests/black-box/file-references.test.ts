@@ -7,12 +7,13 @@ import { join } from 'node:path';
 
 import { afterAll, afterEach, beforeAll, expect, test } from 'vitest';
 
-import { dataOf, malm } from './support/cli.ts';
+import { dataOf, malm, malmRaw } from './support/cli.ts';
 import { setupDirectory, writeIndentedCanary } from './support/runs.ts';
 import { scratchDirectory } from './support/scratch.ts';
 import {
   lockReferencesSchema,
   namedSchema,
+  referencesSchema,
   synchronizationSchema,
 } from './support/shapes.schema.ts';
 import { addPlaceholderModelSecret, startStack } from './support/stack.ts';
@@ -81,4 +82,32 @@ test('eval setup sends file references as values and records a changed source fi
     second: { name: '2.0.0', lock: [reference] },
   });
   expect(second.lock).not.toStrictEqual(first.lock);
+});
+
+test('eval setup lists what it reads from files, never the values', async () => {
+  const directory = await scratchDirectory('malm-black-box-reference-list-');
+  await writeIndentedCanary(directory);
+  const path = join(directory, 'eval.json');
+  const authored = (await readFile(path, 'utf8')).replace(
+    /"name": "[^"]*"/u,
+    '"name": {"$file": "name.txt"}',
+  );
+  await writeFile(path, authored);
+  await writeFile(join(directory, 'name.txt'), 'fake-value-not-to-print\n');
+  const { setup } = await setupDirectory(stack.account, directory);
+  const human = await malmRaw(stack.account, ['eval', 'setup', '--config', './eval.json'], {
+    cwd: directory,
+    human: true,
+  });
+  expect({
+    references: dataOf(referencesSchema, setup).references,
+    code: human.code,
+    listed: human.stderr.includes('name.txt (name)'),
+    value: `${human.stderr}${setup.stdout}`.includes('fake-value-not-to-print'),
+  }).toStrictEqual({
+    references: [{ path: 'name.txt', field: 'name' }],
+    code: 0,
+    listed: true,
+    value: false,
+  });
 });
