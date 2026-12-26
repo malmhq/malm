@@ -177,6 +177,12 @@ const evalConfigBaseSchema = z
       .describe(
         'Shell commands, or {"script": "setup/x.sh"} files beside eval.json, that install or configure the interface inside every trial sandbox, after Malm installs source and before the agent starts. Run as root with the trial secrets; a non-zero exit stops that trial as a setup failure. A script file runs with bash from a root-only copy of the uploaded inputs, so it can read the files beside it. Never put secret values here. Each command is at most 4096 characters.',
       ),
+    environment: z
+      .strictObject({ docker: z.boolean().optional() })
+      .optional()
+      .describe(
+        'What every trial sandbox must offer besides the interface. docker: true installs Docker and starts its daemon before setup, and lets the agent run docker and docker compose without sudo, which gives the agent root inside the sandbox. E2B and SlashInfra sandboxes only. Off by default.',
+      ),
     interface: evalInterfaceSchema,
     connection_check: z
       .strictObject({

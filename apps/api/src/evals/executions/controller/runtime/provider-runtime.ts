@@ -15,6 +15,7 @@ import { controllerDeliveredKeyFactSchema as deliveredKeyFactSchema } from '../c
 import {
   providerKeyPath,
   readSandboxCredentials,
+  requireDockerCapableProvider,
   sandboxProviderProfile,
   writeProviderKeyFile,
 } from '../sandbox/provider-profile.ts';
@@ -147,6 +148,7 @@ export const prepareProviderRuntime = async ({
 }): Promise<ProviderRuntime> => {
   const selection = await readControllerSandboxSelection(pool, scope.org_id);
   const profile = sandboxProviderProfile(selection.provider);
+  requireDockerCapableProvider(selection.provider, member.work.config);
   // One rule for every credential: a plan login is delivered; an API key uses the proxy if there is one.
   const delivery = evalAgentDelivery(member.agent, { headerProxy: profile.keepsKeyOut });
   const credentials = await readSandboxCredentials({

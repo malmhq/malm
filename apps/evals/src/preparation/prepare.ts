@@ -88,7 +88,7 @@ export const prepareEvaluation = async (
   return withPreparationDocker(scoped, async () => {
     onProgress?.('building-image');
     const runtime = provider
-      ? await providerRuntime()
+      ? await providerRuntime(config.environment)
       : await ensureRuntimeImage(preparationDirectory);
     const staged = await stageSource({
       evaluationDirectory,

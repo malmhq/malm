@@ -48,6 +48,22 @@ export const setupEnvironmentCarriers = (
     ]),
   );
 
+/**
+ * environment.docker: the daemon runs before setup, and the agent's user may use it without
+ * sudo. That group is root-equivalent inside the sandbox.
+ */
+const dockerLines = (config: EvalConfig) =>
+  config.environment?.docker
+    ? [
+        '# eval.json environment.docker',
+        'docker info >/dev/null 2>&1 || systemctl start docker || service docker start || true',
+        'for _ in $(seq 30); do docker info >/dev/null 2>&1 && break; sleep 1; done',
+        'docker info >/dev/null',
+        'docker compose version >/dev/null',
+        'usermod -aG docker malm',
+      ]
+    : [];
+
 /** Commands the recorder wraps once every setup step has finished. */ export const recordedCommands =
   (config: Pick<EvalConfig, 'interface'>, command?: string): string[] => {
     const commands =
@@ -305,7 +321,8 @@ export const buildInstallPlan = (input: InstallPlanInput): InstallPlan => {
     uploads.push({ source: input.inputs, target: SETUP_INPUTS_DIRECTORY });
   }
   const setup = setupLines(input.config);
-  if (!lines.length && !setup.length && !commands.length) {
+  const docker = dockerLines(input.config);
+  if ([docker, lines, setup, commands].every((part) => part.length === 0)) {
     return {
       script: '',
       sha256: createHash('sha256').update('').digest('hex'),
@@ -320,6 +337,7 @@ export const buildInstallPlan = (input: InstallPlanInput): InstallPlan => {
     'set -eu',
     'mkdir -p /logs/agent /opt/malm/candidate-bin',
     'chown malm:malm /logs/agent',
+    ...docker,
     ...lines,
     ...(setup.length ? ['# eval.json setup', ...setup] : []),
     ...recorderLines(commands),

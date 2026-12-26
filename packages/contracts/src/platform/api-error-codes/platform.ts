@@ -94,6 +94,10 @@ export const platformErrorCodes = {
     status: 409,
     meaning: 'No verified stopped attempt evidence is available for review.',
   },
+  SANDBOX_DOCKER_UNSUPPORTED: {
+    status: 409,
+    meaning: 'The sandbox provider cannot run Docker inside a trial.',
+  },
   SANDBOX_MODEL_SECRET_MISSING: {
     status: 409,
     meaning: 'No active model secret is available for the model the agent selects.',
