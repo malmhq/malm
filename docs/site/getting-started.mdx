@@ -53,7 +53,7 @@ You need:
 
 The agent installs the CLI, starts the local server with `malm server up`, asks about your product and the tasks to test, writes `eval.json`, asks before it runs it and reads the results. You type any API key at a hidden prompt and approve sign-ins in your own browser; the agent never sees your keys or tokens.
 
-The CLI installs the Malm Skills for your whole account by itself, so your agent knows how to use Malm. npm does it at install; pnpm and bun skip install scripts by default, so with them it happens at the first `malm` command. A later `malm` command puts back a Skill that was deleted. To turn this automatic installation off, set `MALM_SKIP_SKILLS_INSTALL=1` when you install and run the CLI; `malm status` then says why the Skills are missing. `malm eval setup --init` also installs them into your project for Claude Code, Codex and OpenCode.
+The CLI installs the Malm Skills for your whole account by itself, so your agent knows how to use Malm. npm does it at install; pnpm and bun skip install scripts by default, so with them it happens at the first `malm` command. A later `malm` command puts back a Skill that was deleted and leaves the ones you edited. To turn automatic installation and upgrades off, set `MALM_SKIP_SKILLS_INSTALL=1` when you install and run the CLI: installed Skills then stay on their old version until you run `malm skills install --global`, and `malm status` then says why the Skills are missing. `malm eval setup --init` also installs them into your project for Claude Code, Codex and OpenCode.
 
 ## Or do it yourself
 

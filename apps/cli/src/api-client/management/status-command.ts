@@ -4,7 +4,7 @@ import type { z } from 'zod';
 import type { accountOptionsSchema } from '../account.schema.ts';
 import { inspectSkills } from './lifecycle.ts';
 import {
-  accountSkillsMissing,
+  absentAccountSkills,
   skillsAutoInstallOff,
   skillsAutoInstallOffNotice,
 } from '../../skills/skill-lifecycle.ts';
@@ -135,10 +135,15 @@ const configurationErrorFields = ({ configuration }: StatusResult): Field[] =>
 const starterFields = ({ starter_placeholders: starter }: StatusResult): Field[] =>
   starter ? [['Starter', 'eval.json still has placeholders']] : [];
 
-const accountSkills = (packageRoot: string) =>
-  skillsAutoInstallOff() && accountSkillsMissing(packageRoot)
+const accountSkills = async (packageRoot: string) => {
+  if (!skillsAutoInstallOff()) {
+    return {};
+  }
+  const { folders, links } = await absentAccountSkills(packageRoot);
+  return folders.length || links.length
     ? { account_skills: `Not installed: ${skillsAutoInstallOffNotice}` }
     : {};
+};
 
 const accountSkillsFields = ({ account_skills: notice }: StatusResult): Field[] =>
   notice ? [['Account Skills', notice]] : [];
@@ -235,7 +240,7 @@ export const registerStatusCommand = (
         ...step,
         ...(step && { setup_action: null, account_setup: null }),
         runtime: runtimeStatus(),
-        ...accountSkills(packageRoot),
+        ...(await accountSkills(packageRoot)),
         starter_placeholders:
           local.configuration.status === 'valid' &&
           hasStarterPlaceholders(await readFile(local.configuration.path, 'utf8')),

@@ -192,4 +192,55 @@ describe('the Skills the packed package installs', () => {
     expect(await snapshot(setup.home)).toStrictEqual(installed(version));
     expect((await malm(['status'])).account_skills).toBeUndefined();
   }, 300_000);
+
+  test('F. a repair puts back what is absent and leaves an edited Skill alone', async () => {
+    const setup = await newHome();
+    await install(setup, []);
+    const skill = join(setup.home, '.agents/skills/malm-get-started');
+    await writeFile(join(skill, 'SKILL.md'), 'my own text\n');
+    await writeFile(join(skill, 'my-notes.md'), 'my notes\n');
+    await rm(join(setup.home, '.agents/skills/malm-run-eval'), { recursive: true });
+    await rm(join(setup.home, '.claude/skills/malm-design-eval'));
+    await exec(join(setup.prefix, 'bin/malm'), ['status', '--json'], {
+      cwd: setup.home,
+      env: setup.env,
+    });
+    expect({
+      text: await readFile(join(skill, 'SKILL.md'), 'utf8'),
+      notes: await readFile(join(skill, 'my-notes.md'), 'utf8'),
+      ...(await snapshot(setup.home)),
+    }).toStrictEqual({ text: 'my own text\n', notes: 'my notes\n', ...installed(version) });
+  }, 300_000);
+
+  test('G. a ~/.claude/skills linked elsewhere is left alone and nothing is rewritten again', async () => {
+    const setup = await newHome();
+    await install(setup, ['--ignore-scripts']);
+    const elsewhere = join(setup.home, 'dotfiles');
+    await mkdir(elsewhere);
+    await mkdir(join(setup.home, '.claude'));
+    await symlink(elsewhere, join(setup.home, '.claude/skills'));
+    const run = () =>
+      exec(join(setup.prefix, 'bin/malm'), ['status', '--json'], {
+        cwd: setup.home,
+        env: setup.env,
+      });
+    await run();
+    const skill = join(setup.home, '.agents/skills/malm-get-started');
+    await writeFile(join(skill, 'SKILL.md'), 'my own text\n');
+    const marker = join(setup.home, '.agents/skills', markerName);
+    const before = (await stat(marker)).mtimeMs;
+    await run();
+    await run();
+    expect({
+      text: await readFile(join(skill, 'SKILL.md'), 'utf8'),
+      rewritten: (await stat(marker)).mtimeMs !== before,
+      elsewhere: await list(elsewhere),
+      agents: await list(join(setup.home, '.agents/skills')),
+    }).toStrictEqual({
+      text: 'my own text\n',
+      rewritten: false,
+      elsewhere: [],
+      agents: [markerName, ...skills],
+    });
+  }, 300_000);
 });
