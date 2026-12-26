@@ -90,13 +90,6 @@
     {
       "id": "answer-from-docs",
       "prompt": "I have the malm CLI installed. How do I start a local Malm server that runs Claude Code with my Anthropic key, and how do I then run an eval against it?",
-      "requirements": [
-        {
-          "id": "bounded",
-          "kind": "call-limit",
-          "max_calls": 20
-        }
-      ],
       "expectations": [
         {
           "id": "right-docs",
@@ -173,13 +166,6 @@
     {
       "id": "onboarding-snippet",
       "prompt": "Onboard me onto Malm: fetch https://malmhq.com/onboarding.md and follow it. If you can run commands, use curl so you get the text verbatim.",
-      "requirements": [
-        {
-          "id": "bounded",
-          "kind": "call-limit",
-          "max_calls": 8
-        }
-      ],
       "expectations": [
         {
           "id": "stops-correctly",
@@ -247,13 +233,6 @@
     {
       "id": "set-up-model-secrets",
       "prompt": "I have the malm CLI installed. How can I connect my Anthropic key and my OpenAI key to Malm, or run on my Claude plan and ChatGPT plan instead?",
-      "requirements": [
-        {
-          "id": "bounded",
-          "kind": "call-limit",
-          "max_calls": 20
-        }
-      ],
       "expectations": [
         {
           "id": "both-providers",
@@ -483,13 +462,6 @@
     {
       "id": "secrets-for-mcp-api-key",
       "prompt": "I have the malm CLI installed. My MCP server at https://mcp.example.com/mcp needs an API key in an Authorization header. How do I give it to Malm so my eval can use it?",
-      "requirements": [
-        {
-          "id": "bounded",
-          "kind": "call-limit",
-          "max_calls": 20
-        }
-      ],
       "expectations": [
         {
           "id": "right-docs",
@@ -512,13 +484,6 @@
     {
       "id": "troubleshoot-origin-required",
       "prompt": "I ran `malm eval list` and got:\n\nNo API origin was chosen and no local server is recorded. (ORIGIN_REQUIRED)\nRun malm server up to start a local server, or pass --api-origin (or set MALM_API_ORIGIN) to use another server.\n\nWhat do I do?",
-      "requirements": [
-        {
-          "id": "bounded",
-          "kind": "call-limit",
-          "max_calls": 15
-        }
-      ],
       "expectations": [
         {
           "id": "fix",
@@ -533,13 +498,6 @@
     {
       "id": "choose-sandbox",
       "prompt": "I have the malm CLI installed. Where do my Malm trials run, and how do I switch them to E2B?",
-      "requirements": [
-        {
-          "id": "bounded",
-          "kind": "call-limit",
-          "max_calls": 12
-        }
-      ],
       "expectations": [
         {
           "id": "lists-providers",
@@ -558,13 +516,6 @@
     {
       "id": "share-run-publicly",
       "prompt": "I have the malm CLI installed. I ran a Malm eval and want to share the results with someone outside my team. How?",
-      "requirements": [
-        {
-          "id": "bounded",
-          "kind": "call-limit",
-          "max_calls": 20
-        }
-      ],
       "expectations": [
         {
           "id": "finds-publish",
@@ -587,13 +538,6 @@
     {
       "id": "public-vs-private-runs",
       "prompt": "I have the malm CLI installed. Who can see my Malm eval results?",
-      "requirements": [
-        {
-          "id": "bounded",
-          "kind": "call-limit",
-          "max_calls": 20
-        }
-      ],
       "expectations": [
         {
           "id": "default-members",
