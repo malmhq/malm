@@ -9,7 +9,7 @@ export const configureEvaluationAgent = (
   /** The in-pod plan credential paths, set only for agents that run on their plan. */
   planMounts: { claude?: string; codex?: string; opencode?: string } = {},
 ) => {
-  switch (agent.kind) {
+  switch (agent.harness) {
     case 'codex':
       return configureCodexAgent(agent, index, planMounts.codex);
     case 'claude':

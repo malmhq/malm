@@ -38,8 +38,8 @@ jq -cn '
   {data: {
     executions: [run("before"; "1.0.0"; 1; 0; 1), run("now"; "1.1.0-rc.1"; 1; 0; 2)],
     series: [
-      {scenario_id: "a", kind: "claude", model: "m", points: [point("before"; 1; 1), point("now"; 0; 1)]},
-      {scenario_id: "b|`<img>\n[x](y)", kind: "codex", model: "m", points: [point("now"; 1; 1)]}
+      {scenario_id: "a", harness: "claude", model: "anthropic/m", points: [point("before"; 1; 1), point("now"; 0; 1)]},
+      {scenario_id: "b|`<img>\n[x](y)", harness: "codex", model: "openai/m", points: [point("now"; 1; 1)]}
     ]}}' > "$work/trend.json"
 
 # check_run NAME EXPECTED_EXIT EXPECTED_CALLS
@@ -66,8 +66,8 @@ for line in \
   '**1 of 2 trials in this run have no verdict.**' \
   '| Previous | 1.0.0 | 1 | 1 | 0 | 0 | 1 | `before` |' \
   '| Now | 1.1.0-rc.1 | 1 | 1 | 0 | 1 | 2 | `now` |' \
-  '| a | claude m | 1/1 | 0/1 (1 no verdict) |' \
-  '| b   img   x (y) | codex m | - | 1/1 |'; do
+  '| a | claude anthropic/m | 1/1 | 0/1 (1 no verdict) |' \
+  '| b   img   x (y) | codex openai/m | - | 1/1 |'; do
   grep -qF -- "$line" <<< "$summary" || fail "summary lacks: $line
 $summary"
 done

@@ -109,8 +109,8 @@ The CLI installs the Malm Skills for your whole account by itself, so your agent
       "agents": {
         "trials": [
           {
-            "kind": "claude",
-            "model": "claude-sonnet-5-5",
+            "harness": "claude",
+            "model": "anthropic/claude-sonnet-5-5",
             "auth": {
               "key_env": "ANTHROPIC_API_KEY",
               "kind": "api-key"
@@ -179,8 +179,8 @@ The CLI installs the Malm Skills for your whole account by itself, so your agent
     ```
 
     The key comes from the named environment variable, never an argument. Use `openai`
-    for Codex. For OpenCode, use the provider before the `/` in its `model`, such as `deepseek` or
-    `opencode-go`. `opencode-go` takes a key from the OpenCode
+    for Codex. For OpenCode, use the agent's `host`: the lab in its `model` unless set, such as `deepseek`,
+    or `opencode-go`. `opencode-go` takes a key from the OpenCode
     console and bills your OpenCode Go subscription. The model itself is the one in `eval.json`.
 
   </Step>

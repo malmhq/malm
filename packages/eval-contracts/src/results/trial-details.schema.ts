@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { modelProviderSchema } from '../platform/model/route.schema.ts';
 import { evalAuthMethodSchema } from '../config/eval-agent.schema.ts';
 
 // Trial details the results API works out once, so clients only format them.
@@ -111,6 +112,8 @@ export const trialCellSchema = z
     scenario_id: text,
     coding_agent: z.enum(['codex', 'claude', 'opencode']),
     model: text,
+    /** Absent in results written before eval.json named a host. */
+    host: modelProviderSchema.optional(),
     auth_method: evalAuthMethodSchema,
     ...countFields,
   })

@@ -51,13 +51,14 @@ export const executionTrendSchema = z
       .max(30),
     /** Only with `base_branch`: which of the runs is the base; null when the branch has none. */
     base_execution_id: resourceIdSchema.nullable().optional(),
-    /** One per scenario, agent and model, with one point per run that had it. */
+    /** One per scenario, harness, model and host, with one point per run that had it. */
     series: z.array(
       z
         .object({
           scenario_id: z.string(),
-          kind: z.string(),
+          harness: z.string(),
           model: z.string(),
+          host: z.string(),
           points: z.array(
             z
               .object({

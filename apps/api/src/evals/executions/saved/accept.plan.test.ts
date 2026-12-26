@@ -64,8 +64,8 @@ const rerunConfig = evalConfigSchema.parse({
   agents: {
     trials: [
       {
-        kind: 'claude',
-        model: 'claude-sonnet-5-5',
+        harness: 'claude',
+        model: 'anthropic/claude-sonnet-5-5',
         auth: { kind: 'api-key', key_env: 'FIXTURE_KEY' },
       },
     ],

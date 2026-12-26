@@ -52,9 +52,9 @@ trend() {
       executions: ([if $with then run("before"; $base) else empty end, run("now"; $now)]),
       base_execution_id: (if $with then "before" else null end),
       series: [
-        {scenario_id: "a", kind: "claude", model: "m",
+        {scenario_id: "a", harness: "claude", model: "anthropic/m",
          points: [(if $with then point("before"; 1; 1) else empty end), point("now"; 0; 1)]},
-        {scenario_id: "b|`<img>\n[x](y) @team", kind: "codex", model: "m", points: [point("now"; 1; 1)]}
+        {scenario_id: "b|`<img>\n[x](y) @team", harness: "codex", model: "openai/m", points: [point("now"; 1; 1)]}
       ]}}' > "$work/trend.json"
 }
 
@@ -94,8 +94,8 @@ has '<!-- malm-eval:e1 -->'
 # shellcheck disable=SC2016
 {
   has '| Scenario | Agent | Base (`main`) | Now |'
-  has '| `a` | `claude m` | 1/1 | 0/1 (1 no verdict) |'
-  has '| `b   img   x (y) @team` | `codex m` | - | 1/1 |'
+  has '| `a` | `claude anthropic/m` | 1/1 | 0/1 (1 no verdict) |'
+  has '| `b   img   x (y) @team` | `codex openai/m` | - | 1/1 |'
 }
 has '| **Total** |  | 30/36 | 24/36 |'
 has '[Full report](http://127.0.0.1:1/executions/now)'

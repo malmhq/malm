@@ -259,7 +259,9 @@ export const evaluationSchema = z
   .strict();
 export const evaluationListItemSchema = evaluationSchema.omit({ config: true }).extend({
   scenario_count: z.number().int().positive(),
-  agents: z.array(z.object({ kind: z.string(), model: z.string() }).strict()).min(1),
+  agents: z
+    .array(z.object({ harness: z.string(), model: z.string(), host: z.string() }).strict())
+    .min(1),
   last_execution_status: executionStatusSchema.nullable(),
   last_execution_verdict: executionVerdictSchema.nullable(),
   last_execution_mark: executionMarkSchema.nullable(),

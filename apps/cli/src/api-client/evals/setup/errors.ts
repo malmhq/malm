@@ -7,9 +7,14 @@ type SetupConflictRecovery = {
   firstCreate?: boolean;
   evaluationDeleted?: boolean;
   nextArgv?: string[];
+  /** Set when the server rewrote the definition without a new revision: the lock entry is stale. */
+  staleLock?: { fix: string };
 };
 
 const conflictHint = (recovery: SetupConflictRecovery) => {
+  if (recovery.staleLock) {
+    return `${recovery.staleLock.fix} Then commit the new .malm/eval.lock.json if your repository tracks it.`;
+  }
   if (recovery.firstCreate) {
     return 'Repeat setup with the evaluation that matches this configuration.';
   }

@@ -1,3 +1,4 @@
+import { agentModelLabel } from '@malm/eval-contracts/model-label';
 import { countKinds } from '#/components/executions/execution-status';
 import type { StatusChipKind } from '#/components/executions/execution-status';
 import type { components } from '#/lib/api-schema.gen';
@@ -25,8 +26,12 @@ export interface Grid {
 }
 
 /** What makes two trials the same agent: one grid column, one set of repetitions. */
-export const agentKey = (agent: { coding_agent: string; model: string; auth_method: string }) =>
-  `${agent.coding_agent}/${agent.model}/${agent.auth_method}`;
+export const agentKey = (agent: {
+  coding_agent: string;
+  model: string;
+  host?: string;
+  auth_method: string;
+}) => `${agent.coding_agent}/${agent.model}/${agent.host ?? ''}/${agent.auth_method}`;
 
 /** A trial listed without evidence: never started, or its evidence was lost. */
 const hasNoEvidence = (trial: Results['trials'][number]) =>
@@ -41,7 +46,7 @@ export const finishedGrid = (results: Results): Grid => ({
     key: agentKey(agent),
     kind: agent.coding_agent,
     kinds: [agent.coding_agent],
-    model: agent.model,
+    model: agentModelLabel(agent),
   })),
   rows: results.scenarios.map(({ id }) => ({
     scenario: id,
@@ -78,9 +83,9 @@ export const runningGrid = (execution: Execution): Grid => {
   return {
     columns: agents.trials.map((agent, index) => ({
       key: String(index),
-      kind: agent.kind,
-      kinds: [agent.kind],
-      model: agent.model,
+      kind: agent.harness,
+      kinds: [agent.harness],
+      model: agentModelLabel(agent),
     })),
     rows: scenarios.map(({ id }) => ({
       scenario: id,

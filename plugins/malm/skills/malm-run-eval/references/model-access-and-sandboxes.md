@@ -4,13 +4,13 @@ Read this when choosing `agents.trials` or when a preview reports a blocker for 
 
 ## Agents and models
 
-Each agent in `agents.trials` has a `kind`, a `model` you choose, and an `auth`:
+Each agent in `agents.trials` has a `harness` (the coding agent), a `model` you choose written as `lab/model`, such as `anthropic/claude-sonnet-5-6`, an optional `host` (where the model is served) and an `auth`:
 
-- `claude`: `{ "kind": "api-key", "key_env": "ANTHROPIC_API_KEY" }` or `{ "kind": "claude-plan" }`.
-- `codex`: `{ "kind": "api-key", "key_env": "OPENAI_API_KEY" }` or `{ "kind": "chatgpt-plan" }`.
-- `opencode`: key `DEEPSEEK_API_KEY` for `deepseek/...` or `OPENCODE_API_KEY` for `opencode-go/...`, or `{ "kind": "opencode-go-plan" }` for an `opencode-go/...` model.
+- `claude`: `anthropic/...` models. `{ "kind": "api-key", "key_env": "ANTHROPIC_API_KEY" }` or `{ "kind": "claude-plan" }`.
+- `codex`: `openai/...` models. `{ "kind": "api-key", "key_env": "OPENAI_API_KEY" }` or `{ "kind": "chatgpt-plan" }`.
+- `opencode`: any lab. Key `DEEPSEEK_API_KEY` for `deepseek/...` or `OPENCODE_API_KEY` on `opencode-go`, or `{ "kind": "opencode-go-plan" }` with `"host": "opencode-go"`.
 
-An OpenCode `model` must start with `anthropic/`, `openai/`, `deepseek/` or `opencode-go/`; that prefix picks the model secret. `agents.reviewer` and `agents.analyst` (optional) take the same shape. For an `api-key` agent, declare `key_env` in `env` as `{ "kind": "env", "from_env": "NAME" }`; a plan agent needs no `env` entry (an unused one fails as `is not a Secret`). A plan is used only when `eval.json` names it.
+`host` is `anthropic`, `openai`, `deepseek` or `opencode-go`, and picks the model secret. It defaults to the model's lab; set `"host": "opencode-go"` for OpenCode Go and for any other lab. `agents.reviewer` and `agents.analyst` (optional) take the same shape. For an `api-key` agent, declare `key_env` in `env` as `{ "kind": "env", "from_env": "NAME" }`; a plan agent needs no `env` entry (an unused one fails as `is not a Secret`). A plan is used only when `eval.json` names it.
 
 ## Make the credential available
 

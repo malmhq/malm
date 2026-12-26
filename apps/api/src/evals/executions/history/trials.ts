@@ -74,6 +74,7 @@ export const unmaterializedDisposition = sql`
   CASE
     WHEN e.cancel_requested_at IS NOT NULL THEN 'cancelled'
     WHEN es.action->>'failure'='release_replaced' THEN 'failed'
+    WHEN e.status='failed' AND NOT e.is_materialized THEN 'failed'
     WHEN (e.status='failed' OR es.action->>'failure'='preparation_failed')
       AND es.preparation IS NULL THEN 'failed'
     ELSE NULL

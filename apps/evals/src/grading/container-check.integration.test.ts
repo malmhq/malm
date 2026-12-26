@@ -233,8 +233,8 @@ test(
         agents: {
           trials: [
             {
-              kind: 'claude',
-              model: 'claude-fixture',
+              harness: 'claude',
+              model: 'anthropic/claude-fixture',
               auth: { kind: 'api-key', key_env: 'GRADING_KEY' },
             },
           ],
