@@ -10,6 +10,7 @@ import { join } from 'node:path';
 import { promisify } from 'node:util';
 import { afterAll, beforeAll, expect, test, vi } from 'vitest';
 import { jsonObjectSchema, parseJson } from '@malm/contracts';
+import { planDisplayName } from '@malm/eval-contracts';
 import { buildCliArtifact } from '../../apps/cli/build.ts';
 import { childOutputSchema } from '../cli/named-server.schema.ts';
 import { dbUrl } from '../support/disposable-postgres.fixture.ts';
@@ -174,6 +175,33 @@ test.skipIf(!dbUrl).each([
       ok: false,
       error: { code: 'PLAN_SIGN_IN_ENDED' },
     });
+  },
+  60_000,
+);
+
+const plans = ['claude-plan', 'chatgpt-plan', 'opencode-go-plan'] as const;
+
+test
+  .skipIf(!dbUrl)
+  .each(
+    plans.flatMap((plan) => plans.filter((other) => other !== plan).map((other) => [plan, other])),
+  )(
+  'a %s sign-in polled as %s reports the plan the server saved',
+  async (plan, other) => {
+    Object.assign(openai, { status: 200 });
+    opencode.approved = true;
+    const { origin } = fixture();
+    const poll = nextArgv(await malm(origin, ['ai-providers', 'add', plan]));
+    await nextPoll();
+    const done = await malm(
+      origin,
+      poll.map((word) => (word === plan ? other : word)),
+    );
+    expect(done).toMatchObject({ ok: true, data: { name: plan, status: 'active' } });
+    const said: unknown = expect.stringContaining(
+      `This sign-in is for the ${planDisplayName(plan)}`,
+    );
+    expect(done['next']).toStrictEqual(said);
   },
   60_000,
 );

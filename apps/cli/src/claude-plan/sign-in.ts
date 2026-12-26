@@ -113,17 +113,17 @@ const renewal: Record<SignInPlan, string> = {
 
 /** Asks the server once; it saves the login as soon as the provider has approved it. */
 export const pollPlanSignIn = async (context: Context, id: string) => {
-  const { account, plan, mode } = context;
+  const { account, plan: named, mode } = context;
   if (!resourceIdSchema.safeParse(id).success) {
-    const again = ['malm', ...accountArguments(account), 'ai-providers', 'add', plan];
+    const again = ['malm', ...accountArguments(account), 'ai-providers', 'add', named];
     throw new CliError({
       code: 'INVALID_ARGUMENTS',
       message: 'The sign-in id after --poll is not valid.',
       hint: `Start a new sign-in:\n${again.join(' ')}`,
     });
   }
-  const ended = (message: string) =>
-    new CliError({ code: 'PLAN_SIGN_IN_ENDED', message, hint: startAgain(context) });
+  const ended = (message: string, of: Context = context) =>
+    new CliError({ code: 'PLAN_SIGN_IN_ENDED', message, hint: startAgain(of) });
   const checked = await requestApiJson(
     {
       origin: account.origin,
@@ -137,18 +137,25 @@ export const pollPlanSignIn = async (context: Context, id: string) => {
       ? ended('This sign-in is over: it was finished, replaced or never started.')
       : error;
   });
+  // The server saves the plan the sign-in was started for, whatever this command names.
+  const { plan } = checked;
+  const actual = { ...context, plan };
+  const mixUp =
+    plan === named
+      ? ''
+      : `This sign-in is for the ${planDisplayName(plan)} plan, not ${planDisplayName(named)}. `;
   if (checked.status === 'expired') {
-    throw ended('The code expired before it was approved.');
+    throw ended(`${mixUp}The code expired before it was approved.`, actual);
   }
   if (checked.status === 'denied') {
     throw new CliError({
       code: 'PLAN_SIGN_IN_DENIED',
-      message: 'The sign-in was refused at the provider, so nothing was saved.',
+      message: `${mixUp}The sign-in was refused at the provider, so nothing was saved.`,
       hint: `Run malm ai-providers add ${plan} again.`,
     });
   }
   if (checked.status === 'pending') {
-    const argv = command(context, id);
+    const argv = command(actual, id);
     printResult(
       {
         status: 'pending',
@@ -165,7 +172,7 @@ export const pollPlanSignIn = async (context: Context, id: string) => {
           ['Server', account.origin],
           ['Plan', planDisplayName(plan)],
         ],
-        next: `Approve the code in your browser, wait ${String(checked.interval_seconds)} seconds, then run:\n${argv.join(' ')}`,
+        next: `${mixUp}Approve the code in your browser, wait ${String(checked.interval_seconds)} seconds, then run:\n${argv.join(' ')}`,
       },
     );
     return;
@@ -173,7 +180,7 @@ export const pollPlanSignIn = async (context: Context, id: string) => {
   const { items } = await listSecrets(account);
   const saved = items.find((item) => item.name === plan && item.status === 'active');
   if (!saved) {
-    throw ended('The sign-in was approved, but the plan is not saved now.');
+    throw ended(`${mixUp}The sign-in was approved, but the plan is not saved now.`, actual);
   }
   printResult(saved, mode, {
     title: `${planDisplayName(plan)} plan login saved`,
@@ -181,6 +188,6 @@ export const pollPlanSignIn = async (context: Context, id: string) => {
       ['Secret', saved.name],
       ['Revision', String(saved.revision)],
     ],
-    next: `Run malm ai-providers list to see it, then malm eval execute --evaluation <id>; an agent runs on the plan only when eval.json names it ("auth": {"kind": "${plan}"}).${renewal[plan]}`,
+    next: `${mixUp}Run malm ai-providers list to see it, then malm eval execute --evaluation <id>; an agent runs on the plan only when eval.json names it ("auth": {"kind": "${plan}"}).${renewal[plan]}`,
   });
 };
