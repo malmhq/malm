@@ -46,7 +46,7 @@ const registerExecutionList = (
     )
     .option('--evaluation <id>', 'Only this evaluation’s executions')
     .option('--status <status>', 'Only executions with this status')
-    .option('--agent <kind>', 'Only executions that ran this agent kind')
+    .option('--agent <kind>', 'Only executions that ran this harness: claude, codex or opencode')
     .option('--scenario <id>', 'Only executions that ran this scenario')
     .option(
       '--created-after <time>',

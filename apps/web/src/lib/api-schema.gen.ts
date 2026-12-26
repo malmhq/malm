@@ -3639,7 +3639,7 @@ export interface components {
                         auth: {
                             /** @constant */
                             kind: "api-key";
-                            /** @description The env entry that names the API key. The key itself comes from the organization's model secret for the model's provider, added with malm secrets add <provider> --use model. */
+                            /** @description The env entry that names the API key. The key itself comes from the organization's model secret for the agent's host, added with malm secrets add <host> --use model. */
                             key_env: string;
                         } | {
                             /** @constant */
@@ -3660,7 +3660,7 @@ export interface components {
                         auth: {
                             /** @constant */
                             kind: "api-key";
-                            /** @description The env entry that names the API key. The key itself comes from the organization's model secret for the model's provider, added with malm secrets add <provider> --use model. */
+                            /** @description The env entry that names the API key. The key itself comes from the organization's model secret for the agent's host, added with malm secrets add <host> --use model. */
                             key_env: string;
                         } | {
                             /** @constant */
@@ -3675,7 +3675,7 @@ export interface components {
                         auth: {
                             /** @constant */
                             kind: "api-key";
-                            /** @description The env entry that names the API key. The key itself comes from the organization's model secret for the model's provider, added with malm secrets add <provider> --use model. */
+                            /** @description The env entry that names the API key. The key itself comes from the organization's model secret for the agent's host, added with malm secrets add <host> --use model. */
                             key_env: string;
                         } | {
                             /** @constant */
@@ -3703,7 +3703,7 @@ export interface components {
                         auth: {
                             /** @constant */
                             kind: "api-key";
-                            /** @description The env entry that names the API key. The key itself comes from the organization's model secret for the model's provider, added with malm secrets add <provider> --use model. */
+                            /** @description The env entry that names the API key. The key itself comes from the organization's model secret for the agent's host, added with malm secrets add <host> --use model. */
                             key_env: string;
                         } | {
                             /** @constant */
@@ -3724,7 +3724,7 @@ export interface components {
                         auth: {
                             /** @constant */
                             kind: "api-key";
-                            /** @description The env entry that names the API key. The key itself comes from the organization's model secret for the model's provider, added with malm secrets add <provider> --use model. */
+                            /** @description The env entry that names the API key. The key itself comes from the organization's model secret for the agent's host, added with malm secrets add <host> --use model. */
                             key_env: string;
                         } | {
                             /** @constant */
@@ -3739,7 +3739,7 @@ export interface components {
                         auth: {
                             /** @constant */
                             kind: "api-key";
-                            /** @description The env entry that names the API key. The key itself comes from the organization's model secret for the model's provider, added with malm secrets add <provider> --use model. */
+                            /** @description The env entry that names the API key. The key itself comes from the organization's model secret for the agent's host, added with malm secrets add <host> --use model. */
                             key_env: string;
                         } | {
                             /** @constant */
@@ -3767,7 +3767,7 @@ export interface components {
                         auth: {
                             /** @constant */
                             kind: "api-key";
-                            /** @description The env entry that names the API key. The key itself comes from the organization's model secret for the model's provider, added with malm secrets add <provider> --use model. */
+                            /** @description The env entry that names the API key. The key itself comes from the organization's model secret for the agent's host, added with malm secrets add <host> --use model. */
                             key_env: string;
                         } | {
                             /** @constant */
@@ -3788,7 +3788,7 @@ export interface components {
                         auth: {
                             /** @constant */
                             kind: "api-key";
-                            /** @description The env entry that names the API key. The key itself comes from the organization's model secret for the model's provider, added with malm secrets add <provider> --use model. */
+                            /** @description The env entry that names the API key. The key itself comes from the organization's model secret for the agent's host, added with malm secrets add <host> --use model. */
                             key_env: string;
                         } | {
                             /** @constant */
@@ -3803,7 +3803,7 @@ export interface components {
                         auth: {
                             /** @constant */
                             kind: "api-key";
-                            /** @description The env entry that names the API key. The key itself comes from the organization's model secret for the model's provider, added with malm secrets add <provider> --use model. */
+                            /** @description The env entry that names the API key. The key itself comes from the organization's model secret for the agent's host, added with malm secrets add <host> --use model. */
                             key_env: string;
                         } | {
                             /** @constant */
@@ -4284,7 +4284,7 @@ export interface components {
                         auth: {
                             /** @constant */
                             kind: "api-key";
-                            /** @description The env entry that names the API key. The key itself comes from the organization's model secret for the model's provider, added with malm secrets add <provider> --use model. */
+                            /** @description The env entry that names the API key. The key itself comes from the organization's model secret for the agent's host, added with malm secrets add <host> --use model. */
                             key_env: string;
                         } | {
                             /** @constant */
@@ -4305,7 +4305,7 @@ export interface components {
                         auth: {
                             /** @constant */
                             kind: "api-key";
-                            /** @description The env entry that names the API key. The key itself comes from the organization's model secret for the model's provider, added with malm secrets add <provider> --use model. */
+                            /** @description The env entry that names the API key. The key itself comes from the organization's model secret for the agent's host, added with malm secrets add <host> --use model. */
                             key_env: string;
                         } | {
                             /** @constant */
@@ -4320,7 +4320,7 @@ export interface components {
                         auth: {
                             /** @constant */
                             kind: "api-key";
-                            /** @description The env entry that names the API key. The key itself comes from the organization's model secret for the model's provider, added with malm secrets add <provider> --use model. */
+                            /** @description The env entry that names the API key. The key itself comes from the organization's model secret for the agent's host, added with malm secrets add <host> --use model. */
                             key_env: string;
                         } | {
                             /** @constant */
@@ -4348,7 +4348,7 @@ export interface components {
                         auth: {
                             /** @constant */
                             kind: "api-key";
-                            /** @description The env entry that names the API key. The key itself comes from the organization's model secret for the model's provider, added with malm secrets add <provider> --use model. */
+                            /** @description The env entry that names the API key. The key itself comes from the organization's model secret for the agent's host, added with malm secrets add <host> --use model. */
                             key_env: string;
                         } | {
                             /** @constant */
@@ -4369,7 +4369,7 @@ export interface components {
                         auth: {
                             /** @constant */
                             kind: "api-key";
-                            /** @description The env entry that names the API key. The key itself comes from the organization's model secret for the model's provider, added with malm secrets add <provider> --use model. */
+                            /** @description The env entry that names the API key. The key itself comes from the organization's model secret for the agent's host, added with malm secrets add <host> --use model. */
                             key_env: string;
                         } | {
                             /** @constant */
@@ -4384,7 +4384,7 @@ export interface components {
                         auth: {
                             /** @constant */
                             kind: "api-key";
-                            /** @description The env entry that names the API key. The key itself comes from the organization's model secret for the model's provider, added with malm secrets add <provider> --use model. */
+                            /** @description The env entry that names the API key. The key itself comes from the organization's model secret for the agent's host, added with malm secrets add <host> --use model. */
                             key_env: string;
                         } | {
                             /** @constant */
@@ -4412,7 +4412,7 @@ export interface components {
                         auth: {
                             /** @constant */
                             kind: "api-key";
-                            /** @description The env entry that names the API key. The key itself comes from the organization's model secret for the model's provider, added with malm secrets add <provider> --use model. */
+                            /** @description The env entry that names the API key. The key itself comes from the organization's model secret for the agent's host, added with malm secrets add <host> --use model. */
                             key_env: string;
                         } | {
                             /** @constant */
@@ -4433,7 +4433,7 @@ export interface components {
                         auth: {
                             /** @constant */
                             kind: "api-key";
-                            /** @description The env entry that names the API key. The key itself comes from the organization's model secret for the model's provider, added with malm secrets add <provider> --use model. */
+                            /** @description The env entry that names the API key. The key itself comes from the organization's model secret for the agent's host, added with malm secrets add <host> --use model. */
                             key_env: string;
                         } | {
                             /** @constant */
@@ -4448,7 +4448,7 @@ export interface components {
                         auth: {
                             /** @constant */
                             kind: "api-key";
-                            /** @description The env entry that names the API key. The key itself comes from the organization's model secret for the model's provider, added with malm secrets add <provider> --use model. */
+                            /** @description The env entry that names the API key. The key itself comes from the organization's model secret for the agent's host, added with malm secrets add <host> --use model. */
                             key_env: string;
                         } | {
                             /** @constant */
@@ -4936,7 +4936,7 @@ export interface components {
                         auth: {
                             /** @constant */
                             kind: "api-key";
-                            /** @description The env entry that names the API key. The key itself comes from the organization's model secret for the model's provider, added with malm secrets add <provider> --use model. */
+                            /** @description The env entry that names the API key. The key itself comes from the organization's model secret for the agent's host, added with malm secrets add <host> --use model. */
                             key_env: string;
                         } | {
                             /** @constant */
@@ -4957,7 +4957,7 @@ export interface components {
                         auth: {
                             /** @constant */
                             kind: "api-key";
-                            /** @description The env entry that names the API key. The key itself comes from the organization's model secret for the model's provider, added with malm secrets add <provider> --use model. */
+                            /** @description The env entry that names the API key. The key itself comes from the organization's model secret for the agent's host, added with malm secrets add <host> --use model. */
                             key_env: string;
                         } | {
                             /** @constant */
@@ -4972,7 +4972,7 @@ export interface components {
                         auth: {
                             /** @constant */
                             kind: "api-key";
-                            /** @description The env entry that names the API key. The key itself comes from the organization's model secret for the model's provider, added with malm secrets add <provider> --use model. */
+                            /** @description The env entry that names the API key. The key itself comes from the organization's model secret for the agent's host, added with malm secrets add <host> --use model. */
                             key_env: string;
                         } | {
                             /** @constant */
@@ -5000,7 +5000,7 @@ export interface components {
                         auth: {
                             /** @constant */
                             kind: "api-key";
-                            /** @description The env entry that names the API key. The key itself comes from the organization's model secret for the model's provider, added with malm secrets add <provider> --use model. */
+                            /** @description The env entry that names the API key. The key itself comes from the organization's model secret for the agent's host, added with malm secrets add <host> --use model. */
                             key_env: string;
                         } | {
                             /** @constant */
@@ -5021,7 +5021,7 @@ export interface components {
                         auth: {
                             /** @constant */
                             kind: "api-key";
-                            /** @description The env entry that names the API key. The key itself comes from the organization's model secret for the model's provider, added with malm secrets add <provider> --use model. */
+                            /** @description The env entry that names the API key. The key itself comes from the organization's model secret for the agent's host, added with malm secrets add <host> --use model. */
                             key_env: string;
                         } | {
                             /** @constant */
@@ -5036,7 +5036,7 @@ export interface components {
                         auth: {
                             /** @constant */
                             kind: "api-key";
-                            /** @description The env entry that names the API key. The key itself comes from the organization's model secret for the model's provider, added with malm secrets add <provider> --use model. */
+                            /** @description The env entry that names the API key. The key itself comes from the organization's model secret for the agent's host, added with malm secrets add <host> --use model. */
                             key_env: string;
                         } | {
                             /** @constant */
@@ -5064,7 +5064,7 @@ export interface components {
                         auth: {
                             /** @constant */
                             kind: "api-key";
-                            /** @description The env entry that names the API key. The key itself comes from the organization's model secret for the model's provider, added with malm secrets add <provider> --use model. */
+                            /** @description The env entry that names the API key. The key itself comes from the organization's model secret for the agent's host, added with malm secrets add <host> --use model. */
                             key_env: string;
                         } | {
                             /** @constant */
@@ -5085,7 +5085,7 @@ export interface components {
                         auth: {
                             /** @constant */
                             kind: "api-key";
-                            /** @description The env entry that names the API key. The key itself comes from the organization's model secret for the model's provider, added with malm secrets add <provider> --use model. */
+                            /** @description The env entry that names the API key. The key itself comes from the organization's model secret for the agent's host, added with malm secrets add <host> --use model. */
                             key_env: string;
                         } | {
                             /** @constant */
@@ -5100,7 +5100,7 @@ export interface components {
                         auth: {
                             /** @constant */
                             kind: "api-key";
-                            /** @description The env entry that names the API key. The key itself comes from the organization's model secret for the model's provider, added with malm secrets add <provider> --use model. */
+                            /** @description The env entry that names the API key. The key itself comes from the organization's model secret for the agent's host, added with malm secrets add <host> --use model. */
                             key_env: string;
                         } | {
                             /** @constant */
@@ -6565,7 +6565,7 @@ export interface components {
                         auth: {
                             /** @constant */
                             kind: "api-key";
-                            /** @description The env entry that names the API key. The key itself comes from the organization's model secret for the model's provider, added with malm secrets add <provider> --use model. */
+                            /** @description The env entry that names the API key. The key itself comes from the organization's model secret for the agent's host, added with malm secrets add <host> --use model. */
                             key_env: string;
                         } | {
                             /** @constant */
@@ -6586,7 +6586,7 @@ export interface components {
                         auth: {
                             /** @constant */
                             kind: "api-key";
-                            /** @description The env entry that names the API key. The key itself comes from the organization's model secret for the model's provider, added with malm secrets add <provider> --use model. */
+                            /** @description The env entry that names the API key. The key itself comes from the organization's model secret for the agent's host, added with malm secrets add <host> --use model. */
                             key_env: string;
                         } | {
                             /** @constant */
@@ -6601,7 +6601,7 @@ export interface components {
                         auth: {
                             /** @constant */
                             kind: "api-key";
-                            /** @description The env entry that names the API key. The key itself comes from the organization's model secret for the model's provider, added with malm secrets add <provider> --use model. */
+                            /** @description The env entry that names the API key. The key itself comes from the organization's model secret for the agent's host, added with malm secrets add <host> --use model. */
                             key_env: string;
                         } | {
                             /** @constant */
@@ -6629,7 +6629,7 @@ export interface components {
                         auth: {
                             /** @constant */
                             kind: "api-key";
-                            /** @description The env entry that names the API key. The key itself comes from the organization's model secret for the model's provider, added with malm secrets add <provider> --use model. */
+                            /** @description The env entry that names the API key. The key itself comes from the organization's model secret for the agent's host, added with malm secrets add <host> --use model. */
                             key_env: string;
                         } | {
                             /** @constant */
@@ -6650,7 +6650,7 @@ export interface components {
                         auth: {
                             /** @constant */
                             kind: "api-key";
-                            /** @description The env entry that names the API key. The key itself comes from the organization's model secret for the model's provider, added with malm secrets add <provider> --use model. */
+                            /** @description The env entry that names the API key. The key itself comes from the organization's model secret for the agent's host, added with malm secrets add <host> --use model. */
                             key_env: string;
                         } | {
                             /** @constant */
@@ -6665,7 +6665,7 @@ export interface components {
                         auth: {
                             /** @constant */
                             kind: "api-key";
-                            /** @description The env entry that names the API key. The key itself comes from the organization's model secret for the model's provider, added with malm secrets add <provider> --use model. */
+                            /** @description The env entry that names the API key. The key itself comes from the organization's model secret for the agent's host, added with malm secrets add <host> --use model. */
                             key_env: string;
                         } | {
                             /** @constant */
@@ -6693,7 +6693,7 @@ export interface components {
                         auth: {
                             /** @constant */
                             kind: "api-key";
-                            /** @description The env entry that names the API key. The key itself comes from the organization's model secret for the model's provider, added with malm secrets add <provider> --use model. */
+                            /** @description The env entry that names the API key. The key itself comes from the organization's model secret for the agent's host, added with malm secrets add <host> --use model. */
                             key_env: string;
                         } | {
                             /** @constant */
@@ -6714,7 +6714,7 @@ export interface components {
                         auth: {
                             /** @constant */
                             kind: "api-key";
-                            /** @description The env entry that names the API key. The key itself comes from the organization's model secret for the model's provider, added with malm secrets add <provider> --use model. */
+                            /** @description The env entry that names the API key. The key itself comes from the organization's model secret for the agent's host, added with malm secrets add <host> --use model. */
                             key_env: string;
                         } | {
                             /** @constant */
@@ -6729,7 +6729,7 @@ export interface components {
                         auth: {
                             /** @constant */
                             kind: "api-key";
-                            /** @description The env entry that names the API key. The key itself comes from the organization's model secret for the model's provider, added with malm secrets add <provider> --use model. */
+                            /** @description The env entry that names the API key. The key itself comes from the organization's model secret for the agent's host, added with malm secrets add <host> --use model. */
                             key_env: string;
                         } | {
                             /** @constant */
@@ -7792,7 +7792,7 @@ export interface components {
                         auth: {
                             /** @constant */
                             kind: "api-key";
-                            /** @description The env entry that names the API key. The key itself comes from the organization's model secret for the model's provider, added with malm secrets add <provider> --use model. */
+                            /** @description The env entry that names the API key. The key itself comes from the organization's model secret for the agent's host, added with malm secrets add <host> --use model. */
                             key_env: string;
                         } | {
                             /** @constant */
@@ -7813,7 +7813,7 @@ export interface components {
                         auth: {
                             /** @constant */
                             kind: "api-key";
-                            /** @description The env entry that names the API key. The key itself comes from the organization's model secret for the model's provider, added with malm secrets add <provider> --use model. */
+                            /** @description The env entry that names the API key. The key itself comes from the organization's model secret for the agent's host, added with malm secrets add <host> --use model. */
                             key_env: string;
                         } | {
                             /** @constant */
@@ -7828,7 +7828,7 @@ export interface components {
                         auth: {
                             /** @constant */
                             kind: "api-key";
-                            /** @description The env entry that names the API key. The key itself comes from the organization's model secret for the model's provider, added with malm secrets add <provider> --use model. */
+                            /** @description The env entry that names the API key. The key itself comes from the organization's model secret for the agent's host, added with malm secrets add <host> --use model. */
                             key_env: string;
                         } | {
                             /** @constant */
@@ -7853,7 +7853,7 @@ export interface components {
                         auth: {
                             /** @constant */
                             kind: "api-key";
-                            /** @description The env entry that names the API key. The key itself comes from the organization's model secret for the model's provider, added with malm secrets add <provider> --use model. */
+                            /** @description The env entry that names the API key. The key itself comes from the organization's model secret for the agent's host, added with malm secrets add <host> --use model. */
                             key_env: string;
                         } | {
                             /** @constant */
@@ -7874,7 +7874,7 @@ export interface components {
                         auth: {
                             /** @constant */
                             kind: "api-key";
-                            /** @description The env entry that names the API key. The key itself comes from the organization's model secret for the model's provider, added with malm secrets add <provider> --use model. */
+                            /** @description The env entry that names the API key. The key itself comes from the organization's model secret for the agent's host, added with malm secrets add <host> --use model. */
                             key_env: string;
                         } | {
                             /** @constant */
@@ -7889,7 +7889,7 @@ export interface components {
                         auth: {
                             /** @constant */
                             kind: "api-key";
-                            /** @description The env entry that names the API key. The key itself comes from the organization's model secret for the model's provider, added with malm secrets add <provider> --use model. */
+                            /** @description The env entry that names the API key. The key itself comes from the organization's model secret for the agent's host, added with malm secrets add <host> --use model. */
                             key_env: string;
                         } | {
                             /** @constant */
@@ -7914,7 +7914,7 @@ export interface components {
                         auth: {
                             /** @constant */
                             kind: "api-key";
-                            /** @description The env entry that names the API key. The key itself comes from the organization's model secret for the model's provider, added with malm secrets add <provider> --use model. */
+                            /** @description The env entry that names the API key. The key itself comes from the organization's model secret for the agent's host, added with malm secrets add <host> --use model. */
                             key_env: string;
                         } | {
                             /** @constant */
@@ -7935,7 +7935,7 @@ export interface components {
                         auth: {
                             /** @constant */
                             kind: "api-key";
-                            /** @description The env entry that names the API key. The key itself comes from the organization's model secret for the model's provider, added with malm secrets add <provider> --use model. */
+                            /** @description The env entry that names the API key. The key itself comes from the organization's model secret for the agent's host, added with malm secrets add <host> --use model. */
                             key_env: string;
                         } | {
                             /** @constant */
@@ -7950,7 +7950,7 @@ export interface components {
                         auth: {
                             /** @constant */
                             kind: "api-key";
-                            /** @description The env entry that names the API key. The key itself comes from the organization's model secret for the model's provider, added with malm secrets add <provider> --use model. */
+                            /** @description The env entry that names the API key. The key itself comes from the organization's model secret for the agent's host, added with malm secrets add <host> --use model. */
                             key_env: string;
                         } | {
                             /** @constant */
@@ -9476,7 +9476,7 @@ export interface components {
                         auth: {
                             /** @constant */
                             kind: "api-key";
-                            /** @description The env entry that names the API key. The key itself comes from the organization's model secret for the model's provider, added with malm secrets add <provider> --use model. */
+                            /** @description The env entry that names the API key. The key itself comes from the organization's model secret for the agent's host, added with malm secrets add <host> --use model. */
                             key_env: string;
                         } | {
                             /** @constant */
@@ -9497,7 +9497,7 @@ export interface components {
                         auth: {
                             /** @constant */
                             kind: "api-key";
-                            /** @description The env entry that names the API key. The key itself comes from the organization's model secret for the model's provider, added with malm secrets add <provider> --use model. */
+                            /** @description The env entry that names the API key. The key itself comes from the organization's model secret for the agent's host, added with malm secrets add <host> --use model. */
                             key_env: string;
                         } | {
                             /** @constant */
@@ -9512,7 +9512,7 @@ export interface components {
                         auth: {
                             /** @constant */
                             kind: "api-key";
-                            /** @description The env entry that names the API key. The key itself comes from the organization's model secret for the model's provider, added with malm secrets add <provider> --use model. */
+                            /** @description The env entry that names the API key. The key itself comes from the organization's model secret for the agent's host, added with malm secrets add <host> --use model. */
                             key_env: string;
                         } | {
                             /** @constant */
@@ -9537,7 +9537,7 @@ export interface components {
                         auth: {
                             /** @constant */
                             kind: "api-key";
-                            /** @description The env entry that names the API key. The key itself comes from the organization's model secret for the model's provider, added with malm secrets add <provider> --use model. */
+                            /** @description The env entry that names the API key. The key itself comes from the organization's model secret for the agent's host, added with malm secrets add <host> --use model. */
                             key_env: string;
                         } | {
                             /** @constant */
@@ -9558,7 +9558,7 @@ export interface components {
                         auth: {
                             /** @constant */
                             kind: "api-key";
-                            /** @description The env entry that names the API key. The key itself comes from the organization's model secret for the model's provider, added with malm secrets add <provider> --use model. */
+                            /** @description The env entry that names the API key. The key itself comes from the organization's model secret for the agent's host, added with malm secrets add <host> --use model. */
                             key_env: string;
                         } | {
                             /** @constant */
@@ -9573,7 +9573,7 @@ export interface components {
                         auth: {
                             /** @constant */
                             kind: "api-key";
-                            /** @description The env entry that names the API key. The key itself comes from the organization's model secret for the model's provider, added with malm secrets add <provider> --use model. */
+                            /** @description The env entry that names the API key. The key itself comes from the organization's model secret for the agent's host, added with malm secrets add <host> --use model. */
                             key_env: string;
                         } | {
                             /** @constant */
@@ -9598,7 +9598,7 @@ export interface components {
                         auth: {
                             /** @constant */
                             kind: "api-key";
-                            /** @description The env entry that names the API key. The key itself comes from the organization's model secret for the model's provider, added with malm secrets add <provider> --use model. */
+                            /** @description The env entry that names the API key. The key itself comes from the organization's model secret for the agent's host, added with malm secrets add <host> --use model. */
                             key_env: string;
                         } | {
                             /** @constant */
@@ -9619,7 +9619,7 @@ export interface components {
                         auth: {
                             /** @constant */
                             kind: "api-key";
-                            /** @description The env entry that names the API key. The key itself comes from the organization's model secret for the model's provider, added with malm secrets add <provider> --use model. */
+                            /** @description The env entry that names the API key. The key itself comes from the organization's model secret for the agent's host, added with malm secrets add <host> --use model. */
                             key_env: string;
                         } | {
                             /** @constant */
@@ -9634,7 +9634,7 @@ export interface components {
                         auth: {
                             /** @constant */
                             kind: "api-key";
-                            /** @description The env entry that names the API key. The key itself comes from the organization's model secret for the model's provider, added with malm secrets add <provider> --use model. */
+                            /** @description The env entry that names the API key. The key itself comes from the organization's model secret for the agent's host, added with malm secrets add <host> --use model. */
                             key_env: string;
                         } | {
                             /** @constant */

@@ -14,7 +14,7 @@ const apiKeyAuthSchema = z
   .strictObject({
     kind: z.literal('api-key'),
     key_env: envName.describe(
-      "The env entry that names the API key. The key itself comes from the organization's model secret for the model's provider, added with malm secrets add <provider> --use model.",
+      "The env entry that names the API key. The key itself comes from the organization's model secret for the agent's host, added with malm secrets add <host> --use model.",
     ),
   })
   .describe('Pay with an API key.');
@@ -52,10 +52,12 @@ const exampleAgent =
 const modelHosts = modelProviderSchema.options.map((host) => `"${host}"`).join(', ');
 const modelName = z
   .string()
-  .regex(
-    /^(?!opencode-go\/)[a-z0-9][a-z0-9.-]*\/\S+$/u,
-    'Write model as lab/model, for example anthropic/claude-sonnet-5-6. opencode-go is a host, not a lab.',
-  )
+  .regex(/^(?!opencode-go\/)[a-z0-9][a-z0-9.-]*\/\S+$/u, {
+    error:
+      'Write model as lab/model, for example anthropic/claude-sonnet-5-6. opencode-go is a host, not a lab.',
+    // One message: a model with no lab must not also be refused for its lab.
+    abort: true,
+  })
   .describe(
     'The model as lab/model, for example anthropic/claude-sonnet-5-6. The same model has the same name under every harness and host.',
   );

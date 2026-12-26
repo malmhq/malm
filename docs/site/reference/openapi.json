@@ -1670,7 +1670,7 @@
                                     "key_env": {
                                       "type": "string",
                                       "pattern": "^[A-Za-z_][A-Za-z0-9_]*$",
-                                      "description": "The env entry that names the API key. The key itself comes from the organization's model secret for the model's provider, added with malm secrets add <provider> --use model."
+                                      "description": "The env entry that names the API key. The key itself comes from the organization's model secret for the agent's host, added with malm secrets add <host> --use model."
                                     }
                                   },
                                   "required": [
@@ -1737,7 +1737,7 @@
                                     "key_env": {
                                       "type": "string",
                                       "pattern": "^[A-Za-z_][A-Za-z0-9_]*$",
-                                      "description": "The env entry that names the API key. The key itself comes from the organization's model secret for the model's provider, added with malm secrets add <provider> --use model."
+                                      "description": "The env entry that names the API key. The key itself comes from the organization's model secret for the agent's host, added with malm secrets add <host> --use model."
                                     }
                                   },
                                   "required": [
@@ -1796,7 +1796,7 @@
                                     "key_env": {
                                       "type": "string",
                                       "pattern": "^[A-Za-z_][A-Za-z0-9_]*$",
-                                      "description": "The env entry that names the API key. The key itself comes from the organization's model secret for the model's provider, added with malm secrets add <provider> --use model."
+                                      "description": "The env entry that names the API key. The key itself comes from the organization's model secret for the agent's host, added with malm secrets add <host> --use model."
                                     }
                                   },
                                   "required": [
@@ -1880,7 +1880,7 @@
                                   "key_env": {
                                     "type": "string",
                                     "pattern": "^[A-Za-z_][A-Za-z0-9_]*$",
-                                    "description": "The env entry that names the API key. The key itself comes from the organization's model secret for the model's provider, added with malm secrets add <provider> --use model."
+                                    "description": "The env entry that names the API key. The key itself comes from the organization's model secret for the agent's host, added with malm secrets add <host> --use model."
                                   }
                                 },
                                 "required": [
@@ -1947,7 +1947,7 @@
                                   "key_env": {
                                     "type": "string",
                                     "pattern": "^[A-Za-z_][A-Za-z0-9_]*$",
-                                    "description": "The env entry that names the API key. The key itself comes from the organization's model secret for the model's provider, added with malm secrets add <provider> --use model."
+                                    "description": "The env entry that names the API key. The key itself comes from the organization's model secret for the agent's host, added with malm secrets add <host> --use model."
                                   }
                                 },
                                 "required": [
@@ -2006,7 +2006,7 @@
                                   "key_env": {
                                     "type": "string",
                                     "pattern": "^[A-Za-z_][A-Za-z0-9_]*$",
-                                    "description": "The env entry that names the API key. The key itself comes from the organization's model secret for the model's provider, added with malm secrets add <provider> --use model."
+                                    "description": "The env entry that names the API key. The key itself comes from the organization's model secret for the agent's host, added with malm secrets add <host> --use model."
                                   }
                                 },
                                 "required": [
@@ -2088,7 +2088,7 @@
                                   "key_env": {
                                     "type": "string",
                                     "pattern": "^[A-Za-z_][A-Za-z0-9_]*$",
-                                    "description": "The env entry that names the API key. The key itself comes from the organization's model secret for the model's provider, added with malm secrets add <provider> --use model."
+                                    "description": "The env entry that names the API key. The key itself comes from the organization's model secret for the agent's host, added with malm secrets add <host> --use model."
                                   }
                                 },
                                 "required": [
@@ -2155,7 +2155,7 @@
                                   "key_env": {
                                     "type": "string",
                                     "pattern": "^[A-Za-z_][A-Za-z0-9_]*$",
-                                    "description": "The env entry that names the API key. The key itself comes from the organization's model secret for the model's provider, added with malm secrets add <provider> --use model."
+                                    "description": "The env entry that names the API key. The key itself comes from the organization's model secret for the agent's host, added with malm secrets add <host> --use model."
                                   }
                                 },
                                 "required": [
@@ -2214,7 +2214,7 @@
                                   "key_env": {
                                     "type": "string",
                                     "pattern": "^[A-Za-z_][A-Za-z0-9_]*$",
-                                    "description": "The env entry that names the API key. The key itself comes from the organization's model secret for the model's provider, added with malm secrets add <provider> --use model."
+                                    "description": "The env entry that names the API key. The key itself comes from the organization's model secret for the agent's host, added with malm secrets add <host> --use model."
                                   }
                                 },
                                 "required": [
@@ -3958,7 +3958,7 @@
                                     "key_env": {
                                       "type": "string",
                                       "pattern": "^[A-Za-z_][A-Za-z0-9_]*$",
-                                      "description": "The env entry that names the API key. The key itself comes from the organization's model secret for the model's provider, added with malm secrets add <provider> --use model."
+                                      "description": "The env entry that names the API key. The key itself comes from the organization's model secret for the agent's host, added with malm secrets add <host> --use model."
                                     }
                                   },
                                   "required": [
@@ -4025,7 +4025,7 @@
                                     "key_env": {
                                       "type": "string",
                                       "pattern": "^[A-Za-z_][A-Za-z0-9_]*$",
-                                      "description": "The env entry that names the API key. The key itself comes from the organization's model secret for the model's provider, added with malm secrets add <provider> --use model."
+                                      "description": "The env entry that names the API key. The key itself comes from the organization's model secret for the agent's host, added with malm secrets add <host> --use model."
                                     }
                                   },
                                   "required": [
@@ -4084,7 +4084,7 @@
                                     "key_env": {
                                       "type": "string",
                                       "pattern": "^[A-Za-z_][A-Za-z0-9_]*$",
-                                      "description": "The env entry that names the API key. The key itself comes from the organization's model secret for the model's provider, added with malm secrets add <provider> --use model."
+                                      "description": "The env entry that names the API key. The key itself comes from the organization's model secret for the agent's host, added with malm secrets add <host> --use model."
                                     }
                                   },
                                   "required": [
@@ -4168,7 +4168,7 @@
                                   "key_env": {
                                     "type": "string",
                                     "pattern": "^[A-Za-z_][A-Za-z0-9_]*$",
-                                    "description": "The env entry that names the API key. The key itself comes from the organization's model secret for the model's provider, added with malm secrets add <provider> --use model."
+                                    "description": "The env entry that names the API key. The key itself comes from the organization's model secret for the agent's host, added with malm secrets add <host> --use model."
                                   }
                                 },
                                 "required": [
@@ -4235,7 +4235,7 @@
                                   "key_env": {
                                     "type": "string",
                                     "pattern": "^[A-Za-z_][A-Za-z0-9_]*$",
-                                    "description": "The env entry that names the API key. The key itself comes from the organization's model secret for the model's provider, added with malm secrets add <provider> --use model."
+                                    "description": "The env entry that names the API key. The key itself comes from the organization's model secret for the agent's host, added with malm secrets add <host> --use model."
                                   }
                                 },
                                 "required": [
@@ -4294,7 +4294,7 @@
                                   "key_env": {
                                     "type": "string",
                                     "pattern": "^[A-Za-z_][A-Za-z0-9_]*$",
-                                    "description": "The env entry that names the API key. The key itself comes from the organization's model secret for the model's provider, added with malm secrets add <provider> --use model."
+                                    "description": "The env entry that names the API key. The key itself comes from the organization's model secret for the agent's host, added with malm secrets add <host> --use model."
                                   }
                                 },
                                 "required": [
@@ -4376,7 +4376,7 @@
                                   "key_env": {
                                     "type": "string",
                                     "pattern": "^[A-Za-z_][A-Za-z0-9_]*$",
-                                    "description": "The env entry that names the API key. The key itself comes from the organization's model secret for the model's provider, added with malm secrets add <provider> --use model."
+                                    "description": "The env entry that names the API key. The key itself comes from the organization's model secret for the agent's host, added with malm secrets add <host> --use model."
                                   }
                                 },
                                 "required": [
@@ -4443,7 +4443,7 @@
                                   "key_env": {
                                     "type": "string",
                                     "pattern": "^[A-Za-z_][A-Za-z0-9_]*$",
-                                    "description": "The env entry that names the API key. The key itself comes from the organization's model secret for the model's provider, added with malm secrets add <provider> --use model."
+                                    "description": "The env entry that names the API key. The key itself comes from the organization's model secret for the agent's host, added with malm secrets add <host> --use model."
                                   }
                                 },
                                 "required": [
@@ -4502,7 +4502,7 @@
                                   "key_env": {
                                     "type": "string",
                                     "pattern": "^[A-Za-z_][A-Za-z0-9_]*$",
-                                    "description": "The env entry that names the API key. The key itself comes from the organization's model secret for the model's provider, added with malm secrets add <provider> --use model."
+                                    "description": "The env entry that names the API key. The key itself comes from the organization's model secret for the agent's host, added with malm secrets add <host> --use model."
                                   }
                                 },
                                 "required": [
@@ -6321,7 +6321,7 @@
                                     "key_env": {
                                       "type": "string",
                                       "pattern": "^[A-Za-z_][A-Za-z0-9_]*$",
-                                      "description": "The env entry that names the API key. The key itself comes from the organization's model secret for the model's provider, added with malm secrets add <provider> --use model."
+                                      "description": "The env entry that names the API key. The key itself comes from the organization's model secret for the agent's host, added with malm secrets add <host> --use model."
                                     }
                                   },
                                   "required": [
@@ -6388,7 +6388,7 @@
                                     "key_env": {
                                       "type": "string",
                                       "pattern": "^[A-Za-z_][A-Za-z0-9_]*$",
-                                      "description": "The env entry that names the API key. The key itself comes from the organization's model secret for the model's provider, added with malm secrets add <provider> --use model."
+                                      "description": "The env entry that names the API key. The key itself comes from the organization's model secret for the agent's host, added with malm secrets add <host> --use model."
                                     }
                                   },
                                   "required": [
@@ -6447,7 +6447,7 @@
                                     "key_env": {
                                       "type": "string",
                                       "pattern": "^[A-Za-z_][A-Za-z0-9_]*$",
-                                      "description": "The env entry that names the API key. The key itself comes from the organization's model secret for the model's provider, added with malm secrets add <provider> --use model."
+                                      "description": "The env entry that names the API key. The key itself comes from the organization's model secret for the agent's host, added with malm secrets add <host> --use model."
                                     }
                                   },
                                   "required": [
@@ -6531,7 +6531,7 @@
                                   "key_env": {
                                     "type": "string",
                                     "pattern": "^[A-Za-z_][A-Za-z0-9_]*$",
-                                    "description": "The env entry that names the API key. The key itself comes from the organization's model secret for the model's provider, added with malm secrets add <provider> --use model."
+                                    "description": "The env entry that names the API key. The key itself comes from the organization's model secret for the agent's host, added with malm secrets add <host> --use model."
                                   }
                                 },
                                 "required": [
@@ -6598,7 +6598,7 @@
                                   "key_env": {
                                     "type": "string",
                                     "pattern": "^[A-Za-z_][A-Za-z0-9_]*$",
-                                    "description": "The env entry that names the API key. The key itself comes from the organization's model secret for the model's provider, added with malm secrets add <provider> --use model."
+                                    "description": "The env entry that names the API key. The key itself comes from the organization's model secret for the agent's host, added with malm secrets add <host> --use model."
                                   }
                                 },
                                 "required": [
@@ -6657,7 +6657,7 @@
                                   "key_env": {
                                     "type": "string",
                                     "pattern": "^[A-Za-z_][A-Za-z0-9_]*$",
-                                    "description": "The env entry that names the API key. The key itself comes from the organization's model secret for the model's provider, added with malm secrets add <provider> --use model."
+                                    "description": "The env entry that names the API key. The key itself comes from the organization's model secret for the agent's host, added with malm secrets add <host> --use model."
                                   }
                                 },
                                 "required": [
@@ -6739,7 +6739,7 @@
                                   "key_env": {
                                     "type": "string",
                                     "pattern": "^[A-Za-z_][A-Za-z0-9_]*$",
-                                    "description": "The env entry that names the API key. The key itself comes from the organization's model secret for the model's provider, added with malm secrets add <provider> --use model."
+                                    "description": "The env entry that names the API key. The key itself comes from the organization's model secret for the agent's host, added with malm secrets add <host> --use model."
                                   }
                                 },
                                 "required": [
@@ -6806,7 +6806,7 @@
                                   "key_env": {
                                     "type": "string",
                                     "pattern": "^[A-Za-z_][A-Za-z0-9_]*$",
-                                    "description": "The env entry that names the API key. The key itself comes from the organization's model secret for the model's provider, added with malm secrets add <provider> --use model."
+                                    "description": "The env entry that names the API key. The key itself comes from the organization's model secret for the agent's host, added with malm secrets add <host> --use model."
                                   }
                                 },
                                 "required": [
@@ -6865,7 +6865,7 @@
                                   "key_env": {
                                     "type": "string",
                                     "pattern": "^[A-Za-z_][A-Za-z0-9_]*$",
-                                    "description": "The env entry that names the API key. The key itself comes from the organization's model secret for the model's provider, added with malm secrets add <provider> --use model."
+                                    "description": "The env entry that names the API key. The key itself comes from the organization's model secret for the agent's host, added with malm secrets add <host> --use model."
                                   }
                                 },
                                 "required": [
@@ -13651,7 +13651,7 @@
                                     "key_env": {
                                       "type": "string",
                                       "pattern": "^[A-Za-z_][A-Za-z0-9_]*$",
-                                      "description": "The env entry that names the API key. The key itself comes from the organization's model secret for the model's provider, added with malm secrets add <provider> --use model."
+                                      "description": "The env entry that names the API key. The key itself comes from the organization's model secret for the agent's host, added with malm secrets add <host> --use model."
                                     }
                                   },
                                   "required": [
@@ -13718,7 +13718,7 @@
                                     "key_env": {
                                       "type": "string",
                                       "pattern": "^[A-Za-z_][A-Za-z0-9_]*$",
-                                      "description": "The env entry that names the API key. The key itself comes from the organization's model secret for the model's provider, added with malm secrets add <provider> --use model."
+                                      "description": "The env entry that names the API key. The key itself comes from the organization's model secret for the agent's host, added with malm secrets add <host> --use model."
                                     }
                                   },
                                   "required": [
@@ -13777,7 +13777,7 @@
                                     "key_env": {
                                       "type": "string",
                                       "pattern": "^[A-Za-z_][A-Za-z0-9_]*$",
-                                      "description": "The env entry that names the API key. The key itself comes from the organization's model secret for the model's provider, added with malm secrets add <provider> --use model."
+                                      "description": "The env entry that names the API key. The key itself comes from the organization's model secret for the agent's host, added with malm secrets add <host> --use model."
                                     }
                                   },
                                   "required": [
@@ -13861,7 +13861,7 @@
                                   "key_env": {
                                     "type": "string",
                                     "pattern": "^[A-Za-z_][A-Za-z0-9_]*$",
-                                    "description": "The env entry that names the API key. The key itself comes from the organization's model secret for the model's provider, added with malm secrets add <provider> --use model."
+                                    "description": "The env entry that names the API key. The key itself comes from the organization's model secret for the agent's host, added with malm secrets add <host> --use model."
                                   }
                                 },
                                 "required": [
@@ -13928,7 +13928,7 @@
                                   "key_env": {
                                     "type": "string",
                                     "pattern": "^[A-Za-z_][A-Za-z0-9_]*$",
-                                    "description": "The env entry that names the API key. The key itself comes from the organization's model secret for the model's provider, added with malm secrets add <provider> --use model."
+                                    "description": "The env entry that names the API key. The key itself comes from the organization's model secret for the agent's host, added with malm secrets add <host> --use model."
                                   }
                                 },
                                 "required": [
@@ -13987,7 +13987,7 @@
                                   "key_env": {
                                     "type": "string",
                                     "pattern": "^[A-Za-z_][A-Za-z0-9_]*$",
-                                    "description": "The env entry that names the API key. The key itself comes from the organization's model secret for the model's provider, added with malm secrets add <provider> --use model."
+                                    "description": "The env entry that names the API key. The key itself comes from the organization's model secret for the agent's host, added with malm secrets add <host> --use model."
                                   }
                                 },
                                 "required": [
@@ -14069,7 +14069,7 @@
                                   "key_env": {
                                     "type": "string",
                                     "pattern": "^[A-Za-z_][A-Za-z0-9_]*$",
-                                    "description": "The env entry that names the API key. The key itself comes from the organization's model secret for the model's provider, added with malm secrets add <provider> --use model."
+                                    "description": "The env entry that names the API key. The key itself comes from the organization's model secret for the agent's host, added with malm secrets add <host> --use model."
                                   }
                                 },
                                 "required": [
@@ -14136,7 +14136,7 @@
                                   "key_env": {
                                     "type": "string",
                                     "pattern": "^[A-Za-z_][A-Za-z0-9_]*$",
-                                    "description": "The env entry that names the API key. The key itself comes from the organization's model secret for the model's provider, added with malm secrets add <provider> --use model."
+                                    "description": "The env entry that names the API key. The key itself comes from the organization's model secret for the agent's host, added with malm secrets add <host> --use model."
                                   }
                                 },
                                 "required": [
@@ -14195,7 +14195,7 @@
                                   "key_env": {
                                     "type": "string",
                                     "pattern": "^[A-Za-z_][A-Za-z0-9_]*$",
-                                    "description": "The env entry that names the API key. The key itself comes from the organization's model secret for the model's provider, added with malm secrets add <provider> --use model."
+                                    "description": "The env entry that names the API key. The key itself comes from the organization's model secret for the agent's host, added with malm secrets add <host> --use model."
                                   }
                                 },
                                 "required": [
@@ -18674,7 +18674,7 @@
                                     "key_env": {
                                       "type": "string",
                                       "pattern": "^[A-Za-z_][A-Za-z0-9_]*$",
-                                      "description": "The env entry that names the API key. The key itself comes from the organization's model secret for the model's provider, added with malm secrets add <provider> --use model."
+                                      "description": "The env entry that names the API key. The key itself comes from the organization's model secret for the agent's host, added with malm secrets add <host> --use model."
                                     }
                                   },
                                   "required": [
@@ -18742,7 +18742,7 @@
                                     "key_env": {
                                       "type": "string",
                                       "pattern": "^[A-Za-z_][A-Za-z0-9_]*$",
-                                      "description": "The env entry that names the API key. The key itself comes from the organization's model secret for the model's provider, added with malm secrets add <provider> --use model."
+                                      "description": "The env entry that names the API key. The key itself comes from the organization's model secret for the agent's host, added with malm secrets add <host> --use model."
                                     }
                                   },
                                   "required": [
@@ -18802,7 +18802,7 @@
                                     "key_env": {
                                       "type": "string",
                                       "pattern": "^[A-Za-z_][A-Za-z0-9_]*$",
-                                      "description": "The env entry that names the API key. The key itself comes from the organization's model secret for the model's provider, added with malm secrets add <provider> --use model."
+                                      "description": "The env entry that names the API key. The key itself comes from the organization's model secret for the agent's host, added with malm secrets add <host> --use model."
                                     }
                                   },
                                   "required": [
@@ -18886,7 +18886,7 @@
                                   "key_env": {
                                     "type": "string",
                                     "pattern": "^[A-Za-z_][A-Za-z0-9_]*$",
-                                    "description": "The env entry that names the API key. The key itself comes from the organization's model secret for the model's provider, added with malm secrets add <provider> --use model."
+                                    "description": "The env entry that names the API key. The key itself comes from the organization's model secret for the agent's host, added with malm secrets add <host> --use model."
                                   }
                                 },
                                 "required": [
@@ -18954,7 +18954,7 @@
                                   "key_env": {
                                     "type": "string",
                                     "pattern": "^[A-Za-z_][A-Za-z0-9_]*$",
-                                    "description": "The env entry that names the API key. The key itself comes from the organization's model secret for the model's provider, added with malm secrets add <provider> --use model."
+                                    "description": "The env entry that names the API key. The key itself comes from the organization's model secret for the agent's host, added with malm secrets add <host> --use model."
                                   }
                                 },
                                 "required": [
@@ -19014,7 +19014,7 @@
                                   "key_env": {
                                     "type": "string",
                                     "pattern": "^[A-Za-z_][A-Za-z0-9_]*$",
-                                    "description": "The env entry that names the API key. The key itself comes from the organization's model secret for the model's provider, added with malm secrets add <provider> --use model."
+                                    "description": "The env entry that names the API key. The key itself comes from the organization's model secret for the agent's host, added with malm secrets add <host> --use model."
                                   }
                                 },
                                 "required": [
@@ -19096,7 +19096,7 @@
                                   "key_env": {
                                     "type": "string",
                                     "pattern": "^[A-Za-z_][A-Za-z0-9_]*$",
-                                    "description": "The env entry that names the API key. The key itself comes from the organization's model secret for the model's provider, added with malm secrets add <provider> --use model."
+                                    "description": "The env entry that names the API key. The key itself comes from the organization's model secret for the agent's host, added with malm secrets add <host> --use model."
                                   }
                                 },
                                 "required": [
@@ -19164,7 +19164,7 @@
                                   "key_env": {
                                     "type": "string",
                                     "pattern": "^[A-Za-z_][A-Za-z0-9_]*$",
-                                    "description": "The env entry that names the API key. The key itself comes from the organization's model secret for the model's provider, added with malm secrets add <provider> --use model."
+                                    "description": "The env entry that names the API key. The key itself comes from the organization's model secret for the agent's host, added with malm secrets add <host> --use model."
                                   }
                                 },
                                 "required": [
@@ -19224,7 +19224,7 @@
                                   "key_env": {
                                     "type": "string",
                                     "pattern": "^[A-Za-z_][A-Za-z0-9_]*$",
-                                    "description": "The env entry that names the API key. The key itself comes from the organization's model secret for the model's provider, added with malm secrets add <provider> --use model."
+                                    "description": "The env entry that names the API key. The key itself comes from the organization's model secret for the agent's host, added with malm secrets add <host> --use model."
                                   }
                                 },
                                 "required": [
@@ -26345,7 +26345,7 @@
                                     "key_env": {
                                       "type": "string",
                                       "pattern": "^[A-Za-z_][A-Za-z0-9_]*$",
-                                      "description": "The env entry that names the API key. The key itself comes from the organization's model secret for the model's provider, added with malm secrets add <provider> --use model."
+                                      "description": "The env entry that names the API key. The key itself comes from the organization's model secret for the agent's host, added with malm secrets add <host> --use model."
                                     }
                                   },
                                   "required": [
@@ -26413,7 +26413,7 @@
                                     "key_env": {
                                       "type": "string",
                                       "pattern": "^[A-Za-z_][A-Za-z0-9_]*$",
-                                      "description": "The env entry that names the API key. The key itself comes from the organization's model secret for the model's provider, added with malm secrets add <provider> --use model."
+                                      "description": "The env entry that names the API key. The key itself comes from the organization's model secret for the agent's host, added with malm secrets add <host> --use model."
                                     }
                                   },
                                   "required": [
@@ -26473,7 +26473,7 @@
                                     "key_env": {
                                       "type": "string",
                                       "pattern": "^[A-Za-z_][A-Za-z0-9_]*$",
-                                      "description": "The env entry that names the API key. The key itself comes from the organization's model secret for the model's provider, added with malm secrets add <provider> --use model."
+                                      "description": "The env entry that names the API key. The key itself comes from the organization's model secret for the agent's host, added with malm secrets add <host> --use model."
                                     }
                                   },
                                   "required": [
@@ -26557,7 +26557,7 @@
                                   "key_env": {
                                     "type": "string",
                                     "pattern": "^[A-Za-z_][A-Za-z0-9_]*$",
-                                    "description": "The env entry that names the API key. The key itself comes from the organization's model secret for the model's provider, added with malm secrets add <provider> --use model."
+                                    "description": "The env entry that names the API key. The key itself comes from the organization's model secret for the agent's host, added with malm secrets add <host> --use model."
                                   }
                                 },
                                 "required": [
@@ -26625,7 +26625,7 @@
                                   "key_env": {
                                     "type": "string",
                                     "pattern": "^[A-Za-z_][A-Za-z0-9_]*$",
-                                    "description": "The env entry that names the API key. The key itself comes from the organization's model secret for the model's provider, added with malm secrets add <provider> --use model."
+                                    "description": "The env entry that names the API key. The key itself comes from the organization's model secret for the agent's host, added with malm secrets add <host> --use model."
                                   }
                                 },
                                 "required": [
@@ -26685,7 +26685,7 @@
                                   "key_env": {
                                     "type": "string",
                                     "pattern": "^[A-Za-z_][A-Za-z0-9_]*$",
-                                    "description": "The env entry that names the API key. The key itself comes from the organization's model secret for the model's provider, added with malm secrets add <provider> --use model."
+                                    "description": "The env entry that names the API key. The key itself comes from the organization's model secret for the agent's host, added with malm secrets add <host> --use model."
                                   }
                                 },
                                 "required": [
@@ -26767,7 +26767,7 @@
                                   "key_env": {
                                     "type": "string",
                                     "pattern": "^[A-Za-z_][A-Za-z0-9_]*$",
-                                    "description": "The env entry that names the API key. The key itself comes from the organization's model secret for the model's provider, added with malm secrets add <provider> --use model."
+                                    "description": "The env entry that names the API key. The key itself comes from the organization's model secret for the agent's host, added with malm secrets add <host> --use model."
                                   }
                                 },
                                 "required": [
@@ -26835,7 +26835,7 @@
                                   "key_env": {
                                     "type": "string",
                                     "pattern": "^[A-Za-z_][A-Za-z0-9_]*$",
-                                    "description": "The env entry that names the API key. The key itself comes from the organization's model secret for the model's provider, added with malm secrets add <provider> --use model."
+                                    "description": "The env entry that names the API key. The key itself comes from the organization's model secret for the agent's host, added with malm secrets add <host> --use model."
                                   }
                                 },
                                 "required": [
@@ -26895,7 +26895,7 @@
                                   "key_env": {
                                     "type": "string",
                                     "pattern": "^[A-Za-z_][A-Za-z0-9_]*$",
-                                    "description": "The env entry that names the API key. The key itself comes from the organization's model secret for the model's provider, added with malm secrets add <provider> --use model."
+                                    "description": "The env entry that names the API key. The key itself comes from the organization's model secret for the agent's host, added with malm secrets add <host> --use model."
                                   }
                                 },
                                 "required": [
