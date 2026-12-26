@@ -23,6 +23,7 @@ import {
   leftoverContainers,
   resultsVerdict,
   serverLeftovers,
+  setupCanary,
   waitFor,
   watchExecution,
 } from './support/runs.ts';
@@ -363,6 +364,49 @@ describe('inside the sandbox', () => {
 
   test('2a.7 a plugin eval from an uploaded folder passes', async () => {
     expect((await runEval('plugin', usePluginFolder)).outcome).toStrictEqual(passed);
+  });
+
+  test('environment.docker is refused at launch when the sandbox changed to local Docker after submit', async () => {
+    const docker = async (...args: string[]) =>
+      (await promisify(execFile)('docker', args)).stdout.trim();
+    const controller = `${stack.account.project}-controller-1`;
+    // The key is never sent: the controller is paused while E2B is the choice.
+    const secret = await malm(
+      stack.account,
+      ['secrets', 'add', 'e2b-fake', '--use', 'sandbox', '--from-env', 'FAKE_E2B_KEY'],
+      { env: { FAKE_E2B_KEY: 'placeholder-e2b-key-black-box' } },
+    );
+    expect(secret.code).toBe(0);
+    const evaluation = await setupCanary(stack.account, 'claude-cli-docker');
+    const since = new Date().toISOString();
+    let execution = '';
+    await docker('pause', controller);
+    try {
+      const chosen = await malm(stack.account, ['sandboxes', 'use', 'e2b', '--secret', 'e2b-fake']);
+      expect(chosen.code).toBe(0);
+      execution = await executeEval(stack.account, evaluation);
+      expect((await malm(stack.account, ['sandboxes', 'use', 'docker'])).code).toBe(0);
+    } finally {
+      await docker('unpause', controller);
+    }
+    const watch = await watchExecution(stack.account, execution);
+    expect(watch.code).not.toBe(0);
+    expect(watch.stdout).toContain('The docker sandbox cannot run Docker inside a trial.');
+    // Nothing was started on this machine for it, so no local container limit was touched.
+    const created = await docker(
+      'events',
+      '--since',
+      since,
+      '--until',
+      new Date().toISOString(),
+      '--filter',
+      'event=create',
+      '--format',
+      '{{.Actor.Attributes.name}}',
+    );
+    expect(
+      created.split('\n').filter((name) => /^malm-install-check-|__env/u.test(name)),
+    ).toStrictEqual([]);
   });
 
   test('server down removes the server and leaves no Malm containers or volumes', async () => {

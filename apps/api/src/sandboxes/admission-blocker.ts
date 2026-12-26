@@ -9,7 +9,7 @@ import type { Transaction } from '../database/connection.ts';
 import { readSavedSandbox, refusedSandboxBlocker } from './service.ts';
 
 /** The blocker for an eval that asks for Docker on a provider that cannot run it. */
-const dockerSandboxBlocker = (provider: string) => {
+export const dockerSandboxBlocker = (provider: string) => {
   if (isSandboxProvider(provider) && sandboxProfile(provider).runsDocker) {
     return undefined;
   }

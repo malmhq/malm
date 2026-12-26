@@ -79,7 +79,8 @@ running before `setup` and before the agent starts, and the agent runs `docker` 
 `docker compose` without `sudo`. A service started by `setup` is still running during the task.
 
 Only E2B and SlashInfra support it. On Docker (local) and Modal, `malm eval run` stops before
-any sandbox is created, with `SANDBOX_DOCKER_UNSUPPORTED`.
+any sandbox is created, with `SANDBOX_DOCKER_UNSUPPORTED`. If the provider changes to one of them after a
+run was submitted, the run fails with `SANDBOX_FEATURE_UNSUPPORTED` before its next sandbox is created.
 
 **The agent has root inside such a sandbox.** Access to the Docker daemon is root access, so the
 agent can read and change every file in the sandbox. That includes:

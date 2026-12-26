@@ -2,6 +2,7 @@ import { createHash } from 'node:crypto';
 import { chmod, mkdir, rm, writeFile } from 'node:fs/promises';
 import { isAbsolute, join, relative, resolve } from 'node:path';
 import { sql } from 'drizzle-orm';
+import type { EvalConfig } from '@malm/eval-contracts';
 import type { Database } from '../../../../database/connection.ts';
 import {
   isSandboxProvider,
@@ -17,6 +18,7 @@ import {
   readCredentialsPayload,
   secretKeyUnavailable,
 } from '../../../../secrets/encryption.ts';
+import { dockerSandboxBlocker } from '../../../../sandboxes/admission-blocker.ts';
 import type { ExecutionControllerConfig } from '../config.schema.ts';
 import { ControllerOperationError } from '../diagnostics.ts';
 import { scopeControllerSecrets } from '../credential-gates.ts';
@@ -28,6 +30,20 @@ const unsupported = (provider: string) =>
     'SANDBOX_FEATURE_UNSUPPORTED',
     `Malm offers only the ${sandboxProviderList()} sandboxes, not ${provider}.`,
   );
+
+/**
+ * Submit checks the provider chosen then; the organization can change it before launch. Call
+ * this with the provider a sandbox is about to be created on.
+ */
+export const requireDockerCapableProvider = (
+  provider: string,
+  { environment }: Pick<EvalConfig, 'environment'>,
+) => {
+  const blocker = environment?.docker ? dockerSandboxBlocker(provider) : undefined;
+  if (blocker) {
+    throw new ControllerOperationError('SANDBOX_FEATURE_UNSUPPORTED', blocker.message);
+  }
+};
 
 export const sandboxProviderProfile = (provider: string): SandboxProfile => {
   if (!isSandboxProvider(provider)) {
