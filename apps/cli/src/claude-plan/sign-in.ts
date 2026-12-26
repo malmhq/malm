@@ -1,5 +1,10 @@
 /** The server's plan sign-in, as the web app uses it: start it, then check it with --poll. */
-import { planSignInSchema, planSignInStatusSchema, toJsonValue } from '@malm/contracts';
+import {
+  planSignInSchema,
+  planSignInStatusSchema,
+  resourceIdSchema,
+  toJsonValue,
+} from '@malm/contracts';
 import { planDisplayName } from '@malm/eval-contracts';
 import { accountArguments } from '../api-client/account.ts';
 import { ApiHttpError, requestApiJson } from '../api-client/client.ts';
@@ -76,7 +81,7 @@ export const startPlanSignIn = async (context: Context) => {
         ['Code', started.user_code],
         ['Expires', started.expires_at],
       ],
-      next: `Approving adds your plan to the server above; do not enter a code someone else sent you. After approving, run: ${argv.join(' ')}`,
+      next: `Approving adds your plan to the server above; do not enter a code someone else sent you. After approving, run:\n${argv.join(' ')}`,
     },
   );
 };
@@ -84,6 +89,14 @@ export const startPlanSignIn = async (context: Context) => {
 /** Asks the server once; it saves the login as soon as the provider has approved it. */
 export const pollPlanSignIn = async (context: Context, id: string) => {
   const { account, plan, mode } = context;
+  if (!resourceIdSchema.safeParse(id).success) {
+    const again = ['malm', ...accountArguments(account), 'ai-providers', 'add', plan];
+    throw new CliError({
+      code: 'INVALID_ARGUMENTS',
+      message: 'The sign-in id after --poll is not valid.',
+      hint: `Start a new sign-in:\n${again.join(' ')}`,
+    });
+  }
   const ended = (message: string) =>
     new CliError({ code: 'PLAN_SIGN_IN_ENDED', message, hint: startAgain(context) });
   const checked = await requestApiJson(
@@ -127,7 +140,7 @@ export const pollPlanSignIn = async (context: Context, id: string) => {
           ['Server', account.origin],
           ['Plan', planDisplayName(plan)],
         ],
-        next: `Approve the code in your browser, wait ${String(checked.interval_seconds)} seconds, then run: ${argv.join(' ')}`,
+        next: `Approve the code in your browser, wait ${String(checked.interval_seconds)} seconds, then run:\n${argv.join(' ')}`,
       },
     );
     return;

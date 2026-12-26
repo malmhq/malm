@@ -116,6 +116,21 @@ test.skipIf(!dbUrl).each([
     });
     const poll = nextArgv(started);
     expect(poll).toContain('--poll');
+    expect(started['next']).toMatch(new RegExp(`run:\nmalm ${poll.join(' ')}$`));
+    const again: unknown = expect.stringMatching(
+      new RegExp(`\\nmalm .* ai-providers add ${plan}$`),
+    );
+    expect(await malm(origin, ['ai-providers', 'add', plan, '--poll', 'nope'])).toMatchObject({
+      ok: false,
+      error: {
+        code: 'INVALID_ARGUMENTS',
+        message: 'The sign-in id after --poll is not valid.',
+        hint: again,
+      },
+    });
+    expect(
+      await malm(origin, ['ai-providers', 'add', plan, '--poll', crypto.randomUUID()]),
+    ).toMatchObject({ ok: false, error: { code: 'PLAN_SIGN_IN_ENDED' } });
 
     await nextPoll();
     const waiting = await malm(origin, poll);
