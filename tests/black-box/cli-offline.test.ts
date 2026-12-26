@@ -12,7 +12,7 @@ import { realpathSync } from 'node:fs';
 
 import { afterAll, beforeAll, describe, expect, test } from 'vitest';
 
-import { dataOf, malm, repoRoot } from './support/cli.ts';
+import { dataOf, malm, malmIntoClosedPipe, repoRoot } from './support/cli.ts';
 import type { Account, CliResult } from './support/cli.ts';
 import { emptyServer } from './support/lifecycle.ts';
 import { writeIndentedCanary } from './support/runs.ts';
@@ -354,6 +354,16 @@ describe('server logs', () => {
         { event: 'progress', line: 'api-1  | two' },
       ]),
     );
+  });
+
+  test('3.14 a reader that closes the pipe ends server logs quietly', async () => {
+    // Endless, as --follow is, so the command also has to stop Docker.
+    const bin = await scratchDirectory('malm-black-box-docker-pipe-');
+    await writeFile(join(bin, 'docker'), '#!/bin/sh\nexec yes "api-1  | line"\n', { mode: 0o755 });
+    const run = await malmIntoClosedPipe(account, ['server', 'logs', 'api', '--follow'], {
+      env: { PATH: `${bin}:${process.env['PATH'] ?? ''}` },
+    });
+    expect(run).toStrictEqual({ code: 0, stderr: '' });
   });
 });
 

@@ -201,6 +201,25 @@ export const startMalm = (account: Account, args: readonly string[], options: Cl
   };
 };
 
+/** Run the CLI as `malm … | head -1` does: read the first output, then close the pipe. */
+export const malmIntoClosedPipe = (
+  account: Account,
+  args: readonly string[],
+  options: CliOptions = {},
+): Promise<{ code: number | null; stderr: string }> => {
+  const { argv, cwd, env } = invocation(account, args, options);
+  const child = spawn(process.execPath, argv, { cwd, env, timeout: 30_000 });
+  let stderr = '';
+  child.stderr.setEncoding('utf8').on('data', (chunk: string) => (stderr += chunk));
+  child.stdout.once('data', () => child.stdout.destroy());
+  return new Promise((resolve, reject) => {
+    child.once('error', reject);
+    child.once('close', (code) => {
+      resolve({ code, stderr });
+    });
+  });
+};
+
 /** The organization key `malm server up` wrote under the home. */
 export const readApiKey = async (home: string) =>
   (await readFile(join(home, 'server', 'api-key'), 'utf8')).trim();

@@ -185,6 +185,15 @@ const registerLogs = (server: Command, mode: () => OutputMode): void => {
     .action(async (target: string, raw: { tail?: string; follow?: boolean }) => {
       const service = composeLogService(target);
       const json = mode() === 'json';
+      if (json) {
+        // A reader that left, as in `| head -1`, is a stop: serverLogs ends Docker on SIGTERM.
+        process.stdout.on('error', (error: NodeJS.ErrnoException) => {
+          if (error.code !== 'EPIPE') {
+            throw error;
+          }
+          process.emit('SIGTERM', 'SIGTERM');
+        });
+      }
       await serverLogs(
         service,
         { tail: raw.tail ?? '200', follow: raw.follow === true },
