@@ -98,6 +98,10 @@ export const platformErrorCodes = {
     status: 409,
     meaning: 'No active model secret is available for the model the agent selects.',
   },
+  SANDBOX_DOCKER_UNSUPPORTED: {
+    status: 409,
+    meaning: 'The sandbox provider cannot run Docker inside a trial.',
+  },
   SANDBOX_PROVIDER_REFUSED: {
     status: 409,
     meaning: 'This server does not offer the sandbox provider.',

@@ -13,7 +13,7 @@ import { AgentPrompt } from '/snippets/agent-prompt.jsx';
 
 A sandbox is where one trial runs. The choice is one setting per organization,
 stored on the server. Trials, reviews and analysis all run on the provider you
-choose, so a run on a hosted provider doesn't use local Docker. The local Malm server still needs it. `eval.json` has no sandbox field.
+choose, so a run on a hosted provider doesn't use local Docker. The local Malm server still needs it. `eval.json` does not choose the provider.
 
 A reviewer is the trial's own agent unless `eval.json` sets `agents.reviewer`, and the analyst is the
 chosen trial agent unless it sets `agents.analyst`. Each uses the credential its `auth` names (a plan login,
@@ -64,6 +64,28 @@ Malm offers only these four providers. Any other name is refused with `SANDBOX_P
 - **Installing the tool under test.** Malm installs your tool at the version recorded
   during setup, plus the eval's [`setup`](/reference/eval-json) commands, inside every
   trial's sandbox. A tool built from source is built again each time, so expect a slower start.
+
+## Docker inside a trial
+
+An eval that needs a service next to the tool under test, such as a database or a
+Compose stack, sets this in [`eval.json`](/reference/eval-json):
+
+```json
+"environment": { "docker": true }
+```
+
+Docker is off by default. When it is on, every trial's sandbox has Docker with its daemon
+running before `setup` and before the agent starts, and the agent runs `docker` and
+`docker compose` without `sudo`. A service started by `setup` is still running during the task.
+
+Only E2B and SlashInfra support it. On Docker (local) and Modal, `malm eval run` stops before
+any sandbox is created, with `SANDBOX_DOCKER_UNSUPPORTED`.
+
+**The agent has root inside such a sandbox.** Access to the Docker daemon is root access, so the
+agent can read and change every file in the sandbox, including the install and `setup` files
+and Malm's command recorder. Treat what such a trial reports about its own sandbox as less
+certain. The model API key stays outside the sandbox on both providers. A plan login and the
+secrets `eval.json` names are inside it, and the agent can read them, with or without Docker.
 
 ## Secrets for a provider
 

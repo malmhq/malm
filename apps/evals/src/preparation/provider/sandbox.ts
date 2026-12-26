@@ -39,13 +39,16 @@ const failure = (error: unknown) => {
  */
 export const runProviderPreparation = async (
   provider: ProviderPreparationSandbox,
-  request: { operation: 'fetch-git' | 'install-check'; directory: string } & Record<
+  {
+    docker = false,
+    ...request
+  }: { operation: 'fetch-git' | 'install-check'; directory: string; docker?: boolean } & Record<
     string,
     unknown
   >,
   signal?: AbortSignal,
 ) => {
-  const definition = await sandboxEnvironmentDefinition();
+  const definition = await sandboxEnvironmentDefinition({ docker });
   const started = promisify(execFile)(
     provider.python,
     [evaluationRuntimeFile('preparation/provider/sandbox.py')],

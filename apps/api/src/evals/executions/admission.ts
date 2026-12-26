@@ -18,7 +18,7 @@ import {
 } from '@malm/eval-contracts';
 import type { z } from 'zod';
 import { ApiError, type SandboxProvider } from '@malm/contracts';
-import { readSavedSandbox, refusedSandboxBlocker } from '../../sandboxes/service.ts';
+import { sandboxAdmissionBlocker } from '../../sandboxes/admission-blocker.ts';
 import { planBlockers } from './plan-admission.ts';
 import {
   secretCredentials,
@@ -268,10 +268,7 @@ export const executionCredentialReadiness = async (
 ) => {
   const { connected, unsupported, refusedAddress } = await secretCredentials(client, config);
   const refusedSandbox = sandbox
-    ? refusedSandboxBlocker(
-        (await readSavedSandbox(client, sandbox.orgId)).provider,
-        sandbox.refused,
-      )
+    ? await sandboxAdmissionBlocker(client, sandbox, config.environment ?? {})
     : undefined;
   const credentials = [...connected, ...environmentCredentials(config)];
   return {

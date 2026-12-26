@@ -148,6 +148,7 @@ export const cliErrorCodes = {
   SANDBOX_CHANGE_UNCERTAIN: 'The sandbox change was not confirmed.',
   SANDBOX_INPUT_INVALID: 'The sandbox choice is invalid.',
   SANDBOX_NOT_READY: 'The sandbox provider is missing something it needs.',
+  SANDBOX_DOCKER_UNSUPPORTED: 'The sandbox provider cannot run Docker inside a trial.',
   SANDBOX_PROVIDER_REFUSED: 'This server does not offer the sandbox provider.',
   SANDBOX_PROVIDER_UNKNOWN: 'The sandbox provider is not known.',
   SANDBOX_SELECTION_UNREADABLE: 'The organization sandbox could not be read.',

@@ -5,14 +5,24 @@ import { randomUUID as uuid } from 'node:crypto';
 import { afterAll, beforeEach, expect, test, vi } from 'vitest';
 import { sql } from 'drizzle-orm';
 import { jsonObjectSchema, sandboxProviderNames, sandboxSettingsSchema } from '@malm/contracts';
+import { hostedEvalConfigSchema } from '@malm/eval-contracts';
+import { config as fixtureConfig } from '../../apps/evals/src/execution/rerun.fixture.ts';
 import {
   readSandboxSelection,
   requireOfferedSandbox,
 } from '../../apps/api/src/sandboxes/service.ts';
+import { previewExecution } from '../../apps/api/src/evals/executions/service.ts';
 import { createCli } from '../../apps/cli/src/cli.ts';
 import { printError } from '../../apps/cli/src/presentation.ts';
 import { dbUrl } from '../support/disposable-postgres.fixture.ts';
-import { fixture, headers, orgA, orgB, useSecretSuite } from '../secrets/secret-suite.fixture.ts';
+import {
+  fixture,
+  headers,
+  orgA,
+  orgB,
+  tenantFor,
+  useSecretSuite,
+} from '../secrets/secret-suite.fixture.ts';
 
 useSecretSuite();
 
@@ -327,3 +337,65 @@ test.skipIf(!dbUrl)('rejected follows the newest run since the key was saved', a
   expect(replaced.status).toBe(200);
   expect(await rejected()).toBe(false);
 });
+
+/** What the execution preview says about this evaluation on the organization's sandbox. */
+const previewBlockers = async (evaluationId: string) => {
+  const tenant = tenantFor(fixture().runtime, {
+    actor: { kind: 'api-key', id: 'synthetic-a' },
+    org_id: orgA,
+  });
+  const preview = await tenant((client) =>
+    previewExecution(
+      client,
+      { id: orgA, status: 'active' },
+      { body: {}, evaluationId, refusedSandboxProviders: [] },
+    ),
+  );
+  return preview.blockers;
+};
+
+test.skipIf(!dbUrl)(
+  'environment.docker is refused on local Docker and Modal and accepted on E2B and SlashInfra',
+  async () => {
+    const evaluationId = uuid();
+    const config = hostedEvalConfigSchema.parse({
+      ...fixtureConfig,
+      evaluation_id: evaluationId,
+      source: { kind: 'npm', package: '@example/cli', version: '4.0.0' },
+      interface: { kind: 'cli', command: 'example' },
+      environment: { docker: true },
+    });
+    const created = await fetch(`${fixture().origin}/v1/orgs/${orgA}/evaluations`, {
+      method: 'POST',
+      headers: { ...headers, 'content-type': 'application/json' },
+      body: JSON.stringify({ config }),
+    });
+    expect(created.status).toBe(201);
+    const { id } = jsonObjectSchema.parse(await created.json());
+    expect.assert(typeof id === 'string');
+    const refusal = (provider: string) => ({
+      code: 'SANDBOX_DOCKER_UNSUPPORTED',
+      message: `The ${provider} sandbox cannot run Docker inside a trial. environment.docker works on e2b and slashinfra.`,
+      hint: 'Run malm sandboxes use <e2b|slashinfra> --secret <name>, or remove environment.docker from eval.json.',
+    });
+
+    await malm(['sandboxes', 'use', 'docker']);
+    expect(await previewBlockers(id)).toContainEqual(refusal('docker'));
+
+    await putSandboxSecret('modal-docker', '{"MODAL_TOKEN_ID":"a","MODAL_TOKEN_SECRET":"b"}');
+    await malm(['sandboxes', 'use', 'modal', '--secret', 'modal-docker']);
+    expect(await previewBlockers(id)).toContainEqual(refusal('modal'));
+
+    await putSandboxSecret('e2b-docker', 'synthetic-e2b-key');
+    await putSandboxSecret('si-docker', '{"SI_API_KEY":"si_abc.def"}');
+    for (const [provider, secret] of [
+      ['e2b', 'e2b-docker'],
+      ['slashinfra', 'si-docker'],
+    ] as const) {
+      await malm(['sandboxes', 'use', provider, '--secret', secret]);
+      expect(await previewBlockers(id)).not.toContainEqual(
+        expect.objectContaining({ code: 'SANDBOX_DOCKER_UNSUPPORTED' }),
+      );
+    }
+  },
+);
