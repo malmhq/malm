@@ -66,8 +66,8 @@ for line in \
   '**1 of 2 trials in this run have no verdict.**' \
   '| Previous | 1.0.0 | 1 | 1 | 0 | 0 | 1 | `before` |' \
   '| Now | 1.1.0-rc.1 | 1 | 1 | 0 | 1 | 2 | `now` |' \
-  '| a | claude m | 1/1 | 0/1 (1 no verdict) |' \
-  '| b   img   x (y) | codex m | - | 1/1 |'; do
+  '| a | claude anthropic/m | 1/1 | 0/1 (1 no verdict) |' \
+  '| b   img   x (y) | codex openai/m | - | 1/1 |'; do
   grep -qF -- "$line" <<< "$summary" || fail "summary lacks: $line
 $summary"
 done
