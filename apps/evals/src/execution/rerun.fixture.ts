@@ -48,7 +48,12 @@ export const config = evalConfigSchema.parse({
     id: `scenario-${String(index)}`,
     prompt: 'List items.',
     requirements: [
-      { id: 'output', kind: 'file', path: '/workspace/result', expect: { exists: true } },
+      {
+        id: index === 0 ? 'output' : `output-${String(index)}`,
+        kind: 'file',
+        path: '/workspace/result',
+        expect: { exists: true },
+      },
     ],
   })),
 });

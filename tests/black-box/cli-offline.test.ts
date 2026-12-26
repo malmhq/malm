@@ -166,6 +166,39 @@ describe('malm format', () => {
     });
   });
 
+  test('3.4c an id used twice is refused, naming both places', async () => {
+    const directory = await scratchDirectory('malm-black-box-format-ids-');
+    const expectation = (id: string) => ({ id, text: 'The answer is right.' });
+    const canary = jsonObjectSchema.parse(parseJson(await writeIndentedCanary(directory)));
+    const scenario = (id: string, ids: string[]) => ({
+      id,
+      prompt: 'Do the task.',
+      expectations: ids.map(expectation),
+    });
+    const requirement = {
+      id: 'call',
+      kind: 'cli',
+      match: { any_of: [{ prefix: ['semver'] }] },
+      expect: { exit_code: 0 },
+    };
+    const scenarios = [
+      { ...scenario('first', ['shared', 'call']), requirements: [requirement] },
+      scenario('second', ['shared']),
+    ];
+    await writeFile(join(directory, 'eval.json'), JSON.stringify({ ...canary, scenarios }));
+    const run = await malm(account, ['format', 'eval.json', '--check'], { cwd: directory });
+    expect({ code: run.code, error: run.envelope.error?.code }).toStrictEqual({
+      code: 2,
+      error: 'INVALID_ARGUMENTS',
+    });
+    const message = String(run.envelope.error?.message);
+    // Across scenarios, then between a requirement and an expectation of one scenario.
+    expect(message).toContain('scenarios.1.expectations.0.id: Duplicate id "shared"');
+    expect(message).toContain('already used at scenarios.0.expectations.0.id');
+    expect(message).toContain('scenarios.0.expectations.1.id: Duplicate id "call"');
+    expect(message).toContain('already used at scenarios.0.requirements.0.id');
+  });
+
   test('3.5 the starter from eval setup --init passes format --check', async () => {
     const directory = await scratchDirectory('malm-black-box-starter-');
     const init = await malm(account, ['eval', 'setup', '--init'], { cwd: directory });
