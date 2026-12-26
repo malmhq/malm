@@ -47,6 +47,16 @@ test.skipIf(!dbUrl)('an admin creates a key, sees it once and revokes it', async
   const page = await openApiKeys(owner.email);
   await expect.poll(() => page.getByText('No API keys yet').count()).toBe(1);
 
+  await page.getByRole('button', { name: 'Create key' }).click();
+  await page.getByRole('dialog').getByText('Expires', { exact: true }).click();
+  // The list opens with focus inside; closing it leaves the select focused.
+  await page.getByRole('option', { name: '90 days' }).waitFor();
+  await page.keyboard.press('Escape');
+  await expect
+    .poll(() => page.evaluate('document.activeElement.labels?.[0]?.textContent'))
+    .toBe('Expires');
+  await page.getByRole('button', { name: 'Cancel' }).click();
+
   const secret = await createKey(page, 'Nightly eval script');
   expect.assert(secret);
   await page.getByRole('button', { name: 'Done' }).click();

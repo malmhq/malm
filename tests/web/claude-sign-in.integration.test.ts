@@ -234,6 +234,8 @@ test.skipIf(!dbUrl)('an admin signs in to Claude in the app', async () => {
   const dialog = page.getByRole('dialog', { name: 'Sign in with Claude' });
   await dialog.getByText('WDJB-MJHT').waitFor();
   await dialog.getByRole('link', { name: 'Open claude.test/device' }).waitFor();
+  expect(await dialog.getByRole('button').allTextContents()).toStrictEqual(['Back', 'Done']);
+  expect(await dialog.getByRole('button', { name: 'Done' }).isDisabled()).toBe(true);
   fake.answer = 'approve';
   await dialog.waitFor({ state: 'hidden', timeout: 15_000 });
   await page.getByText(/^Login expires [A-Z][a-z]{2} \d+$/u).waitFor();

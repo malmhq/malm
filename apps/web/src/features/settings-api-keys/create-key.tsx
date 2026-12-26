@@ -13,7 +13,7 @@ import {
 import { CopyIcon, LockKeyIcon, PlusIcon } from '@phosphor-icons/react';
 import { useMutation } from '@tanstack/react-query';
 import type { SubmitEvent } from 'react';
-import { useCallback, useState } from 'react';
+import { useCallback, useId, useState } from 'react';
 
 import type { useApiKeys } from '#/features/settings-api-keys/api-keys';
 import { assertOk } from '#/lib/error-message';
@@ -120,23 +120,28 @@ const CopyKeyDialog = ({
   );
 };
 
-const LifetimeField = () => (
-  <div className="flex flex-col gap-1.5">
-    <span className="text-sm font-medium text-foreground">Expires</span>
-    <Select name="lifetime" defaultValue="90">
-      <SelectTrigger aria-label="Expires" variant="form" className="w-full">
-        <SelectValue />
-      </SelectTrigger>
-      <SelectContent>
-        {lifetimes.map(([value, label]) => (
-          <SelectItem key={value} value={value}>
-            {label}
-          </SelectItem>
-        ))}
-      </SelectContent>
-    </Select>
-  </div>
-);
+const LifetimeField = () => {
+  const id = useId();
+  return (
+    <div className="flex flex-col gap-1.5">
+      <label className="text-sm font-medium text-foreground" htmlFor={id}>
+        Expires
+      </label>
+      <Select name="lifetime" defaultValue="90">
+        <SelectTrigger id={id} variant="form" className="w-full">
+          <SelectValue />
+        </SelectTrigger>
+        <SelectContent>
+          {lifetimes.map(([value, label]) => (
+            <SelectItem key={value} value={value}>
+              {label}
+            </SelectItem>
+          ))}
+        </SelectContent>
+      </Select>
+    </div>
+  );
+};
 
 /** "Create key", the name dialog, then the one time the key value is shown. */
 export const CreateKey = (props: Parameters<typeof useCreateKey>[0]) => {
