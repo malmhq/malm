@@ -10,7 +10,9 @@ CREATE OR REPLACE FUNCTION pg_temp.canonical_json(value jsonb) RETURNS text
 LANGUAGE plpgsql IMMUTABLE
 AS $$ BEGIN
   IF jsonb_typeof(value) = 'object' THEN
-    RETURN (SELECT '{' || COALESCE(string_agg(to_jsonb(e.key)::text || ':' || pg_temp.canonical_json(e.value), ',' ORDER BY e.key COLLATE "C"), '') || '}'
+    RETURN (SELECT '{' || COALESCE(string_agg(to_jsonb(e.key)::text || ':' || pg_temp.canonical_json(e.value), ',' ORDER BY
+        -- JavaScript sorts by UTF-16 units, where a surrogate pair comes before U+E000 to U+FFFF.
+        regexp_replace(e.key, '([\uE000-\uFFFF])', U&'\+10FFFF' || '\1', 'g') COLLATE "C"), '') || '}'
       FROM jsonb_each(value) AS e);
   END IF;
   IF jsonb_typeof(value) = 'array' THEN

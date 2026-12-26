@@ -93,16 +93,26 @@ const releaseHeldAttempts = async (client: Transaction, scope: Action['scope'], 
 
 const replacedAction = (action: Action) => action.failure === 'release_replaced';
 
+type Failure = Pick<Action, 'failure' | 'failure_cause'>;
+
+const releaseReplaced: Failure = {
+  failure: 'release_replaced',
+  failure_cause: controllerReleaseReplacedCause,
+};
+
 /** Record the cause on the action and end the execution with it. */
-const closeExecution = async (client: Transaction, action: Action, status: string) => {
+const closeExecution = async (
+  client: Transaction,
+  action: Action,
+  { status, failure }: { status: string; failure: Failure },
+) => {
   const { scope } = action;
   // A terminal execution with an `unknown` report action is settled; nothing reclaims it.
   const next = controllerExecutionActionSchema.parse({
     ...action,
     phase: 'report',
     state: 'unknown',
-    failure: 'release_replaced',
-    failure_cause: controllerReleaseReplacedCause,
+    ...failure,
   });
   await ensureControllerExecutionState(client, scope);
   await client.execute(
@@ -127,11 +137,18 @@ const settleReplacedExecution = (pool: ControllerLoop['pool'], action: Action) =
     await client.execute(
       sql`UPDATE malm.trial_actions SET state=${status},automatic_action=NULL WHERE org_id=${scope.org_id}::uuid AND execution_id=${scope.execution_id}::uuid AND request_id=${scope.request_id}::uuid AND state IN ('queued','requested','unknown')`,
     );
-    await closeExecution(client, current, status);
+    await closeExecution(client, current, { status, failure: releaseReplaced });
   });
 
-/** End a run no controller had claimed: it holds nothing, so only its queued attempts go. */
-const endUnclaimedExecution = ({ config, pool }: ControllerLoop, org: string, execution: string) =>
+/**
+ * End a run that holds no sandbox, whatever action it has: one no controller had claimed, or one
+ * whose trials could not be expanded. Only its queued attempts go.
+ */
+export const endExecutionWithoutSandbox = (
+  { config, pool }: Pick<ControllerLoop, 'config' | 'pool'>,
+  { org, execution }: { org: string; execution: string },
+  failure: Failure = releaseReplaced,
+) =>
   pool.transaction(async (client) => {
     await scopeControllerSecrets(client, org);
     const rows = await client.execute(sql`SELECT e.org_id,e.evaluation_id,e.id AS execution_id,
@@ -154,7 +171,7 @@ const endUnclaimedExecution = ({ config, pool }: ControllerLoop, org: string, ex
     });
     const status = cancelled ? 'cancelled' : 'failed';
     await releaseQueuedAttempts(client, action.scope, status);
-    await closeExecution(client, action, status);
+    await closeExecution(client, action, { status, failure });
   });
 
 /** Remove every provider sandbox the execution provably owns; leave and report the rest. */
@@ -260,7 +277,7 @@ const adoptExecution = async (loop: ControllerLoop, org: string, execution: stri
   const { action, old_shape: oldShape } = await currentAction(loop, org, execution);
   if (!action) {
     if (oldShape) {
-      await endUnclaimedExecution(loop, org, execution);
+      await endExecutionWithoutSandbox(loop, { org, execution });
     }
     return false;
   }

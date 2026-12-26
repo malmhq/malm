@@ -199,7 +199,12 @@ describe.skipIf(!dbUrl)('the harness, model and host migration', () => {
   let storage: Awaited<ReturnType<typeof startFakeS3>>;
   const executions = [randomUUID(), randomUUID()];
   // Numbers JavaScript writes with an exponent, where PostgreSQL's own text does not.
-  const numbers = { ...old, tolerances: [1e-7, -1.25e-9, 0.000001, 1.5, 1e21, -2.5e25, 0] };
+  const numbers = {
+    ...old,
+    tolerances: [1e-7, -1.25e-9, 0.000001, 1.5, 1e21, -2.5e25, 0],
+    // Keys JavaScript and a code point sort put in a different order.
+    keys: { '\u{1F600}': 1, '\uE000': 2, '\uFFFD': 3, a: 4, 'a\uE000': 5, 'a\u{1F600}': 6 },
+  };
 
   beforeAll(async () => {
     database = await previousDatabase();
@@ -241,7 +246,7 @@ describe.skipIf(!dbUrl)('the harness, model and host migration', () => {
       { config: current, sealed_config_sha256: hashed(old) },
       { config: current, sealed_config_sha256: hashed(old) },
       {
-        config: { ...current, tolerances: numbers.tolerances },
+        config: { ...current, tolerances: numbers.tolerances, keys: numbers.keys },
         sealed_config_sha256: hashed(numbers),
       },
     ];
@@ -432,14 +437,38 @@ describe.skipIf(!dbUrl)('runs still unfinished when the server is upgraded', () 
     const loop = controllerLoop({ config, pool, store: storage.store }, (error) =>
       reported.push(error),
     );
-    await materializePendingExecutions(loop);
-    expect(reported).toHaveLength(1);
-    const { rows } = await database.admin.execute(
-      sql`SELECT id,is_materialized FROM malm.executions WHERE id IN (${bad.id},${good.id}) ORDER BY is_materialized`,
-    );
-    expect(rows).toStrictEqual([
-      { id: bad.id, is_materialized: false },
-      { id: good.id, is_materialized: true },
+    const state = async () =>
+      (
+        await database.admin.execute(sql`SELECT e.id,e.status,e.is_materialized,
+          s.action->'failure_cause'->>'code' AS code
+          FROM malm.executions e LEFT JOIN malm.execution_states s ON s.execution_id=e.id
+          WHERE e.id IN (${bad.id},${good.id}) ORDER BY e.is_materialized`)
+      ).rows;
+    /** One pass, as if the retry delay had elapsed. */
+    const pass = async () => {
+      loop.retryAfter.clear();
+      await materializePendingExecutions(loop);
+    };
+    const expanded = { id: good.id, status: 'queued', is_materialized: true, code: null };
+    for (let attempt = 1; attempt < 5; attempt++) {
+      await pass();
+    }
+    expect(await state()).toStrictEqual([
+      { id: bad.id, status: 'queued', is_materialized: false, code: null },
+      expanded,
     ]);
+    await pass();
+    await pass();
+    expect(await state()).toStrictEqual([
+      {
+        id: bad.id,
+        status: 'failed',
+        is_materialized: false,
+        code: 'CONTROLLER_MATERIALIZATION_FAILED',
+      },
+      expanded,
+    ]);
+    expect(loop.materializationFailures.get(bad.id)).toBe(5);
+    expect(reported).toStrictEqual([]);
   });
 });

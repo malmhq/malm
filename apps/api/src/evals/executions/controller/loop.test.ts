@@ -109,6 +109,7 @@ const stoppedLoop = (
     parentActions: new Set(),
     parentJobs: new Map(),
     startFailures: new Map(),
+    materializationFailures: new Map(),
     ownAttemptsRequeued: false,
     recoveryAfter: undefined,
     replacedReleasesSettled: false,
