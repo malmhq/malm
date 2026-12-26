@@ -10,13 +10,22 @@ import { join } from 'node:path';
 import { promisify } from 'node:util';
 import { afterAll, beforeAll, expect, test, vi } from 'vitest';
 import { jsonObjectSchema, parseJson } from '@malm/contracts';
+import { planDisplayName } from '@malm/eval-contracts';
 import { buildCliArtifact } from '../../apps/cli/build.ts';
 import { childOutputSchema } from '../cli/named-server.schema.ts';
 import { dbUrl } from '../support/disposable-postgres.fixture.ts';
 import { openai, openaiAnswers } from '../web/openai-fake.fixture.ts';
 import { fixture, orgA, useSecretSuite } from './secret-suite.fixture.ts';
 
-useSecretSuite();
+useSecretSuite({
+  claudeClient: {
+    clientId: 'fake-client',
+    scope: 'fake-scope',
+    deviceAuthorizationUrl: 'https://claude.test/device/code',
+    tokenUrl: 'https://claude.test/token',
+    verificationOrigin: 'https://claude.test',
+  },
+});
 
 const opencode = { approved: false };
 const answers: Record<string, () => Response> = {
@@ -40,6 +49,18 @@ const answers: Record<string, () => Response> = {
         })
       : Response.json({ error: 'authorization_pending' }, { status: 400 }),
   '/console/api/orgs': () => Response.json([{ id: 'wrk_a', name: 'Alpha' }]),
+  '/device/code': () =>
+    Response.json({
+      device_code: 'device-code-sentinel',
+      user_code: 'CLDE-CODE',
+      verification_uri: 'https://claude.test/device',
+      expires_in: 600,
+      interval: 1,
+    }),
+  '/token': () =>
+    opencode.approved
+      ? Response.json({ access_token: `sk-ant-oat01-${'x'.repeat(90)}`, expires_in: 2_592_000 })
+      : Response.json({ error: 'authorization_pending' }, { status: 400 }),
 };
 
 const realFetch = globalThis.fetch;
@@ -48,7 +69,7 @@ let scratch: string;
 beforeAll(async () => {
   vi.stubGlobal('fetch', ((input, init) => {
     const url = new URL(input instanceof Request ? input.url : input);
-    return ['opencode.ai', 'auth.openai.com'].includes(url.hostname)
+    return ['opencode.ai', 'auth.openai.com', 'claude.test'].includes(url.hostname)
       ? Promise.resolve(answers[url.pathname]?.() ?? new Response('', { status: 404 }))
       : realFetch(input, init);
   }) satisfies typeof fetch);
@@ -103,6 +124,7 @@ const nextPoll = () => new Promise((done) => setTimeout(done, 1100));
 test.skipIf(!dbUrl).each([
   ['chatgpt-plan', 'https://auth.openai.com/codex/device', 'GPT4-CODE'],
   ['opencode-go-plan', 'https://opencode.ai/console/device?user_code=WDJB-MJHT', 'WDJB-MJHT'],
+  ['claude-plan', 'https://claude.test/device', 'CLDE-CODE'],
 ])(
   'an API key signs in to %s with no terminal and no local agent',
   async (plan, url, code) => {
@@ -157,8 +179,35 @@ test.skipIf(!dbUrl).each([
   60_000,
 );
 
-/** A server from before this flow: it knows the account, and answers a start with `status`. */
-const olderServer = async (status: 403 | 404) => {
+const plans = ['claude-plan', 'chatgpt-plan', 'opencode-go-plan'] as const;
+
+test
+  .skipIf(!dbUrl)
+  .each(
+    plans.flatMap((plan) => plans.filter((other) => other !== plan).map((other) => [plan, other])),
+  )(
+  'a %s sign-in polled as %s reports the plan the server saved',
+  async (plan, other) => {
+    Object.assign(openai, { status: 200 });
+    opencode.approved = true;
+    const { origin } = fixture();
+    const poll = nextArgv(await malm(origin, ['ai-providers', 'add', plan]));
+    await nextPoll();
+    const done = await malm(
+      origin,
+      poll.map((word) => (word === plan ? other : word)),
+    );
+    expect(done).toMatchObject({ ok: true, data: { name: plan, status: 'active' } });
+    const said: unknown = expect.stringContaining(
+      `This sign-in is for the ${planDisplayName(plan)}`,
+    );
+    expect(done['next']).toStrictEqual(said);
+  },
+  60_000,
+);
+
+/** A server that cannot start the sign-in: it knows the account, and answers a start with `status`. */
+const refusingServer = async (status: 403 | 404 | 501) => {
   const server = createServer((request, response) => {
     response.setHeader('Content-Type', 'application/json');
     if (request.url === '/v1/me') {
@@ -168,6 +217,10 @@ const olderServer = async (status: 403 | 404) => {
           organization: { id: orgA, name: 'Fixture', status: 'active' },
         }),
       );
+      return;
+    }
+    if (request.url?.endsWith('/secrets')) {
+      response.end(JSON.stringify({ items: [], next_cursor: null }));
       return;
     }
     const code = status === 403 ? 'ORG_ADMIN_REQUIRED' : 'NOT_FOUND';
@@ -187,12 +240,33 @@ test.each([
 ] as const)(
   'a server that answers %s is named as too old',
   async (status, version) => {
-    const { server, origin } = await olderServer(status);
+    const { server, origin } = await refusingServer(status);
     expect(await malm(origin, ['ai-providers', 'add', 'chatgpt-plan'])).toMatchObject({
       ok: false,
       error: {
         code: 'PLAN_SIGN_IN_SERVER_TOO_OLD',
         message: `This server is too old for this sign-in: it needs Malm server ${version} or newer.`,
+      },
+    });
+    server.close();
+  },
+  60_000,
+);
+
+const fromEnvHint: unknown = expect.stringContaining('--from-env');
+
+test.each([501, 404, 403] as const)(
+  'Claude falls back to a pasted token, and says why, when a start answers %s',
+  async (status) => {
+    const { server, origin } = await refusingServer(status);
+    // With no terminal there is nothing to paste into: the reason and the way are named.
+    expect(await malm(origin, ['ai-providers', 'add', 'claude-plan'])).toMatchObject({
+      ok: false,
+      error: {
+        code: 'INVALID_ARGUMENTS',
+        message:
+          'This server has no Claude browser sign-in, so a setup token is used instead. No token was given, and this is not an interactive terminal.',
+        hint: fromEnvHint,
       },
     });
     server.close();

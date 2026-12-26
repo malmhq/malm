@@ -57,6 +57,8 @@ const promptToken = async (): Promise<string> => {
   }
 };
 
+const noSignIn = 'This server has no Claude browser sign-in, so a setup token is used instead.';
+
 /** The token from --from-env, or from claude setup-token and a hidden paste; no flag takes the value. */
 const readToken = async (
   fromEnv: string | true | undefined,
@@ -67,10 +69,11 @@ const readToken = async (
   }
   if (!canPrompt) {
     throw invalidArguments(
-      'No Claude setup token was given, and this is not an interactive terminal.',
+      `${noSignIn} No token was given, and this is not an interactive terminal.`,
       `Run claude setup-token, export the token as ${tokenVariable}, then run ${command} --from-env.`,
     );
   }
+  process.stderr.write(`${noSignIn}\n`);
   const failure = await runClaudeSetupToken();
   if (failure) {
     process.stderr.write(`${failure} Paste a token from claude setup-token instead.\n`);
@@ -158,35 +161,29 @@ const uploadPlanLogin = async (account: SecretAccount, login: PlanLogin, listed:
   }
 };
 
-/** The token is pasted or read here, then uploaded: the server has no Claude sign-in to start. */
-const registerClaudePlan = (add: Command, accountOptions: AccountOptions, mode: () => OutputMode) =>
-  add
-    .command('claude-plan')
-    .description(
-      'Upload a Claude plan token to the selected server as an encrypted organization secret; the value is never printed. Malm opens claude setup-token, then you paste the token it prints. Needs an organization admin. An eval uses it only when an agent in eval.json sets auth {"kind": "claude-plan"}, and it is delivered into whichever sandbox runs the trial',
-    )
-    .option(
-      '--from-env [variable]',
-      `Read the token from this environment variable (default: ${tokenVariable}) instead of opening claude setup-token and pasting`,
-    )
-    .action(async (raw: { fromEnv?: string | true }) => {
-      // Account, role and secrets API first: a wrong server or a member must fail before any sign-in.
-      const account = await loadAccount(accountOptions(), undefined, true);
-      requireAdmin(account);
-      const listed = await listSecrets(account);
-      const value = await readClaudeLogin(raw.fromEnv, interactive(mode()));
-      const result = await uploadPlanLogin(account, { plan: 'claude-plan', value }, listed);
-      printResult(result, mode(), {
-        title: `${planDisplayName('claude-plan')} plan login saved`,
-        fields: [
-          ['Secret', result.name],
-          ['Revision', String(result.revision)],
-        ],
-        next: 'Run malm ai-providers list to see it, then malm eval execute --evaluation <id>; an agent runs on the plan only when eval.json names it ("auth": {"kind": "claude-plan"}).',
-      });
-    });
+/** A token pasted or read here, then uploaded. */
+const uploadClaudeToken = async (
+  account: SecretAccount,
+  fromEnv: string | true | undefined,
+  mode: OutputMode,
+) => {
+  const listed = await listSecrets(account);
+  const value = await readClaudeLogin(fromEnv, interactive(mode));
+  const result = await uploadPlanLogin(account, { plan: 'claude-plan', value }, listed);
+  const why = fromEnv === undefined ? `${noSignIn} ` : '';
+  printResult(result, mode, {
+    title: `${planDisplayName('claude-plan')} plan login saved`,
+    fields: [
+      ['Secret', result.name],
+      ['Revision', String(result.revision)],
+    ],
+    next: `${why}Run malm ai-providers list to see it, then malm eval execute --evaluation <id>; an agent runs on the plan only when eval.json names it ("auth": {"kind": "claude-plan"}).`,
+  });
+};
 
 const signInDescriptions: Record<SignInPlan, string> = {
+  'claude-plan':
+    'Save a Claude plan login on the selected server. Where the server has the Claude browser sign-in, it prints an address and a code, then check with --poll. Elsewhere it takes a setup token: Malm opens claude setup-token, then you paste the token it prints; the value is never printed. An eval uses it only when an agent in eval.json sets auth {"kind": "claude-plan"}, and it is delivered into whichever sandbox runs the trial',
   'chatgpt-plan':
     'Sign in to ChatGPT in a browser to save the plan login on the selected server: prints an address and a code, then check with --poll. Needs no terminal and no local Codex. It lasts about 10 days, so run this again after that. An eval uses it only when a Codex agent in eval.json sets auth {"kind": "chatgpt-plan"}',
   'opencode-go-plan':
@@ -197,17 +194,29 @@ const registerSignIn = (
   add: Command,
   plan: SignInPlan,
   { accountOptions, mode }: { accountOptions: AccountOptions; mode: () => OutputMode },
-) =>
-  add
+) => {
+  const item = add
     .command(plan)
     .description(signInDescriptions[plan])
-    .option('--poll <sign-in-id>', 'Check a started sign-in, and save it once it is approved')
-    .action(async (raw: { poll?: string }) => {
-      const account = await loadAccount(accountOptions(), undefined, true);
-      requireAdmin(account);
-      const context = { account, plan, mode: mode() };
-      await (raw.poll === undefined ? startPlanSignIn(context) : pollPlanSignIn(context, raw.poll));
-    });
+    .option('--poll <sign-in-id>', 'Check a started sign-in, and save it once it is approved');
+  if (plan === 'claude-plan') {
+    item.option(
+      '--from-env [variable]',
+      `Upload the setup token from this environment variable (default: ${tokenVariable}) instead of signing in`,
+    );
+  }
+  item.action(async (raw: { poll?: string; fromEnv?: string | true }) => {
+    // Account and role first: a wrong server or a member must fail before any sign-in.
+    const account = await loadAccount(accountOptions(), undefined, true);
+    requireAdmin(account);
+    const context = { account, plan, mode: mode() };
+    if (raw.poll !== undefined) {
+      await pollPlanSignIn(context, raw.poll);
+    } else if (raw.fromEnv !== undefined || !(await startPlanSignIn(context))) {
+      await uploadClaudeToken(account, raw.fromEnv, context.mode);
+    }
+  });
+};
 
 export const registerPlanLoginCommands = (
   program: Command,
@@ -219,7 +228,7 @@ export const registerPlanLoginCommands = (
     .description('See, add and remove the plan logins and model API keys that run agents');
   registerListAndRemove(providers, accountOptions, mode);
   const add = providers.command('add').description('Add or replace a plan login');
-  registerClaudePlan(add, accountOptions, mode);
+  registerSignIn(add, 'claude-plan', { accountOptions, mode });
   registerSignIn(add, 'chatgpt-plan', { accountOptions, mode });
   registerSignIn(add, 'opencode-go-plan', { accountOptions, mode });
 };

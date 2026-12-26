@@ -133,6 +133,8 @@ export const planSignInSchema = z.strictObject({
 });
 /** Where a sign-in stands; `interval_seconds` is how long to wait before asking again. */
 export const planSignInStatusSchema = z.strictObject({
+  /** The plan the sign-in was started for, which is the one approval saves. */
+  plan: planSignInStartSchema.shape.plan,
   status: z.enum(['pending', 'approved', 'denied', 'expired']),
   interval_seconds: z.number().int().positive(),
 });

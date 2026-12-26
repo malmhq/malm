@@ -10,6 +10,11 @@ export const envelopeSchema = z.looseObject({
     .optional(),
 });
 
+/** `status`: why the account has no Skills, when the automatic installation is off. */
+export const accountSkillsSchema = z.looseObject({
+  data: z.looseObject({ account_skills: z.string().optional() }),
+});
+
 export const serverStatusSchema = z.looseObject({ api: z.looseObject({ reachable: z.boolean() }) });
 export const serverDownSchema = z.looseObject({
   removed: z.boolean(),

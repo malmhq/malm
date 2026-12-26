@@ -3366,6 +3366,8 @@ export interface components {
         };
         planSignInStatusInput: {
             /** @enum {string} */
+            plan: "opencode-go-plan" | "chatgpt-plan" | "claude-plan";
+            /** @enum {string} */
             status: "pending" | "approved" | "denied" | "expired";
             interval_seconds: number;
         };
@@ -3549,6 +3551,10 @@ export interface components {
                     /** @description Path relative to eval.json of a Bash script. Setup uploads it by itself. */
                     script: string;
                 })[];
+                /** @description What every trial sandbox must offer besides the interface. docker: true installs Docker and starts its daemon before setup, and lets the agent run docker and docker compose without sudo, which gives the agent root inside the sandbox. E2B and SlashInfra sandboxes only. Off by default. */
+                environment?: {
+                    docker?: boolean;
+                };
                 interface: {
                     /** @constant */
                     kind: "cli";
@@ -4137,6 +4143,10 @@ export interface components {
                     /** @description Path relative to eval.json of a Bash script. Setup uploads it by itself. */
                     script: string;
                 })[];
+                /** @description What every trial sandbox must offer besides the interface. docker: true installs Docker and starts its daemon before setup, and lets the agent run docker and docker compose without sudo, which gives the agent root inside the sandbox. E2B and SlashInfra sandboxes only. Off by default. */
+                environment?: {
+                    docker?: boolean;
+                };
                 interface: {
                     /** @constant */
                     kind: "cli";
@@ -4731,6 +4741,10 @@ export interface components {
                     /** @description Path relative to eval.json of a Bash script. Setup uploads it by itself. */
                     script: string;
                 })[];
+                /** @description What every trial sandbox must offer besides the interface. docker: true installs Docker and starts its daemon before setup, and lets the agent run docker and docker compose without sudo, which gives the agent root inside the sandbox. E2B and SlashInfra sandboxes only. Off by default. */
+                environment?: {
+                    docker?: boolean;
+                };
                 interface: {
                     /** @constant */
                     kind: "cli";
@@ -6301,6 +6315,10 @@ export interface components {
                     /** @description Path relative to eval.json of a Bash script. Setup uploads it by itself. */
                     script: string;
                 })[];
+                /** @description What every trial sandbox must offer besides the interface. docker: true installs Docker and starts its daemon before setup, and lets the agent run docker and docker compose without sudo, which gives the agent root inside the sandbox. E2B and SlashInfra sandboxes only. Off by default. */
+                environment?: {
+                    docker?: boolean;
+                };
                 interface: {
                     /** @constant */
                     kind: "cli";
@@ -7225,6 +7243,8 @@ export interface components {
         };
         planSignInStatus: {
             /** @enum {string} */
+            plan: "opencode-go-plan" | "chatgpt-plan" | "claude-plan";
+            /** @enum {string} */
             status: "pending" | "approved" | "denied" | "expired";
             interval_seconds: number;
         };
@@ -7466,6 +7486,10 @@ export interface components {
                     /** @description Path relative to eval.json of a Bash script. Setup uploads it by itself. */
                     script: string;
                 })[];
+                /** @description What every trial sandbox must offer besides the interface. docker: true installs Docker and starts its daemon before setup, and lets the agent run docker and docker compose without sudo, which gives the agent root inside the sandbox. E2B and SlashInfra sandboxes only. Off by default. */
+                environment?: {
+                    docker?: boolean;
+                };
                 interface: {
                     /** @constant */
                     kind: "cli";
@@ -9099,6 +9123,10 @@ export interface components {
                     /** @description Path relative to eval.json of a Bash script. Setup uploads it by itself. */
                     script: string;
                 })[];
+                /** @description What every trial sandbox must offer besides the interface. docker: true installs Docker and starts its daemon before setup, and lets the agent run docker and docker compose without sudo, which gives the agent root inside the sandbox. E2B and SlashInfra sandboxes only. Off by default. */
+                environment?: {
+                    docker?: boolean;
+                };
                 interface: {
                     /** @constant */
                     kind: "cli";
