@@ -3366,6 +3366,8 @@ export interface components {
         };
         planSignInStatusInput: {
             /** @enum {string} */
+            plan: "opencode-go-plan" | "chatgpt-plan" | "claude-plan";
+            /** @enum {string} */
             status: "pending" | "approved" | "denied" | "expired";
             interval_seconds: number;
         };
@@ -7218,6 +7220,8 @@ export interface components {
             interval_seconds: number;
         };
         planSignInStatus: {
+            /** @enum {string} */
+            plan: "opencode-go-plan" | "chatgpt-plan" | "claude-plan";
             /** @enum {string} */
             status: "pending" | "approved" | "denied" | "expired";
             interval_seconds: number;

@@ -645,6 +645,14 @@
       "planSignInStatusInput": {
         "type": "object",
         "properties": {
+          "plan": {
+            "type": "string",
+            "enum": [
+              "opencode-go-plan",
+              "chatgpt-plan",
+              "claude-plan"
+            ]
+          },
           "status": {
             "type": "string",
             "enum": [
@@ -661,6 +669,7 @@
           }
         },
         "required": [
+          "plan",
           "status",
           "interval_seconds"
         ],
@@ -16997,6 +17006,14 @@
       "planSignInStatus": {
         "type": "object",
         "properties": {
+          "plan": {
+            "type": "string",
+            "enum": [
+              "opencode-go-plan",
+              "chatgpt-plan",
+              "claude-plan"
+            ]
+          },
           "status": {
             "type": "string",
             "enum": [
@@ -17013,6 +17030,7 @@
           }
         },
         "required": [
+          "plan",
           "status",
           "interval_seconds"
         ],
