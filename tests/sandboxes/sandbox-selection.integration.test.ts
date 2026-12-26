@@ -76,7 +76,10 @@ const createSecret = async (org: string, name: string, use: 'trial' | 'model' | 
   const id = uuid();
   const response = await fetch(`${origin}/v1/orgs/${org}/secrets`, {
     method: 'POST',
-    headers: { ...headers, 'content-type': 'application/json' },
+    headers: {
+      authorization: org === orgB ? 'Bearer malm_synthetic-b' : headers.authorization,
+      'content-type': 'application/json',
+    },
     body: JSON.stringify({
       id,
       name,
@@ -337,6 +340,28 @@ test.skipIf(!dbUrl)('rejected follows the newest run since the key was saved', a
   expect(replaced.status).toBe(200);
   expect(await rejected()).toBe(false);
 });
+
+test.skipIf(!dbUrl)(
+  'a sandbox secret the server cannot decrypt is reported as a key problem',
+  async () => {
+    const secretId = await createSecret(orgB, 'daytona-lost-key', 'sandbox');
+    await fixture().db.execute(
+      sql`UPDATE malm.secrets SET key_id = 'lost' WHERE id = ${secretId}::uuid`,
+    );
+    const listed = await malm(['sandboxes', 'list'], 'malm_synthetic-b');
+    const providers = sandboxSettingsSchema.parse(listed.cli['data']).providers;
+    expect(providers.find(({ name }) => name === 'e2b')).toMatchObject({
+      ready: false,
+      blocker: 'server_key_unavailable',
+    });
+
+    const used = await malm(['sandboxes', 'use', 'e2b'], 'malm_synthetic-b');
+    expect(used.cli['error']).toMatchObject({ code: 'SANDBOX_NOT_READY' });
+    expect(JSON.stringify(used.cli['error'])).toContain('secret encryption key file');
+    expect(JSON.stringify(used.cli['error'])).toContain('secret-keys.json');
+    expect(JSON.stringify([listed.cli, used.cli])).not.toContain('synthetic-sandbox-provider-key');
+  },
+);
 
 /** What the execution preview says about this evaluation on the organization's sandbox. */
 const previewBlockers = async (evaluationId: string) => {

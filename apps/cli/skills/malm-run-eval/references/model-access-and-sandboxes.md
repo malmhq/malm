@@ -17,7 +17,7 @@ An OpenCode `model` must start with `anthropic/`, `openai/`, `deepseek/` or `ope
 Check what exists with `malm ai-providers list` (kinds, names and status, never a value). Add what is missing by the Secrets rule in `malm-get-started`:
 
 - Key: `malm secrets add <anthropic|openai|deepseek|opencode-go> --use model --from-env <VARIABLE>`. `opencode-go` takes a key from the OpenCode console and bills the user's OpenCode Go subscription.
-- Plans: `malm ai-providers add claude-plan` (needs an admin; the user pastes the token from `claude setup-token`), `chatgpt-plan` or `opencode-go-plan` (you run it, the user approves the code in a browser, you run its `--poll` command). ChatGPT logins last about 10 days, OpenCode Go about 30: add again then.
+- Plans: `malm ai-providers add claude-plan` (needs an admin; if it prints an address and code, treat it like the two below, else the user pastes the token from `claude setup-token`), `chatgpt-plan` or `opencode-go-plan` (you run it, the user approves the code in a browser, you run its `--poll` command). ChatGPT logins last about 10 days, OpenCode Go about 30: add again then.
 - A plan login is delivered into the sandbox, so the agent can read it; `eval execute --dry-run` warns. See https://docs.malmhq.com/guides/run-an-eval.md#plan-logins.
 
 ## Sandboxes

@@ -137,6 +137,7 @@ test.skipIf(!dbUrl)('an approved sign-in replaces the plan and keeps only the to
   await nextPoll();
   fake.answer = 'slow_down';
   expect((await api(page, signIn.check)).body).toStrictEqual({
+    plan: 'claude-plan',
     status: 'pending',
     interval_seconds: 6,
   });

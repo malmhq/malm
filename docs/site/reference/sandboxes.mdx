@@ -107,6 +107,11 @@ The model API key and your sandbox provider keys are not reachable: they stay ou
   such a value fails with `SANDBOX_PROVIDER_KEY_REJECTED`.
 - `--secret` can be left out when exactly one active sandbox secret is ready for the
   provider; Malm uses it and says which. With several, the error lists their names.
+- A provider that is `not ready (server_key_unavailable)` means the server cannot
+  decrypt a stored sandbox secret, or has no key file at all. Whoever runs the server
+  restores its secret encryption key file (`SECRET_KEYS_FILE`; a local server keeps it
+  in `~/.malm/server/compose/secret-keys.json`). If that file is lost and the server
+  has another, save the key again as a new sandbox secret and choose it.
 - An authenticated HTTP MCP server does not run on a hosted provider yet. Run those
   evals in local Docker.
 

@@ -1,17 +1,20 @@
 import { existsSync } from 'node:fs';
-import { lstat, readFile, realpath } from 'node:fs/promises';
+import { cp, lstat, mkdir, readdir, readFile, realpath, rename, symlink } from 'node:fs/promises';
+import { randomUUID } from 'node:crypto';
 import { parseJson } from '@malm/contracts';
 import { homedir } from 'node:os';
-import { basename, dirname, join, resolve } from 'node:path';
+import { basename, dirname, join, relative, resolve } from 'node:path';
 import { errorCode } from '@malm/os-compat';
 import type { z } from 'zod';
 import {
+  acquireMutationLock,
   aggregateDiscoveryStatus,
   CompatibilitySkillError,
   inspectBundledSuite,
   inspectCompatibilityLinks,
   inspectDiscoveryCopies,
   PartialSkillInstallationError,
+  readManagedManifest,
   resolveDestinations,
   SkillInstallerError,
   synchronizeSkillSuite,
@@ -20,6 +23,7 @@ import {
 } from './installer/index.ts';
 
 import { CliError, cliErrors, type ErrorDetails } from '../errors.ts';
+import { pathExists } from '../files.ts';
 import { packageIdentitySchema } from './skill-lifecycle.schema.ts';
 import type { lifecycleResultSchema } from './skill-lifecycle.schema.ts';
 
@@ -28,6 +32,12 @@ export type LifecycleResult = z.infer<typeof lifecycleResultSchema>;
 const sharedAgents = ['codex', 'claude', 'opencode', 'cursor'];
 export const hasManagedSkills = (projectDir: string): boolean =>
   existsSync(join(projectDir, '.agents/skills/.malm-managed.json'));
+
+/** MALM_SKIP_SKILLS_INSTALL=1: never install into the account by itself; explicit commands still do. */
+export const skillsAutoInstallOff = (): boolean => process.env['MALM_SKIP_SKILLS_INSTALL'] === '1';
+
+export const skillsAutoInstallOffNotice =
+  'MALM_SKIP_SKILLS_INSTALL=1 turns off installing and upgrading them automatically. Run malm skills install --global to install or upgrade them.';
 
 export const packageIdentity = async (
   packageRoot: string,
@@ -116,6 +126,79 @@ const projectCompatibility = async (destination: SkillDestination) => {
   const claude = (destination.compatibility ?? []).filter((link) => link.agents.includes('claude'));
   const aliased = await Promise.all(claude.map((link) => linksTo(link.root, destination.root)));
   return claude.filter((_, index) => !aliased[index]);
+};
+
+const accountFolder = (folder: '.agents' | '.claude') => join(homedir(), folder, 'skills');
+
+/** `ifFile` is the answer when `root`, or a folder above it, is a plain file. */
+const absentFrom = async (root: string, names: string[], ifFile: string[]) => {
+  try {
+    const present = await Promise.all(names.map((name) => pathExists(join(root, name))));
+    return names.filter((_, index) => !present[index]);
+  } catch (error) {
+    if (errorCode(error) === 'ENOTDIR') {
+      return ifFile;
+    }
+    throw error;
+  }
+};
+
+/** The bundled Skills with no account folder, and with no Claude Code link. */
+export const absentAccountSkills = async (packageRoot: string) => {
+  const bundled = await readdir(join(packageRoot, 'skills'));
+  const claude = accountFolder('.claude');
+  return {
+    folders: await absentFrom(accountFolder('.agents'), bundled, bundled),
+    // A linked or plain-file ~/.claude is the person's own layout: nothing to add there.
+    links: (await isLink(claude)) ? [] : await absentFrom(claude, bundled, []),
+  };
+};
+
+const copySkill = async (packageRoot: string, name: string) => {
+  const root = accountFolder('.agents');
+  // Copy aside first: a half-copied folder would count as present and never be repaired.
+  const stage = join(root, `.malm-stage-${randomUUID()}`);
+  await cp(join(packageRoot, 'skills', name), stage, { recursive: true });
+  await rename(stage, join(root, name));
+};
+
+const linkSkill = async (name: string) => {
+  const claude = accountFolder('.claude');
+  const source = join(accountFolder('.agents'), name);
+  const windows = process.platform === 'win32';
+  await mkdir(claude, { recursive: true });
+  await symlink(
+    windows ? source : relative(claude, source),
+    join(claude, name),
+    windows ? 'junction' : 'dir',
+  );
+};
+
+/**
+ * Put back what was deleted from an installed account. A folder or link that exists is never
+ * touched, so edits survive; upgrades stay with npm install and skills install --global.
+ */
+export const restoreAbsentSkills = async (packageRoot: string): Promise<boolean> => {
+  const root = accountFolder('.agents');
+  const recorded = (await readManagedManifest(root, 'malm'))?.skills ?? {};
+  const absent = await absentAccountSkills(packageRoot);
+  const folders = absent.folders.filter((name) => recorded[name]);
+  const links = absent.links.filter((name) => recorded[name]);
+  if (folders.length === 0 && links.length === 0) {
+    return false;
+  }
+  const lock = await acquireMutationLock(root, 'malm');
+  try {
+    for (const name of folders) {
+      await copySkill(packageRoot, name);
+    }
+    for (const name of links) {
+      await linkSkill(name);
+    }
+  } finally {
+    await lock.release();
+  }
+  return true;
 };
 
 const planSkillInstallation = async (
