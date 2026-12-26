@@ -2,8 +2,9 @@ import { expect, test } from 'vitest';
 import { configureOpenCodeAgent } from './configure-harbor-agent.ts';
 
 const planAgent = {
-  kind: 'opencode',
-  model: 'opencode-go/glm-5',
+  harness: 'opencode',
+  model: 'zai/glm-5',
+  host: 'opencode-go',
   auth: { kind: 'opencode-go-plan' },
 } as const;
 

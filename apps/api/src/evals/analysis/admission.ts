@@ -45,10 +45,10 @@ const analystAgent = (
 };
 
 const previewReviewer = (reviewer: EvalAgent) => {
-  const settings = analystSettings(reviewer, reviewer.kind === 'codex' ? 'high' : null);
+  const settings = analystSettings(reviewer, reviewer.harness === 'codex' ? 'high' : null);
   return {
     settings_sha256: settings.sha256,
-    reviewer: { coding_agent: reviewer.kind, model: reviewer.model },
+    reviewer: { coding_agent: reviewer.harness, model: reviewer.model, host: reviewer.host },
   };
 };
 

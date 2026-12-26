@@ -259,8 +259,18 @@ describe.skipIf(!dbUrl)('the trend of an evaluation', () => {
     failed,
     total,
   });
-  const first = { scenario_id: 'scenario-0', kind: 'codex', model: 'model-a' };
-  const second = { scenario_id: 'scenario-1', kind: 'claude', model: 'model-b' };
+  const first = {
+    scenario_id: 'scenario-0',
+    harness: 'codex',
+    model: 'openai/model-a',
+    host: 'openai',
+  };
+  const second = {
+    scenario_id: 'scenario-1',
+    harness: 'claude',
+    model: 'anthropic/model-b',
+    host: 'anthropic',
+  };
 
   test('returns the ended and first-graded runs oldest first, with their latest attempts and grades', async () => {
     const all = await read();
@@ -364,9 +374,9 @@ describe.skipIf(!dbUrl)('the trend of an evaluation', () => {
     for (const line of [
       `Run 1          ${id(103)} · ${at(3)} · version 0.3.2 · revision 5 · 1 passed, 0 failed, 2 total`,
       `Run 2          ${id(104)} · ${at(4)} · version 0.3.3 · revision 5 · 0 passed, 1 failed, 1 total`,
-      'scenario-0     codex model-a · run 1 · 1 passed, 0 failed, 1 total',
-      'scenario-0     codex model-a · run 2 · 0 passed, 1 failed, 1 total',
-      'scenario-1     claude model-b · run 1 · 0 passed, 0 failed, 1 total',
+      'scenario-0     codex openai/model-a · run 1 · 1 passed, 0 failed, 1 total',
+      'scenario-0     codex openai/model-a · run 2 · 0 passed, 1 failed, 1 total',
+      'scenario-1     claude anthropic/model-b · run 1 · 0 passed, 0 failed, 1 total',
     ]) {
       expect(printed.replaceAll(/[\r\n│ ]+/gu, ' ')).toContain(line.replaceAll(/ +/gu, ' '));
     }

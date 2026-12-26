@@ -118,8 +118,8 @@ test('a known value shorter than 8 characters is skipped instead of rewriting th
           agents: {
             trials: [
               {
-                kind: 'codex',
-                model: 'test/model',
+                harness: 'codex',
+                model: 'openai/test/model',
                 auth: { kind: 'api-key', key_env: 'TEST_MODEL_KEY' },
               },
             ],

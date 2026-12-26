@@ -32,7 +32,7 @@ test('the public docs discovery eval stays on public docs and out of live execut
     server_name: 'malm-docs',
     url: 'https://docs.malmhq.com/mcp',
   });
-  expect(config.agents.trials.map((agent) => agent.kind)).toStrictEqual(['claude', 'codex']);
+  expect(config.agents.trials.map((agent) => agent.harness)).toStrictEqual(['claude', 'codex']);
   expect(config.scenarios).toHaveLength(1);
 
   const scenario = config.scenarios[0];

@@ -55,8 +55,9 @@ if (args[0] === 'logs') process.stdout.write(JSON.stringify({status:'completed',
       await chmod(join(root, 'docker'), 0o700);
       const result = await executeReview({
         reviewer: {
-          kind: 'opencode',
+          harness: 'opencode',
           model: 'deepseek/deepseek-v4-pro',
+          host: 'deepseek' as const,
           auth: { kind: 'api-key', key_env: 'TEST_KEY' },
         },
         runtime: { image_id: 'fixture', client_version: 'test', rewardkit_version: '0.2.3' },

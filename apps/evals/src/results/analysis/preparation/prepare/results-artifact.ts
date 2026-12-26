@@ -21,7 +21,12 @@ const agentSummaries = (
   config.agents.trials.map((agent) => ({
     ...agentColumns(agent),
     summary: summarize(
-      trials.filter((trial) => trial.coding_agent === agent.kind && trial.model === agent.model),
+      trials.filter(
+        (trial) =>
+          trial.coding_agent === agent.harness &&
+          trial.model === agent.model &&
+          trial.host === agent.host,
+      ),
       identity,
     ),
   }));

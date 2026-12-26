@@ -1,7 +1,7 @@
+import { agentModelLabel, median } from '@malm/eval-contracts';
 import { summarizeScenarioResults } from '../../../grading/shared/summarize-scenario-results.ts';
 import { scenarioResultLabel } from '../../../grading/shared/scenario-result.ts';
 import { icon } from '../icons.ts';
-import { median } from '@malm/eval-contracts';
 const resultIcons = {
   passed: 'Check',
   failed: 'X',
@@ -141,7 +141,7 @@ const renderRow = (
     .map((agent, index) => {
       const trials = all.filter((entry) => entry.trial.coding_agent_index === index);
       const id = `case-${String(scenarioIndex)}-${String(index)}`;
-      const title = `${scenario.id} — ${agent.kind} / ${agent.model}`;
+      const title = `${scenario.id} — ${agent.harness} / ${agentModelLabel(agent)}`;
       groups.push({ id, title, trials });
       return renderCell(trials, id, title);
     })

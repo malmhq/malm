@@ -24,30 +24,31 @@
   "agents": {
     "trials": [
       {
-        "kind": "claude",
-        "model": "claude-sonnet-5-5",
+        "harness": "claude",
+        "model": "anthropic/claude-sonnet-5-5",
         "auth": {
           "kind": "claude-plan"
         }
       },
       {
-        "kind": "codex",
-        "model": "gpt-6-luna",
+        "harness": "codex",
+        "model": "openai/gpt-6-luna",
         "auth": {
           "kind": "chatgpt-plan"
         }
       },
       {
-        "kind": "opencode",
-        "model": "opencode-go/deepseek-v4.1-flash",
+        "harness": "opencode",
+        "model": "deepseek/deepseek-v4.1-flash",
+        "host": "opencode-go",
         "auth": {
           "kind": "opencode-go-plan"
         }
       }
     ],
     "reviewer": {
-      "kind": "claude",
-      "model": "claude-sonnet-5-5",
+      "harness": "claude",
+      "model": "anthropic/claude-sonnet-5-5",
       "auth": {
         "kind": "claude-plan"
       }

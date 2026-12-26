@@ -65,9 +65,10 @@ const initialRecord = (
   source_sha256: prepared.packet.source_sha256,
   settings_sha256: seed.settings.sha256,
   reviewer: {
-    coding_agent: reviewer.kind,
+    coding_agent: reviewer.harness,
     model: reviewer.model,
-    reasoning_effort: reviewer.kind === 'codex' ? 'high' : null,
+    host: reviewer.host,
+    reasoning_effort: reviewer.harness === 'codex' ? 'high' : null,
   },
   status: 'running',
   message: null,
@@ -198,7 +199,7 @@ export const analyzeBundleEvidence = async (
   // A new destination cannot overwrite an existing report or bypass a prior recovery state.
   await mkdir(dirname(outputDirectory), { recursive: true, mode: 0o700 });
   await mkdir(outputDirectory, { mode: 0o700 });
-  const settings = loadAnalystSettings(reviewer, reviewer.kind === 'codex' ? 'high' : null);
+  const settings = loadAnalystSettings(reviewer, reviewer.harness === 'codex' ? 'high' : null);
   const attempt: Attempt = {
     record: initialRecord(prepared, reviewer, { settings, analysisId: options.analysisId }),
     unsafe: false,

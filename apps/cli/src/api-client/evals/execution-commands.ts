@@ -1,3 +1,4 @@
+import { agentModelLabel } from '@malm/eval-contracts';
 import type { Command } from 'commander';
 import type { z } from 'zod';
 import { loadAccount } from '../account.ts';
@@ -94,7 +95,7 @@ const registerExecutionList = (
               `${item.evaluation_name}${item.product_version ? ` ${item.product_version}` : ''}`,
               ...(item.branch ? [`branch ${item.branch}`] : []),
               ...(item.commit ? [`commit ${item.commit}`] : []),
-              item.agents.map((agent) => `${agent.kind} ${agent.model}`).join(', '),
+              item.agents.map((agent) => `${agent.harness} ${agentModelLabel(agent)}`).join(', '),
               `${String(item.trials_done)}/${String(item.trials_total)} trials done${item.trials_passed === null ? '' : `, ${String(item.trials_passed)} passed`}`,
               ...(typeof item.p50_duration_ms === 'number'
                 ? [`p50 ${String(Math.round(item.p50_duration_ms / 1000))}s per scenario`]

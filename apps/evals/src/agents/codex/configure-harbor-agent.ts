@@ -1,10 +1,10 @@
-import type { EvalAgent } from '@malm/eval-contracts';
+import { harnessModel, type EvalAgent } from '@malm/eval-contracts';
 import { requireCredentialEnv } from '../shared/credential-env.ts';
 import { harborAgentConfigurationSchema } from '../../execution/harbor/schemas/harbor-evaluation-job.schema.ts';
 import { codexInstallation, codexVersion } from './installation.ts';
 
 export const configureCodexAgent = (
-  agent: Extract<EvalAgent, { kind: 'codex' }>,
+  agent: Extract<EvalAgent, { harness: 'codex' }>,
   index: number,
   /** The in-pod ChatGPT plan `auth.json`; set only when this Codex agent runs on the plan. */
   mountPath?: string,
@@ -13,7 +13,7 @@ export const configureCodexAgent = (
     installation: codexInstallation,
     agent: harborAgentConfigurationSchema.parse({
       import_path: 'malm_agents:PreparedCodex',
-      model_name: agent.model,
+      model_name: harnessModel(agent),
       resume_trajectory: true,
       env: mountPath ? {} : { OPENAI_API_KEY: `malm-agent-${String(index)}-placeholder` },
       kwargs: {

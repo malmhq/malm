@@ -34,8 +34,9 @@ const nonce = 'n'.repeat(43);
 const accessToken = 'access-token-sentinel-' + 'a'.repeat(40);
 const authJson = JSON.stringify({ tokens: { access_token: accessToken } });
 const reviewer: EvalAgent = {
-  kind: 'codex',
-  model: 'gpt-5.5',
+  harness: 'codex',
+  model: 'openai/gpt-5.5',
+  host: 'openai' as const,
   auth: { kind: 'chatgpt-plan' },
 };
 

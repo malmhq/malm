@@ -17,8 +17,9 @@
   "agents": {
     "trials": [
       {
-        "kind": "opencode",
+        "harness": "opencode",
         "model": "deepseek/deepseek-flash",
+        "host": "deepseek",
         "auth": {
           "key_env": "DEEPSEEK_API_KEY",
           "kind": "api-key"

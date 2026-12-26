@@ -63,7 +63,7 @@ const writeRequestFiles = async (input: ReviewExecutionInput, scratch: string) =
   await writeFile(
     join(scratch, 'request/request.json'),
     JSON.stringify({
-      agent: input.reviewer.kind === 'claude' ? 'claude-code' : input.reviewer.kind,
+      agent: input.reviewer.harness === 'claude' ? 'claude-code' : input.reviewer.harness,
       model: input.reviewer.model,
       version: input.runtime.client_version,
       prompt: input.prompt,

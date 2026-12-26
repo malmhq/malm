@@ -26,8 +26,8 @@
   "agents": {
     "trials": [
       {
-        "kind": "claude",
-        "model": "claude-sonnet-5-5",
+        "harness": "claude",
+        "model": "anthropic/claude-sonnet-5-5",
         "auth": {
           "kind": "api-key",
           "key_env": "ANTHROPIC_API_KEY"

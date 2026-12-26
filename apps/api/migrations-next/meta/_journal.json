@@ -232,6 +232,13 @@
       "when": 1798057600781,
       "tag": "0032_execution_git",
       "breakpoints": true
+    },
+    {
+      "idx": 33,
+      "version": "7",
+      "when": 1798229010901,
+      "tag": "0033_agent_harness_host",
+      "breakpoints": true
     }
   ]
 }

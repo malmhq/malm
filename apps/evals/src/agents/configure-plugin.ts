@@ -5,8 +5,8 @@ import type { EvalAgent, PreparedEvalCandidate, PluginFormat } from '@malm/eval-
 
 export const requirePluginCompatibility = (agents: EvalAgent[], format: PluginFormat) => {
   for (const agent of agents) {
-    if (!agentPluginFormats[agent.kind].includes(format)) {
-      throw new EvaluationError(agentsErrors.pluginFormatUnsupported(agent.kind, format));
+    if (!agentPluginFormats[agent.harness].includes(format)) {
+      throw new EvaluationError(agentsErrors.pluginFormatUnsupported(agent.harness, format));
     }
   }
 };

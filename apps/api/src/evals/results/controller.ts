@@ -1,3 +1,4 @@
+import { sealedConfigHash } from './sealed-config.ts';
 import { sql } from 'drizzle-orm';
 import type { Transaction } from '../../database/connection.ts';
 import {
@@ -56,7 +57,7 @@ const manifestDiffersFromExecution = (
   controllerScopeSchema.keyof().options.some((key) => manifest[key] !== row[key]) ||
   manifest.evaluation_id !== row.evaluation_id ||
   manifest.action_revision > row.action_revision ||
-  manifest.config_sha256 !== canonicalJson(toJsonValue(row.config_snapshot)).hash ||
+  manifest.config_sha256 !== sealedConfigHash({ config: row.config_snapshot, ...row }) ||
   manifest.preparation_sha256 !== canonicalJson(toJsonValue(row.preparation)).hash ||
   manifest.input_sha256 !== row.input_manifest.sha256;
 
@@ -116,7 +117,7 @@ export const readControllerResultRow = async (
   const result =
     await client.execute(sql`SELECT a.org_id,a.execution_id,a.trial_id,a.attempt AS attempt,
     a.request_id,a.controller_id,a.checkpoint,a.capture,a.sandbox,
-    e.evaluation_id,e.config AS config_snapshot,e.inputs AS input_manifest,s.preparation,s.result_head,
+    e.evaluation_id,e.config AS config_snapshot,e.sealed_config_sha256,e.inputs AS input_manifest,s.preparation,s.result_head,
     (r.request->>'action_revision')::int AS action_revision
     FROM malm.executions e
     JOIN malm.execution_requests r ON r.org_id=e.org_id AND r.id=e.current_request_id

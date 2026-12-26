@@ -39,8 +39,9 @@ export const trial = (): ReportTrial => ({
   auth_method: 'api-key',
   interruption: null,
   coding_agent: {
-    kind: 'codex',
-    model: 'synthetic-model',
+    harness: 'codex',
+    model: 'openai/synthetic-model',
+    host: 'openai' as const,
     auth: { kind: 'api-key', key_env: 'TEST_KEY' },
   },
   scenario: { id: 'lookup', prompt: 'Find an item.', requirements: [] },

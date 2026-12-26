@@ -50,7 +50,7 @@ const loadAssets = async (execution: ReportExecution) => {
     readFile(assetPath('logo.svg'), 'utf8'),
     Promise.all(
       execution.agents.map((agent) =>
-        readFile(assetPath(`logos/${logos[agent.kind]}.svg`), 'utf8'),
+        readFile(assetPath(`logos/${logos[agent.harness]}.svg`), 'utf8'),
       ),
     ),
   ]);

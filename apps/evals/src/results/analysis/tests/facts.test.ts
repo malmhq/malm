@@ -5,7 +5,11 @@ import { validateAnalysis } from '../input/validate.ts';
 import { loadAnalystSettings } from '../settings.ts';
 
 test('analyst schemas use the JSON Schema dialect accepted by the pinned reviewer CLI', () => {
-  const settings = loadAnalystSettings({ kind: 'claude', model: 'fixture-model' });
+  const settings = loadAnalystSettings({
+    harness: 'claude',
+    model: 'anthropic/fixture-model',
+    host: 'anthropic',
+  });
   expect(settings.schema.$schema).toStrictEqual('http://json-schema.org/draft-07/schema#');
 });
 

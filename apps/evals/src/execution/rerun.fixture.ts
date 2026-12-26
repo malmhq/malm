@@ -31,10 +31,14 @@ export const config = evalConfigSchema.parse({
   },
   agents: {
     trials: [
-      { kind: 'codex', model: 'model-a', auth: { kind: 'api-key', key_env: 'FIRST_KEY' } },
       {
-        kind: 'claude',
-        model: 'model-b',
+        harness: 'codex',
+        model: 'openai/model-a',
+        auth: { kind: 'api-key', key_env: 'FIRST_KEY' },
+      },
+      {
+        harness: 'claude',
+        model: 'anthropic/model-b',
         auth: { kind: 'api-key', key_env: 'SECOND_KEY' },
       },
     ],

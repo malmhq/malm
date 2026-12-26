@@ -16,7 +16,12 @@ vi.mock('node:child_process', async () => {
 test('the review network and proxy carry the run label so server down can remove them', async () => {
   await openReviewNetwork(
     { image_id: 'image', client_version: '2.1.284', rewardkit_version: '0.2.3' },
-    { kind: 'claude', model: 'fixture', auth: { kind: 'api-key', key_env: 'TEST_KEY' } },
+    {
+      harness: 'claude',
+      model: 'anthropic/fixture',
+      host: 'anthropic' as const,
+      auth: { kind: 'api-key', key_env: 'TEST_KEY' },
+    },
     { executionId: 'analysis-1' },
   );
   const label = 'com.malm.evaluation-run=analysis-1';

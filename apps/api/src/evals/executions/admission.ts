@@ -83,7 +83,11 @@ const requireCodexMcpAuth = (config: EvalConfig) => {
     const { header, prefix = '' } = config.interface.auth;
     // Codex sends an environment variable only as a Bearer token or a whole header value.
     const bearer = header.toLowerCase() === 'authorization' && prefix === 'Bearer ';
-    if (!bearer && prefix !== '' && config.agents.trials.some((agent) => agent.kind === 'codex')) {
+    if (
+      !bearer &&
+      prefix !== '' &&
+      config.agents.trials.some((agent) => agent.harness === 'codex')
+    ) {
       throw new ApiError({
         status: 400,
         code: 'EXECUTION_PROFILE_UNAVAILABLE',
@@ -134,7 +138,7 @@ const requireSupportedAgents = (config: EvalConfig) => {
       throw new ApiError({
         status: 400,
         code: 'EXECUTION_PROFILE_UNAVAILABLE',
-        message: `The ${agent.kind} agent on ${agent.model} has a model Malm cannot run. Use a model name of 1 to 120 characters from a supported provider: ${modelProviderSchema.options.join(', ')}.`,
+        message: `The ${agent.harness} agent on ${agent.model} has a model Malm cannot run. Use a model name of 1 to 120 characters from a supported provider: ${modelProviderSchema.options.join(', ')}.`,
         hint: 'Change the agent model in eval.json, then save the evaluation again.',
       });
     }
@@ -250,7 +254,7 @@ const modelSecretBlockers = async (client: Transaction, config: EvalConfig) => {
     if (!row) {
       blockers.push({
         code: 'SANDBOX_MODEL_SECRET_MISSING',
-        message: `The ${agent.kind} agent on ${agent.model} pays with an API key, but no active model secret named "${provider}" is saved.`,
+        message: `The ${agent.harness} agent on ${agent.model} pays with an API key, but no active model secret named "${provider}" is saved.`,
         hint: `Run malm secrets add ${provider} --use model --from-env ${modelKeyVariable[provider]}, then run the evaluation again.`,
       });
     }

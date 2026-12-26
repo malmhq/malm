@@ -95,8 +95,8 @@ export const evaluationFor = (
     agents: {
       trials: [
         {
-          kind: 'codex',
-          model: 'gpt-5.5',
+          harness: 'codex',
+          model: 'openai/gpt-5.5',
           auth: { kind: 'api-key', key_env: 'MODEL_KEY' },
         },
       ],

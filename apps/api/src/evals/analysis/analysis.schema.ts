@@ -18,12 +18,15 @@ export const analysisSourceCheckpointSchema = z
     checkpoint: checkpointReferenceSchema,
     manifest: controllerExecutionCheckpointSchema,
     config: hostedEvalConfigSchema,
+    /** Set by a migration that rewrote `config`: the hash the sealed manifest still names. */
+    sealed_config_sha256: sha256Schema.optional(),
   })
   .strict()
   .refine(
     (source) =>
       canonicalJson(toJsonValue(source.manifest)).hash === source.checkpoint.sha256 &&
-      canonicalJson(toJsonValue(source.config)).hash === source.manifest.config_sha256 &&
+      (source.sealed_config_sha256 ?? canonicalJson(toJsonValue(source.config)).hash) ===
+        source.manifest.config_sha256 &&
       source.manifest.redaction_checked &&
       source.manifest.result_entries > 0,
     'Analysis needs an exact acknowledged sanitized source and its immutable configuration.',

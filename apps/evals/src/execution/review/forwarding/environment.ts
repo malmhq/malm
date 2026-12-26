@@ -8,9 +8,9 @@ export const forwardedReviewerEnvironment = (reviewer: EvalAgent, base: string, 
   forwardedReviewModelSchema.parse({ base_url: base });
   forwardedReviewNonceSchema.parse(nonce);
   const environment: Record<string, string> = { MALM_MODEL_BASE_URL: base };
-  if (reviewer.kind === 'claude') {
+  if (reviewer.harness === 'claude') {
     environment['ANTHROPIC_BASE_URL'] = base;
-  } else if (reviewer.kind === 'codex') {
+  } else if (reviewer.harness === 'codex') {
     environment['OPENAI_BASE_URL'] = `${base}/v1`;
   } else {
     environment['OPENCODE_EXPERIMENTAL_OUTPUT_TOKEN_MAX'] = '4096';

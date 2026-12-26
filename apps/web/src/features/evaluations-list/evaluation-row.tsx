@@ -9,7 +9,7 @@ export type Evaluation = components['schemas']['evaluationList']['items'][number
 
 const evaluationParams = (evaluation: string) => ({ evaluation });
 
-const agentKinds = (evaluation: Evaluation) => evaluation.agents.map((agent) => agent.kind);
+const agentKinds = (evaluation: Evaluation) => evaluation.agents.map((agent) => agent.harness);
 
 /** One evaluation: name, scenario count, agents and its last execution. A table row on desktop, a stacked card on mobile. */
 export const EvaluationRow = ({ evaluation }: { evaluation: Evaluation }) => {

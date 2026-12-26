@@ -86,8 +86,8 @@ export const createReviewFixture = async (home: string) => {
     agents: {
       trials: [
         {
-          kind: 'claude',
-          model: 'fixture-model',
+          harness: 'claude',
+          model: 'anthropic/fixture-model',
           auth: { kind: 'api-key', key_env: 'REVIEW_TEST_KEY' },
         },
       ],

@@ -111,7 +111,7 @@ const previewFields = (result: Preview) => [
     ? [
         [
           'Analysis',
-          `One analysis starts when the report is ready, run by ${result.analysis.kind} ${result.analysis.model}.`,
+          `One analysis starts when the report is ready, run by ${result.analysis.harness} ${result.analysis.model}.`,
         ] as const,
       ]
     : []),

@@ -11,7 +11,7 @@ type Item = ExecutionListItem;
 
 const executionParams = (execution: string) => ({ execution });
 
-const agentKinds = (item: Item) => item.agents.map((agent) => agent.kind);
+const agentKinds = (item: Item) => item.agents.map((agent) => agent.harness);
 const result = (item: Item, suffix = '') => {
   if (item.status === 'queued') {
     return 'Queued';

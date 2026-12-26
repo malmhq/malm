@@ -57,8 +57,9 @@ print(json.dumps({'status':'timed_out','output':'','usage':{'requests':1},'logs'
         const result = await executeReview({
           executionId,
           reviewer: {
-            kind: 'opencode',
+            harness: 'opencode',
             model: 'deepseek/deepseek-v4-pro',
+            host: 'deepseek' as const,
             auth: { kind: 'api-key', key_env: 'TEST_KEY' },
           },
           runtime: {

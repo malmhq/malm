@@ -1,3 +1,4 @@
+import { agentModelLabel } from '@malm/eval-contracts';
 import { minimumRedactedKnownValueLength } from '@malm/contracts';
 import { escapeHtml as html, type ReportExecution } from './state/html-format.ts';
 import { icon } from './icons.ts';
@@ -90,7 +91,7 @@ export const renderColumns = (execution: ReportExecution, agentLogos: string[]):
   execution.agents
     .map(
       (agent, index) =>
-        `<th scope="col"><div class="client">${(agentLogos[index] ?? '').replace('<svg ', '<svg class="client-logo" aria-hidden="true" ')}${agentNames[agent.kind]}</div><div class="model">${html(agent.model)}</div></th>`,
+        `<th scope="col"><div class="client">${(agentLogos[index] ?? '').replace('<svg ', '<svg class="client-logo" aria-hidden="true" ')}${agentNames[agent.harness]}</div><div class="model">${html(agentModelLabel(agent))}</div></th>`,
     )
     .join('');
 

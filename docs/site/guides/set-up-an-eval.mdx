@@ -38,8 +38,8 @@ Pick your agent interface. Each example is a complete `eval.json`. The local ser
       "agents": {
         "trials": [
           {
-            "kind": "claude",
-            "model": "MODEL",
+            "harness": "claude",
+            "model": "anthropic/MODEL",
             "auth": { "kind": "api-key", "key_env": "ANTHROPIC_API_KEY" }
           }
         ]
@@ -86,8 +86,8 @@ Pick your agent interface. Each example is a complete `eval.json`. The local ser
       "agents": {
         "trials": [
           {
-            "kind": "claude",
-            "model": "MODEL",
+            "harness": "claude",
+            "model": "anthropic/MODEL",
             "auth": { "kind": "api-key", "key_env": "ANTHROPIC_API_KEY" }
           }
         ]
@@ -131,8 +131,8 @@ Pick your agent interface. Each example is a complete `eval.json`. The local ser
       "agents": {
         "trials": [
           {
-            "kind": "claude",
-            "model": "MODEL",
+            "harness": "claude",
+            "model": "anthropic/MODEL",
             "auth": { "kind": "api-key", "key_env": "ANTHROPIC_API_KEY" }
           }
         ]
@@ -167,8 +167,8 @@ Pick your agent interface. Each example is a complete `eval.json`. The local ser
       "agents": {
         "trials": [
           {
-            "kind": "claude",
-            "model": "MODEL",
+            "harness": "claude",
+            "model": "anthropic/MODEL",
             "auth": { "kind": "api-key", "key_env": "ANTHROPIC_API_KEY" }
           }
         ]
@@ -304,27 +304,28 @@ Each plugin source is pinned, and the report records it with the SHA-256 of the 
 
 ## agents
 
-Which agents try the tasks. Each agent runs every scenario. A `kind` and `model` pair may appear once.
+Which agents try the tasks. Each agent runs every scenario. A `harness`, `model` and `host` combination may appear once.
 
-| `kind`     | Agent       | Key (`auth.key_env`)                                                                          |
-| ---------- | ----------- | --------------------------------------------------------------------------------------------- |
-| `claude`   | Claude Code | `ANTHROPIC_API_KEY`                                                                           |
-| `codex`    | Codex       | `OPENAI_API_KEY`                                                                              |
-| `opencode` | OpenCode    | `DEEPSEEK_API_KEY` for `deepseek/...` models, `OPENCODE_API_KEY` for `opencode-go/...` models |
+| `harness`  | Agent       | Models          | Key (`auth.key_env`)                                                  |
+| ---------- | ----------- | --------------- | --------------------------------------------------------------------- |
+| `claude`   | Claude Code | `anthropic/...` | `ANTHROPIC_API_KEY`                                                   |
+| `codex`    | Codex       | `openai/...`    | `OPENAI_API_KEY`                                                      |
+| `opencode` | OpenCode    | any lab         | `DEEPSEEK_API_KEY` on `deepseek`, `OPENCODE_API_KEY` on `opencode-go` |
 
-Replace `MODEL` in the examples with the model you want. The model is
-chosen here. For OpenCode the provider is the part of `model` before the first `/` (`anthropic`,
-`openai`, `deepseek` or `opencode-go`), so `opencode-go/deepseek-v4.1-flash` needs the `opencode-go`
-secret, not `deepseek`.
+Replace `MODEL` in the examples with the model you want, written as `lab/model`, such as
+`anthropic/claude-sonnet-5-6`. `host` is where the model is served: `anthropic`, `openai`, `deepseek`
+or `opencode-go`. It defaults to the model's lab, so you set it only for OpenCode Go or another lab.
+`deepseek/deepseek-v4.1-flash` with `"host": "opencode-go"` needs the `opencode-go` secret, not
+`deepseek`.
 
 The trial's own agent also reviews its trials unless you set `agents.reviewer`. An OpenCode reviewer
 knows only the models built into its OpenCode version, so a newer OpenCode Go model, such as
 `qwen4-max`, can run its trials and still fail in review or analysis. Set `agents.reviewer` and
 `agents.analyst` to another agent for it.
 
-`auth.key_env` names the model key. Any name works; the table shows the usual ones. Declare the same name in `env`. For a plan login, use `"auth": { "kind": "claude-plan" }` (claude) or `{ "kind": "chatgpt-plan" }` (codex) or `{ "kind": "opencode-go-plan" }` (opencode, an `opencode-go/...` model) instead; see [eval.json](/guides/run-an-eval#plan-logins).
-The key itself stays in the organization's `model` secret named after the provider, never in
-`eval.json`. Before the first run, add one for each provider with
+`auth.key_env` names the model key. Any name works; the table shows the usual ones. Declare the same name in `env`. For a plan login, use `"auth": { "kind": "claude-plan" }` (claude) or `{ "kind": "chatgpt-plan" }` (codex) or `{ "kind": "opencode-go-plan" }` (opencode, `"host": "opencode-go"`) instead; see [eval.json](/guides/run-an-eval#plan-logins).
+The key itself stays in the organization's `model` secret named after the host, never in
+`eval.json`. Before the first run, add one for each host with
 `malm secrets add <anthropic|openai|deepseek|opencode-go> --use model --from-env <VARIABLE>`. `opencode-go` takes a key
 from the OpenCode console and bills your OpenCode Go subscription.
 See [Run an eval](/guides/run-an-eval).
@@ -338,8 +339,8 @@ Each tab is the `agents` and `env` part of an `eval.json`. The rest of the file 
       "agents": {
         "trials": [
           {
-            "kind": "claude",
-            "model": "MODEL",
+            "harness": "claude",
+            "model": "anthropic/MODEL",
             "auth": { "kind": "api-key", "key_env": "ANTHROPIC_API_KEY" }
           }
         ]
@@ -354,8 +355,8 @@ Each tab is the `agents` and `env` part of an `eval.json`. The rest of the file 
       "agents": {
         "trials": [
           {
-            "kind": "codex",
-            "model": "MODEL",
+            "harness": "codex",
+            "model": "openai/MODEL",
             "auth": { "kind": "api-key", "key_env": "OPENAI_API_KEY" }
           }
         ]
@@ -370,7 +371,7 @@ Each tab is the `agents` and `env` part of an `eval.json`. The rest of the file 
       "agents": {
         "trials": [
           {
-            "kind": "opencode",
+            "harness": "opencode",
             "model": "deepseek/MODEL",
             "auth": { "kind": "api-key", "key_env": "DEEPSEEK_API_KEY" }
           }
@@ -387,8 +388,9 @@ Each tab is the `agents` and `env` part of an `eval.json`. The rest of the file 
       "agents": {
         "trials": [
           {
-            "kind": "opencode",
-            "model": "opencode-go/deepseek-v4.1-flash",
+            "harness": "opencode",
+            "model": "deepseek/deepseek-v4.1-flash",
+            "host": "opencode-go",
             "auth": { "kind": "api-key", "key_env": "OPENCODE_API_KEY" }
           }
         ]
@@ -404,17 +406,17 @@ Each tab is the `agents` and `env` part of an `eval.json`. The rest of the file 
       "agents": {
         "trials": [
           {
-            "kind": "claude",
-            "model": "MODEL",
+            "harness": "claude",
+            "model": "anthropic/MODEL",
             "auth": { "kind": "api-key", "key_env": "ANTHROPIC_API_KEY" }
           },
           {
-            "kind": "codex",
-            "model": "MODEL",
+            "harness": "codex",
+            "model": "openai/MODEL",
             "auth": { "kind": "api-key", "key_env": "OPENAI_API_KEY" }
           },
           {
-            "kind": "opencode",
+            "harness": "opencode",
             "model": "deepseek/MODEL",
             "auth": { "kind": "api-key", "key_env": "DEEPSEEK_API_KEY" }
           }

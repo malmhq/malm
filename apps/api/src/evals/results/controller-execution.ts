@@ -1,3 +1,4 @@
+import { sealedConfigHash } from './sealed-config.ts';
 import { sql } from 'drizzle-orm';
 import type { Transaction } from '../../database/connection.ts';
 import {
@@ -126,7 +127,7 @@ export const readControllerExecutionResultRow = async (
   baseline?: string,
 ) => {
   const result = await client.execute(
-    sql`SELECT e.config AS config_snapshot,e.inputs AS input_manifest,e.selection->'manifest' AS selection_manifest,
+    sql`SELECT e.config AS config_snapshot,e.sealed_config_sha256,e.inputs AS input_manifest,e.selection->'manifest' AS selection_manifest,
       s.preparation,s.action AS controller_action,
       s.result_head,s.checkpoint,r.request AS work_request
       FROM malm.executions e
@@ -158,10 +159,11 @@ export const readControllerExecutionResultRow = async (
       id: ids.execution,
     }),
     scenarios: row.config_snapshot.scenarios,
-    config_sha256: canonicalJson(toJsonValue(row.config_snapshot)).hash,
+    config_sha256: sealedConfigHash({ config: row.config_snapshot, ...row }),
     input_sha256: row.input_manifest.sha256,
     preparation_sha256: row.preparation ? canonicalJson(toJsonValue(row.preparation)).hash : null,
     selection_sha256: selection.sha256,
+    predates_agent_shape: Boolean(row.sealed_config_sha256),
   };
 };
 

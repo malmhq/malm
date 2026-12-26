@@ -52,9 +52,9 @@ trend() {
       executions: ([if $with then run("before"; $base) else empty end, run("now"; $now)]),
       base_execution_id: (if $with then "before" else null end),
       series: [
-        {scenario_id: "a", kind: "claude", model: "m",
+        {scenario_id: "a", harness: "claude", model: "anthropic/m",
          points: [(if $with then point("before"; 1; 1) else empty end), point("now"; 0; 1)]},
-        {scenario_id: "b|`<img>\n[x](y) @team", kind: "codex", model: "m", points: [point("now"; 1; 1)]}
+        {scenario_id: "b|`<img>\n[x](y) @team", harness: "codex", model: "openai/m", points: [point("now"; 1; 1)]}
       ]}}' > "$work/trend.json"
 }
 

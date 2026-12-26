@@ -72,7 +72,7 @@ const adapterRequest = async (
     dockerfile: definition.dockerfile,
     files: definition.files,
     request: {
-      agent: input.reviewer.kind === 'claude' ? 'claude-code' : input.reviewer.kind,
+      agent: input.reviewer.harness === 'claude' ? 'claude-code' : input.reviewer.harness,
       model: input.reviewer.model,
       version: input.runtime.client_version,
       prompt: input.prompt,

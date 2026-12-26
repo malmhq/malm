@@ -3,7 +3,7 @@ import { mkdtemp, readFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { evalConfigSchema, enumerateTrials } from '@malm/eval-contracts';
+import { evalAgentSchema, evalConfigSchema, enumerateTrials } from '@malm/eval-contracts';
 import { configureEvaluationAgent } from '../agents/configure-agent.ts';
 import { config, candidate } from './rerun.fixture.ts';
 import { evalMcpForwarderComposeSchema } from './proxies/forwarder-compose.schema.ts';
@@ -18,11 +18,11 @@ const { writeJobConfig } = await import('./harbor/write-job-config.ts');
 test('all agents use native provider configuration', () => {
   expect(evalConfigSchema.parse(config)).toStrictEqual(config);
   for (const kind of ['claude', 'codex', 'opencode'] as const) {
-    const agent = {
-      kind,
-      model: kind === 'opencode' ? 'deepseek/model' : 'model',
-      auth: { kind: 'api-key' as const, key_env: 'SELECTED_KEY' },
-    };
+    const agent = evalAgentSchema.parse({
+      harness: kind,
+      model: `${{ claude: 'anthropic', codex: 'openai', opencode: 'deepseek' }[kind]}/model`,
+      auth: { kind: 'api-key', key_env: 'SELECTED_KEY' },
+    });
     const direct = configureEvaluationAgent(agent);
     expect(direct.agent.kwargs['direct_credential']).toStrictEqual({
       source: 'SELECTED_KEY',
@@ -77,8 +77,9 @@ test('direct execution omits the model sidecar but retains MCP-only authenticati
 
 test('an OpenCode Go agent gets the OpenCode Go key variable', () => {
   const direct = configureEvaluationAgent({
-    kind: 'opencode',
-    model: 'opencode-go/deepseek-v4.1-flash',
+    harness: 'opencode',
+    model: 'deepseek/deepseek-v4.1-flash',
+    host: 'opencode-go',
     auth: { kind: 'api-key', key_env: 'SELECTED_KEY' },
   });
   expect(direct.agent.kwargs['direct_credential']).toStrictEqual({

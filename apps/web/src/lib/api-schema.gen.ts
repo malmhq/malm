@@ -3624,9 +3624,16 @@ export interface components {
                     /** @description The agents every scenario runs on. Each one is a separate set of trials. */
                     trials: ({
                         /** @constant */
-                        kind: "claude";
+                        harness: "claude";
+                        /** @description The model as lab/model, for example anthropic/claude-sonnet-5-6. The same model has the same name under every harness and host. */
                         model: string;
-                        /** @description How this agent is paid for: an API key or a plan login. Only this field picks the credential; a saved key or plan is used only where eval.json names it. */
+                        /**
+                         * @description Where the model is served: "anthropic", the default.
+                         * @default anthropic
+                         * @enum {string}
+                         */
+                        host: "anthropic";
+                        /** @description How this agent pays and signs in: an API key or a plan login. Only this field picks the credential; a saved key or plan is used only where eval.json names it. */
                         auth: {
                             /** @constant */
                             kind: "api-key";
@@ -3638,9 +3645,16 @@ export interface components {
                         };
                     } | {
                         /** @constant */
-                        kind: "codex";
+                        harness: "codex";
+                        /** @description The model as lab/model, for example anthropic/claude-sonnet-5-6. The same model has the same name under every harness and host. */
                         model: string;
-                        /** @description How this agent is paid for: an API key or a plan login. Only this field picks the credential; a saved key or plan is used only where eval.json names it. */
+                        /**
+                         * @description Where the model is served: "openai", the default.
+                         * @default openai
+                         * @enum {string}
+                         */
+                        host: "openai";
+                        /** @description How this agent pays and signs in: an API key or a plan login. Only this field picks the credential; a saved key or plan is used only where eval.json names it. */
                         auth: {
                             /** @constant */
                             kind: "api-key";
@@ -3652,10 +3666,10 @@ export interface components {
                         };
                     } | {
                         /** @constant */
-                        kind: "opencode";
-                        /** @description OpenCode provider/model identifier. The provider must be one of: anthropic, openai, deepseek, opencode-go. Name the API key variable in env; the key comes from the organization's model secret. */
+                        harness: "opencode";
+                        /** @description The model as lab/model, for example anthropic/claude-sonnet-5-6. The same model has the same name under every harness and host. */
                         model: string;
-                        /** @description How this agent is paid for: an API key or a plan login. Only this field picks the credential; a saved key or plan is used only where eval.json names it. */
+                        /** @description How this agent pays and signs in: an API key or a plan login. Only this field picks the credential; a saved key or plan is used only where eval.json names it. */
                         auth: {
                             /** @constant */
                             kind: "api-key";
@@ -3665,13 +3679,25 @@ export interface components {
                             /** @constant */
                             kind: "opencode-go-plan";
                         };
+                        /**
+                         * @description Where the model is served: "anthropic", "openai", "deepseek", "opencode-go". Leave it out to call the lab's own API, when the lab is one of these.
+                         * @enum {string}
+                         */
+                        host?: "anthropic" | "openai" | "deepseek" | "opencode-go";
                     })[];
                     /** @description The agent, model and credential that review every trial. Leave it out to review each trial with its own agent, model and credential. */
                     reviewer?: {
                         /** @constant */
-                        kind: "claude";
+                        harness: "claude";
+                        /** @description The model as lab/model, for example anthropic/claude-sonnet-5-6. The same model has the same name under every harness and host. */
                         model: string;
-                        /** @description How this agent is paid for: an API key or a plan login. Only this field picks the credential; a saved key or plan is used only where eval.json names it. */
+                        /**
+                         * @description Where the model is served: "anthropic", the default.
+                         * @default anthropic
+                         * @enum {string}
+                         */
+                        host: "anthropic";
+                        /** @description How this agent pays and signs in: an API key or a plan login. Only this field picks the credential; a saved key or plan is used only where eval.json names it. */
                         auth: {
                             /** @constant */
                             kind: "api-key";
@@ -3683,9 +3709,16 @@ export interface components {
                         };
                     } | {
                         /** @constant */
-                        kind: "codex";
+                        harness: "codex";
+                        /** @description The model as lab/model, for example anthropic/claude-sonnet-5-6. The same model has the same name under every harness and host. */
                         model: string;
-                        /** @description How this agent is paid for: an API key or a plan login. Only this field picks the credential; a saved key or plan is used only where eval.json names it. */
+                        /**
+                         * @description Where the model is served: "openai", the default.
+                         * @default openai
+                         * @enum {string}
+                         */
+                        host: "openai";
+                        /** @description How this agent pays and signs in: an API key or a plan login. Only this field picks the credential; a saved key or plan is used only where eval.json names it. */
                         auth: {
                             /** @constant */
                             kind: "api-key";
@@ -3697,10 +3730,10 @@ export interface components {
                         };
                     } | {
                         /** @constant */
-                        kind: "opencode";
-                        /** @description OpenCode provider/model identifier. The provider must be one of: anthropic, openai, deepseek, opencode-go. Name the API key variable in env; the key comes from the organization's model secret. */
+                        harness: "opencode";
+                        /** @description The model as lab/model, for example anthropic/claude-sonnet-5-6. The same model has the same name under every harness and host. */
                         model: string;
-                        /** @description How this agent is paid for: an API key or a plan login. Only this field picks the credential; a saved key or plan is used only where eval.json names it. */
+                        /** @description How this agent pays and signs in: an API key or a plan login. Only this field picks the credential; a saved key or plan is used only where eval.json names it. */
                         auth: {
                             /** @constant */
                             kind: "api-key";
@@ -3710,13 +3743,25 @@ export interface components {
                             /** @constant */
                             kind: "opencode-go-plan";
                         };
+                        /**
+                         * @description Where the model is served: "anthropic", "openai", "deepseek", "opencode-go". Leave it out to call the lab's own API, when the lab is one of these.
+                         * @enum {string}
+                         */
+                        host?: "anthropic" | "openai" | "deepseek" | "opencode-go";
                     };
                     /** @description The agent, model and credential that run the analysis. Leave it out to analyze with the chosen trial agent, model and credential. */
                     analyst?: {
                         /** @constant */
-                        kind: "claude";
+                        harness: "claude";
+                        /** @description The model as lab/model, for example anthropic/claude-sonnet-5-6. The same model has the same name under every harness and host. */
                         model: string;
-                        /** @description How this agent is paid for: an API key or a plan login. Only this field picks the credential; a saved key or plan is used only where eval.json names it. */
+                        /**
+                         * @description Where the model is served: "anthropic", the default.
+                         * @default anthropic
+                         * @enum {string}
+                         */
+                        host: "anthropic";
+                        /** @description How this agent pays and signs in: an API key or a plan login. Only this field picks the credential; a saved key or plan is used only where eval.json names it. */
                         auth: {
                             /** @constant */
                             kind: "api-key";
@@ -3728,9 +3773,16 @@ export interface components {
                         };
                     } | {
                         /** @constant */
-                        kind: "codex";
+                        harness: "codex";
+                        /** @description The model as lab/model, for example anthropic/claude-sonnet-5-6. The same model has the same name under every harness and host. */
                         model: string;
-                        /** @description How this agent is paid for: an API key or a plan login. Only this field picks the credential; a saved key or plan is used only where eval.json names it. */
+                        /**
+                         * @description Where the model is served: "openai", the default.
+                         * @default openai
+                         * @enum {string}
+                         */
+                        host: "openai";
+                        /** @description How this agent pays and signs in: an API key or a plan login. Only this field picks the credential; a saved key or plan is used only where eval.json names it. */
                         auth: {
                             /** @constant */
                             kind: "api-key";
@@ -3742,10 +3794,10 @@ export interface components {
                         };
                     } | {
                         /** @constant */
-                        kind: "opencode";
-                        /** @description OpenCode provider/model identifier. The provider must be one of: anthropic, openai, deepseek, opencode-go. Name the API key variable in env; the key comes from the organization's model secret. */
+                        harness: "opencode";
+                        /** @description The model as lab/model, for example anthropic/claude-sonnet-5-6. The same model has the same name under every harness and host. */
                         model: string;
-                        /** @description How this agent is paid for: an API key or a plan login. Only this field picks the credential; a saved key or plan is used only where eval.json names it. */
+                        /** @description How this agent pays and signs in: an API key or a plan login. Only this field picks the credential; a saved key or plan is used only where eval.json names it. */
                         auth: {
                             /** @constant */
                             kind: "api-key";
@@ -3755,6 +3807,11 @@ export interface components {
                             /** @constant */
                             kind: "opencode-go-plan";
                         };
+                        /**
+                         * @description Where the model is served: "anthropic", "openai", "deepseek", "opencode-go". Leave it out to call the lab's own API, when the lab is one of these.
+                         * @enum {string}
+                         */
+                        host?: "anthropic" | "openai" | "deepseek" | "opencode-go";
                     };
                 };
                 /**
@@ -4212,9 +4269,16 @@ export interface components {
                     /** @description The agents every scenario runs on. Each one is a separate set of trials. */
                     trials: ({
                         /** @constant */
-                        kind: "claude";
+                        harness: "claude";
+                        /** @description The model as lab/model, for example anthropic/claude-sonnet-5-6. The same model has the same name under every harness and host. */
                         model: string;
-                        /** @description How this agent is paid for: an API key or a plan login. Only this field picks the credential; a saved key or plan is used only where eval.json names it. */
+                        /**
+                         * @description Where the model is served: "anthropic", the default.
+                         * @default anthropic
+                         * @enum {string}
+                         */
+                        host: "anthropic";
+                        /** @description How this agent pays and signs in: an API key or a plan login. Only this field picks the credential; a saved key or plan is used only where eval.json names it. */
                         auth: {
                             /** @constant */
                             kind: "api-key";
@@ -4226,9 +4290,16 @@ export interface components {
                         };
                     } | {
                         /** @constant */
-                        kind: "codex";
+                        harness: "codex";
+                        /** @description The model as lab/model, for example anthropic/claude-sonnet-5-6. The same model has the same name under every harness and host. */
                         model: string;
-                        /** @description How this agent is paid for: an API key or a plan login. Only this field picks the credential; a saved key or plan is used only where eval.json names it. */
+                        /**
+                         * @description Where the model is served: "openai", the default.
+                         * @default openai
+                         * @enum {string}
+                         */
+                        host: "openai";
+                        /** @description How this agent pays and signs in: an API key or a plan login. Only this field picks the credential; a saved key or plan is used only where eval.json names it. */
                         auth: {
                             /** @constant */
                             kind: "api-key";
@@ -4240,10 +4311,10 @@ export interface components {
                         };
                     } | {
                         /** @constant */
-                        kind: "opencode";
-                        /** @description OpenCode provider/model identifier. The provider must be one of: anthropic, openai, deepseek, opencode-go. Name the API key variable in env; the key comes from the organization's model secret. */
+                        harness: "opencode";
+                        /** @description The model as lab/model, for example anthropic/claude-sonnet-5-6. The same model has the same name under every harness and host. */
                         model: string;
-                        /** @description How this agent is paid for: an API key or a plan login. Only this field picks the credential; a saved key or plan is used only where eval.json names it. */
+                        /** @description How this agent pays and signs in: an API key or a plan login. Only this field picks the credential; a saved key or plan is used only where eval.json names it. */
                         auth: {
                             /** @constant */
                             kind: "api-key";
@@ -4253,13 +4324,25 @@ export interface components {
                             /** @constant */
                             kind: "opencode-go-plan";
                         };
+                        /**
+                         * @description Where the model is served: "anthropic", "openai", "deepseek", "opencode-go". Leave it out to call the lab's own API, when the lab is one of these.
+                         * @enum {string}
+                         */
+                        host?: "anthropic" | "openai" | "deepseek" | "opencode-go";
                     })[];
                     /** @description The agent, model and credential that review every trial. Leave it out to review each trial with its own agent, model and credential. */
                     reviewer?: {
                         /** @constant */
-                        kind: "claude";
+                        harness: "claude";
+                        /** @description The model as lab/model, for example anthropic/claude-sonnet-5-6. The same model has the same name under every harness and host. */
                         model: string;
-                        /** @description How this agent is paid for: an API key or a plan login. Only this field picks the credential; a saved key or plan is used only where eval.json names it. */
+                        /**
+                         * @description Where the model is served: "anthropic", the default.
+                         * @default anthropic
+                         * @enum {string}
+                         */
+                        host: "anthropic";
+                        /** @description How this agent pays and signs in: an API key or a plan login. Only this field picks the credential; a saved key or plan is used only where eval.json names it. */
                         auth: {
                             /** @constant */
                             kind: "api-key";
@@ -4271,9 +4354,16 @@ export interface components {
                         };
                     } | {
                         /** @constant */
-                        kind: "codex";
+                        harness: "codex";
+                        /** @description The model as lab/model, for example anthropic/claude-sonnet-5-6. The same model has the same name under every harness and host. */
                         model: string;
-                        /** @description How this agent is paid for: an API key or a plan login. Only this field picks the credential; a saved key or plan is used only where eval.json names it. */
+                        /**
+                         * @description Where the model is served: "openai", the default.
+                         * @default openai
+                         * @enum {string}
+                         */
+                        host: "openai";
+                        /** @description How this agent pays and signs in: an API key or a plan login. Only this field picks the credential; a saved key or plan is used only where eval.json names it. */
                         auth: {
                             /** @constant */
                             kind: "api-key";
@@ -4285,10 +4375,10 @@ export interface components {
                         };
                     } | {
                         /** @constant */
-                        kind: "opencode";
-                        /** @description OpenCode provider/model identifier. The provider must be one of: anthropic, openai, deepseek, opencode-go. Name the API key variable in env; the key comes from the organization's model secret. */
+                        harness: "opencode";
+                        /** @description The model as lab/model, for example anthropic/claude-sonnet-5-6. The same model has the same name under every harness and host. */
                         model: string;
-                        /** @description How this agent is paid for: an API key or a plan login. Only this field picks the credential; a saved key or plan is used only where eval.json names it. */
+                        /** @description How this agent pays and signs in: an API key or a plan login. Only this field picks the credential; a saved key or plan is used only where eval.json names it. */
                         auth: {
                             /** @constant */
                             kind: "api-key";
@@ -4298,13 +4388,25 @@ export interface components {
                             /** @constant */
                             kind: "opencode-go-plan";
                         };
+                        /**
+                         * @description Where the model is served: "anthropic", "openai", "deepseek", "opencode-go". Leave it out to call the lab's own API, when the lab is one of these.
+                         * @enum {string}
+                         */
+                        host?: "anthropic" | "openai" | "deepseek" | "opencode-go";
                     };
                     /** @description The agent, model and credential that run the analysis. Leave it out to analyze with the chosen trial agent, model and credential. */
                     analyst?: {
                         /** @constant */
-                        kind: "claude";
+                        harness: "claude";
+                        /** @description The model as lab/model, for example anthropic/claude-sonnet-5-6. The same model has the same name under every harness and host. */
                         model: string;
-                        /** @description How this agent is paid for: an API key or a plan login. Only this field picks the credential; a saved key or plan is used only where eval.json names it. */
+                        /**
+                         * @description Where the model is served: "anthropic", the default.
+                         * @default anthropic
+                         * @enum {string}
+                         */
+                        host: "anthropic";
+                        /** @description How this agent pays and signs in: an API key or a plan login. Only this field picks the credential; a saved key or plan is used only where eval.json names it. */
                         auth: {
                             /** @constant */
                             kind: "api-key";
@@ -4316,9 +4418,16 @@ export interface components {
                         };
                     } | {
                         /** @constant */
-                        kind: "codex";
+                        harness: "codex";
+                        /** @description The model as lab/model, for example anthropic/claude-sonnet-5-6. The same model has the same name under every harness and host. */
                         model: string;
-                        /** @description How this agent is paid for: an API key or a plan login. Only this field picks the credential; a saved key or plan is used only where eval.json names it. */
+                        /**
+                         * @description Where the model is served: "openai", the default.
+                         * @default openai
+                         * @enum {string}
+                         */
+                        host: "openai";
+                        /** @description How this agent pays and signs in: an API key or a plan login. Only this field picks the credential; a saved key or plan is used only where eval.json names it. */
                         auth: {
                             /** @constant */
                             kind: "api-key";
@@ -4330,10 +4439,10 @@ export interface components {
                         };
                     } | {
                         /** @constant */
-                        kind: "opencode";
-                        /** @description OpenCode provider/model identifier. The provider must be one of: anthropic, openai, deepseek, opencode-go. Name the API key variable in env; the key comes from the organization's model secret. */
+                        harness: "opencode";
+                        /** @description The model as lab/model, for example anthropic/claude-sonnet-5-6. The same model has the same name under every harness and host. */
                         model: string;
-                        /** @description How this agent is paid for: an API key or a plan login. Only this field picks the credential; a saved key or plan is used only where eval.json names it. */
+                        /** @description How this agent pays and signs in: an API key or a plan login. Only this field picks the credential; a saved key or plan is used only where eval.json names it. */
                         auth: {
                             /** @constant */
                             kind: "api-key";
@@ -4343,6 +4452,11 @@ export interface components {
                             /** @constant */
                             kind: "opencode-go-plan";
                         };
+                        /**
+                         * @description Where the model is served: "anthropic", "openai", "deepseek", "opencode-go". Leave it out to call the lab's own API, when the lab is one of these.
+                         * @enum {string}
+                         */
+                        host?: "anthropic" | "openai" | "deepseek" | "opencode-go";
                     };
                 };
                 /**
@@ -4620,8 +4734,9 @@ export interface components {
                 updated_at: string;
                 scenario_count: number;
                 agents: {
-                    kind: string;
+                    harness: string;
                     model: string;
+                    host: string;
                 }[];
                 last_execution_status: ("queued" | "preparing" | "running" | "finalizing" | "completed" | "failed" | "stopping" | "cancelled" | "unknown") | null;
                 last_execution_verdict: ("passed" | "failed" | "incomplete") | null;
@@ -4806,9 +4921,16 @@ export interface components {
                     /** @description The agents every scenario runs on. Each one is a separate set of trials. */
                     trials: ({
                         /** @constant */
-                        kind: "claude";
+                        harness: "claude";
+                        /** @description The model as lab/model, for example anthropic/claude-sonnet-5-6. The same model has the same name under every harness and host. */
                         model: string;
-                        /** @description How this agent is paid for: an API key or a plan login. Only this field picks the credential; a saved key or plan is used only where eval.json names it. */
+                        /**
+                         * @description Where the model is served: "anthropic", the default.
+                         * @default anthropic
+                         * @enum {string}
+                         */
+                        host: "anthropic";
+                        /** @description How this agent pays and signs in: an API key or a plan login. Only this field picks the credential; a saved key or plan is used only where eval.json names it. */
                         auth: {
                             /** @constant */
                             kind: "api-key";
@@ -4820,9 +4942,16 @@ export interface components {
                         };
                     } | {
                         /** @constant */
-                        kind: "codex";
+                        harness: "codex";
+                        /** @description The model as lab/model, for example anthropic/claude-sonnet-5-6. The same model has the same name under every harness and host. */
                         model: string;
-                        /** @description How this agent is paid for: an API key or a plan login. Only this field picks the credential; a saved key or plan is used only where eval.json names it. */
+                        /**
+                         * @description Where the model is served: "openai", the default.
+                         * @default openai
+                         * @enum {string}
+                         */
+                        host: "openai";
+                        /** @description How this agent pays and signs in: an API key or a plan login. Only this field picks the credential; a saved key or plan is used only where eval.json names it. */
                         auth: {
                             /** @constant */
                             kind: "api-key";
@@ -4834,10 +4963,10 @@ export interface components {
                         };
                     } | {
                         /** @constant */
-                        kind: "opencode";
-                        /** @description OpenCode provider/model identifier. The provider must be one of: anthropic, openai, deepseek, opencode-go. Name the API key variable in env; the key comes from the organization's model secret. */
+                        harness: "opencode";
+                        /** @description The model as lab/model, for example anthropic/claude-sonnet-5-6. The same model has the same name under every harness and host. */
                         model: string;
-                        /** @description How this agent is paid for: an API key or a plan login. Only this field picks the credential; a saved key or plan is used only where eval.json names it. */
+                        /** @description How this agent pays and signs in: an API key or a plan login. Only this field picks the credential; a saved key or plan is used only where eval.json names it. */
                         auth: {
                             /** @constant */
                             kind: "api-key";
@@ -4847,13 +4976,25 @@ export interface components {
                             /** @constant */
                             kind: "opencode-go-plan";
                         };
+                        /**
+                         * @description Where the model is served: "anthropic", "openai", "deepseek", "opencode-go". Leave it out to call the lab's own API, when the lab is one of these.
+                         * @enum {string}
+                         */
+                        host?: "anthropic" | "openai" | "deepseek" | "opencode-go";
                     })[];
                     /** @description The agent, model and credential that review every trial. Leave it out to review each trial with its own agent, model and credential. */
                     reviewer?: {
                         /** @constant */
-                        kind: "claude";
+                        harness: "claude";
+                        /** @description The model as lab/model, for example anthropic/claude-sonnet-5-6. The same model has the same name under every harness and host. */
                         model: string;
-                        /** @description How this agent is paid for: an API key or a plan login. Only this field picks the credential; a saved key or plan is used only where eval.json names it. */
+                        /**
+                         * @description Where the model is served: "anthropic", the default.
+                         * @default anthropic
+                         * @enum {string}
+                         */
+                        host: "anthropic";
+                        /** @description How this agent pays and signs in: an API key or a plan login. Only this field picks the credential; a saved key or plan is used only where eval.json names it. */
                         auth: {
                             /** @constant */
                             kind: "api-key";
@@ -4865,9 +5006,16 @@ export interface components {
                         };
                     } | {
                         /** @constant */
-                        kind: "codex";
+                        harness: "codex";
+                        /** @description The model as lab/model, for example anthropic/claude-sonnet-5-6. The same model has the same name under every harness and host. */
                         model: string;
-                        /** @description How this agent is paid for: an API key or a plan login. Only this field picks the credential; a saved key or plan is used only where eval.json names it. */
+                        /**
+                         * @description Where the model is served: "openai", the default.
+                         * @default openai
+                         * @enum {string}
+                         */
+                        host: "openai";
+                        /** @description How this agent pays and signs in: an API key or a plan login. Only this field picks the credential; a saved key or plan is used only where eval.json names it. */
                         auth: {
                             /** @constant */
                             kind: "api-key";
@@ -4879,10 +5027,10 @@ export interface components {
                         };
                     } | {
                         /** @constant */
-                        kind: "opencode";
-                        /** @description OpenCode provider/model identifier. The provider must be one of: anthropic, openai, deepseek, opencode-go. Name the API key variable in env; the key comes from the organization's model secret. */
+                        harness: "opencode";
+                        /** @description The model as lab/model, for example anthropic/claude-sonnet-5-6. The same model has the same name under every harness and host. */
                         model: string;
-                        /** @description How this agent is paid for: an API key or a plan login. Only this field picks the credential; a saved key or plan is used only where eval.json names it. */
+                        /** @description How this agent pays and signs in: an API key or a plan login. Only this field picks the credential; a saved key or plan is used only where eval.json names it. */
                         auth: {
                             /** @constant */
                             kind: "api-key";
@@ -4892,13 +5040,25 @@ export interface components {
                             /** @constant */
                             kind: "opencode-go-plan";
                         };
+                        /**
+                         * @description Where the model is served: "anthropic", "openai", "deepseek", "opencode-go". Leave it out to call the lab's own API, when the lab is one of these.
+                         * @enum {string}
+                         */
+                        host?: "anthropic" | "openai" | "deepseek" | "opencode-go";
                     };
                     /** @description The agent, model and credential that run the analysis. Leave it out to analyze with the chosen trial agent, model and credential. */
                     analyst?: {
                         /** @constant */
-                        kind: "claude";
+                        harness: "claude";
+                        /** @description The model as lab/model, for example anthropic/claude-sonnet-5-6. The same model has the same name under every harness and host. */
                         model: string;
-                        /** @description How this agent is paid for: an API key or a plan login. Only this field picks the credential; a saved key or plan is used only where eval.json names it. */
+                        /**
+                         * @description Where the model is served: "anthropic", the default.
+                         * @default anthropic
+                         * @enum {string}
+                         */
+                        host: "anthropic";
+                        /** @description How this agent pays and signs in: an API key or a plan login. Only this field picks the credential; a saved key or plan is used only where eval.json names it. */
                         auth: {
                             /** @constant */
                             kind: "api-key";
@@ -4910,9 +5070,16 @@ export interface components {
                         };
                     } | {
                         /** @constant */
-                        kind: "codex";
+                        harness: "codex";
+                        /** @description The model as lab/model, for example anthropic/claude-sonnet-5-6. The same model has the same name under every harness and host. */
                         model: string;
-                        /** @description How this agent is paid for: an API key or a plan login. Only this field picks the credential; a saved key or plan is used only where eval.json names it. */
+                        /**
+                         * @description Where the model is served: "openai", the default.
+                         * @default openai
+                         * @enum {string}
+                         */
+                        host: "openai";
+                        /** @description How this agent pays and signs in: an API key or a plan login. Only this field picks the credential; a saved key or plan is used only where eval.json names it. */
                         auth: {
                             /** @constant */
                             kind: "api-key";
@@ -4924,10 +5091,10 @@ export interface components {
                         };
                     } | {
                         /** @constant */
-                        kind: "opencode";
-                        /** @description OpenCode provider/model identifier. The provider must be one of: anthropic, openai, deepseek, opencode-go. Name the API key variable in env; the key comes from the organization's model secret. */
+                        harness: "opencode";
+                        /** @description The model as lab/model, for example anthropic/claude-sonnet-5-6. The same model has the same name under every harness and host. */
                         model: string;
-                        /** @description How this agent is paid for: an API key or a plan login. Only this field picks the credential; a saved key or plan is used only where eval.json names it. */
+                        /** @description How this agent pays and signs in: an API key or a plan login. Only this field picks the credential; a saved key or plan is used only where eval.json names it. */
                         auth: {
                             /** @constant */
                             kind: "api-key";
@@ -4937,6 +5104,11 @@ export interface components {
                             /** @constant */
                             kind: "opencode-go-plan";
                         };
+                        /**
+                         * @description Where the model is served: "anthropic", "openai", "deepseek", "opencode-go". Leave it out to call the lab's own API, when the lab is one of these.
+                         * @enum {string}
+                         */
+                        host?: "anthropic" | "openai" | "deepseek" | "opencode-go";
                     };
                 };
                 /**
@@ -5586,6 +5758,8 @@ export interface components {
                     coding_agent: "codex" | "claude" | "opencode";
                     model: string;
                     /** @enum {string} */
+                    host?: "anthropic" | "openai" | "deepseek" | "opencode-go";
+                    /** @enum {string} */
                     auth_method: "api-key" | "chatgpt-plan" | "claude-plan" | "opencode-go-plan";
                     summary: {
                         passed: number;
@@ -5619,6 +5793,8 @@ export interface components {
                     /** @enum {string} */
                     coding_agent: "codex" | "claude" | "opencode";
                     model: string;
+                    /** @enum {string} */
+                    host?: "anthropic" | "openai" | "deepseek" | "opencode-go";
                     /** @enum {string} */
                     auth_method: "api-key" | "chatgpt-plan" | "claude-plan" | "opencode-go-plan";
                     coding_agent_version?: string;
@@ -5802,6 +5978,8 @@ export interface components {
                     coding_agent: "codex" | "claude" | "opencode";
                     model: string;
                     /** @enum {string} */
+                    host?: "anthropic" | "openai" | "deepseek" | "opencode-go";
+                    /** @enum {string} */
                     auth_method: "api-key" | "chatgpt-plan" | "claude-plan" | "opencode-go-plan";
                     trials_passed: number;
                     trials_total: number;
@@ -5886,6 +6064,8 @@ export interface components {
                 /** @enum {string} */
                 coding_agent: "codex" | "claude" | "opencode";
                 model: string;
+                /** @enum {string} */
+                host?: "anthropic" | "openai" | "deepseek" | "opencode-go";
                 reasoning_effort?: "high" | null;
             };
             /** @enum {string} */
@@ -6370,9 +6550,16 @@ export interface components {
                     /** @description The agents every scenario runs on. Each one is a separate set of trials. */
                     trials: ({
                         /** @constant */
-                        kind: "claude";
+                        harness: "claude";
+                        /** @description The model as lab/model, for example anthropic/claude-sonnet-5-6. The same model has the same name under every harness and host. */
                         model: string;
-                        /** @description How this agent is paid for: an API key or a plan login. Only this field picks the credential; a saved key or plan is used only where eval.json names it. */
+                        /**
+                         * @description Where the model is served: "anthropic", the default.
+                         * @default anthropic
+                         * @enum {string}
+                         */
+                        host: "anthropic";
+                        /** @description How this agent pays and signs in: an API key or a plan login. Only this field picks the credential; a saved key or plan is used only where eval.json names it. */
                         auth: {
                             /** @constant */
                             kind: "api-key";
@@ -6384,9 +6571,16 @@ export interface components {
                         };
                     } | {
                         /** @constant */
-                        kind: "codex";
+                        harness: "codex";
+                        /** @description The model as lab/model, for example anthropic/claude-sonnet-5-6. The same model has the same name under every harness and host. */
                         model: string;
-                        /** @description How this agent is paid for: an API key or a plan login. Only this field picks the credential; a saved key or plan is used only where eval.json names it. */
+                        /**
+                         * @description Where the model is served: "openai", the default.
+                         * @default openai
+                         * @enum {string}
+                         */
+                        host: "openai";
+                        /** @description How this agent pays and signs in: an API key or a plan login. Only this field picks the credential; a saved key or plan is used only where eval.json names it. */
                         auth: {
                             /** @constant */
                             kind: "api-key";
@@ -6398,10 +6592,10 @@ export interface components {
                         };
                     } | {
                         /** @constant */
-                        kind: "opencode";
-                        /** @description OpenCode provider/model identifier. The provider must be one of: anthropic, openai, deepseek, opencode-go. Name the API key variable in env; the key comes from the organization's model secret. */
+                        harness: "opencode";
+                        /** @description The model as lab/model, for example anthropic/claude-sonnet-5-6. The same model has the same name under every harness and host. */
                         model: string;
-                        /** @description How this agent is paid for: an API key or a plan login. Only this field picks the credential; a saved key or plan is used only where eval.json names it. */
+                        /** @description How this agent pays and signs in: an API key or a plan login. Only this field picks the credential; a saved key or plan is used only where eval.json names it. */
                         auth: {
                             /** @constant */
                             kind: "api-key";
@@ -6411,13 +6605,25 @@ export interface components {
                             /** @constant */
                             kind: "opencode-go-plan";
                         };
+                        /**
+                         * @description Where the model is served: "anthropic", "openai", "deepseek", "opencode-go". Leave it out to call the lab's own API, when the lab is one of these.
+                         * @enum {string}
+                         */
+                        host?: "anthropic" | "openai" | "deepseek" | "opencode-go";
                     })[];
                     /** @description The agent, model and credential that review every trial. Leave it out to review each trial with its own agent, model and credential. */
                     reviewer?: {
                         /** @constant */
-                        kind: "claude";
+                        harness: "claude";
+                        /** @description The model as lab/model, for example anthropic/claude-sonnet-5-6. The same model has the same name under every harness and host. */
                         model: string;
-                        /** @description How this agent is paid for: an API key or a plan login. Only this field picks the credential; a saved key or plan is used only where eval.json names it. */
+                        /**
+                         * @description Where the model is served: "anthropic", the default.
+                         * @default anthropic
+                         * @enum {string}
+                         */
+                        host: "anthropic";
+                        /** @description How this agent pays and signs in: an API key or a plan login. Only this field picks the credential; a saved key or plan is used only where eval.json names it. */
                         auth: {
                             /** @constant */
                             kind: "api-key";
@@ -6429,9 +6635,16 @@ export interface components {
                         };
                     } | {
                         /** @constant */
-                        kind: "codex";
+                        harness: "codex";
+                        /** @description The model as lab/model, for example anthropic/claude-sonnet-5-6. The same model has the same name under every harness and host. */
                         model: string;
-                        /** @description How this agent is paid for: an API key or a plan login. Only this field picks the credential; a saved key or plan is used only where eval.json names it. */
+                        /**
+                         * @description Where the model is served: "openai", the default.
+                         * @default openai
+                         * @enum {string}
+                         */
+                        host: "openai";
+                        /** @description How this agent pays and signs in: an API key or a plan login. Only this field picks the credential; a saved key or plan is used only where eval.json names it. */
                         auth: {
                             /** @constant */
                             kind: "api-key";
@@ -6443,10 +6656,10 @@ export interface components {
                         };
                     } | {
                         /** @constant */
-                        kind: "opencode";
-                        /** @description OpenCode provider/model identifier. The provider must be one of: anthropic, openai, deepseek, opencode-go. Name the API key variable in env; the key comes from the organization's model secret. */
+                        harness: "opencode";
+                        /** @description The model as lab/model, for example anthropic/claude-sonnet-5-6. The same model has the same name under every harness and host. */
                         model: string;
-                        /** @description How this agent is paid for: an API key or a plan login. Only this field picks the credential; a saved key or plan is used only where eval.json names it. */
+                        /** @description How this agent pays and signs in: an API key or a plan login. Only this field picks the credential; a saved key or plan is used only where eval.json names it. */
                         auth: {
                             /** @constant */
                             kind: "api-key";
@@ -6456,13 +6669,25 @@ export interface components {
                             /** @constant */
                             kind: "opencode-go-plan";
                         };
+                        /**
+                         * @description Where the model is served: "anthropic", "openai", "deepseek", "opencode-go". Leave it out to call the lab's own API, when the lab is one of these.
+                         * @enum {string}
+                         */
+                        host?: "anthropic" | "openai" | "deepseek" | "opencode-go";
                     };
                     /** @description The agent, model and credential that run the analysis. Leave it out to analyze with the chosen trial agent, model and credential. */
                     analyst?: {
                         /** @constant */
-                        kind: "claude";
+                        harness: "claude";
+                        /** @description The model as lab/model, for example anthropic/claude-sonnet-5-6. The same model has the same name under every harness and host. */
                         model: string;
-                        /** @description How this agent is paid for: an API key or a plan login. Only this field picks the credential; a saved key or plan is used only where eval.json names it. */
+                        /**
+                         * @description Where the model is served: "anthropic", the default.
+                         * @default anthropic
+                         * @enum {string}
+                         */
+                        host: "anthropic";
+                        /** @description How this agent pays and signs in: an API key or a plan login. Only this field picks the credential; a saved key or plan is used only where eval.json names it. */
                         auth: {
                             /** @constant */
                             kind: "api-key";
@@ -6474,9 +6699,16 @@ export interface components {
                         };
                     } | {
                         /** @constant */
-                        kind: "codex";
+                        harness: "codex";
+                        /** @description The model as lab/model, for example anthropic/claude-sonnet-5-6. The same model has the same name under every harness and host. */
                         model: string;
-                        /** @description How this agent is paid for: an API key or a plan login. Only this field picks the credential; a saved key or plan is used only where eval.json names it. */
+                        /**
+                         * @description Where the model is served: "openai", the default.
+                         * @default openai
+                         * @enum {string}
+                         */
+                        host: "openai";
+                        /** @description How this agent pays and signs in: an API key or a plan login. Only this field picks the credential; a saved key or plan is used only where eval.json names it. */
                         auth: {
                             /** @constant */
                             kind: "api-key";
@@ -6488,10 +6720,10 @@ export interface components {
                         };
                     } | {
                         /** @constant */
-                        kind: "opencode";
-                        /** @description OpenCode provider/model identifier. The provider must be one of: anthropic, openai, deepseek, opencode-go. Name the API key variable in env; the key comes from the organization's model secret. */
+                        harness: "opencode";
+                        /** @description The model as lab/model, for example anthropic/claude-sonnet-5-6. The same model has the same name under every harness and host. */
                         model: string;
-                        /** @description How this agent is paid for: an API key or a plan login. Only this field picks the credential; a saved key or plan is used only where eval.json names it. */
+                        /** @description How this agent pays and signs in: an API key or a plan login. Only this field picks the credential; a saved key or plan is used only where eval.json names it. */
                         auth: {
                             /** @constant */
                             kind: "api-key";
@@ -6501,6 +6733,11 @@ export interface components {
                             /** @constant */
                             kind: "opencode-go-plan";
                         };
+                        /**
+                         * @description Where the model is served: "anthropic", "openai", "deepseek", "opencode-go". Leave it out to call the lab's own API, when the lab is one of these.
+                         * @enum {string}
+                         */
+                        host?: "anthropic" | "openai" | "deepseek" | "opencode-go";
                     };
                 };
                 /**
@@ -6748,6 +6985,7 @@ export interface components {
                     };
                 }[];
             };
+            sealed_config_sha256?: string;
             input_manifest: components["schemas"]["inputReferenceInput"];
             selected_trials: {
                 trial_id: string;
@@ -6997,8 +7235,9 @@ export interface components {
                 commit: string | null;
                 branch: string | null;
                 agents: {
-                    kind: string;
+                    harness: string;
                     model: string;
+                    host: string;
                 }[];
                 trials_total: number;
                 trials_done: number;
@@ -7027,8 +7266,9 @@ export interface components {
             base_execution_id?: string | null;
             series: {
                 scenario_id: string;
-                kind: string;
+                harness: string;
                 model: string;
+                host: string;
                 points: {
                     /** Format: uuid */
                     execution_id: string;
@@ -7535,9 +7775,16 @@ export interface components {
                     /** @description The agents every scenario runs on. Each one is a separate set of trials. */
                     trials: ({
                         /** @constant */
-                        kind: "claude";
+                        harness: "claude";
+                        /** @description The model as lab/model, for example anthropic/claude-sonnet-5-6. The same model has the same name under every harness and host. */
                         model: string;
-                        /** @description How this agent is paid for: an API key or a plan login. Only this field picks the credential; a saved key or plan is used only where eval.json names it. */
+                        /**
+                         * @description Where the model is served: "anthropic", the default.
+                         * @default anthropic
+                         * @enum {string}
+                         */
+                        host: "anthropic";
+                        /** @description How this agent pays and signs in: an API key or a plan login. Only this field picks the credential; a saved key or plan is used only where eval.json names it. */
                         auth: {
                             /** @constant */
                             kind: "api-key";
@@ -7549,9 +7796,16 @@ export interface components {
                         };
                     } | {
                         /** @constant */
-                        kind: "codex";
+                        harness: "codex";
+                        /** @description The model as lab/model, for example anthropic/claude-sonnet-5-6. The same model has the same name under every harness and host. */
                         model: string;
-                        /** @description How this agent is paid for: an API key or a plan login. Only this field picks the credential; a saved key or plan is used only where eval.json names it. */
+                        /**
+                         * @description Where the model is served: "openai", the default.
+                         * @default openai
+                         * @enum {string}
+                         */
+                        host: "openai";
+                        /** @description How this agent pays and signs in: an API key or a plan login. Only this field picks the credential; a saved key or plan is used only where eval.json names it. */
                         auth: {
                             /** @constant */
                             kind: "api-key";
@@ -7563,10 +7817,10 @@ export interface components {
                         };
                     } | {
                         /** @constant */
-                        kind: "opencode";
-                        /** @description OpenCode provider/model identifier. The provider must be one of: anthropic, openai, deepseek, opencode-go. Name the API key variable in env; the key comes from the organization's model secret. */
+                        harness: "opencode";
+                        /** @description The model as lab/model, for example anthropic/claude-sonnet-5-6. The same model has the same name under every harness and host. */
                         model: string;
-                        /** @description How this agent is paid for: an API key or a plan login. Only this field picks the credential; a saved key or plan is used only where eval.json names it. */
+                        /** @description How this agent pays and signs in: an API key or a plan login. Only this field picks the credential; a saved key or plan is used only where eval.json names it. */
                         auth: {
                             /** @constant */
                             kind: "api-key";
@@ -7576,13 +7830,22 @@ export interface components {
                             /** @constant */
                             kind: "opencode-go-plan";
                         };
+                        /** @enum {string} */
+                        host: "anthropic" | "openai" | "deepseek" | "opencode-go";
                     })[];
                     /** @description The agent, model and credential that review every trial. Leave it out to review each trial with its own agent, model and credential. */
                     reviewer?: {
                         /** @constant */
-                        kind: "claude";
+                        harness: "claude";
+                        /** @description The model as lab/model, for example anthropic/claude-sonnet-5-6. The same model has the same name under every harness and host. */
                         model: string;
-                        /** @description How this agent is paid for: an API key or a plan login. Only this field picks the credential; a saved key or plan is used only where eval.json names it. */
+                        /**
+                         * @description Where the model is served: "anthropic", the default.
+                         * @default anthropic
+                         * @enum {string}
+                         */
+                        host: "anthropic";
+                        /** @description How this agent pays and signs in: an API key or a plan login. Only this field picks the credential; a saved key or plan is used only where eval.json names it. */
                         auth: {
                             /** @constant */
                             kind: "api-key";
@@ -7594,9 +7857,16 @@ export interface components {
                         };
                     } | {
                         /** @constant */
-                        kind: "codex";
+                        harness: "codex";
+                        /** @description The model as lab/model, for example anthropic/claude-sonnet-5-6. The same model has the same name under every harness and host. */
                         model: string;
-                        /** @description How this agent is paid for: an API key or a plan login. Only this field picks the credential; a saved key or plan is used only where eval.json names it. */
+                        /**
+                         * @description Where the model is served: "openai", the default.
+                         * @default openai
+                         * @enum {string}
+                         */
+                        host: "openai";
+                        /** @description How this agent pays and signs in: an API key or a plan login. Only this field picks the credential; a saved key or plan is used only where eval.json names it. */
                         auth: {
                             /** @constant */
                             kind: "api-key";
@@ -7608,10 +7878,10 @@ export interface components {
                         };
                     } | {
                         /** @constant */
-                        kind: "opencode";
-                        /** @description OpenCode provider/model identifier. The provider must be one of: anthropic, openai, deepseek, opencode-go. Name the API key variable in env; the key comes from the organization's model secret. */
+                        harness: "opencode";
+                        /** @description The model as lab/model, for example anthropic/claude-sonnet-5-6. The same model has the same name under every harness and host. */
                         model: string;
-                        /** @description How this agent is paid for: an API key or a plan login. Only this field picks the credential; a saved key or plan is used only where eval.json names it. */
+                        /** @description How this agent pays and signs in: an API key or a plan login. Only this field picks the credential; a saved key or plan is used only where eval.json names it. */
                         auth: {
                             /** @constant */
                             kind: "api-key";
@@ -7621,13 +7891,22 @@ export interface components {
                             /** @constant */
                             kind: "opencode-go-plan";
                         };
+                        /** @enum {string} */
+                        host: "anthropic" | "openai" | "deepseek" | "opencode-go";
                     };
                     /** @description The agent, model and credential that run the analysis. Leave it out to analyze with the chosen trial agent, model and credential. */
                     analyst?: {
                         /** @constant */
-                        kind: "claude";
+                        harness: "claude";
+                        /** @description The model as lab/model, for example anthropic/claude-sonnet-5-6. The same model has the same name under every harness and host. */
                         model: string;
-                        /** @description How this agent is paid for: an API key or a plan login. Only this field picks the credential; a saved key or plan is used only where eval.json names it. */
+                        /**
+                         * @description Where the model is served: "anthropic", the default.
+                         * @default anthropic
+                         * @enum {string}
+                         */
+                        host: "anthropic";
+                        /** @description How this agent pays and signs in: an API key or a plan login. Only this field picks the credential; a saved key or plan is used only where eval.json names it. */
                         auth: {
                             /** @constant */
                             kind: "api-key";
@@ -7639,9 +7918,16 @@ export interface components {
                         };
                     } | {
                         /** @constant */
-                        kind: "codex";
+                        harness: "codex";
+                        /** @description The model as lab/model, for example anthropic/claude-sonnet-5-6. The same model has the same name under every harness and host. */
                         model: string;
-                        /** @description How this agent is paid for: an API key or a plan login. Only this field picks the credential; a saved key or plan is used only where eval.json names it. */
+                        /**
+                         * @description Where the model is served: "openai", the default.
+                         * @default openai
+                         * @enum {string}
+                         */
+                        host: "openai";
+                        /** @description How this agent pays and signs in: an API key or a plan login. Only this field picks the credential; a saved key or plan is used only where eval.json names it. */
                         auth: {
                             /** @constant */
                             kind: "api-key";
@@ -7653,10 +7939,10 @@ export interface components {
                         };
                     } | {
                         /** @constant */
-                        kind: "opencode";
-                        /** @description OpenCode provider/model identifier. The provider must be one of: anthropic, openai, deepseek, opencode-go. Name the API key variable in env; the key comes from the organization's model secret. */
+                        harness: "opencode";
+                        /** @description The model as lab/model, for example anthropic/claude-sonnet-5-6. The same model has the same name under every harness and host. */
                         model: string;
-                        /** @description How this agent is paid for: an API key or a plan login. Only this field picks the credential; a saved key or plan is used only where eval.json names it. */
+                        /** @description How this agent pays and signs in: an API key or a plan login. Only this field picks the credential; a saved key or plan is used only where eval.json names it. */
                         auth: {
                             /** @constant */
                             kind: "api-key";
@@ -7666,6 +7952,8 @@ export interface components {
                             /** @constant */
                             kind: "opencode-go-plan";
                         };
+                        /** @enum {string} */
+                        host: "anthropic" | "openai" | "deepseek" | "opencode-go";
                     };
                 };
                 /**
@@ -7943,8 +8231,9 @@ export interface components {
                 updated_at: string;
                 scenario_count: number;
                 agents: {
-                    kind: string;
+                    harness: string;
                     model: string;
+                    host: string;
                 }[];
                 last_execution_status: ("queued" | "preparing" | "running" | "finalizing" | "completed" | "failed" | "stopping" | "cancelled" | "unknown") | null;
                 last_execution_verdict: ("passed" | "failed" | "incomplete") | null;
@@ -8378,6 +8667,8 @@ export interface components {
                     coding_agent: "codex" | "claude" | "opencode";
                     model: string;
                     /** @enum {string} */
+                    host?: "anthropic" | "openai" | "deepseek" | "opencode-go";
+                    /** @enum {string} */
                     auth_method: "api-key" | "chatgpt-plan" | "claude-plan" | "opencode-go-plan";
                     summary: {
                         passed: number;
@@ -8411,6 +8702,8 @@ export interface components {
                     /** @enum {string} */
                     coding_agent: "codex" | "claude" | "opencode";
                     model: string;
+                    /** @enum {string} */
+                    host?: "anthropic" | "openai" | "deepseek" | "opencode-go";
                     /** @enum {string} */
                     auth_method: "api-key" | "chatgpt-plan" | "claude-plan" | "opencode-go-plan";
                     coding_agent_version?: string;
@@ -8594,6 +8887,8 @@ export interface components {
                     coding_agent: "codex" | "claude" | "opencode";
                     model: string;
                     /** @enum {string} */
+                    host?: "anthropic" | "openai" | "deepseek" | "opencode-go";
+                    /** @enum {string} */
                     auth_method: "api-key" | "chatgpt-plan" | "claude-plan" | "opencode-go-plan";
                     trials_passed: number;
                     trials_total: number;
@@ -8678,6 +8973,8 @@ export interface components {
                 /** @enum {string} */
                 coding_agent: "codex" | "claude" | "opencode";
                 model: string;
+                /** @enum {string} */
+                host?: "anthropic" | "openai" | "deepseek" | "opencode-go";
                 reasoning_effort?: "high" | null;
             };
             /** @enum {string} */
@@ -9162,9 +9459,16 @@ export interface components {
                     /** @description The agents every scenario runs on. Each one is a separate set of trials. */
                     trials: ({
                         /** @constant */
-                        kind: "claude";
+                        harness: "claude";
+                        /** @description The model as lab/model, for example anthropic/claude-sonnet-5-6. The same model has the same name under every harness and host. */
                         model: string;
-                        /** @description How this agent is paid for: an API key or a plan login. Only this field picks the credential; a saved key or plan is used only where eval.json names it. */
+                        /**
+                         * @description Where the model is served: "anthropic", the default.
+                         * @default anthropic
+                         * @enum {string}
+                         */
+                        host: "anthropic";
+                        /** @description How this agent pays and signs in: an API key or a plan login. Only this field picks the credential; a saved key or plan is used only where eval.json names it. */
                         auth: {
                             /** @constant */
                             kind: "api-key";
@@ -9176,9 +9480,16 @@ export interface components {
                         };
                     } | {
                         /** @constant */
-                        kind: "codex";
+                        harness: "codex";
+                        /** @description The model as lab/model, for example anthropic/claude-sonnet-5-6. The same model has the same name under every harness and host. */
                         model: string;
-                        /** @description How this agent is paid for: an API key or a plan login. Only this field picks the credential; a saved key or plan is used only where eval.json names it. */
+                        /**
+                         * @description Where the model is served: "openai", the default.
+                         * @default openai
+                         * @enum {string}
+                         */
+                        host: "openai";
+                        /** @description How this agent pays and signs in: an API key or a plan login. Only this field picks the credential; a saved key or plan is used only where eval.json names it. */
                         auth: {
                             /** @constant */
                             kind: "api-key";
@@ -9190,10 +9501,10 @@ export interface components {
                         };
                     } | {
                         /** @constant */
-                        kind: "opencode";
-                        /** @description OpenCode provider/model identifier. The provider must be one of: anthropic, openai, deepseek, opencode-go. Name the API key variable in env; the key comes from the organization's model secret. */
+                        harness: "opencode";
+                        /** @description The model as lab/model, for example anthropic/claude-sonnet-5-6. The same model has the same name under every harness and host. */
                         model: string;
-                        /** @description How this agent is paid for: an API key or a plan login. Only this field picks the credential; a saved key or plan is used only where eval.json names it. */
+                        /** @description How this agent pays and signs in: an API key or a plan login. Only this field picks the credential; a saved key or plan is used only where eval.json names it. */
                         auth: {
                             /** @constant */
                             kind: "api-key";
@@ -9203,13 +9514,22 @@ export interface components {
                             /** @constant */
                             kind: "opencode-go-plan";
                         };
+                        /** @enum {string} */
+                        host: "anthropic" | "openai" | "deepseek" | "opencode-go";
                     })[];
                     /** @description The agent, model and credential that review every trial. Leave it out to review each trial with its own agent, model and credential. */
                     reviewer?: {
                         /** @constant */
-                        kind: "claude";
+                        harness: "claude";
+                        /** @description The model as lab/model, for example anthropic/claude-sonnet-5-6. The same model has the same name under every harness and host. */
                         model: string;
-                        /** @description How this agent is paid for: an API key or a plan login. Only this field picks the credential; a saved key or plan is used only where eval.json names it. */
+                        /**
+                         * @description Where the model is served: "anthropic", the default.
+                         * @default anthropic
+                         * @enum {string}
+                         */
+                        host: "anthropic";
+                        /** @description How this agent pays and signs in: an API key or a plan login. Only this field picks the credential; a saved key or plan is used only where eval.json names it. */
                         auth: {
                             /** @constant */
                             kind: "api-key";
@@ -9221,9 +9541,16 @@ export interface components {
                         };
                     } | {
                         /** @constant */
-                        kind: "codex";
+                        harness: "codex";
+                        /** @description The model as lab/model, for example anthropic/claude-sonnet-5-6. The same model has the same name under every harness and host. */
                         model: string;
-                        /** @description How this agent is paid for: an API key or a plan login. Only this field picks the credential; a saved key or plan is used only where eval.json names it. */
+                        /**
+                         * @description Where the model is served: "openai", the default.
+                         * @default openai
+                         * @enum {string}
+                         */
+                        host: "openai";
+                        /** @description How this agent pays and signs in: an API key or a plan login. Only this field picks the credential; a saved key or plan is used only where eval.json names it. */
                         auth: {
                             /** @constant */
                             kind: "api-key";
@@ -9235,10 +9562,10 @@ export interface components {
                         };
                     } | {
                         /** @constant */
-                        kind: "opencode";
-                        /** @description OpenCode provider/model identifier. The provider must be one of: anthropic, openai, deepseek, opencode-go. Name the API key variable in env; the key comes from the organization's model secret. */
+                        harness: "opencode";
+                        /** @description The model as lab/model, for example anthropic/claude-sonnet-5-6. The same model has the same name under every harness and host. */
                         model: string;
-                        /** @description How this agent is paid for: an API key or a plan login. Only this field picks the credential; a saved key or plan is used only where eval.json names it. */
+                        /** @description How this agent pays and signs in: an API key or a plan login. Only this field picks the credential; a saved key or plan is used only where eval.json names it. */
                         auth: {
                             /** @constant */
                             kind: "api-key";
@@ -9248,13 +9575,22 @@ export interface components {
                             /** @constant */
                             kind: "opencode-go-plan";
                         };
+                        /** @enum {string} */
+                        host: "anthropic" | "openai" | "deepseek" | "opencode-go";
                     };
                     /** @description The agent, model and credential that run the analysis. Leave it out to analyze with the chosen trial agent, model and credential. */
                     analyst?: {
                         /** @constant */
-                        kind: "claude";
+                        harness: "claude";
+                        /** @description The model as lab/model, for example anthropic/claude-sonnet-5-6. The same model has the same name under every harness and host. */
                         model: string;
-                        /** @description How this agent is paid for: an API key or a plan login. Only this field picks the credential; a saved key or plan is used only where eval.json names it. */
+                        /**
+                         * @description Where the model is served: "anthropic", the default.
+                         * @default anthropic
+                         * @enum {string}
+                         */
+                        host: "anthropic";
+                        /** @description How this agent pays and signs in: an API key or a plan login. Only this field picks the credential; a saved key or plan is used only where eval.json names it. */
                         auth: {
                             /** @constant */
                             kind: "api-key";
@@ -9266,9 +9602,16 @@ export interface components {
                         };
                     } | {
                         /** @constant */
-                        kind: "codex";
+                        harness: "codex";
+                        /** @description The model as lab/model, for example anthropic/claude-sonnet-5-6. The same model has the same name under every harness and host. */
                         model: string;
-                        /** @description How this agent is paid for: an API key or a plan login. Only this field picks the credential; a saved key or plan is used only where eval.json names it. */
+                        /**
+                         * @description Where the model is served: "openai", the default.
+                         * @default openai
+                         * @enum {string}
+                         */
+                        host: "openai";
+                        /** @description How this agent pays and signs in: an API key or a plan login. Only this field picks the credential; a saved key or plan is used only where eval.json names it. */
                         auth: {
                             /** @constant */
                             kind: "api-key";
@@ -9280,10 +9623,10 @@ export interface components {
                         };
                     } | {
                         /** @constant */
-                        kind: "opencode";
-                        /** @description OpenCode provider/model identifier. The provider must be one of: anthropic, openai, deepseek, opencode-go. Name the API key variable in env; the key comes from the organization's model secret. */
+                        harness: "opencode";
+                        /** @description The model as lab/model, for example anthropic/claude-sonnet-5-6. The same model has the same name under every harness and host. */
                         model: string;
-                        /** @description How this agent is paid for: an API key or a plan login. Only this field picks the credential; a saved key or plan is used only where eval.json names it. */
+                        /** @description How this agent pays and signs in: an API key or a plan login. Only this field picks the credential; a saved key or plan is used only where eval.json names it. */
                         auth: {
                             /** @constant */
                             kind: "api-key";
@@ -9293,6 +9636,8 @@ export interface components {
                             /** @constant */
                             kind: "opencode-go-plan";
                         };
+                        /** @enum {string} */
+                        host: "anthropic" | "openai" | "deepseek" | "opencode-go";
                     };
                 };
                 /**
@@ -9540,6 +9885,7 @@ export interface components {
                     };
                 }[];
             };
+            sealed_config_sha256?: string;
             input_manifest: components["schemas"]["inputReference"];
             selected_trials: {
                 trial_id: string;
@@ -9789,8 +10135,9 @@ export interface components {
                 commit: string | null;
                 branch: string | null;
                 agents: {
-                    kind: string;
+                    harness: string;
                     model: string;
+                    host: string;
                 }[];
                 trials_total: number;
                 trials_done: number;
@@ -9819,8 +10166,9 @@ export interface components {
             base_execution_id?: string | null;
             series: {
                 scenario_id: string;
-                kind: string;
+                harness: string;
                 model: string;
+                host: string;
                 points: {
                     /** Format: uuid */
                     execution_id: string;

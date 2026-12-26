@@ -379,8 +379,18 @@
               {
                 "type": "object",
                 "properties": {
-                  "kind": { "type": "string", "const": "claude" },
-                  "model": { "type": "string", "minLength": 1 },
+                  "harness": { "type": "string", "const": "claude" },
+                  "model": {
+                    "type": "string",
+                    "pattern": "^(?!opencode-go\\/)[a-z0-9][a-z0-9.-]*\\/\\S+$",
+                    "description": "The model as lab/model, for example anthropic/claude-sonnet-5-6. The same model has the same name under every harness and host."
+                  },
+                  "host": {
+                    "default": "anthropic",
+                    "description": "Where the model is served: \"anthropic\", the default.",
+                    "type": "string",
+                    "enum": ["anthropic"]
+                  },
                   "auth": {
                     "oneOf": [
                       {
@@ -405,17 +415,27 @@
                         "description": "Pay with a plan login: the Claude plan saved with malm ai-providers add claude-plan."
                       }
                     ],
-                    "description": "How this agent is paid for: an API key or a plan login. Only this field picks the credential; a saved key or plan is used only where eval.json names it."
+                    "description": "How this agent pays and signs in: an API key or a plan login. Only this field picks the credential; a saved key or plan is used only where eval.json names it."
                   }
                 },
-                "required": ["kind", "model", "auth"],
+                "required": ["harness", "model", "auth"],
                 "additionalProperties": false
               },
               {
                 "type": "object",
                 "properties": {
-                  "kind": { "type": "string", "const": "codex" },
-                  "model": { "type": "string", "minLength": 1 },
+                  "harness": { "type": "string", "const": "codex" },
+                  "model": {
+                    "type": "string",
+                    "pattern": "^(?!opencode-go\\/)[a-z0-9][a-z0-9.-]*\\/\\S+$",
+                    "description": "The model as lab/model, for example anthropic/claude-sonnet-5-6. The same model has the same name under every harness and host."
+                  },
+                  "host": {
+                    "default": "openai",
+                    "description": "Where the model is served: \"openai\", the default.",
+                    "type": "string",
+                    "enum": ["openai"]
+                  },
                   "auth": {
                     "oneOf": [
                       {
@@ -440,20 +460,20 @@
                         "description": "Pay with a plan login: the ChatGPT plan saved with malm ai-providers add chatgpt-plan."
                       }
                     ],
-                    "description": "How this agent is paid for: an API key or a plan login. Only this field picks the credential; a saved key or plan is used only where eval.json names it."
+                    "description": "How this agent pays and signs in: an API key or a plan login. Only this field picks the credential; a saved key or plan is used only where eval.json names it."
                   }
                 },
-                "required": ["kind", "model", "auth"],
+                "required": ["harness", "model", "auth"],
                 "additionalProperties": false
               },
               {
                 "type": "object",
                 "properties": {
-                  "kind": { "type": "string", "const": "opencode" },
+                  "harness": { "type": "string", "const": "opencode" },
                   "model": {
                     "type": "string",
-                    "pattern": "^(anthropic|openai|deepseek|opencode-go)\\/\\S+$",
-                    "description": "OpenCode provider/model identifier. The provider must be one of: anthropic, openai, deepseek, opencode-go. Name the API key variable in env; the key comes from the organization's model secret."
+                    "pattern": "^(?!opencode-go\\/)[a-z0-9][a-z0-9.-]*\\/\\S+$",
+                    "description": "The model as lab/model, for example anthropic/claude-sonnet-5-6. The same model has the same name under every harness and host."
                   },
                   "auth": {
                     "oneOf": [
@@ -476,13 +496,18 @@
                         "properties": { "kind": { "type": "string", "const": "opencode-go-plan" } },
                         "required": ["kind"],
                         "additionalProperties": false,
-                        "description": "Pay with a plan login: the OpenCode Go login Malm saved with malm ai-providers add opencode-go-plan. The model must be opencode-go/..."
+                        "description": "Pay with a plan login: the OpenCode Go login Malm saved with malm ai-providers add opencode-go-plan. Works with host opencode-go only."
                       }
                     ],
-                    "description": "How this agent is paid for: an API key or a plan login. Only this field picks the credential; a saved key or plan is used only where eval.json names it."
+                    "description": "How this agent pays and signs in: an API key or a plan login. Only this field picks the credential; a saved key or plan is used only where eval.json names it."
+                  },
+                  "host": {
+                    "description": "Where the model is served: \"anthropic\", \"openai\", \"deepseek\", \"opencode-go\". Leave it out to call the lab's own API, when the lab is one of these.",
+                    "type": "string",
+                    "enum": ["anthropic", "openai", "deepseek", "opencode-go"]
                   }
                 },
-                "required": ["kind", "model", "auth"],
+                "required": ["harness", "model", "auth"],
                 "additionalProperties": false
               }
             ]
@@ -495,8 +520,18 @@
             {
               "type": "object",
               "properties": {
-                "kind": { "type": "string", "const": "claude" },
-                "model": { "type": "string", "minLength": 1 },
+                "harness": { "type": "string", "const": "claude" },
+                "model": {
+                  "type": "string",
+                  "pattern": "^(?!opencode-go\\/)[a-z0-9][a-z0-9.-]*\\/\\S+$",
+                  "description": "The model as lab/model, for example anthropic/claude-sonnet-5-6. The same model has the same name under every harness and host."
+                },
+                "host": {
+                  "default": "anthropic",
+                  "description": "Where the model is served: \"anthropic\", the default.",
+                  "type": "string",
+                  "enum": ["anthropic"]
+                },
                 "auth": {
                   "oneOf": [
                     {
@@ -521,17 +556,27 @@
                       "description": "Pay with a plan login: the Claude plan saved with malm ai-providers add claude-plan."
                     }
                   ],
-                  "description": "How this agent is paid for: an API key or a plan login. Only this field picks the credential; a saved key or plan is used only where eval.json names it."
+                  "description": "How this agent pays and signs in: an API key or a plan login. Only this field picks the credential; a saved key or plan is used only where eval.json names it."
                 }
               },
-              "required": ["kind", "model", "auth"],
+              "required": ["harness", "model", "auth"],
               "additionalProperties": false
             },
             {
               "type": "object",
               "properties": {
-                "kind": { "type": "string", "const": "codex" },
-                "model": { "type": "string", "minLength": 1 },
+                "harness": { "type": "string", "const": "codex" },
+                "model": {
+                  "type": "string",
+                  "pattern": "^(?!opencode-go\\/)[a-z0-9][a-z0-9.-]*\\/\\S+$",
+                  "description": "The model as lab/model, for example anthropic/claude-sonnet-5-6. The same model has the same name under every harness and host."
+                },
+                "host": {
+                  "default": "openai",
+                  "description": "Where the model is served: \"openai\", the default.",
+                  "type": "string",
+                  "enum": ["openai"]
+                },
                 "auth": {
                   "oneOf": [
                     {
@@ -556,20 +601,20 @@
                       "description": "Pay with a plan login: the ChatGPT plan saved with malm ai-providers add chatgpt-plan."
                     }
                   ],
-                  "description": "How this agent is paid for: an API key or a plan login. Only this field picks the credential; a saved key or plan is used only where eval.json names it."
+                  "description": "How this agent pays and signs in: an API key or a plan login. Only this field picks the credential; a saved key or plan is used only where eval.json names it."
                 }
               },
-              "required": ["kind", "model", "auth"],
+              "required": ["harness", "model", "auth"],
               "additionalProperties": false
             },
             {
               "type": "object",
               "properties": {
-                "kind": { "type": "string", "const": "opencode" },
+                "harness": { "type": "string", "const": "opencode" },
                 "model": {
                   "type": "string",
-                  "pattern": "^(anthropic|openai|deepseek|opencode-go)\\/\\S+$",
-                  "description": "OpenCode provider/model identifier. The provider must be one of: anthropic, openai, deepseek, opencode-go. Name the API key variable in env; the key comes from the organization's model secret."
+                  "pattern": "^(?!opencode-go\\/)[a-z0-9][a-z0-9.-]*\\/\\S+$",
+                  "description": "The model as lab/model, for example anthropic/claude-sonnet-5-6. The same model has the same name under every harness and host."
                 },
                 "auth": {
                   "oneOf": [
@@ -592,13 +637,18 @@
                       "properties": { "kind": { "type": "string", "const": "opencode-go-plan" } },
                       "required": ["kind"],
                       "additionalProperties": false,
-                      "description": "Pay with a plan login: the OpenCode Go login Malm saved with malm ai-providers add opencode-go-plan. The model must be opencode-go/..."
+                      "description": "Pay with a plan login: the OpenCode Go login Malm saved with malm ai-providers add opencode-go-plan. Works with host opencode-go only."
                     }
                   ],
-                  "description": "How this agent is paid for: an API key or a plan login. Only this field picks the credential; a saved key or plan is used only where eval.json names it."
+                  "description": "How this agent pays and signs in: an API key or a plan login. Only this field picks the credential; a saved key or plan is used only where eval.json names it."
+                },
+                "host": {
+                  "description": "Where the model is served: \"anthropic\", \"openai\", \"deepseek\", \"opencode-go\". Leave it out to call the lab's own API, when the lab is one of these.",
+                  "type": "string",
+                  "enum": ["anthropic", "openai", "deepseek", "opencode-go"]
                 }
               },
-              "required": ["kind", "model", "auth"],
+              "required": ["harness", "model", "auth"],
               "additionalProperties": false
             }
           ]
@@ -609,8 +659,18 @@
             {
               "type": "object",
               "properties": {
-                "kind": { "type": "string", "const": "claude" },
-                "model": { "type": "string", "minLength": 1 },
+                "harness": { "type": "string", "const": "claude" },
+                "model": {
+                  "type": "string",
+                  "pattern": "^(?!opencode-go\\/)[a-z0-9][a-z0-9.-]*\\/\\S+$",
+                  "description": "The model as lab/model, for example anthropic/claude-sonnet-5-6. The same model has the same name under every harness and host."
+                },
+                "host": {
+                  "default": "anthropic",
+                  "description": "Where the model is served: \"anthropic\", the default.",
+                  "type": "string",
+                  "enum": ["anthropic"]
+                },
                 "auth": {
                   "oneOf": [
                     {
@@ -635,17 +695,27 @@
                       "description": "Pay with a plan login: the Claude plan saved with malm ai-providers add claude-plan."
                     }
                   ],
-                  "description": "How this agent is paid for: an API key or a plan login. Only this field picks the credential; a saved key or plan is used only where eval.json names it."
+                  "description": "How this agent pays and signs in: an API key or a plan login. Only this field picks the credential; a saved key or plan is used only where eval.json names it."
                 }
               },
-              "required": ["kind", "model", "auth"],
+              "required": ["harness", "model", "auth"],
               "additionalProperties": false
             },
             {
               "type": "object",
               "properties": {
-                "kind": { "type": "string", "const": "codex" },
-                "model": { "type": "string", "minLength": 1 },
+                "harness": { "type": "string", "const": "codex" },
+                "model": {
+                  "type": "string",
+                  "pattern": "^(?!opencode-go\\/)[a-z0-9][a-z0-9.-]*\\/\\S+$",
+                  "description": "The model as lab/model, for example anthropic/claude-sonnet-5-6. The same model has the same name under every harness and host."
+                },
+                "host": {
+                  "default": "openai",
+                  "description": "Where the model is served: \"openai\", the default.",
+                  "type": "string",
+                  "enum": ["openai"]
+                },
                 "auth": {
                   "oneOf": [
                     {
@@ -670,20 +740,20 @@
                       "description": "Pay with a plan login: the ChatGPT plan saved with malm ai-providers add chatgpt-plan."
                     }
                   ],
-                  "description": "How this agent is paid for: an API key or a plan login. Only this field picks the credential; a saved key or plan is used only where eval.json names it."
+                  "description": "How this agent pays and signs in: an API key or a plan login. Only this field picks the credential; a saved key or plan is used only where eval.json names it."
                 }
               },
-              "required": ["kind", "model", "auth"],
+              "required": ["harness", "model", "auth"],
               "additionalProperties": false
             },
             {
               "type": "object",
               "properties": {
-                "kind": { "type": "string", "const": "opencode" },
+                "harness": { "type": "string", "const": "opencode" },
                 "model": {
                   "type": "string",
-                  "pattern": "^(anthropic|openai|deepseek|opencode-go)\\/\\S+$",
-                  "description": "OpenCode provider/model identifier. The provider must be one of: anthropic, openai, deepseek, opencode-go. Name the API key variable in env; the key comes from the organization's model secret."
+                  "pattern": "^(?!opencode-go\\/)[a-z0-9][a-z0-9.-]*\\/\\S+$",
+                  "description": "The model as lab/model, for example anthropic/claude-sonnet-5-6. The same model has the same name under every harness and host."
                 },
                 "auth": {
                   "oneOf": [
@@ -706,13 +776,18 @@
                       "properties": { "kind": { "type": "string", "const": "opencode-go-plan" } },
                       "required": ["kind"],
                       "additionalProperties": false,
-                      "description": "Pay with a plan login: the OpenCode Go login Malm saved with malm ai-providers add opencode-go-plan. The model must be opencode-go/..."
+                      "description": "Pay with a plan login: the OpenCode Go login Malm saved with malm ai-providers add opencode-go-plan. Works with host opencode-go only."
                     }
                   ],
-                  "description": "How this agent is paid for: an API key or a plan login. Only this field picks the credential; a saved key or plan is used only where eval.json names it."
+                  "description": "How this agent pays and signs in: an API key or a plan login. Only this field picks the credential; a saved key or plan is used only where eval.json names it."
+                },
+                "host": {
+                  "description": "Where the model is served: \"anthropic\", \"openai\", \"deepseek\", \"opencode-go\". Leave it out to call the lab's own API, when the lab is one of these.",
+                  "type": "string",
+                  "enum": ["anthropic", "openai", "deepseek", "opencode-go"]
                 }
               },
-              "required": ["kind", "model", "auth"],
+              "required": ["harness", "model", "auth"],
               "additionalProperties": false
             }
           ]

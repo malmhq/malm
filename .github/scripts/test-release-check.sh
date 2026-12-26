@@ -38,8 +38,8 @@ jq -cn '
   {data: {
     executions: [run("before"; "1.0.0"; 1; 0; 1), run("now"; "1.1.0-rc.1"; 1; 0; 2)],
     series: [
-      {scenario_id: "a", kind: "claude", model: "m", points: [point("before"; 1; 1), point("now"; 0; 1)]},
-      {scenario_id: "b|`<img>\n[x](y)", kind: "codex", model: "m", points: [point("now"; 1; 1)]}
+      {scenario_id: "a", harness: "claude", model: "anthropic/m", points: [point("before"; 1; 1), point("now"; 0; 1)]},
+      {scenario_id: "b|`<img>\n[x](y)", harness: "codex", model: "openai/m", points: [point("now"; 1; 1)]}
     ]}}' > "$work/trend.json"
 
 # check_run NAME EXPECTED_EXIT EXPECTED_CALLS

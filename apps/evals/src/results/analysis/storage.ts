@@ -96,7 +96,12 @@ const incompleteView = (
 
 const matchesCurrent = (successful: SavedAnalysis, source: string) => {
   const settings = loadAnalystSettings(
-    { kind: successful.reviewer.coding_agent, model: successful.reviewer.model },
+    {
+      harness: successful.reviewer.coding_agent,
+      model: successful.reviewer.model,
+      // An analysis saved without a host named it in the model string.
+      host: successful.reviewer.host ?? successful.reviewer.model.split('/')[0] ?? '',
+    },
     successful.reviewer.reasoning_effort ?? null,
   );
   return successful.source_sha256 === source && successful.settings_sha256 === settings.sha256;

@@ -87,8 +87,9 @@ catch(error) { process.stderr.write(error.stderr??''); process.exit(error.status
       process.env['PATH'] = `${join(root, 'bin')}:${originalPath ?? ''}`;
       const input: ReviewExecutionInput = {
         reviewer: {
-          kind: 'codex',
-          model: 'fixture',
+          harness: 'codex',
+          model: 'openai/fixture',
+          host: 'openai' as const,
           auth: { kind: 'api-key', key_env: 'FIXTURE_KEY' },
         },
         runtime: { image_id: fixtureImage, client_version: 'fixture', rewardkit_version: '0.2.3' },

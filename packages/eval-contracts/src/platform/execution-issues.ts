@@ -21,6 +21,7 @@ type ExecutionSelection = {
       }
     | undefined;
   config_snapshot: EvalConfig;
+  sealed_config_sha256?: string | undefined;
   selected_trials: TrialSelection[];
   selection_manifest?: TrialSelectionManifest | undefined;
   resources: { concurrency: number };
@@ -47,6 +48,7 @@ const expectedSelection = (execution: ExecutionSelection, manifest: TrialSelecti
     ? []
     : trialSelectionBatch(execution.id, execution.config_snapshot, {
         manifest,
+        sealedConfigSha256: execution.sealed_config_sha256,
         offset: 0,
         limit: 64,
       }).map(({ trial_id, scenario_id, coding_agent_index, repetition, attempt }) => ({
@@ -65,7 +67,9 @@ const selectionIssue = (execution: ExecutionSelection): ExecutionIssue | undefin
       : { path: ['selected_trials'], message: 'Execution requires a frozen selection.' };
   }
   if (
-    manifest.config_sha256 !== canonicalJson(toJsonValue(execution.config_snapshot)).hash ||
+    manifest.config_sha256 !==
+      (execution.sealed_config_sha256 ??
+        canonicalJson(toJsonValue(execution.config_snapshot)).hash) ||
     manifest.matrix_size !== trialMatrixSize(execution.config_snapshot)
   ) {
     return {
