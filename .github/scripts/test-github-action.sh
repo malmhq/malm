@@ -94,8 +94,8 @@ has '<!-- malm-eval:e1 -->'
 # shellcheck disable=SC2016
 {
   has '| Scenario | Agent | Base (`main`) | Now |'
-  has '| `a` | `claude m` | 1/1 | 0/1 (1 no verdict) |'
-  has '| `b   img   x (y) @team` | `codex m` | - | 1/1 |'
+  has '| `a` | `claude anthropic/m` | 1/1 | 0/1 (1 no verdict) |'
+  has '| `b   img   x (y) @team` | `codex openai/m` | - | 1/1 |'
 }
 has '| **Total** |  | 30/36 | 24/36 |'
 has '[Full report](http://127.0.0.1:1/executions/now)'
