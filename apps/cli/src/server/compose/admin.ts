@@ -73,7 +73,7 @@ const resumeOrganization = async (run: Run, organizationId: string): Promise<voi
 };
 
 /**
- * The admin and its one printed password, or nothing when the admin already has
+ * The admin and its new password, or nothing when the admin already has
  * a sign-in. The organization API key is saved before the install is marked
  * ready, so an interrupted run saves a fresh one on the retry.
  */

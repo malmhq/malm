@@ -1,4 +1,4 @@
-import { basename, dirname, join, resolve } from 'node:path';
+import { basename, dirname, join, posix, resolve } from 'node:path';
 import { realpath } from 'node:fs/promises';
 import { CliError } from '../../../errors.ts';
 import { evaluationSetupConfigSchema, evaluationWriteSchema } from '@malm/eval-contracts';
@@ -7,7 +7,8 @@ import { apiClientError } from '../../client.ts';
 import { readLocalJson } from '../../files/local.ts';
 import { setupOptionsSchema, inputInventorySchema } from './setup.schema.ts';
 import { evalLockPath, evalPendingPath } from './lock.ts';
-import { pluginFolderInputs } from './plugin-folder.ts';
+import { expandInput, folderInputs } from './plugin-folder.ts';
+import type { Skipped } from './plugin-folder.ts';
 
 export type SetupOptions = z.infer<typeof setupOptionsSchema>;
 export type SetupConfig = z.infer<typeof evaluationSetupConfigSchema>;
@@ -58,20 +59,68 @@ export const readSetupSource = async (options: SetupOptions) => {
   return { directory, path, configName, lock, pending, config, definition, declaredInputs };
 };
 
-/** The relative paths setup uploads: declared inputs plus a local source. */
-/** Declared inputs plus the local source: one executable, or every file of a plugin folder. */
+/** eval.json paths may be written as ./x or x/; input paths are plain. */
+const plainPath = (path: string) => posix.normalize(path).replace(/\/$/u, '');
+
+/** Preparation folders are sample projects, so their files are held to the narrow check only. */
+const preparationPaths = async (directory: string, config: SetupConfig) => {
+  const folders: string[] = [];
+  const skipped: Skipped[] = [];
+  const scripts: string[] = [];
+  for (const { preparation } of config.scenarios) {
+    if (preparation?.directory) {
+      const found = await folderInputs(directory, plainPath(preparation.directory), 'Input');
+      folders.push(...found.files);
+      skipped.push(...found.skipped);
+    }
+    if (preparation?.script) {
+      scripts.push(plainPath(preparation.script));
+    }
+  }
+  return { folders, scripts, skipped };
+};
+
+const sourcePaths = async (directory: string, config: SetupConfig) => {
+  if (config.source?.kind !== 'local' && config.source?.kind !== 'package') {
+    return { files: [], skipped: [] };
+  }
+  return config.interface.kind === 'plugin'
+    ? await folderInputs(directory, config.source.path, 'Plugin')
+    : { files: [config.source.path], skipped: [] };
+};
+
+/**
+ * The relative paths setup uploads: what eval.json names (setup scripts, preparation folders and
+ * scripts, a local source) plus the declared inputs. `vetted` paths came from a folder or glob;
+ * `skipped` is what a folder or glob left out.
+ */
 export const inputPaths = async (
   directory: string,
   declaredInputs: string[],
   config: SetupConfig,
-) =>
-  [
-    ...new Set([
-      ...declaredInputs,
-      ...(config.source?.kind !== 'local' && config.source?.kind !== 'package'
-        ? []
-        : config.interface.kind === 'plugin'
-          ? await pluginFolderInputs(directory, config.source.path)
-          : [config.source.path]),
-    ]),
-  ].sort();
+) => {
+  const preparation = await preparationPaths(directory, config);
+  const source = await sourcePaths(directory, config);
+  const skipped = [...preparation.skipped, ...source.skipped];
+  const paths = [
+    ...(config.setup ?? []).flatMap((step) => (typeof step === 'string' ? [] : [step.script])),
+    ...preparation.scripts,
+    ...source.files,
+  ];
+  const vetted = [...preparation.folders];
+  for (const entry of declaredInputs.map(plainPath)) {
+    const expanded = await expandInput(directory, entry);
+    if (expanded) {
+      vetted.push(...expanded.files);
+      skipped.push(...expanded.skipped);
+    } else {
+      paths.push(entry);
+    }
+  }
+  return {
+    paths: [...new Set([...paths, ...vetted])].sort(),
+    vetted: new Set(vetted),
+    plugin: new Set(config.interface.kind === 'plugin' ? source.files : []),
+    skipped: [...new Map(skipped.map((item) => [item.path, item])).values()],
+  };
+};

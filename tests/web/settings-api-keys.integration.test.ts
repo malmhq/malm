@@ -27,9 +27,13 @@ const openApiKeys = async (email: string) => {
   return page;
 };
 
-const createKey = async (page: Page, name: string) => {
+const createKey = async (page: Page, name: string, lifetime?: string) => {
   await page.getByRole('button', { name: 'Create key' }).click();
   await page.getByLabel('Name').fill(name);
+  if (lifetime !== undefined) {
+    await page.getByRole('combobox', { name: 'Expires' }).click();
+    await page.getByRole('option', { name: lifetime }).click();
+  }
   await page.getByRole('dialog').getByRole('button', { name: 'Create key' }).click();
   return page
     .getByRole('dialog')
@@ -42,6 +46,16 @@ test.skipIf(!dbUrl)('an admin creates a key, sees it once and revokes it', async
   const owner = await stack.createMember();
   const page = await openApiKeys(owner.email);
   await expect.poll(() => page.getByText('No API keys yet').count()).toBe(1);
+
+  await page.getByRole('button', { name: 'Create key' }).click();
+  await page.getByRole('dialog').getByText('Expires', { exact: true }).click();
+  // The list opens with focus inside; closing it leaves the select focused.
+  await page.getByRole('option', { name: '90 days' }).waitFor();
+  await page.keyboard.press('Escape');
+  await expect
+    .poll(() => page.evaluate('document.activeElement.labels?.[0]?.textContent'))
+    .toBe('Expires');
+  await page.getByRole('button', { name: 'Cancel' }).click();
 
   const secret = await createKey(page, 'Nightly eval script');
   expect.assert(secret);
@@ -63,6 +77,27 @@ test.skipIf(!dbUrl)('an admin creates a key, sees it once and revokes it', async
   await page.getByRole('dialog').getByRole('button', { name: 'Revoke' }).click();
   await expect.poll(() => page.getByText('Nightly eval script was revoked.').count()).toBe(1);
   await expect.poll(() => page.getByText('No API keys yet').count()).toBe(1);
+  await page.context().close();
+});
+
+test.skipIf(!dbUrl)('a key lives 90 days unless the admin picks another lifetime', async () => {
+  expect.assert(stack);
+  const owner = await stack.createMember();
+  const page = await openApiKeys(owner.email);
+  const sent: unknown[] = [];
+  page.on('request', (request) => {
+    if (request.method() === 'POST' && request.url().endsWith('/api-keys')) {
+      sent.push(request.postDataJSON());
+    }
+  });
+  await createKey(page, 'default');
+  await page.getByRole('button', { name: 'Done' }).click();
+  await createKey(page, 'forever', 'No expiry');
+  await page.getByRole('button', { name: 'Done' }).click();
+  expect(sent).toStrictEqual([
+    { name: 'default', expires_in_days: 90 },
+    { name: 'forever', expires_in_days: null },
+  ]);
   await page.context().close();
 });
 

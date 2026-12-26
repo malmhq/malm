@@ -3,6 +3,7 @@ import { expect } from 'vitest';
 import { secretCipher } from '../../apps/api/src/secrets/encryption.ts';
 import { apiOrigin } from './web-app-stack.fixture.ts';
 import {
+  createdKeySchema,
   rowSchema,
   secretRowsSchema,
   startedSchema,
@@ -65,4 +66,41 @@ export const storedValue = (rows: string[], name = 'opencode-go-plan') => {
   const stored = storedSecretSchema.parse(row);
   const cipher = secretCipher({ active: 'test', keys: { test: 'ab'.repeat(32) } });
   return cipher.decrypt(stored);
+};
+
+export const createKey = async (page: Page, organizationId: string) => {
+  const created = await api(page, `/v1/orgs/${organizationId}/api-keys`, { body: { name: 'ci' } });
+  expect(created.status).toBe(201);
+  return createdKeySchema.parse(created.body).key;
+};
+
+/** A call with an API key and no browser, as the CLI makes it. */
+export const asKey = async (
+  { apiAddress, key }: { apiAddress: string; key: string },
+  path: string,
+  body?: unknown,
+) => {
+  const response = await fetch(`${apiAddress}${path}`, {
+    method: 'POST',
+    headers: {
+      authorization: `Bearer ${key}`,
+      ...(body === undefined ? {} : { 'content-type': 'application/json' }),
+    },
+    ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+  });
+  const text = await response.text();
+  seen.push(text);
+  const parsed: unknown = JSON.parse(text);
+  return { status: response.status, body: parsed };
+};
+
+/** Stands in for the provider's page and notes what each new tab sent and could reach. */
+export const watchTabs = async (page: Page) => {
+  const tabs: { url: string; referrer: string | undefined }[] = [];
+  await page.context().route(/^https:\/\/(opencode\.ai|auth\.openai\.com)\//u, (route) => {
+    const request = route.request();
+    tabs.push({ url: request.url(), referrer: request.headers()['referer'] });
+    return route.fulfill({ contentType: 'text/html', body: 'provider page' });
+  });
+  return tabs;
 };

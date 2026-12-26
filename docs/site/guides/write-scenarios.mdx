@@ -75,6 +75,19 @@ Every trial shows two counts, with or without `call-limit`: **Tool calls**, ever
 
 Put the scenario in the `scenarios` list of `eval.json`, then run `malm eval setup --config ./eval.json` to upload it.
 
+## Check that a Skill was used
+
+No requirement kind checks a Skill call. For a plugin eval, use an expectation, and keep requirements for what the Skill should make the agent do:
+
+```json
+"expectations": [
+  {
+    "id": "used-skill",
+    "text": "Before its first create_ticket call, the agent loaded the create-ticket Skill, with its Skill tool or by reading its SKILL.md."
+  }
+]
+```
+
 ## Keep each check fair
 
 - **One thing per check.** Then the report shows which step broke.

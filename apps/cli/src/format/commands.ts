@@ -1,50 +1,88 @@
-import { resolve } from 'node:path';
+import { relative } from 'node:path';
 
 import { CliError, cliErrors } from '../errors.ts';
 import { formatWorkflowJson } from '../json.ts';
 import type { Command } from 'commander';
 
 import { printResult, type OutputMode } from '../presentation.ts';
+import { evalFiles } from './eval-files.ts';
+
+const formatFile = async (path: string, check: boolean) => {
+  const label = relative(process.cwd(), path);
+  try {
+    return await formatWorkflowJson(path, check, label);
+  } catch (error) {
+    if (error instanceof CliError) {
+      throw error;
+    }
+    throw cliErrors.invalidArguments(
+      error instanceof SyntaxError
+        ? `${label} is not valid JSON.`
+        : error instanceof Error
+          ? error.message
+          : 'The workflow file could not be formatted.',
+    );
+  }
+};
+
+/** Every file is tried, so one run reports every bad one. */
+const formatFiles = async (files: string[], check: boolean) => {
+  const secrets = new Set<string>();
+  const failures: { path: string; error: CliError }[] = [];
+  for (const path of files) {
+    try {
+      for (const secret of await formatFile(path, check)) {
+        secrets.add(secret);
+      }
+    } catch (error) {
+      if (!(error instanceof CliError)) {
+        throw error;
+      }
+      failures.push({ path, error });
+    }
+  }
+  const [first, ...rest] = failures;
+  if (first && rest.length === 0) {
+    throw first.error;
+  }
+  if (first) {
+    throw new CliError({
+      code: 'INVALID_ARGUMENTS',
+      message: failures.map(({ error }) => error.message).join('\n'),
+      hint: 'Fix each listed file, then run malm format --check again.',
+      details: { files: failures.map(({ path, error }) => ({ path, ...error.details })) },
+      exitCode: 2,
+    });
+  }
+  return [...secrets];
+};
 
 export const registerFormatCommand = (program: Command, mode: () => OutputMode): void => {
   program
     .command('format')
-    .description('Validate eval.json offline and rewrite it formatted in place')
-    .argument('<file>', 'Path to the eval file')
-    .option('--check', 'Validate only; never write the file')
-    .action(async (file: string, options: { check?: true }) => {
-      const path = resolve(file);
-      let secrets: string[];
-      try {
-        secrets = await formatWorkflowJson(path, options.check === true);
-      } catch (error) {
-        if (error instanceof CliError) {
-          throw error;
-        }
-        throw cliErrors.invalidArguments(
-          error instanceof SyntaxError
-            ? `${file} is not valid JSON.`
-            : error instanceof Error
-              ? error.message
-              : 'The workflow file could not be formatted.',
-        );
+    .description('Validate eval.json files offline and rewrite them formatted in place')
+    .argument(
+      '[paths...]',
+      'Eval files, folders (every eval.json inside) or quoted globs; --check defaults to eval.json',
+    )
+    .option('--check', 'Validate only; never write a file')
+    .action(async (paths: string[], options: { check?: true }, command: Command) => {
+      const check = options.check === true;
+      if (paths.length === 0 && !check) {
+        command.error("error: missing required argument 'paths'");
       }
-      const save = 'run malm eval setup --config <file> to save the evaluation.';
+      const inputs = paths.length === 0 ? ['eval.json'] : paths;
+      const files = [...new Set((await Promise.all(inputs.map(evalFiles))).flat())];
+      const secrets = await formatFiles(files, check);
+      const save =
+        'run malm eval setup --config <file> to save the evaluation. Setup needs a server: with none yet, run malm server up first.';
       const next =
         secrets.length === 0
           ? `R${save.slice(1)}`
-          : `The file names trial secrets (${secrets.join(', ')}). For each one malm secrets list does not show, the user runs malm secrets add <name> --use trial --destination <product origin> in their own terminal and types the value there; when you hand the file over, give them that command. Then ${save}`;
-      if (options.check === true) {
-        printResult({ path, valid: true }, mode(), {
-          title: 'Workflow JSON is valid',
-          fields: [['File', path]],
-          next,
-        });
-        return;
-      }
-      printResult({ path, valid: true, formatted: true }, mode(), {
-        title: 'Workflow JSON validated and formatted',
-        fields: [['File', path]],
+          : `The files name trial secrets (${secrets.join(', ')}). For each one malm secrets list does not show, the user runs malm secrets add <name> --use trial --destination <product origin> in their own terminal and types the value there; when you hand the file over, give them that command. Then ${save}`;
+      printResult({ files, valid: true, ...(check ? {} : { formatted: true }) }, mode(), {
+        title: check ? 'Workflow JSON is valid' : 'Workflow JSON validated and formatted',
+        fields: files.map((file) => ['File', file]),
         next,
       });
     });

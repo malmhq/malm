@@ -127,6 +127,9 @@ export const formatSchema = z.looseObject({
   formatted: z.literal(true).optional(),
 });
 
+/** The files one `malm format` run checked. */
+export const filesSchema = z.looseObject({ files: z.array(z.string()) });
+
 /** The paths `malm format` lists for a file that fails the schema. */
 export const formatDetailsSchema = z.looseObject({
   fields: z.array(z.looseObject({ path: z.array(z.union([z.string(), z.number()])) })),
@@ -260,3 +263,14 @@ export const callCountsSchema = z.looseObject({
 
 /** A canary `eval.json` with its one scenario, to copy it. */
 export const oneScenarioSchema = z.looseObject({ scenarios: z.tuple([z.looseObject({})]) });
+
+/** What an `eval setup --init` starter installs and tests. */
+export const starterSchema = z
+  .looseObject({ interface: z.looseObject({}), source: z.looseObject({}) })
+  .transform(({ interface: target, source }) => ({ interface: target, source }));
+
+/** The files `eval setup` uploaded and what its folders left out. */
+export const uploadSchema = z.object({
+  files: z.array(z.object({ path: z.string() })),
+  skipped: z.array(z.object({ path: z.string(), reason: z.string() })),
+});
