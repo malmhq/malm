@@ -65,18 +65,18 @@ const openai = { kind: 'api-key', key_env: 'OPENAI_API_KEY' };
 const harnesses = [
   {
     format: 'claude',
-    agent: { kind: 'claude', model: 'claude-sonnet-5-5', auth: anthropic },
+    agent: { harness: 'claude', model: 'anthropic/claude-sonnet-5-5', auth: anthropic },
     useSkill: 'fake-mcp: Skill {"skill":"canary-phrase:canary-phrase"}',
   },
   {
     format: 'codex',
-    agent: { kind: 'codex', model: 'gpt-5.5', auth: openai },
+    agent: { harness: 'codex', model: 'openai/gpt-5.5', auth: openai },
     useSkill:
       'fake-run: `cat "$CODEX_HOME"/plugins/cache/malm-evaluation/canary-phrase/*/skills/canary-phrase/SKILL.md`',
   },
   {
     format: 'opencode',
-    agent: { kind: 'opencode', model: 'anthropic/claude-sonnet-5-5', auth: anthropic },
+    agent: { harness: 'opencode', model: 'anthropic/claude-sonnet-5-5', auth: anthropic },
     useSkill: 'fake-mcp: skill {"name":"canary-phrase"}',
   },
 ];
