@@ -3,9 +3,11 @@
  * Skill is the interface call that a call limit needs. The fake model scripts
  * what each agent does, and the harness records it.
  */
-import { writeFile } from 'node:fs/promises';
+import { execFile } from 'node:child_process';
+import { mkdir, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
-import { afterAll, describe, expect, test } from 'vitest';
+import { promisify } from 'node:util';
+import { afterAll, afterEach, describe, expect, test } from 'vitest';
 
 import { dataOf, malm } from './support/cli.ts';
 import { executeEval, setupDirectory, watchExecution } from './support/runs.ts';
@@ -19,6 +21,24 @@ import {
 import type { Stack } from './support/stack.ts';
 
 let stack: Stack | undefined;
+
+// With server logs (CI), also keep each attempt's runtime exit and trial logs of a failed case.
+afterEach(async ({ task }) => {
+  const logs = process.env['MALM_BLACK_BOX_LOGS'];
+  if (!stack || !logs || task.result?.state !== 'fail') {
+    return;
+  }
+  const { project, home } = stack.account;
+  await mkdir(logs, { recursive: true });
+  // `docker cp` reads as the daemon: on Linux the runner cannot read the controller's files.
+  await promisify(execFile)('docker', [
+    'cp',
+    `${project}-controller-1:${home}/server/controller/runs`,
+    join(logs, 'controller-runs'),
+  ]).catch((error: unknown) => {
+    console.warn(`Controller runs were not saved: ${String(error)}`);
+  });
+});
 
 afterAll(async () => {
   await stack?.saveLogs();
