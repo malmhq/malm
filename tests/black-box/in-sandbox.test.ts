@@ -373,8 +373,8 @@ describe('inside the sandbox', () => {
     // The key is never sent: the controller is paused while E2B is the choice.
     const secret = await malm(
       stack.account,
-      ['secrets', 'add', 'e2b-fake', '--use', 'sandbox', '--from-env', 'FAKE_E2B_KEY'],
-      { env: { FAKE_E2B_KEY: 'placeholder-e2b-key-black-box' } },
+      ['secrets', 'add', 'e2b-fake', '--use', 'sandbox', '--from-env', 'E2B_PLACEHOLDER'],
+      { env: { E2B_PLACEHOLDER: 'not-a-real-e2b-value' } },
     );
     expect(secret.code).toBe(0);
     const evaluation = await setupCanary(stack.account, 'claude-cli-docker');

@@ -8,12 +8,12 @@ DOCKER_VERSION=29.10.2
 CONTAINERD_VERSION=2.4.3
 COMPOSE_VERSION=5.8.1
 # Docker's apt signing key, from https://download.docker.com/linux/debian/gpg.
-DOCKER_KEY_SHA256=1500c1f56fa9e26b9b8f42452a553675796ade0807cdce11975eb98170b3a570
+DOCKER_GPG_SHA256=1500c1f56fa9e26b9b8f42452a553675796ade0807cdce11975eb98170b3a570
 
 export DEBIAN_FRONTEND=noninteractive
 install -m 0755 -d /etc/apt/keyrings
 curl -fsSL --retry 3 https://download.docker.com/linux/debian/gpg -o /etc/apt/keyrings/docker.asc
-echo "$DOCKER_KEY_SHA256  /etc/apt/keyrings/docker.asc" | sha256sum -c -
+echo "$DOCKER_GPG_SHA256  /etc/apt/keyrings/docker.asc" | sha256sum -c -
 . /etc/os-release
 suffix="-1~debian.$VERSION_ID~$VERSION_CODENAME"
 # A base that ships Docker may already list this repository with another key path.
