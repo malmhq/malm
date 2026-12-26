@@ -192,6 +192,7 @@ const checkInProviderSandbox = async (input: {
     provider,
     {
       operation: 'install-check',
+      docker: config.environment?.docker === true,
       directory,
       script: join(directory, 'install', INSTALL_SCRIPT_NAME),
       uploads: plan.uploads,

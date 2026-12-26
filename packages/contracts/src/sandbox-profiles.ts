@@ -28,6 +28,8 @@ export type SandboxProfile = {
   };
   /** The provider's proxy can add the model key, so an API key stays outside the sandbox. */
   keepsKeyOut: boolean;
+  /** A trial can run Docker inside this provider's sandbox (eval.json `environment.docker`). */
+  runsDocker: boolean;
   /** The provider lets Malm cap a sandbox's lifetime. */
   capsLifetime: boolean;
   /** Malm can find and delete a leftover sandbox. */
@@ -55,6 +57,7 @@ const hosted = (name: string, credentials: readonly SandboxCredential[]): Sandbo
   credentials,
   options: { secretNameMax: 64 },
   keepsKeyOut: false,
+  runsDocker: false,
   capsLifetime: false,
   canFindAndDelete: false,
   local: false,
@@ -77,6 +80,7 @@ export const sandboxProfiles = {
     credentials: [],
     options: { secretNameMax: 64 },
     keepsKeyOut: false,
+    runsDocker: false,
     capsLifetime: false,
     canFindAndDelete: true,
     local: true,
@@ -95,6 +99,7 @@ export const sandboxProfiles = {
     ],
     options: { secretNameMax: 64 },
     keepsKeyOut: true,
+    runsDocker: true,
     capsLifetime: true,
     canFindAndDelete: true,
     local: false,
@@ -113,6 +118,7 @@ export const sandboxProfiles = {
     ],
     options: { secretNameMax: 32 },
     keepsKeyOut: true,
+    runsDocker: true,
     capsLifetime: true,
     canFindAndDelete: true,
     local: false,

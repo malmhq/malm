@@ -22,6 +22,8 @@ Names start with the agent; the driver reads it from the name and expects a pass
 - CLI: npm `semver`, PyPI `sqlite-utils`, an uploaded script (`claude-cli-local`, which also runs a setup script file) and a downloaded `jq`
   with its SHA-256 (`claude-cli-download`). The jq URL is the arm64 build, so run on an arm64 host or
   change the URL and checksum.
+- `claude-cli-docker`: `environment.docker`, with a setup command that starts Postgres in Docker for the
+  task to query. It needs the E2B or SlashInfra sandbox.
 - `claude-cli-slashinfra`: the `si` CLI of SlashInfra (a pinned release binary, Linux x64 for the
   sandbox providers; on an arm64 Docker host swap in the `si-linux-arm64` URL and checksum) with three
   scenarios: run code with `si exec`, run a 60 second job with `si job`, and share a page with

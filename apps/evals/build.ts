@@ -117,6 +117,7 @@ const runtimeFiles = [
   'preparation/runtime/runtime-base.Dockerfile',
   'preparation/runtime/agents.Dockerfile',
   'preparation/runtime/runtime-base.sh',
+  'preparation/runtime/runtime-docker.sh',
   'preparation/sources/python-package.Dockerfile',
   'preparation/interfaces/mcp-readiness/Dockerfile',
   'preparation/interfaces/mcp-readiness/package.json',
