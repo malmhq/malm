@@ -189,7 +189,7 @@ const placeholderNote = ({ interface: target }: ReturnType<typeof chooseStarter>
 
 const reviewNotes = (starter: ReturnType<typeof chooseStarter>) => [
   replaceNote[starter.interface.kind],
-  `The starter runs Claude Code with ${starterAgent.model}; the server needs ${starterAgent.auth.key_env} set.${placeholderNote(starter)}`,
+  `The starter runs Claude Code with ${starterAgent.model} on a Claude plan: save the login with malm ai-providers add claude-plan, or set auth to api-key.${placeholderNote(starter)}`,
   'Initialization makes no model calls. Executing the evaluation may incur provider charges.',
 ];
 

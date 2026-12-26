@@ -39,7 +39,7 @@ You need:
 - Node.js 22.14+
 - Git
 - Docker Desktop, OrbStack or Colima, with 6 GiB of memory
-- Before your first run: an Anthropic, OpenAI, DeepSeek or OpenCode Go API key, or a [plan login](/guides/run-an-eval#plan-logins)
+- Before your first run: a Claude, ChatGPT or OpenCode Go [plan](/guides/run-an-eval#plan-logins), or an Anthropic, OpenAI, DeepSeek or OpenCode Go API key
 
 <Note>
   **Linux:** Ubuntu's apt Node is too old: use [nodejs.org](https://nodejs.org) or nvm, and run
@@ -112,17 +112,10 @@ The CLI installs the Malm Skills for your whole account by itself, so your agent
             "kind": "claude",
             "model": "claude-sonnet-5-5",
             "auth": {
-              "key_env": "ANTHROPIC_API_KEY",
-              "kind": "api-key"
+              "kind": "claude-plan"
             }
           }
         ]
-      },
-      "env": {
-        "ANTHROPIC_API_KEY": {
-          "kind": "env",
-          "from_env": "ANTHROPIC_API_KEY"
-        }
       },
       "settings": {
         "concurrency": 1,
@@ -159,8 +152,6 @@ The CLI installs the Malm Skills for your whole account by itself, so your agent
     }
     ```
 
-    To pay with a plan instead of an API key, set the agent's `auth` to `{ "kind": "claude-plan" }` after `malm ai-providers add claude-plan` (or `chatgpt-plan` with `{ "kind": "chatgpt-plan" }`, `opencode-go-plan` with `{ "kind": "opencode-go-plan" }`) (delivered into any sandbox; `--dry-run` warns that the agent can read it). See [eval.json](/guides/run-an-eval#plan-logins).
-
     For your own product, run `malm eval setup --init` instead and edit `eval.json`: your interface and one task. The starter points at a placeholder MCP server. See [Set up an eval](/guides/set-up-an-eval).
 
   </Step>
@@ -170,18 +161,27 @@ The CLI installs the Malm Skills for your whole account by itself, so your agent
     malm eval execute --evaluation EVAL_ID --dry-run
     ```
 
-    `setup` prints `EVAL_ID`. A run needs the organization's `model` secret for each `api-key` agent's provider.
+    `setup` prints `EVAL_ID`. A run needs the login or model secret that `eval.json` names.
 
   </Step>
-  <Step title="Add a model secret">
+  <Step title="Add your AI provider">
+    ```bash
+    malm ai-providers add claude-plan
+    ```
+
+    It opens `claude setup-token`; paste the token it prints at the hidden prompt. For Codex use
+    `chatgpt-plan`, and for OpenCode Go `opencode-go-plan`, with the same name as the agent's `auth`
+    kind. The plan login is delivered into the sandbox, so the agent can read it.
+
+    To use an API key instead, set `auth` to `{ "kind": "api-key", "key_env": "ANTHROPIC_API_KEY" }`,
+    add `"env": { "ANTHROPIC_API_KEY": { "kind": "env", "from_env": "ANTHROPIC_API_KEY" } }`, run
+    `malm eval setup` again and store the key:
+
     ```bash
     malm secrets add anthropic --use model --from-env ANTHROPIC_API_KEY
     ```
 
-    The key comes from the named environment variable, never an argument. Use `openai`
-    for Codex. For OpenCode, use the provider before the `/` in its `model`, such as `deepseek` or
-    `opencode-go`. `opencode-go` takes a key from the OpenCode
-    console and bills your OpenCode Go subscription. The model itself is the one in `eval.json`.
+    See [Run an eval](/guides/run-an-eval#plan-logins).
 
   </Step>
   <Step title="Run">

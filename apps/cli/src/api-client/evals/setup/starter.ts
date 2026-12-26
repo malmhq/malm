@@ -29,12 +29,9 @@ export const evaluationStarter = {
       {
         kind: 'claude',
         model: 'claude-sonnet-5-5',
-        auth: { kind: 'api-key', key_env: 'ANTHROPIC_API_KEY' },
+        auth: { kind: 'claude-plan' },
       },
     ],
-  },
-  env: {
-    ANTHROPIC_API_KEY: { kind: 'env', from_env: 'ANTHROPIC_API_KEY' },
   },
   settings: { concurrency: 1, repetitions: 1 },
   scenarios: [

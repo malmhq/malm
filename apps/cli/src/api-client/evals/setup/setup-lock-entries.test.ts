@@ -91,10 +91,7 @@ test('a secret pin applies only while the authored secret still matches', () => 
   expect.assert(starterScenario);
   const authoredBase = evaluationSetupConfigSchema.parse({
     ...evaluationStarter,
-    env: {
-      ...evaluationStarter.env,
-      LINEAR_TOKEN: { secret: 'linear-read' },
-    },
+    env: { LINEAR_TOKEN: { secret: 'linear-read' } },
   });
   const authored = evalConfigDraftSchema.parse({
     ...authoredBase,

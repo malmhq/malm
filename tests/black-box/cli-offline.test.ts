@@ -166,10 +166,14 @@ describe('malm format', () => {
     });
   });
 
-  test('3.5 the starter from eval setup --init passes format --check', async () => {
+  test('3.5 the starter from eval setup --init pays with a plan and passes format --check', async () => {
     const directory = await scratchDirectory('malm-black-box-starter-');
     const init = await malm(account, ['eval', 'setup', '--init'], { cwd: directory });
     const check = await malm(account, ['format', 'eval.json', '--check'], { cwd: directory });
+    const starter = await readFile(join(directory, 'eval.json'), 'utf8');
+    expect(starter).toContain('"claude-plan"');
+    expect(starter).not.toContain('ANTHROPIC_API_KEY');
+    expect(init.stdout).toContain('malm ai-providers add claude-plan');
     expect({
       init: init.code,
       check: check.code,

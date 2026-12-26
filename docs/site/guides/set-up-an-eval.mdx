@@ -40,11 +40,10 @@ Pick your agent interface. Each example is a complete `eval.json`. The local ser
           {
             "kind": "claude",
             "model": "MODEL",
-            "auth": { "kind": "api-key", "key_env": "ANTHROPIC_API_KEY" }
+            "auth": { "kind": "claude-plan" }
           }
         ]
       },
-      "env": { "ANTHROPIC_API_KEY": { "kind": "env", "from_env": "ANTHROPIC_API_KEY" } },
       "settings": { "repetitions": 3, "concurrency": 2 },
       "scenarios": [
         {
@@ -88,12 +87,11 @@ Pick your agent interface. Each example is a complete `eval.json`. The local ser
           {
             "kind": "claude",
             "model": "MODEL",
-            "auth": { "kind": "api-key", "key_env": "ANTHROPIC_API_KEY" }
+            "auth": { "kind": "claude-plan" }
           }
         ]
       },
       "env": {
-        "ANTHROPIC_API_KEY": { "kind": "env", "from_env": "ANTHROPIC_API_KEY" },
         "EXAMPLE_TOKEN": { "secret": "example-api" }
       },
       "scenarios": [
@@ -133,11 +131,10 @@ Pick your agent interface. Each example is a complete `eval.json`. The local ser
           {
             "kind": "claude",
             "model": "MODEL",
-            "auth": { "kind": "api-key", "key_env": "ANTHROPIC_API_KEY" }
+            "auth": { "kind": "claude-plan" }
           }
         ]
       },
-      "env": { "ANTHROPIC_API_KEY": { "kind": "env", "from_env": "ANTHROPIC_API_KEY" } },
       "scenarios": [
         {
           "id": "list-projects",
@@ -169,11 +166,10 @@ Pick your agent interface. Each example is a complete `eval.json`. The local ser
           {
             "kind": "claude",
             "model": "MODEL",
-            "auth": { "kind": "api-key", "key_env": "ANTHROPIC_API_KEY" }
+            "auth": { "kind": "claude-plan" }
           }
         ]
       },
-      "env": { "ANTHROPIC_API_KEY": { "kind": "env", "from_env": "ANTHROPIC_API_KEY" } },
       "scenarios": [
         {
           "id": "create-ticket",
@@ -342,11 +338,18 @@ knows only the models built into its OpenCode version, so a newer OpenCode Go mo
 `qwen4-max`, can run its trials and still fail in review or analysis. Set `agents.reviewer` and
 `agents.analyst` to another agent for it.
 
-`auth.key_env` names the model key. Any name works; the table shows the usual ones. Declare the same name in `env`. For a plan login, use `"auth": { "kind": "claude-plan" }` (claude) or `{ "kind": "chatgpt-plan" }` (codex) or `{ "kind": "opencode-go-plan" }` (opencode, an `opencode-go/...` model) instead; see [eval.json](/guides/run-an-eval#plan-logins).
-The key itself stays in the organization's `model` secret named after the provider, never in
-`eval.json`. Before the first run, add one for each provider with
-`malm secrets add <anthropic|openai|deepseek|opencode-go> --use model --from-env <VARIABLE>`. `opencode-go` takes a key
-from the OpenCode console and bills your OpenCode Go subscription.
+`auth` picks how an agent pays for its model. With a plan, save the login once with
+`malm ai-providers add <claude-plan|chatgpt-plan|opencode-go-plan>` and set
+`"auth": { "kind": "claude-plan" }` (claude), `{ "kind": "chatgpt-plan" }` (codex) or
+`{ "kind": "opencode-go-plan" }` (opencode, an `opencode-go/...` model). The plan login is delivered
+into the sandbox, so the agent can read it: see [Plan logins](/guides/run-an-eval#plan-logins).
+
+With an API key, set `"auth": { "kind": "api-key", "key_env": "ANTHROPIC_API_KEY" }` and declare the
+same name in `env`, as `{ "kind": "env", "from_env": "ANTHROPIC_API_KEY" }`. Any name works; the
+table shows the usual ones. The key itself stays in the organization's `model` secret named after the
+provider, never in `eval.json`. Before the first run, add one for each provider with
+`malm secrets add <anthropic|openai|deepseek|opencode-go> --use model --from-env <VARIABLE>`.
+`opencode-go` takes a key from the OpenCode console and bills your OpenCode Go subscription.
 See [Run an eval](/guides/run-an-eval).
 
 Each tab is the `agents` and `env` part of an `eval.json`. The rest of the file stays as in the examples above.
@@ -360,11 +363,10 @@ Each tab is the `agents` and `env` part of an `eval.json`. The rest of the file 
           {
             "kind": "claude",
             "model": "MODEL",
-            "auth": { "kind": "api-key", "key_env": "ANTHROPIC_API_KEY" }
+            "auth": { "kind": "claude-plan" }
           }
         ]
-      },
-      "env": { "ANTHROPIC_API_KEY": { "kind": "env", "from_env": "ANTHROPIC_API_KEY" } }
+      }
     }
     ```
   </Tab>
@@ -376,11 +378,10 @@ Each tab is the `agents` and `env` part of an `eval.json`. The rest of the file 
           {
             "kind": "codex",
             "model": "MODEL",
-            "auth": { "kind": "api-key", "key_env": "OPENAI_API_KEY" }
+            "auth": { "kind": "chatgpt-plan" }
           }
         ]
-      },
-      "env": { "OPENAI_API_KEY": { "kind": "env", "from_env": "OPENAI_API_KEY" } }
+      }
     }
     ```
   </Tab>
@@ -409,11 +410,10 @@ Each tab is the `agents` and `env` part of an `eval.json`. The rest of the file 
           {
             "kind": "opencode",
             "model": "opencode-go/deepseek-v4.1-flash",
-            "auth": { "kind": "api-key", "key_env": "OPENCODE_API_KEY" }
+            "auth": { "kind": "opencode-go-plan" }
           }
         ]
-      },
-      "env": { "OPENCODE_API_KEY": { "kind": "env", "from_env": "OPENCODE_API_KEY" } }
+      }
     }
     ```
 
@@ -426,12 +426,12 @@ Each tab is the `agents` and `env` part of an `eval.json`. The rest of the file 
           {
             "kind": "claude",
             "model": "MODEL",
-            "auth": { "kind": "api-key", "key_env": "ANTHROPIC_API_KEY" }
+            "auth": { "kind": "claude-plan" }
           },
           {
             "kind": "codex",
             "model": "MODEL",
-            "auth": { "kind": "api-key", "key_env": "OPENAI_API_KEY" }
+            "auth": { "kind": "chatgpt-plan" }
           },
           {
             "kind": "opencode",
@@ -441,14 +441,12 @@ Each tab is the `agents` and `env` part of an `eval.json`. The rest of the file 
         ]
       },
       "env": {
-        "ANTHROPIC_API_KEY": { "kind": "env", "from_env": "ANTHROPIC_API_KEY" },
-        "OPENAI_API_KEY": { "kind": "env", "from_env": "OPENAI_API_KEY" },
         "DEEPSEEK_API_KEY": { "kind": "env", "from_env": "DEEPSEEK_API_KEY" }
       }
     }
     ```
 
-    Each agent runs every scenario, so three agents and one repetition make three trials per scenario. Add a `model` secret for each of the three providers first.
+    Each agent runs every scenario, so three agents and one repetition make three trials per scenario. Save the two plan logins and add the `deepseek` `model` secret first.
 
   </Tab>
 </Tabs>
