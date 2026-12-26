@@ -255,3 +255,12 @@ export const uploadSchema = z.object({
   files: z.array(z.object({ path: z.string() })),
   skipped: z.array(z.object({ path: z.string(), reason: z.string() })),
 });
+
+export const namedSchema = z.looseObject({ config: z.looseObject({ name: z.string() }) });
+export const synchronizationSchema = z.looseObject({
+  last_synchronization: z.looseObject({ matches_local_configuration: z.boolean() }),
+});
+export const referencesSchema = z.looseObject({ references: z.array(z.looseObject({})) });
+export const lockReferencesSchema = z.looseObject({
+  entries: z.array(z.looseObject({ references: z.array(z.looseObject({})) })),
+});

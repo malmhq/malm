@@ -4,41 +4,71 @@
   "type": "object",
   "properties": {
     "name": {
-      "type": "string",
-      "minLength": 1,
-      "maxLength": 120,
-      "description": "Human-readable evaluation name."
+      "anyOf": [
+        {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120,
+          "description": "Human-readable evaluation name."
+        },
+        { "$ref": "#/$defs/fileReference" }
+      ]
     },
     "company": {
       "type": "object",
       "properties": {
         "id": {
-          "type": "string",
-          "minLength": 1,
-          "description": "Stable company identity across its products and evaluations. Example: acme."
+          "anyOf": [
+            {
+              "type": "string",
+              "minLength": 1,
+              "description": "Stable company identity across its products and evaluations. Example: acme."
+            },
+            { "$ref": "#/$defs/fileReference" }
+          ]
         },
         "name": {
-          "type": "string",
-          "minLength": 1,
-          "description": "Official company name, not an evaluation title. Example: Acme, Inc."
+          "anyOf": [
+            {
+              "type": "string",
+              "minLength": 1,
+              "description": "Official company name, not an evaluation title. Example: Acme, Inc."
+            },
+            { "$ref": "#/$defs/fileReference" }
+          ]
         },
         "logo_url": {
-          "description": "Optional public company logo URL. Never include credentials or private URLs.",
-          "type": "string",
-          "format": "uri"
+          "anyOf": [
+            {
+              "description": "Optional public company logo URL. Never include credentials or private URLs.",
+              "type": "string",
+              "format": "uri"
+            },
+            { "$ref": "#/$defs/fileReference" }
+          ]
         },
         "product": {
           "type": "object",
           "properties": {
             "id": {
-              "type": "string",
-              "minLength": 1,
-              "description": "Stable identity of the real product across evaluations and interfaces. Reuse an existing product ID; do not substitute an evaluation ID or append a version/interface suffix. Example: acme."
+              "anyOf": [
+                {
+                  "type": "string",
+                  "minLength": 1,
+                  "description": "Stable identity of the real product across evaluations and interfaces. Reuse an existing product ID; do not substitute an evaluation ID or append a version/interface suffix. Example: acme."
+                },
+                { "$ref": "#/$defs/fileReference" }
+              ]
             },
             "name": {
-              "type": "string",
-              "minLength": 1,
-              "description": "Official product name only, not the evaluation title, interface or version. Example: Acme Search, not Acme seven research workflows or Acme CLI."
+              "anyOf": [
+                {
+                  "type": "string",
+                  "minLength": 1,
+                  "description": "Official product name only, not the evaluation title, interface or version. Example: Acme Search, not Acme seven research workflows or Acme CLI."
+                },
+                { "$ref": "#/$defs/fileReference" }
+              ]
             }
           },
           "required": ["id", "name"],
@@ -56,14 +86,24 @@
           "properties": {
             "kind": { "type": "string", "const": "npm" },
             "package": {
-              "type": "string",
-              "pattern": "^(?:@[a-z0-9][a-z0-9._-]*\\/)?[a-z0-9][a-z0-9._-]*$",
-              "description": "Published npm package name that provides the interface executable."
+              "anyOf": [
+                {
+                  "type": "string",
+                  "pattern": "^(?:@[a-z0-9][a-z0-9._-]*\\/)?[a-z0-9][a-z0-9._-]*$",
+                  "description": "Published npm package name that provides the interface executable."
+                },
+                { "$ref": "#/$defs/fileReference" }
+              ]
             },
             "version": {
-              "type": "string",
-              "pattern": "^(0|[1-9]\\d*)\\.(0|[1-9]\\d*)\\.(0|[1-9]\\d*)(?:-[0-9A-Za-z-]+(?:\\.[0-9A-Za-z-]+)*)?(?:\\+[0-9A-Za-z-]+(?:\\.[0-9A-Za-z-]+)*)?$",
-              "description": "Exact published npm version, not a tag or range."
+              "anyOf": [
+                {
+                  "type": "string",
+                  "pattern": "^(0|[1-9]\\d*)\\.(0|[1-9]\\d*)\\.(0|[1-9]\\d*)(?:-[0-9A-Za-z-]+(?:\\.[0-9A-Za-z-]+)*)?(?:\\+[0-9A-Za-z-]+(?:\\.[0-9A-Za-z-]+)*)?$",
+                  "description": "Exact published npm version, not a tag or range."
+                },
+                { "$ref": "#/$defs/fileReference" }
+              ]
             }
           },
           "required": ["kind", "package", "version"],
@@ -74,14 +114,24 @@
           "properties": {
             "kind": { "type": "string", "const": "pypi" },
             "package": {
-              "type": "string",
-              "pattern": "^[A-Za-z0-9](?:[A-Za-z0-9._-]*[A-Za-z0-9])?$",
-              "description": "Package name on PyPI that provides the interface executable."
+              "anyOf": [
+                {
+                  "type": "string",
+                  "pattern": "^[A-Za-z0-9](?:[A-Za-z0-9._-]*[A-Za-z0-9])?$",
+                  "description": "Package name on PyPI that provides the interface executable."
+                },
+                { "$ref": "#/$defs/fileReference" }
+              ]
             },
             "version": {
-              "type": "string",
-              "pattern": "^\\d+(?:\\.\\d+)*(?:(?:a|b|rc)\\d+)?(?:\\.post\\d+)?(?:\\.dev\\d+)?$",
-              "description": "Exact published Python version, not a range or URL."
+              "anyOf": [
+                {
+                  "type": "string",
+                  "pattern": "^\\d+(?:\\.\\d+)*(?:(?:a|b|rc)\\d+)?(?:\\.post\\d+)?(?:\\.dev\\d+)?$",
+                  "description": "Exact published Python version, not a range or URL."
+                },
+                { "$ref": "#/$defs/fileReference" }
+              ]
             }
           },
           "required": ["kind", "package", "version"],
@@ -92,9 +142,14 @@
           "properties": {
             "kind": { "type": "string", "const": "local" },
             "path": {
-              "type": "string",
-              "minLength": 1,
-              "description": "Path relative to eval.json. For a CLI, a raw 64-bit Linux ELF executable for the sandbox platform; scripts, archives and macOS binaries are rejected. For a plugin, the plugin folder; setup uploads its files."
+              "anyOf": [
+                {
+                  "type": "string",
+                  "minLength": 1,
+                  "description": "Path relative to eval.json. For a CLI, a raw 64-bit Linux ELF executable for the sandbox platform; scripts, archives and macOS binaries are rejected. For a plugin, the plugin folder; setup uploads its files."
+                },
+                { "$ref": "#/$defs/fileReference" }
+              ]
             }
           },
           "required": ["kind", "path"],
@@ -105,15 +160,25 @@
           "properties": {
             "kind": { "type": "string", "const": "package" },
             "path": {
-              "type": "string",
-              "minLength": 1,
-              "description": "Path relative to eval.json of a packed npm package (.tgz) or Python wheel (.whl). CLI and stdio MCP only."
+              "anyOf": [
+                {
+                  "type": "string",
+                  "minLength": 1,
+                  "description": "Path relative to eval.json of a packed npm package (.tgz) or Python wheel (.whl). CLI and stdio MCP only."
+                },
+                { "$ref": "#/$defs/fileReference" }
+              ]
             },
             "version": {
-              "type": "string",
-              "maxLength": 128,
-              "pattern": "^[0-9A-Za-z][0-9A-Za-z.+!_-]*$",
-              "description": "Version the package was packed with, recorded as the version under test."
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 128,
+                  "pattern": "^[0-9A-Za-z][0-9A-Za-z.+!_-]*$",
+                  "description": "Version the package was packed with, recorded as the version under test."
+                },
+                { "$ref": "#/$defs/fileReference" }
+              ]
             }
           },
           "required": ["kind", "path", "version"],
@@ -124,14 +189,24 @@
           "properties": {
             "kind": { "type": "string", "const": "download" },
             "url": {
-              "type": "string",
-              "format": "uri",
-              "description": "HTTPS URL of the executable to download."
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "uri",
+                  "description": "HTTPS URL of the executable to download."
+                },
+                { "$ref": "#/$defs/fileReference" }
+              ]
             },
             "sha256": {
-              "type": "string",
-              "pattern": "^[a-f0-9]{64}$",
-              "description": "SHA-256 checksum of the downloaded file. Preparation fails on a mismatch."
+              "anyOf": [
+                {
+                  "type": "string",
+                  "pattern": "^[a-f0-9]{64}$",
+                  "description": "SHA-256 checksum of the downloaded file. Preparation fails on a mismatch."
+                },
+                { "$ref": "#/$defs/fileReference" }
+              ]
             }
           },
           "required": ["kind", "url", "sha256"],
@@ -142,25 +217,42 @@
           "properties": {
             "kind": { "type": "string", "const": "git-repository" },
             "url": {
-              "type": "string",
-              "format": "uri",
-              "description": "Public HTTPS Git clone URL. Private repositories are not supported."
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "uri",
+                  "description": "Public HTTPS Git clone URL. Private repositories are not supported."
+                },
+                { "$ref": "#/$defs/fileReference" }
+              ]
             },
             "revision": {
-              "type": "string",
-              "pattern": "^[a-f0-9]{40}$",
-              "description": "Full 40-character commit ID. Branches and tags are refused."
+              "anyOf": [
+                {
+                  "type": "string",
+                  "pattern": "^[a-f0-9]{40}$",
+                  "description": "Full 40-character commit ID. Branches and tags are refused."
+                },
+                { "$ref": "#/$defs/fileReference" }
+              ]
             },
             "directory": {
-              "description": "Folder inside the repository. Defaults to the repository root.",
-              "type": "string",
-              "minLength": 1
+              "anyOf": [
+                {
+                  "description": "Folder inside the repository. Defaults to the repository root.",
+                  "type": "string",
+                  "minLength": 1
+                },
+                { "$ref": "#/$defs/fileReference" }
+              ]
             },
             "include": {
               "description": "Files and directories under directory to use. A plugin defaults to the whole directory.",
               "minItems": 1,
               "type": "array",
-              "items": { "type": "string", "minLength": 1 }
+              "items": {
+                "anyOf": [{ "type": "string", "minLength": 1 }, { "$ref": "#/$defs/fileReference" }]
+              }
             }
           },
           "required": ["kind", "url", "revision"],
@@ -177,14 +269,24 @@
                   "properties": {
                     "kind": { "type": "string", "const": "claude" },
                     "url": {
-                      "type": "string",
-                      "format": "uri",
-                      "description": "Public HTTPS Git clone URL of a repository with .claude-plugin/marketplace.json."
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "format": "uri",
+                          "description": "Public HTTPS Git clone URL of a repository with .claude-plugin/marketplace.json."
+                        },
+                        { "$ref": "#/$defs/fileReference" }
+                      ]
                     },
                     "revision": {
-                      "type": "string",
-                      "pattern": "^[a-f0-9]{40}$",
-                      "description": "Full 40-character commit ID of the marketplace. Branches and tags are refused."
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "pattern": "^[a-f0-9]{40}$",
+                          "description": "Full 40-character commit ID of the marketplace. Branches and tags are refused."
+                        },
+                        { "$ref": "#/$defs/fileReference" }
+                      ]
                     }
                   },
                   "required": ["kind", "url", "revision"],
@@ -194,14 +296,24 @@
               "description": "The marketplace that lists the plugin. Claude Code marketplaces are supported."
             },
             "plugin": {
-              "type": "string",
-              "pattern": "^[a-zA-Z0-9][a-zA-Z0-9._-]*$",
-              "description": "Plugin name as the marketplace lists it."
+              "anyOf": [
+                {
+                  "type": "string",
+                  "pattern": "^[a-zA-Z0-9][a-zA-Z0-9._-]*$",
+                  "description": "Plugin name as the marketplace lists it."
+                },
+                { "$ref": "#/$defs/fileReference" }
+              ]
             },
             "version": {
-              "type": "string",
-              "pattern": "^(0|[1-9]\\d*)\\.(0|[1-9]\\d*)\\.(0|[1-9]\\d*)(?:-[0-9A-Za-z]+(?:[.-][0-9A-Za-z]+)*)?(?:\\+[0-9A-Za-z]+(?:[.-][0-9A-Za-z]+)*)?$",
-              "description": "Exact plugin version the marketplace lists. Preparation fails on a mismatch."
+              "anyOf": [
+                {
+                  "type": "string",
+                  "pattern": "^(0|[1-9]\\d*)\\.(0|[1-9]\\d*)\\.(0|[1-9]\\d*)(?:-[0-9A-Za-z]+(?:[.-][0-9A-Za-z]+)*)?(?:\\+[0-9A-Za-z]+(?:[.-][0-9A-Za-z]+)*)?$",
+                  "description": "Exact plugin version the marketplace lists. Preparation fails on a mismatch."
+                },
+                { "$ref": "#/$defs/fileReference" }
+              ]
             }
           },
           "required": ["kind", "marketplace", "plugin", "version"],
@@ -215,15 +327,25 @@
       "type": "array",
       "items": {
         "anyOf": [
-          { "type": "string", "minLength": 1, "maxLength": 4096 },
+          {
+            "anyOf": [
+              { "type": "string", "minLength": 1, "maxLength": 4096 },
+              { "$ref": "#/$defs/fileReference" }
+            ]
+          },
           {
             "type": "object",
             "properties": {
               "script": {
-                "type": "string",
-                "minLength": 1,
-                "maxLength": 240,
-                "description": "Path relative to eval.json of a Bash script. Setup uploads it by itself."
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 240,
+                    "description": "Path relative to eval.json of a Bash script. Setup uploads it by itself."
+                  },
+                  { "$ref": "#/$defs/fileReference" }
+                ]
               }
             },
             "required": ["script"],
@@ -238,12 +360,17 @@
           "type": "object",
           "properties": {
             "kind": { "type": "string", "const": "cli" },
-            "command": { "type": "string", "pattern": "^[a-zA-Z0-9][a-zA-Z0-9._-]*$" },
+            "command": {
+              "anyOf": [
+                { "type": "string", "pattern": "^[a-zA-Z0-9][a-zA-Z0-9._-]*$" },
+                { "$ref": "#/$defs/fileReference" }
+              ]
+            },
             "readiness_args": {
               "description": "Arguments for an offline, read-only readiness command, such as [\"--version\"]. Runs as the trial user without network access or credentials during preparation. Omit only when the CLI has no supported offline probe.",
               "minItems": 1,
               "type": "array",
-              "items": { "type": "string" }
+              "items": { "anyOf": [{ "type": "string" }, { "$ref": "#/$defs/fileReference" }] }
             }
           },
           "required": ["kind", "command"],
@@ -254,19 +381,29 @@
           "properties": {
             "kind": { "type": "string", "const": "mcp-stdio" },
             "server_name": {
-              "type": "string",
-              "minLength": 1,
-              "description": "Server name the agent uses; MCP calls are attributed to it."
+              "anyOf": [
+                {
+                  "type": "string",
+                  "minLength": 1,
+                  "description": "Server name the agent uses; MCP calls are attributed to it."
+                },
+                { "$ref": "#/$defs/fileReference" }
+              ]
             },
             "command": {
-              "type": "string",
-              "minLength": 1,
-              "description": "Executable that starts the local server process."
+              "anyOf": [
+                {
+                  "type": "string",
+                  "minLength": 1,
+                  "description": "Executable that starts the local server process."
+                },
+                { "$ref": "#/$defs/fileReference" }
+              ]
             },
             "args": {
               "description": "Arguments passed to the server command.",
               "type": "array",
-              "items": { "type": "string" }
+              "items": { "anyOf": [{ "type": "string" }, { "$ref": "#/$defs/fileReference" }] }
             }
           },
           "required": ["kind", "server_name", "command"],
@@ -277,32 +414,57 @@
           "properties": {
             "kind": { "type": "string", "const": "mcp-http" },
             "server_name": {
-              "type": "string",
-              "minLength": 1,
-              "description": "Server name the agent uses; MCP calls are attributed to it."
+              "anyOf": [
+                {
+                  "type": "string",
+                  "minLength": 1,
+                  "description": "Server name the agent uses; MCP calls are attributed to it."
+                },
+                { "$ref": "#/$defs/fileReference" }
+              ]
             },
             "url": {
-              "type": "string",
-              "format": "uri",
-              "description": "HTTPS endpoint of the remote MCP server."
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "uri",
+                  "description": "HTTPS endpoint of the remote MCP server."
+                },
+                { "$ref": "#/$defs/fileReference" }
+              ]
             },
             "auth": {
               "description": "Optional header authentication for the remote server.",
               "type": "object",
               "properties": {
                 "header": {
-                  "type": "string",
-                  "minLength": 1,
-                  "description": "HTTP header that carries the credential, usually Authorization."
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "minLength": 1,
+                      "description": "HTTP header that carries the credential, usually Authorization."
+                    },
+                    { "$ref": "#/$defs/fileReference" }
+                  ]
                 },
                 "key_env": {
-                  "type": "string",
-                  "pattern": "^[A-Za-z_][A-Za-z0-9_]*$",
-                  "description": "Environment variable holding the API key. Reference it from env; never store the value here."
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "pattern": "^[A-Za-z_][A-Za-z0-9_]*$",
+                      "description": "Environment variable holding the API key. Reference it from env; never store the value here."
+                    },
+                    { "$ref": "#/$defs/fileReference" }
+                  ]
                 },
                 "prefix": {
-                  "description": "Optional value prepended to the credential, such as \"Bearer \".",
-                  "type": "string"
+                  "anyOf": [
+                    {
+                      "description": "Optional value prepended to the credential, such as \"Bearer \".",
+                      "type": "string"
+                    },
+                    { "$ref": "#/$defs/fileReference" }
+                  ]
                 }
               },
               "required": ["header", "key_env"],
@@ -317,20 +479,35 @@
           "properties": {
             "kind": { "type": "string", "const": "plugin" },
             "format": {
-              "description": "Plugin package format. When omitted, Malm detects it from the package files; set it if detection is ambiguous.",
-              "type": "string",
-              "enum": ["claude", "codex", "opencode", "agent-plugins"]
+              "anyOf": [
+                {
+                  "description": "Plugin package format. When omitted, Malm detects it from the package files; set it if detection is ambiguous.",
+                  "type": "string",
+                  "enum": ["claude", "codex", "opencode", "agent-plugins"]
+                },
+                { "$ref": "#/$defs/fileReference" }
+              ]
             },
             "entry": {
-              "description": "OpenCode module entry relative to the plugin root, when the package has no main export.",
-              "type": "string",
-              "minLength": 1
+              "anyOf": [
+                {
+                  "description": "OpenCode module entry relative to the plugin root, when the package has no main export.",
+                  "type": "string",
+                  "minLength": 1
+                },
+                { "$ref": "#/$defs/fileReference" }
+              ]
             },
             "commands": {
               "description": "Plugin CLI executables to record. Do not select coding-agent or runtime executables.",
               "minItems": 1,
               "type": "array",
-              "items": { "type": "string", "pattern": "^[a-zA-Z0-9][a-zA-Z0-9._-]*$" }
+              "items": {
+                "anyOf": [
+                  { "type": "string", "pattern": "^[a-zA-Z0-9][a-zA-Z0-9._-]*$" },
+                  { "$ref": "#/$defs/fileReference" }
+                ]
+              }
             }
           },
           "required": ["kind"],
@@ -347,7 +524,12 @@
             "type": "object",
             "properties": {
               "kind": { "type": "string", "const": "env" },
-              "from_env": { "type": "string", "pattern": "^[A-Za-z_][A-Za-z0-9_]*$" }
+              "from_env": {
+                "anyOf": [
+                  { "type": "string", "pattern": "^[A-Za-z_][A-Za-z0-9_]*$" },
+                  { "$ref": "#/$defs/fileReference" }
+                ]
+              }
             },
             "required": ["kind", "from_env"],
             "additionalProperties": false
@@ -356,9 +538,14 @@
             "type": "object",
             "properties": {
               "secret": {
-                "type": "string",
-                "pattern": "^[a-z][a-z0-9-]{0,63}$",
-                "description": "Name of an organization trial secret whose value this variable receives."
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "pattern": "^[a-z][a-z0-9-]{0,63}$",
+                    "description": "Name of an organization trial secret whose value this variable receives."
+                  },
+                  { "$ref": "#/$defs/fileReference" }
+                ]
               }
             },
             "required": ["secret"],
@@ -380,7 +567,12 @@
                 "type": "object",
                 "properties": {
                   "kind": { "type": "string", "const": "claude" },
-                  "model": { "type": "string", "minLength": 1 },
+                  "model": {
+                    "anyOf": [
+                      { "type": "string", "minLength": 1 },
+                      { "$ref": "#/$defs/fileReference" }
+                    ]
+                  },
                   "auth": {
                     "oneOf": [
                       {
@@ -388,9 +580,14 @@
                         "properties": {
                           "kind": { "type": "string", "const": "api-key" },
                           "key_env": {
-                            "type": "string",
-                            "pattern": "^[A-Za-z_][A-Za-z0-9_]*$",
-                            "description": "The env entry that names the API key. The key itself comes from the organization's model secret for the model's provider, added with malm secrets add <provider> --use model."
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "pattern": "^[A-Za-z_][A-Za-z0-9_]*$",
+                                "description": "The env entry that names the API key. The key itself comes from the organization's model secret for the model's provider, added with malm secrets add <provider> --use model."
+                              },
+                              { "$ref": "#/$defs/fileReference" }
+                            ]
                           }
                         },
                         "required": ["kind", "key_env"],
@@ -415,7 +612,12 @@
                 "type": "object",
                 "properties": {
                   "kind": { "type": "string", "const": "codex" },
-                  "model": { "type": "string", "minLength": 1 },
+                  "model": {
+                    "anyOf": [
+                      { "type": "string", "minLength": 1 },
+                      { "$ref": "#/$defs/fileReference" }
+                    ]
+                  },
                   "auth": {
                     "oneOf": [
                       {
@@ -423,9 +625,14 @@
                         "properties": {
                           "kind": { "type": "string", "const": "api-key" },
                           "key_env": {
-                            "type": "string",
-                            "pattern": "^[A-Za-z_][A-Za-z0-9_]*$",
-                            "description": "The env entry that names the API key. The key itself comes from the organization's model secret for the model's provider, added with malm secrets add <provider> --use model."
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "pattern": "^[A-Za-z_][A-Za-z0-9_]*$",
+                                "description": "The env entry that names the API key. The key itself comes from the organization's model secret for the model's provider, added with malm secrets add <provider> --use model."
+                              },
+                              { "$ref": "#/$defs/fileReference" }
+                            ]
                           }
                         },
                         "required": ["kind", "key_env"],
@@ -451,9 +658,14 @@
                 "properties": {
                   "kind": { "type": "string", "const": "opencode" },
                   "model": {
-                    "type": "string",
-                    "pattern": "^(anthropic|openai|deepseek|opencode-go)\\/\\S+$",
-                    "description": "OpenCode provider/model identifier. The provider must be one of: anthropic, openai, deepseek, opencode-go. Name the API key variable in env; the key comes from the organization's model secret."
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "pattern": "^(anthropic|openai|deepseek|opencode-go)\\/\\S+$",
+                        "description": "OpenCode provider/model identifier. The provider must be one of: anthropic, openai, deepseek, opencode-go. Name the API key variable in env; the key comes from the organization's model secret."
+                      },
+                      { "$ref": "#/$defs/fileReference" }
+                    ]
                   },
                   "auth": {
                     "oneOf": [
@@ -462,9 +674,14 @@
                         "properties": {
                           "kind": { "type": "string", "const": "api-key" },
                           "key_env": {
-                            "type": "string",
-                            "pattern": "^[A-Za-z_][A-Za-z0-9_]*$",
-                            "description": "The env entry that names the API key. The key itself comes from the organization's model secret for the model's provider, added with malm secrets add <provider> --use model."
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "pattern": "^[A-Za-z_][A-Za-z0-9_]*$",
+                                "description": "The env entry that names the API key. The key itself comes from the organization's model secret for the model's provider, added with malm secrets add <provider> --use model."
+                              },
+                              { "$ref": "#/$defs/fileReference" }
+                            ]
                           }
                         },
                         "required": ["kind", "key_env"],
@@ -496,7 +713,12 @@
               "type": "object",
               "properties": {
                 "kind": { "type": "string", "const": "claude" },
-                "model": { "type": "string", "minLength": 1 },
+                "model": {
+                  "anyOf": [
+                    { "type": "string", "minLength": 1 },
+                    { "$ref": "#/$defs/fileReference" }
+                  ]
+                },
                 "auth": {
                   "oneOf": [
                     {
@@ -504,9 +726,14 @@
                       "properties": {
                         "kind": { "type": "string", "const": "api-key" },
                         "key_env": {
-                          "type": "string",
-                          "pattern": "^[A-Za-z_][A-Za-z0-9_]*$",
-                          "description": "The env entry that names the API key. The key itself comes from the organization's model secret for the model's provider, added with malm secrets add <provider> --use model."
+                          "anyOf": [
+                            {
+                              "type": "string",
+                              "pattern": "^[A-Za-z_][A-Za-z0-9_]*$",
+                              "description": "The env entry that names the API key. The key itself comes from the organization's model secret for the model's provider, added with malm secrets add <provider> --use model."
+                            },
+                            { "$ref": "#/$defs/fileReference" }
+                          ]
                         }
                       },
                       "required": ["kind", "key_env"],
@@ -531,7 +758,12 @@
               "type": "object",
               "properties": {
                 "kind": { "type": "string", "const": "codex" },
-                "model": { "type": "string", "minLength": 1 },
+                "model": {
+                  "anyOf": [
+                    { "type": "string", "minLength": 1 },
+                    { "$ref": "#/$defs/fileReference" }
+                  ]
+                },
                 "auth": {
                   "oneOf": [
                     {
@@ -539,9 +771,14 @@
                       "properties": {
                         "kind": { "type": "string", "const": "api-key" },
                         "key_env": {
-                          "type": "string",
-                          "pattern": "^[A-Za-z_][A-Za-z0-9_]*$",
-                          "description": "The env entry that names the API key. The key itself comes from the organization's model secret for the model's provider, added with malm secrets add <provider> --use model."
+                          "anyOf": [
+                            {
+                              "type": "string",
+                              "pattern": "^[A-Za-z_][A-Za-z0-9_]*$",
+                              "description": "The env entry that names the API key. The key itself comes from the organization's model secret for the model's provider, added with malm secrets add <provider> --use model."
+                            },
+                            { "$ref": "#/$defs/fileReference" }
+                          ]
                         }
                       },
                       "required": ["kind", "key_env"],
@@ -567,9 +804,14 @@
               "properties": {
                 "kind": { "type": "string", "const": "opencode" },
                 "model": {
-                  "type": "string",
-                  "pattern": "^(anthropic|openai|deepseek|opencode-go)\\/\\S+$",
-                  "description": "OpenCode provider/model identifier. The provider must be one of: anthropic, openai, deepseek, opencode-go. Name the API key variable in env; the key comes from the organization's model secret."
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "pattern": "^(anthropic|openai|deepseek|opencode-go)\\/\\S+$",
+                      "description": "OpenCode provider/model identifier. The provider must be one of: anthropic, openai, deepseek, opencode-go. Name the API key variable in env; the key comes from the organization's model secret."
+                    },
+                    { "$ref": "#/$defs/fileReference" }
+                  ]
                 },
                 "auth": {
                   "oneOf": [
@@ -578,9 +820,14 @@
                       "properties": {
                         "kind": { "type": "string", "const": "api-key" },
                         "key_env": {
-                          "type": "string",
-                          "pattern": "^[A-Za-z_][A-Za-z0-9_]*$",
-                          "description": "The env entry that names the API key. The key itself comes from the organization's model secret for the model's provider, added with malm secrets add <provider> --use model."
+                          "anyOf": [
+                            {
+                              "type": "string",
+                              "pattern": "^[A-Za-z_][A-Za-z0-9_]*$",
+                              "description": "The env entry that names the API key. The key itself comes from the organization's model secret for the model's provider, added with malm secrets add <provider> --use model."
+                            },
+                            { "$ref": "#/$defs/fileReference" }
+                          ]
                         }
                       },
                       "required": ["kind", "key_env"],
@@ -610,7 +857,12 @@
               "type": "object",
               "properties": {
                 "kind": { "type": "string", "const": "claude" },
-                "model": { "type": "string", "minLength": 1 },
+                "model": {
+                  "anyOf": [
+                    { "type": "string", "minLength": 1 },
+                    { "$ref": "#/$defs/fileReference" }
+                  ]
+                },
                 "auth": {
                   "oneOf": [
                     {
@@ -618,9 +870,14 @@
                       "properties": {
                         "kind": { "type": "string", "const": "api-key" },
                         "key_env": {
-                          "type": "string",
-                          "pattern": "^[A-Za-z_][A-Za-z0-9_]*$",
-                          "description": "The env entry that names the API key. The key itself comes from the organization's model secret for the model's provider, added with malm secrets add <provider> --use model."
+                          "anyOf": [
+                            {
+                              "type": "string",
+                              "pattern": "^[A-Za-z_][A-Za-z0-9_]*$",
+                              "description": "The env entry that names the API key. The key itself comes from the organization's model secret for the model's provider, added with malm secrets add <provider> --use model."
+                            },
+                            { "$ref": "#/$defs/fileReference" }
+                          ]
                         }
                       },
                       "required": ["kind", "key_env"],
@@ -645,7 +902,12 @@
               "type": "object",
               "properties": {
                 "kind": { "type": "string", "const": "codex" },
-                "model": { "type": "string", "minLength": 1 },
+                "model": {
+                  "anyOf": [
+                    { "type": "string", "minLength": 1 },
+                    { "$ref": "#/$defs/fileReference" }
+                  ]
+                },
                 "auth": {
                   "oneOf": [
                     {
@@ -653,9 +915,14 @@
                       "properties": {
                         "kind": { "type": "string", "const": "api-key" },
                         "key_env": {
-                          "type": "string",
-                          "pattern": "^[A-Za-z_][A-Za-z0-9_]*$",
-                          "description": "The env entry that names the API key. The key itself comes from the organization's model secret for the model's provider, added with malm secrets add <provider> --use model."
+                          "anyOf": [
+                            {
+                              "type": "string",
+                              "pattern": "^[A-Za-z_][A-Za-z0-9_]*$",
+                              "description": "The env entry that names the API key. The key itself comes from the organization's model secret for the model's provider, added with malm secrets add <provider> --use model."
+                            },
+                            { "$ref": "#/$defs/fileReference" }
+                          ]
                         }
                       },
                       "required": ["kind", "key_env"],
@@ -681,9 +948,14 @@
               "properties": {
                 "kind": { "type": "string", "const": "opencode" },
                 "model": {
-                  "type": "string",
-                  "pattern": "^(anthropic|openai|deepseek|opencode-go)\\/\\S+$",
-                  "description": "OpenCode provider/model identifier. The provider must be one of: anthropic, openai, deepseek, opencode-go. Name the API key variable in env; the key comes from the organization's model secret."
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "pattern": "^(anthropic|openai|deepseek|opencode-go)\\/\\S+$",
+                      "description": "OpenCode provider/model identifier. The provider must be one of: anthropic, openai, deepseek, opencode-go. Name the API key variable in env; the key comes from the organization's model secret."
+                    },
+                    { "$ref": "#/$defs/fileReference" }
+                  ]
                 },
                 "auth": {
                   "oneOf": [
@@ -692,9 +964,14 @@
                       "properties": {
                         "kind": { "type": "string", "const": "api-key" },
                         "key_env": {
-                          "type": "string",
-                          "pattern": "^[A-Za-z_][A-Za-z0-9_]*$",
-                          "description": "The env entry that names the API key. The key itself comes from the organization's model secret for the model's provider, added with malm secrets add <provider> --use model."
+                          "anyOf": [
+                            {
+                              "type": "string",
+                              "pattern": "^[A-Za-z_][A-Za-z0-9_]*$",
+                              "description": "The env entry that names the API key. The key itself comes from the organization's model secret for the model's provider, added with malm secrets add <provider> --use model."
+                            },
+                            { "$ref": "#/$defs/fileReference" }
+                          ]
                         }
                       },
                       "required": ["kind", "key_env"],
@@ -750,16 +1027,30 @@
       "items": {
         "type": "object",
         "properties": {
-          "id": { "type": "string", "minLength": 1 },
-          "prompt": { "type": "string", "minLength": 1 },
+          "id": {
+            "anyOf": [{ "type": "string", "minLength": 1 }, { "$ref": "#/$defs/fileReference" }]
+          },
+          "prompt": {
+            "anyOf": [{ "type": "string", "minLength": 1 }, { "$ref": "#/$defs/fileReference" }]
+          },
           "expectations": {
             "description": "Post-task AI-reviewed expectations that contribute to scenario verdicts and execution pass rates. A separate reviewer reviews each one against a snapshot of the finished trial.",
             "type": "array",
             "items": {
               "type": "object",
               "properties": {
-                "id": { "type": "string", "minLength": 1 },
-                "text": { "type": "string", "pattern": "\\S" }
+                "id": {
+                  "anyOf": [
+                    { "type": "string", "minLength": 1 },
+                    { "$ref": "#/$defs/fileReference" }
+                  ]
+                },
+                "text": {
+                  "anyOf": [
+                    { "type": "string", "pattern": "\\S" },
+                    { "$ref": "#/$defs/fileReference" }
+                  ]
+                }
               },
               "required": ["id", "text"],
               "additionalProperties": false,
@@ -770,14 +1061,24 @@
             "type": "object",
             "properties": {
               "directory": {
-                "description": "Relative path to one folder beside eval.json; its contents are copied into the trial working directory before the task. setup.sh and .malm-preparation.sh are reserved at its root.",
-                "type": "string",
-                "minLength": 1
+                "anyOf": [
+                  {
+                    "description": "Relative path to one folder beside eval.json; its contents are copied into the trial working directory before the task. setup.sh and .malm-preparation.sh are reserved at its root.",
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  { "$ref": "#/$defs/fileReference" }
+                ]
               },
               "script": {
-                "description": "Relative path to a Bash script that runs in the trial working directory before the task starts.",
-                "type": "string",
-                "minLength": 1
+                "anyOf": [
+                  {
+                    "description": "Relative path to a Bash script that runs in the trial working directory before the task starts.",
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  { "$ref": "#/$defs/fileReference" }
+                ]
               }
             },
             "additionalProperties": false
@@ -789,8 +1090,18 @@
                 {
                   "type": "object",
                   "properties": {
-                    "id": { "type": "string", "minLength": 1 },
-                    "description": { "type": "string", "minLength": 1 },
+                    "id": {
+                      "anyOf": [
+                        { "type": "string", "minLength": 1 },
+                        { "$ref": "#/$defs/fileReference" }
+                      ]
+                    },
+                    "description": {
+                      "anyOf": [
+                        { "type": "string", "minLength": 1 },
+                        { "$ref": "#/$defs/fileReference" }
+                      ]
+                    },
                     "kind": { "type": "string", "const": "cli" },
                     "match": {
                       "type": "object",
@@ -804,7 +1115,12 @@
                               "prefix": {
                                 "minItems": 1,
                                 "type": "array",
-                                "items": { "type": "string", "minLength": 1 },
+                                "items": {
+                                  "anyOf": [
+                                    { "type": "string", "minLength": 1 },
+                                    { "$ref": "#/$defs/fileReference" }
+                                  ]
+                                },
                                 "description": "Observed command and leading arguments."
                               },
                               "flags": {
@@ -812,8 +1128,10 @@
                                 "minItems": 1,
                                 "type": "array",
                                 "items": {
-                                  "type": "string",
-                                  "pattern": "^--[a-zA-Z][a-zA-Z0-9-]*$"
+                                  "anyOf": [
+                                    { "type": "string", "pattern": "^--[a-zA-Z][a-zA-Z0-9-]*$" },
+                                    { "$ref": "#/$defs/fileReference" }
+                                  ]
                                 }
                               },
                               "options": {
@@ -823,7 +1141,12 @@
                                   "type": "string",
                                   "pattern": "^--[a-zA-Z][a-zA-Z0-9-]*$"
                                 },
-                                "additionalProperties": { "type": "string", "minLength": 1 }
+                                "additionalProperties": {
+                                  "anyOf": [
+                                    { "type": "string", "minLength": 1 },
+                                    { "$ref": "#/$defs/fileReference" }
+                                  ]
+                                }
                               }
                             },
                             "required": ["prefix"],
@@ -846,7 +1169,12 @@
                         "output_contains": {
                           "minItems": 1,
                           "type": "array",
-                          "items": { "type": "string", "minLength": 1 }
+                          "items": {
+                            "anyOf": [
+                              { "type": "string", "minLength": 1 },
+                              { "$ref": "#/$defs/fileReference" }
+                            ]
+                          }
                         },
                         "output": {
                           "minItems": 1,
@@ -859,7 +1187,12 @@
                                   "kind": { "type": "string", "const": "equals" },
                                   "path": {
                                     "type": "array",
-                                    "items": { "type": "string" },
+                                    "items": {
+                                      "anyOf": [
+                                        { "type": "string" },
+                                        { "$ref": "#/$defs/fileReference" }
+                                      ]
+                                    },
                                     "description": "Path to the compared value, such as [\"status\"]."
                                   },
                                   "value": {
@@ -877,22 +1210,42 @@
                                   "kind": { "type": "string", "const": "same-as" },
                                   "path": {
                                     "type": "array",
-                                    "items": { "type": "string" },
+                                    "items": {
+                                      "anyOf": [
+                                        { "type": "string" },
+                                        { "$ref": "#/$defs/fileReference" }
+                                      ]
+                                    },
                                     "description": "Path to the compared value, such as [\"status\"]."
                                   },
                                   "requirement_id": {
-                                    "type": "string",
-                                    "minLength": 1,
-                                    "description": "ID of an earlier CLI, MCP or tool requirement."
+                                    "anyOf": [
+                                      {
+                                        "type": "string",
+                                        "minLength": 1,
+                                        "description": "ID of an earlier CLI, MCP or tool requirement."
+                                      },
+                                      { "$ref": "#/$defs/fileReference" }
+                                    ]
                                   },
                                   "from": {
-                                    "type": "string",
-                                    "enum": ["arguments", "output"],
-                                    "description": "Compare against call arguments or output."
+                                    "anyOf": [
+                                      {
+                                        "type": "string",
+                                        "enum": ["arguments", "output"],
+                                        "description": "Compare against call arguments or output."
+                                      },
+                                      { "$ref": "#/$defs/fileReference" }
+                                    ]
                                   },
                                   "from_path": {
                                     "type": "array",
-                                    "items": { "type": "string" },
+                                    "items": {
+                                      "anyOf": [
+                                        { "type": "string" },
+                                        { "$ref": "#/$defs/fileReference" }
+                                      ]
+                                    },
                                     "description": "Path into the referenced call argument or output."
                                   }
                                 },
@@ -913,20 +1266,45 @@
                 {
                   "type": "object",
                   "properties": {
-                    "id": { "type": "string", "minLength": 1 },
-                    "description": { "type": "string", "minLength": 1 },
+                    "id": {
+                      "anyOf": [
+                        { "type": "string", "minLength": 1 },
+                        { "$ref": "#/$defs/fileReference" }
+                      ]
+                    },
+                    "description": {
+                      "anyOf": [
+                        { "type": "string", "minLength": 1 },
+                        { "$ref": "#/$defs/fileReference" }
+                      ]
+                    },
                     "kind": { "type": "string", "const": "mcp" },
                     "match": {
                       "type": "object",
                       "properties": {
-                        "server": { "type": "string", "minLength": 1 },
-                        "tool": {
+                        "server": {
                           "anyOf": [
                             { "type": "string", "minLength": 1 },
+                            { "$ref": "#/$defs/fileReference" }
+                          ]
+                        },
+                        "tool": {
+                          "anyOf": [
+                            {
+                              "anyOf": [
+                                { "type": "string", "minLength": 1 },
+                                { "$ref": "#/$defs/fileReference" }
+                              ]
+                            },
                             {
                               "minItems": 1,
                               "type": "array",
-                              "items": { "type": "string", "minLength": 1 }
+                              "items": {
+                                "anyOf": [
+                                  { "type": "string", "minLength": 1 },
+                                  { "$ref": "#/$defs/fileReference" }
+                                ]
+                              }
                             }
                           ]
                         },
@@ -941,7 +1319,12 @@
                                   "kind": { "type": "string", "const": "equals" },
                                   "path": {
                                     "type": "array",
-                                    "items": { "type": "string" },
+                                    "items": {
+                                      "anyOf": [
+                                        { "type": "string" },
+                                        { "$ref": "#/$defs/fileReference" }
+                                      ]
+                                    },
                                     "description": "Path to the compared value, such as [\"status\"]."
                                   },
                                   "value": {
@@ -959,22 +1342,42 @@
                                   "kind": { "type": "string", "const": "same-as" },
                                   "path": {
                                     "type": "array",
-                                    "items": { "type": "string" },
+                                    "items": {
+                                      "anyOf": [
+                                        { "type": "string" },
+                                        { "$ref": "#/$defs/fileReference" }
+                                      ]
+                                    },
                                     "description": "Path to the compared value, such as [\"status\"]."
                                   },
                                   "requirement_id": {
-                                    "type": "string",
-                                    "minLength": 1,
-                                    "description": "ID of an earlier CLI, MCP or tool requirement."
+                                    "anyOf": [
+                                      {
+                                        "type": "string",
+                                        "minLength": 1,
+                                        "description": "ID of an earlier CLI, MCP or tool requirement."
+                                      },
+                                      { "$ref": "#/$defs/fileReference" }
+                                    ]
                                   },
                                   "from": {
-                                    "type": "string",
-                                    "enum": ["arguments", "output"],
-                                    "description": "Compare against call arguments or output."
+                                    "anyOf": [
+                                      {
+                                        "type": "string",
+                                        "enum": ["arguments", "output"],
+                                        "description": "Compare against call arguments or output."
+                                      },
+                                      { "$ref": "#/$defs/fileReference" }
+                                    ]
                                   },
                                   "from_path": {
                                     "type": "array",
-                                    "items": { "type": "string" },
+                                    "items": {
+                                      "anyOf": [
+                                        { "type": "string" },
+                                        { "$ref": "#/$defs/fileReference" }
+                                      ]
+                                    },
                                     "description": "Path into the referenced call argument or output."
                                   }
                                 },
@@ -997,7 +1400,12 @@
                         "output_contains": {
                           "minItems": 1,
                           "type": "array",
-                          "items": { "type": "string", "minLength": 1 }
+                          "items": {
+                            "anyOf": [
+                              { "type": "string", "minLength": 1 },
+                              { "$ref": "#/$defs/fileReference" }
+                            ]
+                          }
                         },
                         "output": {
                           "minItems": 1,
@@ -1010,7 +1418,12 @@
                                   "kind": { "type": "string", "const": "equals" },
                                   "path": {
                                     "type": "array",
-                                    "items": { "type": "string" },
+                                    "items": {
+                                      "anyOf": [
+                                        { "type": "string" },
+                                        { "$ref": "#/$defs/fileReference" }
+                                      ]
+                                    },
                                     "description": "Path to the compared value, such as [\"status\"]."
                                   },
                                   "value": {
@@ -1028,22 +1441,42 @@
                                   "kind": { "type": "string", "const": "same-as" },
                                   "path": {
                                     "type": "array",
-                                    "items": { "type": "string" },
+                                    "items": {
+                                      "anyOf": [
+                                        { "type": "string" },
+                                        { "$ref": "#/$defs/fileReference" }
+                                      ]
+                                    },
                                     "description": "Path to the compared value, such as [\"status\"]."
                                   },
                                   "requirement_id": {
-                                    "type": "string",
-                                    "minLength": 1,
-                                    "description": "ID of an earlier CLI, MCP or tool requirement."
+                                    "anyOf": [
+                                      {
+                                        "type": "string",
+                                        "minLength": 1,
+                                        "description": "ID of an earlier CLI, MCP or tool requirement."
+                                      },
+                                      { "$ref": "#/$defs/fileReference" }
+                                    ]
                                   },
                                   "from": {
-                                    "type": "string",
-                                    "enum": ["arguments", "output"],
-                                    "description": "Compare against call arguments or output."
+                                    "anyOf": [
+                                      {
+                                        "type": "string",
+                                        "enum": ["arguments", "output"],
+                                        "description": "Compare against call arguments or output."
+                                      },
+                                      { "$ref": "#/$defs/fileReference" }
+                                    ]
                                   },
                                   "from_path": {
                                     "type": "array",
-                                    "items": { "type": "string" },
+                                    "items": {
+                                      "anyOf": [
+                                        { "type": "string" },
+                                        { "$ref": "#/$defs/fileReference" }
+                                      ]
+                                    },
                                     "description": "Path into the referenced call argument or output."
                                   }
                                 },
@@ -1064,19 +1497,39 @@
                 {
                   "type": "object",
                   "properties": {
-                    "id": { "type": "string", "minLength": 1 },
-                    "description": { "type": "string", "minLength": 1 },
+                    "id": {
+                      "anyOf": [
+                        { "type": "string", "minLength": 1 },
+                        { "$ref": "#/$defs/fileReference" }
+                      ]
+                    },
+                    "description": {
+                      "anyOf": [
+                        { "type": "string", "minLength": 1 },
+                        { "$ref": "#/$defs/fileReference" }
+                      ]
+                    },
                     "kind": { "type": "string", "const": "tool" },
                     "match": {
                       "type": "object",
                       "properties": {
                         "tool": {
                           "anyOf": [
-                            { "type": "string", "minLength": 1 },
+                            {
+                              "anyOf": [
+                                { "type": "string", "minLength": 1 },
+                                { "$ref": "#/$defs/fileReference" }
+                              ]
+                            },
                             {
                               "minItems": 1,
                               "type": "array",
-                              "items": { "type": "string", "minLength": 1 }
+                              "items": {
+                                "anyOf": [
+                                  { "type": "string", "minLength": 1 },
+                                  { "$ref": "#/$defs/fileReference" }
+                                ]
+                              }
                             }
                           ]
                         },
@@ -1091,7 +1544,12 @@
                                   "kind": { "type": "string", "const": "equals" },
                                   "path": {
                                     "type": "array",
-                                    "items": { "type": "string" },
+                                    "items": {
+                                      "anyOf": [
+                                        { "type": "string" },
+                                        { "$ref": "#/$defs/fileReference" }
+                                      ]
+                                    },
                                     "description": "Path to the compared value, such as [\"status\"]."
                                   },
                                   "value": {
@@ -1109,22 +1567,42 @@
                                   "kind": { "type": "string", "const": "same-as" },
                                   "path": {
                                     "type": "array",
-                                    "items": { "type": "string" },
+                                    "items": {
+                                      "anyOf": [
+                                        { "type": "string" },
+                                        { "$ref": "#/$defs/fileReference" }
+                                      ]
+                                    },
                                     "description": "Path to the compared value, such as [\"status\"]."
                                   },
                                   "requirement_id": {
-                                    "type": "string",
-                                    "minLength": 1,
-                                    "description": "ID of an earlier CLI, MCP or tool requirement."
+                                    "anyOf": [
+                                      {
+                                        "type": "string",
+                                        "minLength": 1,
+                                        "description": "ID of an earlier CLI, MCP or tool requirement."
+                                      },
+                                      { "$ref": "#/$defs/fileReference" }
+                                    ]
                                   },
                                   "from": {
-                                    "type": "string",
-                                    "enum": ["arguments", "output"],
-                                    "description": "Compare against call arguments or output."
+                                    "anyOf": [
+                                      {
+                                        "type": "string",
+                                        "enum": ["arguments", "output"],
+                                        "description": "Compare against call arguments or output."
+                                      },
+                                      { "$ref": "#/$defs/fileReference" }
+                                    ]
                                   },
                                   "from_path": {
                                     "type": "array",
-                                    "items": { "type": "string" },
+                                    "items": {
+                                      "anyOf": [
+                                        { "type": "string" },
+                                        { "$ref": "#/$defs/fileReference" }
+                                      ]
+                                    },
                                     "description": "Path into the referenced call argument or output."
                                   }
                                 },
@@ -1146,7 +1624,12 @@
                         "output_contains": {
                           "minItems": 1,
                           "type": "array",
-                          "items": { "type": "string", "minLength": 1 }
+                          "items": {
+                            "anyOf": [
+                              { "type": "string", "minLength": 1 },
+                              { "$ref": "#/$defs/fileReference" }
+                            ]
+                          }
                         },
                         "output": {
                           "minItems": 1,
@@ -1159,7 +1642,12 @@
                                   "kind": { "type": "string", "const": "equals" },
                                   "path": {
                                     "type": "array",
-                                    "items": { "type": "string" },
+                                    "items": {
+                                      "anyOf": [
+                                        { "type": "string" },
+                                        { "$ref": "#/$defs/fileReference" }
+                                      ]
+                                    },
                                     "description": "Path to the compared value, such as [\"status\"]."
                                   },
                                   "value": {
@@ -1177,22 +1665,42 @@
                                   "kind": { "type": "string", "const": "same-as" },
                                   "path": {
                                     "type": "array",
-                                    "items": { "type": "string" },
+                                    "items": {
+                                      "anyOf": [
+                                        { "type": "string" },
+                                        { "$ref": "#/$defs/fileReference" }
+                                      ]
+                                    },
                                     "description": "Path to the compared value, such as [\"status\"]."
                                   },
                                   "requirement_id": {
-                                    "type": "string",
-                                    "minLength": 1,
-                                    "description": "ID of an earlier CLI, MCP or tool requirement."
+                                    "anyOf": [
+                                      {
+                                        "type": "string",
+                                        "minLength": 1,
+                                        "description": "ID of an earlier CLI, MCP or tool requirement."
+                                      },
+                                      { "$ref": "#/$defs/fileReference" }
+                                    ]
                                   },
                                   "from": {
-                                    "type": "string",
-                                    "enum": ["arguments", "output"],
-                                    "description": "Compare against call arguments or output."
+                                    "anyOf": [
+                                      {
+                                        "type": "string",
+                                        "enum": ["arguments", "output"],
+                                        "description": "Compare against call arguments or output."
+                                      },
+                                      { "$ref": "#/$defs/fileReference" }
+                                    ]
                                   },
                                   "from_path": {
                                     "type": "array",
-                                    "items": { "type": "string" },
+                                    "items": {
+                                      "anyOf": [
+                                        { "type": "string" },
+                                        { "$ref": "#/$defs/fileReference" }
+                                      ]
+                                    },
                                     "description": "Path into the referenced call argument or output."
                                   }
                                 },
@@ -1213,16 +1721,36 @@
                 {
                   "type": "object",
                   "properties": {
-                    "id": { "type": "string", "minLength": 1 },
-                    "description": { "type": "string", "minLength": 1 },
+                    "id": {
+                      "anyOf": [
+                        { "type": "string", "minLength": 1 },
+                        { "$ref": "#/$defs/fileReference" }
+                      ]
+                    },
+                    "description": {
+                      "anyOf": [
+                        { "type": "string", "minLength": 1 },
+                        { "$ref": "#/$defs/fileReference" }
+                      ]
+                    },
                     "kind": { "type": "string", "const": "file" },
-                    "path": { "type": "string", "minLength": 1 },
+                    "path": {
+                      "anyOf": [
+                        { "type": "string", "minLength": 1 },
+                        { "$ref": "#/$defs/fileReference" }
+                      ]
+                    },
                     "expect": {
                       "type": "object",
                       "properties": {
                         "exists": { "type": "boolean" },
                         "nonempty": { "type": "boolean" },
-                        "sha256": { "type": "string", "pattern": "^[a-f0-9]{64}$" }
+                        "sha256": {
+                          "anyOf": [
+                            { "type": "string", "pattern": "^[a-f0-9]{64}$" },
+                            { "$ref": "#/$defs/fileReference" }
+                          ]
+                        }
                       },
                       "additionalProperties": false
                     }
@@ -1233,8 +1761,18 @@
                 {
                   "type": "object",
                   "properties": {
-                    "id": { "type": "string", "minLength": 1 },
-                    "description": { "type": "string", "minLength": 1 },
+                    "id": {
+                      "anyOf": [
+                        { "type": "string", "minLength": 1 },
+                        { "$ref": "#/$defs/fileReference" }
+                      ]
+                    },
+                    "description": {
+                      "anyOf": [
+                        { "type": "string", "minLength": 1 },
+                        { "$ref": "#/$defs/fileReference" }
+                      ]
+                    },
                     "kind": { "type": "string", "const": "call-limit" },
                     "max_calls": {
                       "type": "integer",
@@ -1249,13 +1787,28 @@
                 {
                   "type": "object",
                   "properties": {
-                    "id": { "type": "string", "minLength": 1 },
-                    "description": { "type": "string", "minLength": 1 },
+                    "id": {
+                      "anyOf": [
+                        { "type": "string", "minLength": 1 },
+                        { "$ref": "#/$defs/fileReference" }
+                      ]
+                    },
+                    "description": {
+                      "anyOf": [
+                        { "type": "string", "minLength": 1 },
+                        { "$ref": "#/$defs/fileReference" }
+                      ]
+                    },
                     "kind": { "type": "string", "const": "sequence" },
                     "steps": {
                       "minItems": 2,
                       "type": "array",
-                      "items": { "type": "string", "minLength": 1 },
+                      "items": {
+                        "anyOf": [
+                          { "type": "string", "minLength": 1 },
+                          { "$ref": "#/$defs/fileReference" }
+                        ]
+                      },
                       "description": "Distinct CLI, MCP or tool requirement IDs in expected order. Passing calls must complete before the next starts; unrelated calls and retries are allowed."
                     }
                   },
@@ -1271,8 +1824,13 @@
       }
     },
     "$schema": {
-      "description": "Optional JSON Schema URL for editor validation. Authoring-only; the synchronized definition omits it.",
-      "type": "string"
+      "anyOf": [
+        {
+          "description": "Optional JSON Schema URL for editor validation. Authoring-only; the synchronized definition omits it.",
+          "type": "string"
+        },
+        { "$ref": "#/$defs/fileReference" }
+      ]
     }
   },
   "required": ["name", "company", "interface", "agents", "scenarios"],
@@ -1280,7 +1838,7 @@
   "$defs": {
     "__schema0": {
       "anyOf": [
-        { "type": "string" },
+        { "anyOf": [{ "type": "string" }, { "$ref": "#/$defs/fileReference" }] },
         { "type": "number" },
         { "type": "boolean" },
         { "type": "null" },
@@ -1291,6 +1849,13 @@
           "additionalProperties": { "$ref": "#/$defs/__schema0" }
         }
       ]
+    },
+    "fileReference": {
+      "type": "object",
+      "description": "Takes the value from a file beside eval.json: its text without one final line ending, or with pointer the string or number at that RFC 6901 JSON pointer.",
+      "properties": { "$file": { "type": "string" }, "pointer": { "type": "string" } },
+      "required": ["$file"],
+      "additionalProperties": false
     }
   }
 }

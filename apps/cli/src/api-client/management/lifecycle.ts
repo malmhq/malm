@@ -11,8 +11,7 @@ import type { accountOptionsSchema } from '../account.schema.ts';
 import { accountOptionArguments } from '../account.ts';
 import { inspectEvaluation } from './evaluation.ts';
 import { toJsonValue } from '@malm/contracts';
-import { evaluationSetupConfigSchema } from '@malm/eval-contracts';
-import { readLocalJson } from '../files/local.ts';
+import { readEvalConfig } from '../evals/setup/references.ts';
 
 const projectRoot = async (selected: string, mutation: boolean) => {
   const root = await realpath(resolve(selected));
@@ -106,7 +105,7 @@ export const setupAfterSkillRepair = async <T>(
       });
     }
     // Validate before repairSkills writes anything.
-    await readLocalJson(configuration, evaluationSetupConfigSchema, 1024 ** 2);
+    await readEvalConfig(configuration);
     lifecycle = await repairSkills(process.cwd(), packageRoot);
     return { ...(await operation()), skills: lifecycle.skills };
   } catch (error) {
