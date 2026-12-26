@@ -8,10 +8,7 @@ export const cliErrorCodes = {
   ADMIN_ENTRY_MISSING: 'The local server API image does not contain the built-in admin command.',
   ADMIN_RESPONSE_INVALID: 'The local server admin command did not report the created admin.',
   AI_PROVIDER_CANCELLED: 'The AI provider change was cancelled and nothing was changed.',
-  AI_PROVIDER_CLI_MISSING: 'The Codex CLI is not installed or not on PATH.',
   AI_PROVIDER_NOT_FOUND: 'The name is not a plan login or model API key.',
-  AI_PROVIDER_SECRET_FAILED: 'A saved plan login could not be read.',
-  AI_PROVIDER_SETUP_FAILED: 'codex login did not finish successfully.',
   AI_PROVIDER_TOKEN_INVALID: 'The Claude setup token is invalid.',
   ANALYSIS_SCOPE_INVALID:
     'The analysis response does not match the selected account, execution or checkpoint.',
@@ -22,8 +19,6 @@ export const cliErrorCodes = {
   ATTEMPT_OPTIONS_INVALID: 'The attempt-list options are invalid.',
   ATTEMPT_PAGE_INVALID: 'The attempt page does not match the requested scope or order.',
   CANCELLATION_UNCERTAIN: 'The API may have recorded cancellation; its result is unconfirmed.',
-  CHATGPT_PLAN_LOGIN_MISSING: 'No ChatGPT login for Codex was found on this machine.',
-  CHATGPT_PLAN_LOGIN_STALE: 'The ChatGPT login on this machine has expired.',
   COMPOSE_API_UNREACHABLE: 'The local server API did not answer after Docker Compose started it.',
   COMPOSE_DOWN_FAILED: 'Docker Compose could not stop and remove the local server.',
   COMPOSE_STATUS_FAILED: 'Docker Compose returned local server data the CLI cannot read.',
@@ -51,6 +46,7 @@ export const cliErrorCodes = {
   EVALUATIONS_UNAVAILABLE: 'Could not read a valid evaluation page.',
   EVALUATION_SCOPE_INVALID: 'The evaluation response does not match this account.',
   EVAL_CONFIG_MISSING: 'The evaluation configuration file does not exist.',
+  EVAL_REFERENCE_INVALID: 'A {"$file": …} reference in eval.json cannot be resolved.',
   EXECUTION_OPTIONS_INVALID: 'The execution options are invalid.',
   EXECUTION_REJECTED: 'The API rejected the execution submission.',
   EXECUTION_SCOPE_INVALID:
@@ -74,8 +70,6 @@ export const cliErrorCodes = {
   INPUT_FORBIDDEN: 'Credential and login files cannot be uploaded as inputs.',
   INPUT_INVALID: 'A declared input could not be read safely.',
   INPUT_PATH_INVALID: 'An input path is not a regular file inside the configuration directory.',
-  INTERACTIVE_REQUIRED:
-    'The command needs an interactive terminal, and for an API key also a valid profile.',
   INTERNAL_ERROR: 'The command could not be completed.',
   INVALID_ARGUMENTS: 'The command arguments are invalid.',
   JUDGING_BASELINE_UNAVAILABLE:
@@ -104,8 +98,6 @@ export const cliErrorCodes = {
   LOW_MEMORY: 'Docker has too little memory for the local server.',
   NOT_SIGNED_IN: 'No saved sign-in exists for this server and profile.',
   OAUTH_IDENTITY_INVALID: 'The API did not verify a signed-in user.',
-  OPENCODE_CLI_MISSING: 'OpenCode is not installed on this machine.',
-  OPENCODE_SIGN_IN_FAILED: 'The OpenCode sign-in did not produce a login.',
   OPTIONS_INVALID: 'The account options are invalid.',
   ORGANIZATION_MISMATCH: 'The selected credential belongs to a different organization.',
   ORGANIZATION_UNAVAILABLE: 'The organization is not active.',
@@ -113,6 +105,9 @@ export const cliErrorCodes = {
   ORIGIN_MISMATCH: 'The saved credential belongs to a different API origin.',
   ORIGIN_REQUIRED:
     'No API origin was chosen and no local server is recorded. Run malm server up, or malm login --api-origin <origin>.',
+  PLAN_SIGN_IN_DENIED: 'The plan sign-in was refused at the provider.',
+  PLAN_SIGN_IN_ENDED: 'The plan sign-in expired or is already over.',
+  PLAN_SIGN_IN_SERVER_TOO_OLD: 'The server is too old for this plan sign-in.',
   PORT_IN_USE: 'A port the local server needs is already in use.',
   PORT_MISMATCH: 'The running local server publishes a different port than requested.',
   PUBLISH_ADDRESS_INVALID: 'The publish address is not an IPv4 address.',

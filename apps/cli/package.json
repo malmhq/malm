@@ -43,8 +43,8 @@
     "node": ">=22.14"
   },
   "dependencies": {
-    "@napi-rs/keyring": "2.1.2",
-    "@puppeteer/browsers": "3.3.0",
+    "@napi-rs/keyring": "2.1.3",
+    "@puppeteer/browsers": "3.3.3",
     "puppeteer-core": "25.19.0",
     "zod": "4.6.7"
   },
@@ -54,7 +54,7 @@
     "@malm/contracts": "workspace:*",
     "commander": "15.1.0",
     "esbuild": "0.28.2",
-    "prettier": "3.10.1",
+    "prettier": "3.10.3",
     "@malm/eval-contracts": "workspace:*",
     "@malm/os-compat": "workspace:*",
     "parse5": "8.1.1"
