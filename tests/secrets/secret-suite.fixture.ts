@@ -52,7 +52,9 @@ export const tenantFor =
     inOrganizationWrite(scope, principal, work);
 export const headers = { authorization: 'Bearer malm_synthetic-a' };
 
-const startSecretSuite = async () => {
+type SuiteOptions = Pick<Parameters<typeof buildServers>[0], 'claudeClient'>;
+
+const startSecretSuite = async (options: SuiteOptions) => {
   suiteDatabase = await createSuiteDatabase('secrets');
   url = suiteDatabase.url;
   db = openDatabase(url);
@@ -78,6 +80,7 @@ const startSecretSuite = async () => {
   await enrollOrganization(db, orgB, 'Test B');
   servers = await buildServers({
     ...unusedBuiltIn,
+    ...options,
     pool: runtime,
     verifyBuiltInApiKey: (key) =>
       Promise.resolve({
@@ -121,10 +124,10 @@ const stopSecretSuite = async () => {
 };
 
 /** Starts the shared API, runtime and controller pools for a Secret suite on real PostgreSQL. */
-export const useSecretSuite = () => {
+export const useSecretSuite = (options: SuiteOptions = {}) => {
   beforeAll(async () => {
     if (dbUrl) {
-      await startSecretSuite();
+      await startSecretSuite(options);
     }
   });
   afterAll(async () => {
