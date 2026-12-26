@@ -76,6 +76,8 @@ export type CliOptions = {
   readonly env?: NodeJS.ProcessEnv;
   readonly timeoutMs?: number;
   readonly signal?: AbortSignal;
+  /** Run as in a terminal, without `--json`, for what only a person is shown. */
+  readonly human?: boolean;
 };
 
 const invocation = (account: Account, args: readonly string[], options: CliOptions) => {
@@ -85,6 +87,13 @@ const invocation = (account: Account, args: readonly string[], options: CliOptio
   Object.assign(
     environment,
     { MALM_HOME: account.home, MALM_COMPOSE_PROJECT: account.project },
+    // The CLI prints for a person only on a terminal, which a test's pipes are not.
+    options.human
+      ? {
+          NODE_OPTIONS:
+            '--import=data:text/javascript,process.stdin.isTTY=true;process.stdout.isTTY=true',
+        }
+      : {},
     options.env,
   );
   if (account.apiKey !== null) {
@@ -93,7 +102,12 @@ const invocation = (account: Account, args: readonly string[], options: CliOptio
   const accountArguments =
     account.apiKey === null ? [] : ['--api-origin', account.origin, '--allow-loopback-http'];
   return {
-    argv: [process.env['MALM_BIN'] ?? builtCli, '--json', ...accountArguments, ...args],
+    argv: [
+      process.env['MALM_BIN'] ?? builtCli,
+      ...(options.human ? [] : ['--json']),
+      ...accountArguments,
+      ...args,
+    ],
     // Never the checkout by default: the CLI keeps receipts beside its working directory.
     cwd: options.cwd ?? account.home,
     env: environment,

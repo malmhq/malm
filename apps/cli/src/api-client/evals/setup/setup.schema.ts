@@ -68,6 +68,23 @@ export const setupOptionsSchema = setupOptionFields.superRefine((value, context)
     context.addIssue({ code: 'custom', message });
   }
 });
+/** eval.json as written, before its references are resolved. */
+export const authoredJsonSchema = z.json();
+
+/** A value in eval.json taken from a file: `{"$file": "package.json", "pointer": "/version"}`. */
+export const fileReferenceSchema = z.strictObject({
+  $file: z.string().min(1),
+  pointer: z
+    .string()
+    .regex(/^(?:\/(?:[^~]|~[01])*)?$/u, 'Write an RFC 6901 pointer such as /version.')
+    .optional(),
+});
+
+/** What the lock records about one reference, so a changed source file is seen. */
+export const lockReferenceSchema = z
+  .object({ path: z.string(), pointer: z.string().optional(), sha256: sha256Schema })
+  .strict();
+
 export const setupBindingSchema = z
   .object({
     origin: z.string(),
@@ -103,6 +120,8 @@ export const evalLockEntrySchema = evalLockScopeSchema
     config_sha256: sha256Schema,
     input_reference: inputReferenceSchema,
     files: z.array(inputFileSchema),
+    /** The files eval.json takes values from; left out when it has no reference. */
+    references: z.array(lockReferenceSchema).optional(),
     /** Environment secret pins, keyed by environment variable name. */
     secrets: z.record(z.string(), secretPinSchema),
     /** Observation secret pins, keyed by scenario id. */

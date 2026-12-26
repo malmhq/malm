@@ -2,22 +2,25 @@ import { dirname } from 'node:path';
 import { unlink, open } from 'node:fs/promises';
 import { constants } from 'node:fs';
 import { toJsonValue } from '@malm/contracts';
-import { evaluationSetupConfigSchema } from '@malm/eval-contracts';
 import type { z } from 'zod';
 import { apiClientError } from '../../client.ts';
-import { readLocalJson, optionalLocalJson, writeLocalJson } from '../../files/local.ts';
+import { optionalLocalJson, writeLocalJson } from '../../files/local.ts';
 import type { evalLockEntrySchema } from './setup.schema.ts';
 import { evalLockSchema } from './setup.schema.ts';
 import { withEvaluationLock } from './lock.ts';
 import { jsonHash } from './definition.ts';
 import type { SetupSource } from './source.ts';
+import { readEvalConfig } from './references.ts';
 
 type LockEntry = z.infer<typeof evalLockEntrySchema>;
 
 export const assertConfigUnchanged = async (source: SetupSource) => {
   // eval.json is never rewritten; fail if it changed underneath setup.
-  const current = await readLocalJson(source.path, evaluationSetupConfigSchema, 1024 ** 2);
-  if (jsonHash(current) !== jsonHash(source.config)) {
+  const { config, references } = await readEvalConfig(source.path);
+  if (
+    jsonHash({ config, references }) !==
+    jsonHash({ config: source.config, references: source.references })
+  ) {
     throw apiClientError(
       'LOCAL_FILE_CHANGED',
       'The configuration changed during setup; its cloud lock entry remains retained.',
