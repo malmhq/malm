@@ -3,24 +3,18 @@ import type { Command } from 'commander';
 import { secretMetadataSchema, toJsonValue } from '@malm/contracts';
 import { CliError } from '../errors.ts';
 import { printResult, type OutputMode } from '../presentation.ts';
-import {
-  planDisplayName,
-  chatgptPlanAuthJson,
-  claudeOauthTokenPattern,
-} from '@malm/eval-contracts';
+import { planDisplayName, claudeOauthTokenPattern } from '@malm/eval-contracts';
 import type { z } from 'zod';
-import { readChatgptLogin } from '../chatgpt-plan/login.ts';
 import { loadAccount } from '../api-client/account.ts';
 import type { accountOptionsSchema } from '../api-client/account.schema.ts';
 import { ApiHttpError, requestApiJson } from '../api-client/client.ts';
 import { listSecrets, secretPath, type SecretAccount } from '../api-client/secrets/client.ts';
-import { needsTerminal, readOpencodeGoPlanValue } from '../opencode-go-plan/commands.ts';
 import { readClaudeContainerToken } from './container-token.ts';
 import { registerListAndRemove } from './provider-commands.ts';
-import { runClaudeSetupToken, runCodexLogin } from './run-login-cli.ts';
+import { runClaudeSetupToken } from './run-login-cli.ts';
+import { pollPlanSignIn, startPlanSignIn, type SignInPlan } from './sign-in.ts';
 
 type AccountOptions = () => z.infer<typeof accountOptionsSchema>;
-type Plan = 'claude-plan' | 'chatgpt-plan' | 'opencode-go-plan';
 
 const tokenVariable = 'CLAUDE_CODE_OAUTH_TOKEN';
 const command = 'malm ai-providers add claude-plan';
@@ -99,22 +93,6 @@ const readClaudeLogin = async (
   return token;
 };
 
-/** The ChatGPT login on this machine; when it is missing or expired, `codex login` refreshes it first. */
-const readChatgptPlanLogin = async (canPrompt: boolean): Promise<string> => {
-  try {
-    return chatgptPlanAuthJson(await readChatgptLogin());
-  } catch (error) {
-    const refreshable =
-      error instanceof CliError &&
-      (error.code === 'CHATGPT_PLAN_LOGIN_MISSING' || error.code === 'CHATGPT_PLAN_LOGIN_STALE');
-    if (!refreshable || !canPrompt) {
-      throw error;
-    }
-  }
-  await runCodexLogin();
-  return chatgptPlanAuthJson(await readChatgptLogin());
-};
-
 /** A member cannot write secrets; say so before any sign-in. A key carries no role and is left to the server. */
 const requireAdmin = (account: SecretAccount) => {
   if (account.identity.role === 'org:member') {
@@ -135,7 +113,7 @@ const raced = (error: unknown) =>
   error.status === 409 &&
   ['SECRET_CHANGED', 'SECRET_CONFLICT', 'SECRET_EXISTS'].includes(error.code);
 
-type PlanLogin = { plan: Plan; value: string };
+type PlanLogin = { plan: 'claude-plan'; value: string };
 type SecretList = Awaited<ReturnType<typeof listSecrets>>;
 
 const sendPlanLogin = (account: SecretAccount, login: PlanLogin, listed: SecretList) => {
@@ -180,51 +158,56 @@ const uploadPlanLogin = async (account: SecretAccount, login: PlanLogin, listed:
   }
 };
 
-const registerPlan = (
-  add: Command,
-  plan: Plan,
-  context: {
-    accountOptions: AccountOptions;
-    mode: () => OutputMode;
-    read: (raw: { fromEnv?: string | true }, canPrompt: boolean) => Promise<string>;
-  },
-) => {
-  const item = add.command(plan);
-  if (plan === 'claude-plan') {
-    item
-      .description(
-        'Upload a Claude plan token to the selected server as an encrypted organization secret; the value is never printed. Malm opens claude setup-token, then you paste the token it prints. Needs an organization admin. An eval uses it only when an agent in eval.json sets auth {"kind": "claude-plan"}, and it is delivered into whichever sandbox runs the trial',
-      )
-      .option(
-        '--from-env [variable]',
-        `Read the token from this environment variable (default: ${tokenVariable}) instead of opening claude setup-token and pasting`,
-      );
-  } else if (plan === 'opencode-go-plan') {
-    item.description(
-      'Sign in to OpenCode for the OpenCode Go plan and upload the login to the selected server as an encrypted organization secret; Malm signs in in a temporary folder, separate from your OpenCode login. Needs an organization admin, an interactive terminal and OpenCode installed; OpenCode 1.x asks for a Go API key from the OpenCode console instead of a browser sign-in. It lasts about 30 days, so run this again after that. An eval uses it only when an opencode-go/... OpenCode agent in eval.json sets auth {"kind": "opencode-go-plan"}',
-    );
-  } else {
-    item.description(
-      'Upload the ChatGPT login from this machine (codex login) to the selected server as an encrypted organization secret; it lasts about 10 days, so run this again after that. An eval uses it only when a Codex agent in eval.json sets auth {"kind": "chatgpt-plan"}',
-    );
-  }
-  item.action(async (raw: { fromEnv?: string | true }) => {
-    // Account, role and secrets API first: a wrong server or a member must fail before any sign-in.
-    const account = await loadAccount(context.accountOptions(), undefined, true);
-    requireAdmin(account);
-    const listed = await listSecrets(account);
-    const value = await context.read(raw, interactive(context.mode()));
-    const result = await uploadPlanLogin(account, { plan, value }, listed);
-    printResult(result, context.mode(), {
-      title: `${planDisplayName(plan)} plan login saved`,
-      fields: [
-        ['Secret', result.name],
-        ['Revision', String(result.revision)],
-      ],
-      next: `Run malm ai-providers list to see it, then malm eval execute --evaluation <id>; an agent runs on the plan only when eval.json names it ("auth": {"kind": "${plan}"}).${plan === 'claude-plan' ? '' : ` Run this command again in about ${plan === 'chatgpt-plan' ? '10' : '30'} days.`}`,
+/** The token is pasted or read here, then uploaded: the server has no Claude sign-in to start. */
+const registerClaudePlan = (add: Command, accountOptions: AccountOptions, mode: () => OutputMode) =>
+  add
+    .command('claude-plan')
+    .description(
+      'Upload a Claude plan token to the selected server as an encrypted organization secret; the value is never printed. Malm opens claude setup-token, then you paste the token it prints. Needs an organization admin. An eval uses it only when an agent in eval.json sets auth {"kind": "claude-plan"}, and it is delivered into whichever sandbox runs the trial',
+    )
+    .option(
+      '--from-env [variable]',
+      `Read the token from this environment variable (default: ${tokenVariable}) instead of opening claude setup-token and pasting`,
+    )
+    .action(async (raw: { fromEnv?: string | true }) => {
+      // Account, role and secrets API first: a wrong server or a member must fail before any sign-in.
+      const account = await loadAccount(accountOptions(), undefined, true);
+      requireAdmin(account);
+      const listed = await listSecrets(account);
+      const value = await readClaudeLogin(raw.fromEnv, interactive(mode()));
+      const result = await uploadPlanLogin(account, { plan: 'claude-plan', value }, listed);
+      printResult(result, mode(), {
+        title: `${planDisplayName('claude-plan')} plan login saved`,
+        fields: [
+          ['Secret', result.name],
+          ['Revision', String(result.revision)],
+        ],
+        next: 'Run malm ai-providers list to see it, then malm eval execute --evaluation <id>; an agent runs on the plan only when eval.json names it ("auth": {"kind": "claude-plan"}).',
+      });
     });
-  });
+
+const signInDescriptions: Record<SignInPlan, string> = {
+  'chatgpt-plan':
+    'Sign in to ChatGPT in a browser to save the plan login on the selected server: prints an address and a code, then check with --poll. Needs no terminal and no local Codex. It lasts about 10 days, so run this again after that. An eval uses it only when a Codex agent in eval.json sets auth {"kind": "chatgpt-plan"}',
+  'opencode-go-plan':
+    'Sign in to OpenCode in a browser to save the OpenCode Go plan login on the selected server: prints an address and a code, then check with --poll. Needs no terminal and no local OpenCode. It lasts about 30 days, so run this again after that. An eval uses it only when an opencode-go/... OpenCode agent in eval.json sets auth {"kind": "opencode-go-plan"}',
 };
+
+const registerSignIn = (
+  add: Command,
+  plan: SignInPlan,
+  { accountOptions, mode }: { accountOptions: AccountOptions; mode: () => OutputMode },
+) =>
+  add
+    .command(plan)
+    .description(signInDescriptions[plan])
+    .option('--poll <sign-in-id>', 'Check a started sign-in, and save it once it is approved')
+    .action(async (raw: { poll?: string }) => {
+      const account = await loadAccount(accountOptions(), undefined, true);
+      requireAdmin(account);
+      const context = { account, plan, mode: mode() };
+      await (raw.poll === undefined ? startPlanSignIn(context) : pollPlanSignIn(context, raw.poll));
+    });
 
 export const registerPlanLoginCommands = (
   program: Command,
@@ -236,24 +219,7 @@ export const registerPlanLoginCommands = (
     .description('See, add and remove the plan logins and model API keys that run agents');
   registerListAndRemove(providers, accountOptions, mode);
   const add = providers.command('add').description('Add or replace a plan login');
-  registerPlan(add, 'claude-plan', {
-    accountOptions,
-    mode,
-    read: (raw, canPrompt) => readClaudeLogin(raw.fromEnv, canPrompt),
-  });
-  registerPlan(add, 'chatgpt-plan', {
-    accountOptions,
-    mode,
-    read: (_raw, canPrompt) => readChatgptPlanLogin(canPrompt),
-  });
-  registerPlan(add, 'opencode-go-plan', {
-    accountOptions,
-    mode,
-    read: (_raw, canPrompt) => {
-      if (!canPrompt) {
-        throw needsTerminal();
-      }
-      return readOpencodeGoPlanValue();
-    },
-  });
+  registerClaudePlan(add, accountOptions, mode);
+  registerSignIn(add, 'chatgpt-plan', { accountOptions, mode });
+  registerSignIn(add, 'opencode-go-plan', { accountOptions, mode });
 };
