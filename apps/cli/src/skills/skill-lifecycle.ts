@@ -130,9 +130,17 @@ const projectCompatibility = async (destination: SkillDestination) => {
 
 const accountFolder = (folder: '.agents' | '.claude') => join(homedir(), folder, 'skills');
 
-const absentFrom = async (root: string, names: string[]) => {
-  const present = await Promise.all(names.map((name) => pathExists(join(root, name))));
-  return names.filter((_, index) => !present[index]);
+/** `ifFile` is the answer when `root`, or a folder above it, is a plain file. */
+const absentFrom = async (root: string, names: string[], ifFile: string[]) => {
+  try {
+    const present = await Promise.all(names.map((name) => pathExists(join(root, name))));
+    return names.filter((_, index) => !present[index]);
+  } catch (error) {
+    if (errorCode(error) === 'ENOTDIR') {
+      return ifFile;
+    }
+    throw error;
+  }
 };
 
 /** The bundled Skills with no account folder, and with no Claude Code link. */
@@ -140,9 +148,9 @@ export const absentAccountSkills = async (packageRoot: string) => {
   const bundled = await readdir(join(packageRoot, 'skills'));
   const claude = accountFolder('.claude');
   return {
-    folders: await absentFrom(accountFolder('.agents'), bundled),
-    // A ~/.claude/skills that is itself a link is the person's own layout: nothing to add there.
-    links: (await isLink(claude)) ? [] : await absentFrom(claude, bundled),
+    folders: await absentFrom(accountFolder('.agents'), bundled, bundled),
+    // A linked or plain-file ~/.claude is the person's own layout: nothing to add there.
+    links: (await isLink(claude)) ? [] : await absentFrom(claude, bundled, []),
   };
 };
 

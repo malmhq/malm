@@ -243,4 +243,23 @@ describe('the Skills the packed package installs', () => {
       agents: [markerName, ...skills],
     });
   }, 300_000);
+
+  test.each(['.claude', '.claude/skills'])(
+    'H. status still answers with the variable set when ~/%s is a plain file',
+    async (path) => {
+      const setup = await newHome();
+      const env = { ...setup.env, MALM_SKIP_SKILLS_INSTALL: '1' };
+      await install({ ...setup, env }, []);
+      await mkdir(join(setup.home, path, '..'), { recursive: true });
+      await writeFile(join(setup.home, path), 'mine\n');
+      const run = await exec(join(setup.prefix, 'bin/malm'), ['status', '--json'], {
+        cwd: setup.home,
+        env,
+      });
+      expect(accountSkillsSchema.parse(JSON.parse(run.stdout)).data.account_skills).toContain(
+        'MALM_SKIP_SKILLS_INSTALL',
+      );
+    },
+    300_000,
+  );
 });
