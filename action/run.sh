@@ -42,7 +42,8 @@ install_cli() {
 
 start() {
   : "${MALM_API_ORIGIN:?api-url is empty}"
-  local args=(eval execute --evaluation "$EVALUATION") out
+  local args=(eval execute --evaluation "$EVALUATION"
+    --trial scenario-0-coding-agent-0-repeat-1 --trial scenario-1-coding-agent-0-repeat-1) out
   [ -z "$PACKAGE" ] || args+=(--package "$PACKAGE")
   [ -z "$MCP_URL" ] || args+=(--mcp-url "$MCP_URL")
   # The run starts from the state directory, so a path in the checkout is made absolute first.
