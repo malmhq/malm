@@ -1,7 +1,5 @@
 import type { Command } from 'commander';
-import type { z } from 'zod';
 import {
-  aiProviderListSchema,
   modelProviderSchema,
   planAuthSchema,
   planDisplayName,
@@ -9,13 +7,11 @@ import {
 } from '@malm/eval-contracts';
 import { CliError } from '../errors.ts';
 import { accountCommand, loadAccount } from '../api-client/account.ts';
-import type { accountOptionsSchema } from '../api-client/account.schema.ts';
+import { listAiProviders } from '../api-client/ai-providers.ts';
 import { requestApiJson } from '../api-client/client.ts';
-import { registerConnect } from '../api-client/connect.ts';
+import { registerConnect, type AccountOptions } from '../api-client/connect.ts';
 import { listSecrets, saveSecret, selectSecret } from '../api-client/secrets/client.ts';
 import { printResult, type OutputMode } from '../presentation.ts';
-
-type AccountOptions = () => z.infer<typeof accountOptionsSchema>;
 
 const listServedModels = (account: Awaited<ReturnType<typeof loadAccount>>) =>
   requestApiJson(
@@ -168,14 +164,7 @@ const registerProviderConnect = (
       },
       page: (name) => `/settings/ai-providers?connect=${name}`,
       state: async (account, name) => {
-        const { items, claude_sign_in: claudeSignIn } = await requestApiJson(
-          {
-            origin: account.origin,
-            key: account.key,
-            path: `/v1/orgs/${account.identity.organization.id}/ai-providers`,
-          },
-          aiProviderListSchema,
-        );
+        const { items, claude_sign_in: claudeSignIn } = await listAiProviders(account);
         const saved = items.find((item) => item.id === name);
         const dead = saved !== undefined && 'sign_in_required_since' in saved;
         if (dead && name === 'anthropic' && !claudeSignIn) {
@@ -189,15 +178,14 @@ const registerProviderConnect = (
             'external',
           );
         }
-        const connected = saved?.state === 'connected' && !dead;
-        return { status: connected ? 'connected' : 'pending' };
+        return { status: saved?.state === 'connected' ? 'connected' : 'pending' };
       },
     },
     { accountOptions, mode },
   );
 };
 
-export const registerListAndRemove = (
+export const registerProviderCommands = (
   providers: Command,
   accountOptions: AccountOptions,
   mode: () => OutputMode,

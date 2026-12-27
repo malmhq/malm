@@ -2,12 +2,19 @@ import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { randomUUID } from 'node:crypto';
+import { createServer } from 'node:http';
 import { jsonObjectSchema, parseJson } from '@malm/contracts';
 import { sql } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, test } from 'vitest';
-import { blockedSchema, modelsEnvelopeSchema } from './agent-shape.schema.ts';
+import {
+  blockedSchema,
+  modelsEnvelopeSchema,
+  olderAddressSchema,
+  previewSchema,
+} from './agent-shape.schema.ts';
 import { buildServers } from '../../apps/api/src/server.ts';
 import { unusedBuiltIn } from '../../apps/api/src/auth/built-in/unused.fixture.ts';
+import { secretCipher } from '../../apps/api/src/secrets/encryption.ts';
 import { dbUrl, openDisposablePostgres, runCli } from '../support/disposable-postgres.fixture.ts';
 import { startFakeS3 } from '../support/object-storage.fixture.ts';
 import { savePlanLogin } from '../support/plan-login.fixture.ts';
@@ -35,9 +42,10 @@ describe.skipIf(!dbUrl)('an eval that names a harness, model, host and auth', ()
   let origin: string;
   let directory: string;
 
-  const cli = (args: string[]) =>
+  const cli = (args: string[], extra: Record<string, string> = {}) =>
     runCli(origin, args, {
       env: {
+        ...extra,
         PATH: process.env['PATH'],
         HOME: directory,
         MALM_HOME: directory,
@@ -67,6 +75,9 @@ describe.skipIf(!dbUrl)('an eval that names a harness, model, host and auth', ()
     servers = await buildServers({
       storage: { store: storage.store, bucket: 'agent-shape' },
       ...unusedBuiltIn,
+      // No Claude browser sign-in, as on a default server.
+      secrets: secretCipher({ active: 'test', keys: { test: 'ab'.repeat(32) } }),
+      secretRedirectUri: 'https://api.example.com/v1/secrets/oauth/callback',
       pool: await database.connect('malm_api'),
       verifyBuiltInApiKey: () =>
         Promise.resolve({ actor: { kind: 'api-key', id: 'fixture-key' }, org_id: org }),
@@ -190,6 +201,100 @@ describe.skipIf(!dbUrl)('an eval that names a harness, model, host and auth', ()
     const submit = await cli(['eval', 'execute', '--evaluation', id]);
     expect(submit.code).not.toBe(0);
     expect(submit.stdout).toContain('needs a new sign-in');
+  }, 60000);
+
+  test('the command printed for a dead Claude plan login works on a default server', async () => {
+    const token = { CLAUDE_CODE_OAUTH_TOKEN: `sk-ant-oat01-${'a'.repeat(80)}` };
+    const saved = await cli(['ai-providers', 'add', 'claude-plan', '--from-env'], token);
+    expect(saved.code, saved.stdout).toBe(0);
+    await database.admin.execute(
+      sql`UPDATE malm.secrets SET sign_in_required_at=now() WHERE org_id=${org}::uuid AND name='claude-plan'`,
+    );
+    const id = await save({
+      agents: { trials: [{ ...claude, auth: { kind: 'claude-plan' } }] },
+      env: {},
+    });
+    const blockers = async () => {
+      const preview = await cli(['eval', 'execute', '--evaluation', id, '--dry-run']);
+      const error = jsonObjectSchema.safeParse(
+        jsonObjectSchema.parse(parseJson(preview.stdout))['error'],
+      );
+      return error.success ? blockedSchema.parse(error.data['details']).blockers : [];
+    };
+
+    const [blocker] = await blockers();
+    expect(blocker?.code).toBe('PLAN_SIGN_IN_REQUIRED');
+    const command = blocker?.fix.command.replace(/^.*--allow-loopback-http /u, '') ?? '';
+    // An agent has no terminal, so `add` takes the token from the environment here.
+    const fromEnv = command.includes(' add ') ? ['--from-env'] : [];
+    const run = await cli([...command.split(' '), ...fromEnv], token);
+    expect(run.code, run.stdout).toBe(0);
+    expect((await blockers()).map(({ code }) => code)).not.toContain('PLAN_SIGN_IN_REQUIRED');
+  }, 60000);
+
+  test('the preview reply of a 0.8.0 server is still a readable refusal', async () => {
+    const id = await save({
+      agents: { trials: [codex] },
+      env: { OPENAI_API_KEY: { kind: 'env', from_env: 'OPENAI_API_KEY' } },
+    });
+    // This server's reply without the fields 0.8.0 does not send.
+    const older = createServer((request, response) => {
+      void (async () => {
+        const chunks = await request.toArray();
+        const upstream = await fetch(`${origin}${String(request.url)}`, {
+          method: request.method ?? 'GET',
+          headers: {
+            authorization: String(request.headers.authorization),
+            'content-type': 'application/json',
+          },
+          ...(chunks.length ? { body: Buffer.concat(chunks) } : {}),
+        });
+        let body = await upstream.text();
+        if (request.url?.endsWith('/executions/preview')) {
+          const preview = previewSchema.parse(parseJson(body));
+          // `undefined` fields are left out of the reply.
+          body = JSON.stringify({
+            ...preview,
+            models_not_checked: undefined,
+            blockers: preview.blockers.map((blocker) => ({ ...blocker, fix: undefined })),
+          });
+        }
+        response.writeHead(upstream.status, { 'content-type': 'application/json' }).end(body);
+      })();
+    });
+    await new Promise<void>((resolve) => older.listen(0, '127.0.0.1', resolve));
+    const { port } = olderAddressSchema.parse(older.address());
+    const preview = await runCli(
+      `http://127.0.0.1:${String(port)}`,
+      ['eval', 'execute', '--evaluation', id, '--dry-run'],
+      {
+        env: {
+          PATH: process.env['PATH'],
+          HOME: directory,
+          MALM_HOME: directory,
+          MALM_API_KEY: 'malm_key',
+        },
+        cwd: join(directory, 'project'),
+      },
+    );
+    older.close();
+    expect(failure(preview.stdout)).toMatchObject({ code: 'EXECUTION_BLOCKED' });
+    expect(failure(preview.stdout)['message']).toContain('secrets add openai');
+  }, 60000);
+
+  test('a variable with no letters still gets a secret name to connect', async () => {
+    const id = await save({
+      agents: { trials: [codex] },
+      env: {
+        OPENAI_API_KEY: { kind: 'env', from_env: 'OPENAI_API_KEY' },
+        _: { kind: 'env', from_env: '_' },
+      },
+    });
+    const preview = await cli(['eval', 'execute', '--evaluation', id, '--dry-run']);
+    const { blockers } = blockedSchema.parse(failure(preview.stdout)['details']);
+    expect(blockers.map(({ fix }) => fix.command).join('\n')).toContain(
+      'secrets connect trial-secret --wait',
+    );
   }, 60000);
 
   test('a provider that holds only a plan login is given its key by command', async () => {

@@ -172,8 +172,8 @@ fails, including the review of a trial that was already running. Add it again, t
   limit), trials, reviews and analysis wait and try again, for up to 15 minutes. The wait does not
   count against the agent's time limit, and a trial's duration leaves it out.
   After that they fail with `SANDBOX_PROVIDER_QUOTA_EXCEEDED` and the provider's message.
-- Each `api-key` agent needs a model secret. A run without one fails with
-  `SANDBOX_MODEL_SECRET_MISSING` and names the `malm secrets add` command to run.
-  `malm eval execute --dry-run` fails with the same code.
+- Each `api-key` agent needs a model secret. `malm eval execute --dry-run` lists a missing one as
+  a `SANDBOX_MODEL_SECRET_MISSING` blocker under `EXECUTION_BLOCKED`, with a `connect` or
+  `secrets add` command that fixes it, and the run is refused with `EXECUTION_REJECTED`.
 
 Every public error code, with its recovery step, is in [Error codes](/reference/error-codes).

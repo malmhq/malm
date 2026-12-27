@@ -52,7 +52,7 @@ const provider = async () => {
     headers,
   });
   return response
-    .json<{ items: { id: string; sign_in_required_since?: string }[] }>()
+    .json<{ items: { id: string; state: string; sign_in_required_since?: string }[] }>()
     .items.find((item) => item.id === 'openai');
 };
 
@@ -174,6 +174,8 @@ test.skipIf(!dbUrl)(
     expect(message).toContain(refused);
     const since = (await provider())?.sign_in_required_since;
     expect(since).toMatch(/^\d{4}-/u);
+    // Every reader of the state, `malm status` and the web page included, sees a dead login.
+    expect((await provider())?.state).toBe('expired');
 
     // A second failure keeps the time the login first stopped working.
     await runTrial(refused);

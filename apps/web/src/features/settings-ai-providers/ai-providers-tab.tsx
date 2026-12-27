@@ -74,11 +74,12 @@ const ConnectedChip = ({ date }: { date: string }) => (
 
 /** A login past its expiry shows that in place of when it was connected. */
 const Chips = ({ provider, connection }: { provider: Provider; connection: Connection }) => {
-  const { state, expires_at: expiresAt } = connection;
-  if (state === 'expired' && expiresAt !== undefined) {
+  const { state, expires_at: expiresAt, sign_in_required_since: refusedAt } = connection;
+  const expiredAt = refusedAt ?? expiresAt;
+  if (state === 'expired' && expiredAt !== undefined) {
     return (
       <span className="flex flex-wrap gap-1.5">
-        <ExpiryChip label="Login expired" date={expiresAt} />
+        <ExpiryChip label="Login expired" date={expiredAt} />
         <MethodChip provider={provider} connection={connection} />
       </span>
     );

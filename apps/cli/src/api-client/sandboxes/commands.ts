@@ -1,5 +1,4 @@
 import type { Command } from 'commander';
-import type { z } from 'zod';
 import {
   isSandboxProvider,
   sandboxProviderList,
@@ -8,16 +7,13 @@ import {
   secretNameSchema,
 } from '@malm/contracts';
 import type { SandboxProviderInfo, SandboxSettings } from '@malm/contracts';
-import type { accountOptionsSchema } from '../account.schema.ts';
 import { loadAccount } from '../account.ts';
-import { registerConnect } from '../connect.ts';
+import { registerConnect, type AccountOptions } from '../connect.ts';
 import type { OutputMode } from '../../presentation.ts';
 import { printResult } from '../../presentation.ts';
 import { CliError } from '../../errors.ts';
 import { chooseSandbox, listSandboxes } from './client.ts';
 import { sandboxFactWarnings } from './fact-warnings.ts';
-
-type AccountOptions = () => z.infer<typeof accountOptionsSchema>;
 
 /**
  * `--secret` names a secret; it never carries the key. The API decides provider

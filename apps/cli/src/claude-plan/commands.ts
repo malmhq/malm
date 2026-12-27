@@ -4,18 +4,14 @@ import { secretMetadataSchema, toJsonValue } from '@malm/contracts';
 import { CliError } from '../errors.ts';
 import { printResult, type OutputMode } from '../presentation.ts';
 import { planDisplayName, claudeOauthTokenPattern } from '@malm/eval-contracts';
-import type { z } from 'zod';
 import { accountCommand, loadAccount } from '../api-client/account.ts';
-import { requireAdmin } from '../api-client/connect.ts';
-import type { accountOptionsSchema } from '../api-client/account.schema.ts';
+import { requireAdmin, type AccountOptions } from '../api-client/connect.ts';
 import { ApiHttpError, requestApiJson } from '../api-client/client.ts';
 import { listSecrets, secretPath, type SecretAccount } from '../api-client/secrets/client.ts';
 import { readClaudeContainerToken } from './container-token.ts';
-import { registerListAndRemove } from './provider-commands.ts';
+import { registerProviderCommands } from './provider-commands.ts';
 import { runClaudeSetupToken } from './run-login-cli.ts';
 import { pollPlanSignIn, startPlanSignIn, type SignInPlan } from './sign-in.ts';
-
-type AccountOptions = () => z.infer<typeof accountOptionsSchema>;
 
 const tokenVariable = 'CLAUDE_CODE_OAUTH_TOKEN';
 /** A sign-in or a prompt only on a person's terminal; never with --json or a pipe. */
@@ -215,7 +211,7 @@ export const registerPlanLoginCommands = (
   const providers = program
     .command('ai-providers')
     .description('See, add and remove the plan logins and model API keys that run agents');
-  registerListAndRemove(providers, accountOptions, mode);
+  registerProviderCommands(providers, accountOptions, mode);
   const add = providers.command('add').description('Add or replace a plan login');
   registerSignIn(add, 'claude-plan', { accountOptions, mode });
   registerSignIn(add, 'chatgpt-plan', { accountOptions, mode });

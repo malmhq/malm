@@ -84,6 +84,10 @@ test.skipIf(!dbUrl)('a plan login that needs a new sign-in opens its sign-in', a
   );
   const page = await open(owner.email, '/settings/ai-providers?connect=openai');
   await page.getByRole('dialog', { name: 'Sign in with ChatGPT' }).waitFor();
+  // Behind the dialog the row reads as an expired login, not a connected one.
+  await page.goto(`${apiOrigin}/settings/ai-providers`);
+  await page.getByText(/^Login expired [A-Z][a-z]{2} \d+$/u).waitFor();
+  await page.getByRole('button', { name: 'Reconnect' }).waitFor();
   await page.context().close();
 });
 
