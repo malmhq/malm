@@ -145,6 +145,10 @@ describe.skipIf(!dbUrl)('an eval that names a harness, model, host and auth', ()
       ],
     });
     expect(blockers[0]?.message).toContain('claude-sonnet-5-6');
+    // Each fix that needs the person is a connect command, never one that takes the value here.
+    expect(
+      blockers.slice(3).map(({ fix }) => fix.command.replace(/^.*--allow-loopback-http /u, '')),
+    ).toStrictEqual(['ai-providers connect openai --wait', 'secrets connect product-token --wait']);
 
     // The real submit refuses the unknown model too.
     const submit = await cli(['eval', 'execute', '--evaluation', id]);
@@ -178,14 +182,27 @@ describe.skipIf(!dbUrl)('an eval that names a harness, model, host and auth', ()
       [
         'PLAN_SIGN_IN_REQUIRED',
         'The ChatGPT plan login needs a new sign-in: it was refused or could not renew.',
-        'agent',
+        'user',
       ],
     ]);
-    expect(blockers[0]?.fix.command).toContain('ai-providers add chatgpt-plan');
+    expect(blockers[0]?.fix.command).toContain('ai-providers connect openai --wait');
 
     const submit = await cli(['eval', 'execute', '--evaluation', id]);
     expect(submit.code).not.toBe(0);
     expect(submit.stdout).toContain('needs a new sign-in');
+  }, 60000);
+
+  test('a provider that holds only a plan login is given its key by command', async () => {
+    const id = await save({
+      agents: { trials: [codex] },
+      env: { OPENAI_API_KEY: { kind: 'env', from_env: 'OPENAI_API_KEY' } },
+    });
+    const preview = await cli(['eval', 'execute', '--evaluation', id, '--dry-run']);
+    const { blockers } = blockedSchema.parse(failure(preview.stdout)['details']);
+    // Connect would report the provider as connected already.
+    expect(blockers.map(({ fix }) => fix.command)).toStrictEqual([
+      expect.stringContaining('secrets add openai --use model'),
+    ]);
   }, 60000);
 
   // The preview names each credential the server lacks, named after the host.

@@ -127,6 +127,7 @@ export const runAuthAdmin = async (
       secret: config.BETTER_AUTH_SECRET,
       baseUrl: config.BETTER_AUTH_URL,
       ...(config.WEB_APP_ORIGIN ? { webAppOrigin: config.WEB_APP_ORIGIN } : {}),
+      localSignIn: config.LOCAL_SIGN_IN === '1',
       resetPassword: ({ token }) => {
         resetToken = token;
         return Promise.resolve();

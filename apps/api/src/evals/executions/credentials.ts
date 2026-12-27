@@ -149,6 +149,26 @@ export const environmentCredentials = (config: EvalConfig) => {
     }));
 };
 
+/** The name a new trial secret gets: secret names are lowercase with dashes. */
+const secretNameFor = (variable: string) =>
+  variable
+    .toLowerCase()
+    .replaceAll('_', '-')
+    .replace(/^[^a-z]+/u, '')
+    .slice(0, 64);
+
+/** A plain environment reference holds no value here; the person saves it as a trial secret. */
+const unsavedReference = (reference: string): CredentialBlocker => {
+  const name = secretNameFor(reference);
+  const command = `malm secrets connect ${name} --wait`;
+  return {
+    code: 'SECRET_REFERENCE_UNAVAILABLE',
+    message: `Required reference ${reference} is not a Secret. Add it as a Secret with ${command}, or use a Secret reference.`,
+    hint: `Run ${command}, set the env entry to {"secret": "${name}"} in eval.json, then run malm eval setup.`,
+    fix: { command, actor: 'user' },
+  };
+};
+
 export const credentialBlockers = (
   credentials: {
     source: string;
@@ -159,21 +179,13 @@ export const credentialBlockers = (
 ) =>
   credentials
     .filter((item) => !item.configured || !item.enabled)
-    .map((item): CredentialBlocker => ({
-      code: item.source === 'customer_secret' ? 'SECRET_NOT_READY' : 'SECRET_REFERENCE_UNAVAILABLE',
-      message:
-        item.source === 'customer_secret'
-          ? `Secret ${item.reference} is missing, changed, disabled or unauthorized. Select and authorize the intended secret with malm eval setup; no execution was submitted.`
-          : `Required reference ${item.reference} is not a Secret. Add it as a Secret with malm secrets add --use trial, or use a Secret reference.`,
-      hint:
-        item.source === 'customer_secret'
-          ? 'Run malm eval setup to select and authorize the intended secret.'
-          : `Run malm secrets add ${item.reference} --use trial, or use a Secret reference in eval.json.`,
-      fix:
-        item.source === 'customer_secret'
-          ? setupFix
-          : {
-              command: `malm secrets add ${item.reference} --use trial --destination <https-origin>`,
-              actor: 'user' as const,
-            },
-    }));
+    .map((item): CredentialBlocker =>
+      item.source === 'customer_secret'
+        ? {
+            code: 'SECRET_NOT_READY',
+            message: `Secret ${item.reference} is missing, changed, disabled or unauthorized. Select and authorize the intended secret with malm eval setup; no execution was submitted.`,
+            hint: 'Run malm eval setup to select and authorize the intended secret.',
+            fix: setupFix,
+          }
+        : unsavedReference(item.reference),
+    );

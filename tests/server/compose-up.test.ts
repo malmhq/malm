@@ -1,5 +1,5 @@
 import { chmod, readFile, rm, stat } from 'node:fs/promises';
-import { describe, expect, test } from 'vitest';
+import { describe, expect, onTestFinished, test, vi } from 'vitest';
 import {
   composeEnvFile,
   composeFile,
@@ -256,6 +256,20 @@ describe('server up on Docker Compose', () => {
   const published = async () =>
     (await readFile(composeFile(), 'utf8')).match(/- \S+:\$\{MALM_PORT\}:3100/gu);
   const loopback = '- 127.0.0.1:${MALM_PORT}:3100';
+
+  test('allows the one-time sign-in only where no other machine can reach', async () => {
+    const allowed = async (request: { publicOrigin?: string; publishAddress?: string }) => {
+      await upWith(request);
+      return /LOCAL_SIGN_IN: '(\d)'/u.exec(await readFile(composeFile(), 'utf8'))?.[1];
+    };
+    expect(await allowed({})).toBe('1');
+    expect(await allowed({ publishAddress: '192.168.1.20' })).toBe('0');
+    expect(await allowed({ publishAddress: '0.0.0.0' })).toBe('0');
+    expect(await allowed({ publishAddress: '127.0.0.1' })).toBe('1');
+    vi.stubEnv('TRUSTED_PROXY', '10.0.0.0/8');
+    onTestFinished(() => void vi.unstubAllEnvs());
+    expect(await allowed({})).toBe('0');
+  });
 
   test('publishes on loopback alone unless told otherwise, and keeps the choice', async () => {
     await upWith({});

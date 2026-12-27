@@ -6,6 +6,7 @@ import { password, startWebAppStack, type WebAppStack } from './web-app-stack.fi
 
 let stack: WebAppStack | undefined;
 let hosted: WebAppStack | undefined;
+let published: WebAppStack | undefined;
 let browser: Browser | undefined;
 const logs: string[] = [];
 
@@ -25,6 +26,7 @@ afterAll(async () => {
   await browser?.close();
   await stack?.close();
   await hosted?.close();
+  await published?.close();
 });
 
 const server = () => {
@@ -135,6 +137,44 @@ test.skipIf(!dbUrl)(
     expect(response.status).toBe(404);
   },
 );
+
+test.skipIf(!dbUrl)(
+  'a published server refuses a network client that forges the origin',
+  async () => {
+    published = await startWebAppStack({ mail: false, loopback: true, published: true });
+    const owner = await published.createMember();
+    expect(
+      await published.operator(['sign-in-token', '--org', owner.organizationId]),
+    ).toMatchObject({ ok: false, error: { code: 'LOCAL_SERVER_ONLY' } });
+    const response = await fetch(`${published.apiAddress}/api/auth/local-sign-in`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', origin: published.apiAddress },
+      body: JSON.stringify({ token: 'a'.repeat(43) }),
+    });
+    expect(response.status).toBe(404);
+  },
+);
+
+test.skipIf(!dbUrl)('a link cannot lead anywhere but the hand-off dialogs', async () => {
+  expect.assert(browser);
+  for (const to of ['/.//evil.example', '/..//evil.example', '/settings/api-keys']) {
+    const { token } = await mint();
+    const page = await browser.newPage();
+    await page.goto(
+      `${server().apiAddress}/local-sign-in#${new URLSearchParams({ token, to }).toString()}`,
+    );
+    await page.waitForURL(`${server().apiAddress}/evaluations`);
+    await page.close();
+  }
+});
+
+test.skipIf(!dbUrl)('tries from another page do not use up the sign-ins', async () => {
+  const { token } = await mint();
+  for (let attempt = 0; attempt < 31; attempt += 1) {
+    expect((await trade('not-a-token', { origin: 'http://evil.example' })).status).toBe(403);
+  }
+  expect((await trade(token)).status).toBe(200);
+});
 
 test.skipIf(!dbUrl)('the page signs in, drops the fragment and lands on the dialog', async () => {
   const { token } = await mint();

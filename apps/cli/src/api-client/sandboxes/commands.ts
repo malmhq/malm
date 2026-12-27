@@ -234,6 +234,12 @@ const registerUse = (command: Command, accountOptions: AccountOptions, mode: () 
     });
 };
 
+/** Whether the chosen secret is the usable one; a disabled one leaves another to choose. */
+const isChosen = (
+  selection: { provider: string; secret: string | null },
+  info: { name: string; secret: string | null },
+) => selection.provider === info.name && (info.secret === null || selection.secret === info.secret);
+
 const registerSandboxConnect = (
   command: Command,
   accountOptions: AccountOptions,
@@ -266,7 +272,7 @@ const registerSandboxConnect = (
         if (lacking !== null && info.blocker === 'server_key_unavailable') {
           throw new CliError({ code: 'SANDBOX_NOT_READY', ...lacking });
         }
-        if (settings.selection.provider === name) {
+        if (isChosen(settings.selection, info)) {
           return { status: settings.rejected || lacking !== null ? 'pending' : 'connected' };
         }
         return info.secret === null

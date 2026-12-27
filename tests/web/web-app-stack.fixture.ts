@@ -187,7 +187,7 @@ const freePort = async () => {
 };
 
 /** Where the two stacks differ: the hosted one serves the app on an origin of its own. */
-const site = async (loopback?: boolean) => {
+const site = async (loopback?: boolean, published?: boolean) => {
   if (!loopback) {
     return {
       port: 0,
@@ -202,10 +202,10 @@ const site = async (loopback?: boolean) => {
   return {
     port,
     baseUrl: `http://127.0.0.1:${String(port)}`,
-    auth: {},
+    auth: { localSignIn: !published },
     webApp: {},
     files: { webAppDirectory: dist },
-    env: {},
+    env: { LOCAL_SIGN_IN: published ? '0' : '1' },
   };
 };
 
@@ -216,10 +216,13 @@ const site = async (loopback?: boolean) => {
 export const startWebAppStack = async ({
   mail = true,
   loopback,
+  published,
   ...server
 }: {
   mail?: boolean;
   loopback?: boolean;
+  /** A loopback-addressed server that `server up` also published to the network. */
+  published?: boolean;
   billingTab?: boolean;
   claudeClient?: NonNullable<Parameters<typeof buildServers>[0]['claudeClient']>;
   logger?: Parameters<typeof buildServers>[0]['logger'];
@@ -253,7 +256,7 @@ export const startWebAppStack = async ({
   const bucket = 'web-app-fixture';
   const s3 = await startFakeS3(bucket);
   const smtp = await startFakeSmtp();
-  const { port, baseUrl, auth, webApp, files, env } = await site(loopback);
+  const { port, baseUrl, auth, webApp, files, env } = await site(loopback, published);
   const builtInAuth = await createBuiltInAuth({
     databaseUrl: roleUrl('malm_auth'),
     secret,
@@ -422,6 +425,7 @@ export const startWebAppStack = async ({
         sql`UPDATE auth.verification SET expires_at = now() - interval '1 second'`,
       );
     },
+    admin,
     resetLink,
     /** Chromium flags that send both hosts to the one HTTPS listener. */
     browserArgs: [

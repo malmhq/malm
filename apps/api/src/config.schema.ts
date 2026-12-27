@@ -60,6 +60,8 @@ export const apiConfigShape = z.object({
     z.array(sandboxProviderSchema).default([]),
   ),
   /** Comma-separated IPs or CIDR ranges of your own reverse proxy; its X-Forwarded-For is trusted. */
+  /** `1` only from `malm server up`, on a server no other machine can reach. */
+  LOCAL_SIGN_IN: z.enum(['0', '1']).default('0'),
   TRUSTED_PROXY: z.preprocess(
     (value) =>
       typeof value === 'string'

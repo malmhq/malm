@@ -13,7 +13,6 @@ import {
   type CommandContext,
 } from './admin-shared.ts';
 import {
-  isLocalServer,
   localSignInLifetimeSeconds,
   localSignInPrefix,
   newLocalSignInToken,
@@ -151,13 +150,14 @@ export const unlock = async (
 
 /** The token `malm` hands to the person's browser to sign the local owner in once. */
 export const signInToken = async (
-  { instance, baseUrl, appUrl }: CommandContext,
+  { instance }: CommandContext,
   { org }: Extract<AdminCommand, { command: 'sign-in-token' }>,
 ) => {
-  if (!isLocalServer(baseUrl, appUrl === baseUrl ? undefined : appUrl)) {
+  // The endpoint that would take the token decides.
+  if (!instance.auth.options.plugins.some(({ id }) => id === 'malm-local-sign-in')) {
     throw new AdminError(
       'LOCAL_SERVER_ONLY',
-      'A one-time sign-in exists only on a server without a public address.',
+      'A one-time sign-in exists only on a server no other machine can reach.',
     );
   }
   const context = await instance.auth.$context;

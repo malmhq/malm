@@ -10,6 +10,7 @@ export const authAdminConfigSchema = z
     BETTER_AUTH_URL: z.url(),
     /** Where invitation links open when the web app has its own origin. */
     WEB_APP_ORIGIN: blankIsUnset(z.url()),
+    LOCAL_SIGN_IN: z.enum(['0', '1']).default('0'),
     ...smtpShape,
   })
   .superRefine(checkSmtp);

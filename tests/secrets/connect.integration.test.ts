@@ -4,7 +4,9 @@ import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { sql } from 'drizzle-orm';
 import { afterAll, beforeAll, expect, onTestFinished, test, vi } from 'vitest';
+import { savePlanLogin } from '../support/plan-login.fixture.ts';
 import { dbUrl } from '../support/disposable-postgres.fixture.ts';
 import { openedSchema } from './connect.schema.ts';
 import { fixture, headers, orgA, useSecretSuite } from './secret-suite.fixture.ts';
@@ -51,11 +53,11 @@ const run = ({ home, path }: { home: string; path: string | undefined }, argv: s
       .map((line): unknown => JSON.parse(line));
     return { exitCode, lines, envelope: lines.at(-1) };
   });
-  return { ended, printed: () => printed, errors: () => logged };
+  return { ended, printed: () => printed, errors: () => logged, kill: child.kill.bind(child) };
 };
 
 /** What the web dialogs do: the person's own save, never through the CLI. */
-const personSaves = async (name: string, use: 'model' | 'sandbox' | 'trial') => {
+const personSaves = async (name: string, use: 'model' | 'sandbox' | 'trial', saved = value) => {
   const response = await fixture().servers.publicApi.inject({
     method: 'POST',
     url: `/v1/orgs/${orgA}/secrets`,
@@ -65,7 +67,7 @@ const personSaves = async (name: string, use: 'model' | 'sandbox' | 'trial') => 
       use,
       auth: { type: 'static' },
       destinations: use === 'trial' ? ['https://api.example.com'] : [],
-      value,
+      value: saved,
     },
   });
   expect(response.statusCode).toBe(201);
@@ -183,10 +185,53 @@ test.skipIf(!dbUrl)('a name no page can take is refused before anything is print
   }
 });
 
+test.skipIf(!dbUrl)(
+  'a plan login that needs a new sign-in is not connected until it works again',
+  async () => {
+    const { db } = fixture();
+    await savePlanLogin(db, orgA, 'chatgpt-plan');
+    await db.execute(
+      sql`UPDATE malm.secrets SET sign_in_required_at=now() WHERE org_id=${orgA}::uuid AND name='chatgpt-plan'`,
+    );
+
+    const asked = await malm('ai-providers', 'connect', 'openai').ended;
+    expect(asked.envelope).toMatchObject({ data: { status: 'pending' } });
+
+    const waiting = malm('ai-providers', 'connect', 'openai', '--wait', '30');
+    await vi.waitFor(
+      () => {
+        expect(waiting.printed()).toContain('"event":"progress"');
+      },
+      { timeout: 15_000 },
+    );
+    // What a finished sign-in does to the row.
+    await db.execute(
+      sql`UPDATE malm.secrets SET sign_in_required_at=NULL WHERE org_id=${orgA}::uuid AND name='chatgpt-plan'`,
+    );
+    expect((await waiting.ended).envelope).toMatchObject({ data: { status: 'connected' } });
+  },
+  30_000,
+);
+
+test.skipIf(!dbUrl)('a disabled chosen key leaves the other one to choose', async () => {
+  // A named variable marks a secret as this provider's, chosen or not.
+  const stored = '{"SI_API_KEY":"si_synthetic.value"}';
+  await personSaves('si-old', 'sandbox', stored);
+  await personSaves('si-new', 'sandbox', stored);
+  await personChoosesSandbox('slashinfra', 'si-old');
+  await fixture().db.execute(
+    sql`UPDATE malm.secrets SET status='disabled' WHERE org_id=${orgA}::uuid AND name='si-old'`,
+  );
+  const argv: unknown = expect.arrayContaining(['si-new']);
+  expect((await malm('sandboxes', 'connect', 'slashinfra').ended).envelope).toMatchObject({
+    data: { status: 'saved', next_action: { argv } },
+  });
+});
+
 const token = 'one-time-sign-in-token-sentinel';
 
 /** A `malm server up` of this API, with a Docker and a browser opener that record their calls. */
-const localServer = async (recorded: object = {}) => {
+const localServer = async (recorded: object = {}, { openerExit = 0 } = {}) => {
   const root = await mkdtemp(join(tmpdir(), 'malm-local-'));
   onTestFinished(() => rm(root, { recursive: true, force: true }));
   const bin = join(root, 'bin');
@@ -219,7 +264,8 @@ const localServer = async (recorded: object = {}) => {
   const open = `const file = process.argv[2];
     fs.writeFileSync(${JSON.stringify(opened)}, JSON.stringify({
       args: process.argv.slice(2), mode: fs.statSync(file).mode & 0o777, page: fs.readFileSync(file, 'utf8'),
-    }));`;
+    }));
+    process.exit(${String(openerExit)});`;
   await script('open', open);
   await script('xdg-open', open);
   return { env: { home: root, path: `${bin}:${process.env['PATH'] ?? ''}` }, calls, opened };
@@ -260,4 +306,43 @@ test.skipIf(!dbUrl)('no browser is opened for a server others can reach', async 
   await run(env, ['secrets', 'connect', 'shared-api', '--wait', '1']).ended;
   expect(existsSync(opened)).toBe(false);
   expect(existsSync(calls)).toBe(false);
+});
+
+/** The file the browser opener was given, once the wait has started. */
+const openedFile = async (opened: string, waiting: { printed: () => string }) => {
+  await vi.waitFor(
+    () => {
+      expect(waiting.printed()).toContain('"event":"progress"');
+    },
+    { timeout: 15_000 },
+  );
+  return openedSchema.parse(JSON.parse(readFileSync(opened, 'utf8'))).args[0];
+};
+
+test.skipIf(!dbUrl)('closing the terminal removes the sign-in file', async () => {
+  const { env, opened } = await localServer();
+  const waiting = run(env, ['secrets', 'connect', 'hangup-api', '--wait', '30']);
+  const file = await openedFile(opened, waiting);
+  expect(existsSync(file)).toBe(true);
+  waiting.kill('SIGHUP');
+  await vi.waitFor(() => {
+    expect(existsSync(file)).toBe(false);
+  });
+});
+
+test.skipIf(!dbUrl)('it does not say a browser opened when the opener failed', async () => {
+  const { env, opened } = await localServer({}, { openerExit: 3 });
+  const waiting = run(env, ['secrets', 'connect', 'no-browser-api', '--wait', '1']);
+  const file = await openedFile(opened, waiting);
+  await waiting.ended.catch(() => null);
+  expect(waiting.printed()).not.toContain('signed in');
+  expect(existsSync(file)).toBe(false);
+});
+
+test.skipIf(!dbUrl)('a server record that cannot be read does not stop the wait', async () => {
+  const { env } = await localServer();
+  await writeFile(join(env.home, 'server', 'state.json'), 'not json');
+  const waiting = run(env, ['secrets', 'connect', 'bad-record-api', '--wait', '1']);
+  await waiting.ended.catch(() => null);
+  expect(waiting.printed()).toContain('CONNECT_WAIT_TIMED_OUT');
 });

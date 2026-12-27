@@ -3,6 +3,13 @@ import { PanelCard } from '@malmhq/design-system';
 import { AuthPage } from '#/components/auth/auth-page';
 import { redirectTarget } from '#/features/sign-in/redirect-target';
 
+/** The dialogs `connect` hands to a person: the only places this link may lead. */
+const handOffPages = new Set([
+  '/settings/ai-providers',
+  '/settings/sandboxes',
+  '/settings/secrets',
+]);
+
 export const SigningIn = () => (
   <AuthPage>
     <PanelCard title="Signing you in…" />
@@ -16,7 +23,8 @@ export const SigningIn = () => (
 export const signInFromFragment = async (apiAddress: string) => {
   const fragment = new URLSearchParams(window.location.hash.slice(1));
   window.history.replaceState(window.history.state, '', window.location.pathname);
-  const to = redirectTarget(fragment.get('to') ?? undefined, apiAddress);
+  const asked = redirectTarget(fragment.get('to') ?? undefined, apiAddress);
+  const to = handOffPages.has(asked.split('?')[0] ?? '') ? asked : '/evaluations';
   const token = fragment.get('token');
   const response =
     token === null

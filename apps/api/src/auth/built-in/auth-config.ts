@@ -24,7 +24,12 @@ import { cliPlugin } from './cli.ts';
 import { deviceFlow } from './device-flow.ts';
 import { invitationLifetimeSeconds } from './admin-shared.ts';
 import { invitationMail } from './invitation-mail.ts';
-import { isLocalServer, localSignIn, localSignInPrefix } from './local-sign-in.ts';
+import {
+  isLocalServer,
+  localSignIn,
+  localSignInPrefix,
+  localSignInRateLimit,
+} from './local-sign-in.ts';
 import type { Mailer } from './mail.ts';
 import { invitationRegisterPlugin } from './invitation-register.ts';
 import { organizationAccess, organizationRoles } from './access.ts';
@@ -54,6 +59,8 @@ export type BuiltInAuthOptions = {
   baseUrl: string;
   /** Optional web app origin: trusted by Better Auth, and the session cookie is shared with its parent domain. */
   webAppOrigin?: string;
+  /** Set only for a server no other machine can reach; see `local-sign-in.ts`. */
+  localSignIn?: boolean;
   /**
    * Receives password-reset tokens. Only the operator CLI sets it; without it the
    * browser reset endpoint is disabled, because it would let anyone trigger mail.
@@ -228,12 +235,12 @@ const authDisabledPaths = (mail: Mailer | undefined) => [
   ...(mail ? signInCodeDisabledPaths : []),
 ];
 
-const rateLimitRules = {
+const rateLimitRules = (baseUrl: string) => ({
+  '/local-sign-in': localSignInRateLimit(baseUrl),
   '/sign-in/email': { window: 60, max: 30 },
-  '/local-sign-in': { window: 60, max: 30 },
   // Open sign-up lets any new user send mail from the server's address.
   '/organization/invite-member': { window: 86400, max: 50 },
-};
+});
 
 /**
  * Adds the domain rule to the user-create hooks. Only a code or a provider proves the email;
@@ -344,7 +351,7 @@ export const builtInAuthConfig = ({
       enabled: true,
       storage: 'database',
       fields: { lastRequest: 'last_request' },
-      customRules: rateLimitRules,
+      customRules: rateLimitRules(options.baseUrl),
     },
     databaseHooks: withDomainRule(social.databaseHooks, {
       joinOrganization,
@@ -360,7 +367,9 @@ export const builtInAuthConfig = ({
       cliPlugin({ database, tokens: cliTokens }),
       organizationApiKeys(),
       invitationRegisterPlugin({ database }),
-      ...(isLocalServer(options.baseUrl, options.webAppOrigin) ? [localSignIn(database)] : []),
+      ...(options.localSignIn && isLocalServer(options.baseUrl, options.webAppOrigin)
+        ? [localSignIn(database)]
+        : []),
       ...(options.mail ? [signInCodePlugin(options.mail)] : []),
       ...(hasProviders ? [selfServeOrganization({ database, linkOrganization })] : []),
     ],

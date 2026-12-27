@@ -13,4 +13,4 @@
 - `ORG_ADMIN_REQUIRED`: the user is a `member`; an admin must run the command. Organization API keys are `malm api-keys create <name>` (shown once; never read or store it), `list` and `delete <api_key_id>`.
 - `ACCOUNT_LOCKED`, invites and password resets need admin commands, and an invite or a reset prints a secret link, so the user runs them in their own terminal: https://docs.malmhq.com/self-host/users-and-passwords.
 - `malm server down` deletes the server and all its data (accounts, evals, evidence). Run it only when the user asks, and never to fix an error.
-- Update the CLI with `npm install -g @malmhq/malm@latest`, then run `malm server up` again to upgrade a local server; let running executions finish first.
+- Update the CLI with `npm install -g @malmhq/malm@latest`, then run `malm server up` to upgrade a local server, even if it is already running. An upgrade ends runs in progress, so if a local server is running, first run `malm execution list`: if a run is not completed, failed or cancelled, tell the user and wait; if you cannot read the list, ask them.

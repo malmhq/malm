@@ -53,7 +53,7 @@ You need:
 
 Your agent works in this order:
 
-1. **Install and start.** It installs or updates the CLI, then starts the local server with `malm server up` or signs in to [Malm Cloud](/guides/malm-cloud) with `malm login`.
+1. **Install and start.** It installs or updates the CLI, then runs `malm server up` for a local server, even if it is already running, or signs in to [Malm Cloud](/guides/malm-cloud) with `malm login`. An upgrade ends runs in progress, so if a local server is running, it first runs `malm execution list`: if a run is not completed, failed or cancelled, it tells you and waits; if it cannot read the list, it asks you.
 2. **Research.** It asks nothing yet. From your repository, your product's `--help` or tool list and what it already knows, it works out the product, its interface, package and version, how it signs in, realistic tasks with success checks, and agents and models.
 3. **Plan.** It sends one message, "Here is what I will test", all as suggestions: up to five tasks, agents and models, 3 repetitions, the trial count and that the run uses your own model provider. You say yes or steer.
 4. **Set up.** It runs every command it can. It never reads, prints, types or asks for a key. If a key's environment variable is already set it uses `--from-env`; otherwise it runs a `connect` command with `--wait`, shows you the link, and continues by itself once you have typed or approved the key in your own browser. A Claude plan login may need one command in your own terminal.

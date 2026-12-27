@@ -23,6 +23,13 @@ export const isLocalServer = (baseUrl: string, webAppOrigin?: string) => {
   return url.protocol === 'http:' && loopbackHosts.has(url.hostname) && !webAppOrigin;
 };
 
+/**
+ * A try from another web page is refused anyway, so it does not count: otherwise any page could
+ * use up the person's sign-ins.
+ */
+export const localSignInRateLimit = (baseUrl: string) => (request: Request) =>
+  request.headers.get('origin') === new URL(baseUrl).origin ? { window: 60, max: 30 } : false;
+
 export const newLocalSignInToken = () => randomBytes(32).toString('base64url');
 
 const refused = () =>

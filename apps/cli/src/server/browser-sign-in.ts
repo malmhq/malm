@@ -9,6 +9,7 @@ import { rmSync } from 'node:fs';
 import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { setTimeout as sleep } from 'node:timers/promises';
 import { parseJson } from '@malm/contracts';
 import { localOrigin } from './address.ts';
 import { composeExec } from './compose/services.ts';
@@ -17,12 +18,16 @@ import { signInTokenResultSchema } from './server.schema.ts';
 import { readServerState } from './state.ts';
 
 const openers: Partial<Record<NodeJS.Platform, string>> = { darwin: 'open', linux: 'xdg-open' };
-const signals = ['SIGINT', 'SIGTERM'] as const;
+const signals = ['SIGINT', 'SIGTERM', 'SIGHUP'] as const;
+/** An opener still running after this is the browser itself. */
+const openerFailureMs = 5000;
 
 /** Only the server `malm server up` runs here, and only while nothing else can reach it. */
 const isOwnServer = async (origin: string) => {
-  const state = await readServerState();
+  // A record that cannot be read only means no browser opens: `--wait` may be for another server.
+  const state = await readServerState().catch(() => null);
   return (
+    state !== null &&
     state !== undefined &&
     localOrigin(state.port) === origin &&
     state.public_origin === undefined &&
@@ -89,10 +94,12 @@ export const openSignedIn = async ({
   const fragment = new URLSearchParams({ token, to }).toString();
   const file = await redirectFile(`${origin}/local-sign-in#${fragment}`);
   const child = spawn(opener, [file.path], { detached: true, stdio: 'ignore' });
+  const failed = await Promise.race([
+    once(child, 'exit').then(([code]) => code !== 0),
+    sleep(openerFailureMs, false, { ref: false }),
+  ]).catch(() => true);
   child.unref();
-  try {
-    await once(child, 'spawn');
-  } catch {
+  if (failed) {
     await file.close();
     return undefined;
   }
