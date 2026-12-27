@@ -44,6 +44,14 @@ const planRefusals: Record<PlanAuth, RegExp> = {
 export const planLoginRefused = (plan: PlanAuth, output: string): boolean =>
   planRefusals[plan].test(output);
 
+/**
+ * The same for the error a review or analysis ended with. It holds no tool output, so a bare
+ * Codex 401 counts too; a trial reads that one from Codex's final event instead.
+ */
+export const planErrorRefused = (plan: PlanAuth, error: string): boolean =>
+  planLoginRefused(plan, error) ||
+  (plan === 'chatgpt-plan' && /unexpected status 401\b/iu.test(error));
+
 /** The failure code of a trial that stopped because its plan login no longer works. */
 export const planSignInRequiredCode = 'PLAN_SIGN_IN_REQUIRED';
 

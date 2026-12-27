@@ -23,10 +23,8 @@ export const useConnecting = (
     const provider = offered(claudeSignIn).find(({ id }) => id === connect);
     const saved = items.find(({ id }) => id === connect);
     // A login that stopped working opens straight at its sign-in, as Reconnect does.
-    const dead = saved !== undefined && 'sign_in_required_since' in saved;
-    const connected = saved?.state === 'connected' && !dead;
-    return canManage && provider !== undefined && !connected
-      ? { provider, reconnect: dead }
+    return canManage && provider !== undefined && saved?.state !== 'connected'
+      ? { provider, reconnect: saved?.state === 'expired' }
       : undefined;
   });
   const closeConnect = useCallback(() => {

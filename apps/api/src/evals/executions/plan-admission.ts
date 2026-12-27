@@ -26,10 +26,16 @@ const missing = (plan: PlanAuth): CredentialBlocker => ({
   fix: signIn(plan),
 });
 
-/** `connect` counts a login that stopped working as not connected, so it takes a new one. */
+/**
+ * `connect` counts a login that stopped working as not connected, so it takes a new one. A server
+ * without the Claude browser sign-in cannot connect a Claude plan, but `add` works on every server.
+ */
 const signInRequired = (plan: PlanAuth): CredentialBlocker => {
   const provider = modelProviderSchema.options.find((id) => providerPlans[id] === plan);
-  const command = `malm ai-providers connect ${String(provider)} --wait`;
+  const command =
+    plan === 'claude-plan'
+      ? `malm ai-providers add ${plan}`
+      : `malm ai-providers connect ${String(provider)} --wait`;
   return {
     code: planSignInRequiredCode,
     message: `The ${planDisplayName(plan)} plan login needs a new sign-in: it was refused or could not renew.`,

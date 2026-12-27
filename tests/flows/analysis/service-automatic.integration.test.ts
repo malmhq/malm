@@ -177,7 +177,10 @@ describe.skipIf(!dbUrl)('automatic analysis after the report commit', () => {
     expect(await cancel()).toHaveLength(1);
   });
 
-  test('an analyst refused by its plan marks the login', async () => {
+  test.each([
+    'Failed to refresh token status=400 Bad Request',
+    'unexpected status 401 Unauthorized: session ended',
+  ])('an analyst refused by its plan marks the login: %s', async (refusal) => {
     const { org, scope } = await claimedAnalysis();
     await savePlanLogin(admin, org, 'chatgpt-plan');
     await admin.execute(
@@ -186,7 +189,7 @@ describe.skipIf(!dbUrl)('automatic analysis after the report commit', () => {
     );
     await finishAnalysis(controller, scope, {
       status: 'error',
-      message: 'Analysis failed. Cause: Failed to refresh token status=400 Bad Request',
+      message: `Analysis failed. Cause: ${refusal}`,
     });
     expect(await planLoginNeedsSignIn(admin, org)).toBe(true);
   });

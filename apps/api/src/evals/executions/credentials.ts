@@ -155,7 +155,7 @@ const secretNameFor = (variable: string) =>
     .toLowerCase()
     .replaceAll('_', '-')
     .replace(/^[^a-z]+/u, '')
-    .slice(0, 64);
+    .slice(0, 64) || 'trial-secret';
 
 /** A plain environment reference holds no value here; the person saves it as a trial secret. */
 const unsavedReference = (reference: string): CredentialBlocker => {
