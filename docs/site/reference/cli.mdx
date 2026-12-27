@@ -36,7 +36,7 @@ These options apply to every command.
 
 See, add and remove the plan logins and model API keys that run agents
 
-Subcommands: `malm ai-providers add`, `malm ai-providers list`, `malm ai-providers remove`.
+Subcommands: `malm ai-providers add`, `malm ai-providers connect`, `malm ai-providers list`, `malm ai-providers remove`.
 
 ### `malm ai-providers add`
 
@@ -74,6 +74,22 @@ Options:
 | Option                | Required | Description                                              | Default |
 | --------------------- | -------- | -------------------------------------------------------- | ------- |
 | `--poll <sign-in-id>` | No       | Check a started sign-in, and save it once it is approved |         |
+
+### `malm ai-providers connect`
+
+Have the person connect a provider in their browser, by plan sign-in or API key: anthropic, openai, deepseek, opencode-go. Prints the page; --wait blocks until it is saved
+
+Arguments:
+
+| Argument     | Required | Description |
+| ------------ | -------- | ----------- |
+| `<provider>` | Yes      |             |
+
+Options:
+
+| Option             | Required | Description                                                           | Default |
+| ------------------ | -------- | --------------------------------------------------------------------- | ------- |
+| `--wait [seconds]` | No       | Block until it is saved; fails after this many seconds (default: 600) |         |
 
 ### `malm ai-providers list`
 
@@ -475,7 +491,23 @@ No arguments or options.
 
 Choose where trials, reviews and analysis run: local Docker or a hosted sandbox provider
 
-Subcommands: `malm sandboxes list`, `malm sandboxes show`, `malm sandboxes use`.
+Subcommands: `malm sandboxes connect`, `malm sandboxes list`, `malm sandboxes show`, `malm sandboxes use`.
+
+### `malm sandboxes connect`
+
+Have the person give a sandbox provider key in their browser, which also chooses the provider: e2b, slashinfra, modal. Prints the page; --wait blocks until it is chosen
+
+Arguments:
+
+| Argument     | Required | Description |
+| ------------ | -------- | ----------- |
+| `<provider>` | Yes      |             |
+
+Options:
+
+| Option             | Required | Description                                                           | Default |
+| ------------------ | -------- | --------------------------------------------------------------------- | ------- |
+| `--wait [seconds]` | No       | Block until it is saved; fails after this many seconds (default: 600) |         |
 
 ### `malm sandboxes list`
 
@@ -513,7 +545,7 @@ Options:
 
 Manage encrypted organization secrets for CLI, MCP and plugin evals
 
-Subcommands: `malm secrets add`, `malm secrets authorize`, `malm secrets delete`, `malm secrets list`, `malm secrets replace`.
+Subcommands: `malm secrets add`, `malm secrets authorize`, `malm secrets connect`, `malm secrets delete`, `malm secrets list`, `malm secrets replace`.
 
 ### `malm secrets add`
 
@@ -550,6 +582,22 @@ Options:
 | Option   | Required | Description                                   | Default |
 | -------- | -------- | --------------------------------------------- | ------- |
 | `--poll` | No       | Poll an existing browser/device authorization |         |
+
+### `malm secrets connect`
+
+Have the person add a trial secret in their browser: the value and the addresses it may go to. Prints the page; --wait blocks until it is saved
+
+Arguments:
+
+| Argument | Required | Description |
+| -------- | -------- | ----------- |
+| `<name>` | Yes      |             |
+
+Options:
+
+| Option             | Required | Description                                                           | Default |
+| ------------------ | -------- | --------------------------------------------------------------------- | ------- |
+| `--wait [seconds]` | No       | Block until it is saved; fails after this many seconds (default: 600) |         |
 
 ### `malm secrets delete`
 
