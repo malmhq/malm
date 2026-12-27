@@ -1,4 +1,4 @@
-import { parseJson, redactSecrets } from '@malm/contracts';
+import { parseJson, redactSecrets, tryParseJson } from '@malm/contracts';
 import {
   evalAgentPlan,
   planDisplayName,
@@ -8,9 +8,11 @@ import {
   type ControllerFailureCause,
   type EvalAuthMethod,
   type TrialRecord,
+  type PlanAuth,
 } from '@malm/eval-contracts';
 import { planSessionEnded, readPlanModelRejection } from '../../results/interruption/index.ts';
-import { harborExceptionSchema } from './trial-failure.schema.ts';
+import { agentErrorEventSchema, harborExceptionSchema } from './trial-failure.schema.ts';
+import { harborEvidenceLayout } from '../../evidence/harbor/evidence-layout.ts';
 
 const maximumMessage = 448;
 const next =
@@ -52,12 +54,33 @@ const boundedDiagnostic = (message: string, redact: (value: string) => string): 
 type Redact = (value: string) => string;
 type HarborException = ReturnType<typeof harborExceptionSchema.parse>;
 
+/** Where Harbor tees each plan agent's whole output; the exception keeps only its two ends. */
+const agentLogs: Record<PlanAuth, string> = {
+  'claude-plan': 'claude-code.txt',
+  'chatgpt-plan': 'codex.txt',
+  'opencode-go-plan': 'opencode.txt',
+};
+
+// Codex logs a failed login renewal to stderr, outside its event stream.
+const codexLogLine = /^\d{4}-\d\d-\d\dT[\d:.]+Z\s+ERROR codex_[\w:]+: Failed to refresh token\b/u;
+
+/** The agent's own error lines: a product under test can print any text into the rest. */
+const agentErrors = (output: string): string =>
+  output
+    .split('\n')
+    .filter(
+      (line) =>
+        codexLogLine.test(line) || agentErrorEventSchema.safeParse(tryParseJson(line)).success,
+    )
+    .join('\n');
+
 /** The plan whose login this agent output says was refused or could not renew. */
-const refusedPlan = (authKind: EvalAuthMethod | undefined, output: string, executionId: string) => {
+const refusedPlan = (authKind: EvalAuthMethod | undefined, log: string, executionId: string) => {
   const plan = authKind ? evalAgentPlan({ auth: { kind: authKind } }) : null;
   if (!plan) {
     return null;
   }
+  const output = agentErrors(log);
   const ended = plan === 'chatgpt-plan' && planSessionEnded(output, executionId);
   return ended || planLoginRefused(plan, output) ? plan : null;
 };
@@ -66,10 +89,18 @@ const refusedPlan = (authKind: EvalAuthMethod | undefined, output: string, execu
 const planSignInCause = (
   exception: HarborException,
   redact: Redact,
-  { authKind, executionId }: { authKind: EvalAuthMethod | undefined; executionId: string },
+  {
+    authKind,
+    executionId,
+    agentLog,
+  }: {
+    authKind: EvalAuthMethod | undefined;
+    executionId: string;
+    agentLog?: string | undefined;
+  },
 ): ControllerFailureCause | undefined => {
   const output = redact(exception.exception_message ?? '');
-  const plan = refusedPlan(authKind, output, executionId);
+  const plan = refusedPlan(authKind, agentLog ?? output, executionId);
   if (!plan) {
     return undefined;
   }
@@ -181,6 +212,7 @@ export const trialExecutionFailureCause = (input: {
   executionId: string;
   authKind: EvalAuthMethod | undefined;
   reason?: string | undefined;
+  agentLog?: string | undefined;
   secrets?: readonly string[];
 }): ControllerFailureCause => {
   const redact: Redact = (value) => redactSecrets(value, input.secrets ?? []);
@@ -200,6 +232,19 @@ export const trialExecutionFailureCause = (input: {
     message: reason || 'The trial ended failed without a retained task exception.',
     next,
   };
+};
+
+const readAgentLog = async (
+  read: (path: string) => Promise<Buffer | null>,
+  harbor: string,
+  authKind: EvalAuthMethod | undefined,
+) => {
+  const plan = authKind ? evalAgentPlan({ auth: { kind: authKind } }) : null;
+  if (!plan) {
+    return undefined;
+  }
+  const log = await read(`${harbor}/${harborEvidenceLayout.taskAgentDirectory}/${agentLogs[plan]}`);
+  return log?.toString('utf8');
 };
 
 /**
@@ -223,6 +268,7 @@ export const readTrialExecutionFailure = async ({
   if (trial.status !== 'failed') {
     return undefined;
   }
+  const agentLog = await readAgentLog(read, harbor, authKind);
   const body = await read(`${harbor}/steps/task/malm-outcome.json`);
   if (body) {
     try {
@@ -233,6 +279,7 @@ export const readTrialExecutionFailure = async ({
           executionId: trial.execution_id,
           authKind,
           reason: trial.reason,
+          agentLog,
           secrets,
         });
       }
