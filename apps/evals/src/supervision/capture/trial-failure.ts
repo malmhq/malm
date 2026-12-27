@@ -1,11 +1,15 @@
 import { parseJson, redactSecrets } from '@malm/contracts';
 import {
+  evalAgentPlan,
+  planDisplayName,
+  planLoginRefused,
+  planSignInRequiredCode,
   taskEvidenceHandoffSchema,
   type ControllerFailureCause,
   type EvalAuthMethod,
   type TrialRecord,
 } from '@malm/eval-contracts';
-import { readPlanModelRejection } from '../../results/interruption/index.ts';
+import { planSessionEnded, readPlanModelRejection } from '../../results/interruption/index.ts';
 import { harborExceptionSchema } from './trial-failure.schema.ts';
 
 const maximumMessage = 448;
@@ -48,6 +52,35 @@ const boundedDiagnostic = (message: string, redact: (value: string) => string): 
 type Redact = (value: string) => string;
 type HarborException = ReturnType<typeof harborExceptionSchema.parse>;
 
+/** The plan whose login this agent output says was refused or could not renew. */
+const refusedPlan = (authKind: EvalAuthMethod | undefined, output: string, executionId: string) => {
+  const plan = authKind ? evalAgentPlan({ auth: { kind: authKind } }) : null;
+  if (!plan) {
+    return null;
+  }
+  const ended = plan === 'chatgpt-plan' && planSessionEnded(output, executionId);
+  return ended || planLoginRefused(plan, output) ? plan : null;
+};
+
+/** The reason first, then the raw agent error. */
+const planSignInCause = (
+  exception: HarborException,
+  redact: Redact,
+  { authKind, executionId }: { authKind: EvalAuthMethod | undefined; executionId: string },
+): ControllerFailureCause | undefined => {
+  const output = redact(exception.exception_message ?? '');
+  const plan = refusedPlan(authKind, output, executionId);
+  if (!plan) {
+    return undefined;
+  }
+  const reason = `The ${planDisplayName(plan)} plan login needs a new sign-in.`;
+  return {
+    code: planSignInRequiredCode,
+    message: `${reason} ${diagnosticTail(output).slice(-(maximumMessage - reason.length - 1))}`,
+    next: `Run malm ai-providers add ${plan}, then rerun this trial. Retrying before that will not help.`,
+  };
+};
+
 /** Claude reports a provider rejection only as a status inside its result stream. */
 const authRejectionCause = (
   exception: HarborException,
@@ -88,8 +121,11 @@ const creditExhaustionCause = (
 const modelRejectionCause = (
   exception: HarborException,
   redact: Redact,
-  executionId: string,
+  { authKind, executionId }: { authKind: EvalAuthMethod | undefined; executionId: string },
 ): ControllerFailureCause | undefined => {
+  if (authKind !== 'chatgpt-plan') {
+    return undefined;
+  }
   const rejection = readPlanModelRejection(redact(exception.exception_message ?? ''), executionId);
   return rejection
     ? { code: rejection.code, message: rejection.message, next: rejection.hint }
@@ -151,11 +187,10 @@ export const trialExecutionFailureCause = (input: {
   const exception = harborExceptionSchema.safeParse(input.exception);
   if (exception.success) {
     return (
+      planSignInCause(exception.data, redact, input) ??
       authRejectionCause(exception.data, redact) ??
       creditExhaustionCause(exception.data, redact) ??
-      (input.authKind === 'chatgpt-plan'
-        ? modelRejectionCause(exception.data, redact, input.executionId)
-        : undefined) ??
+      modelRejectionCause(exception.data, redact, input) ??
       taskExceptionCause(exception.data, redact)
     );
   }

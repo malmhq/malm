@@ -3290,6 +3290,8 @@ export interface components {
             /** Format: date-time */
             expires_at?: string;
             plan_type?: string;
+            /** Format: date-time */
+            sign_in_required_since?: string;
         };
         secretCreateInput: {
             destinations: string[];
@@ -3349,6 +3351,8 @@ export interface components {
             /** Format: date-time */
             expires_at?: string;
             plan_type?: string;
+            /** Format: date-time */
+            sign_in_required_since?: string;
         };
         planSignInStartInput: {
             /** @enum {string} */
@@ -7407,6 +7411,8 @@ export interface components {
             /** Format: date-time */
             expires_at?: string;
             plan_type?: string;
+            /** Format: date-time */
+            sign_in_required_since?: string;
         };
         secretCreate: {
             destinations: string[];
@@ -7466,6 +7472,8 @@ export interface components {
             /** Format: date-time */
             expires_at?: string;
             plan_type?: string;
+            /** Format: date-time */
+            sign_in_required_since?: string;
         };
         planSignInStart: {
             /** @enum {string} */

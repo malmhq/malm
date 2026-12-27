@@ -143,6 +143,8 @@ describe('the baseline is generated from the next/ schemas', () => {
           .replace('\t"git" jsonb,\n', '')
           // Migration 0033 adds executions.sealed_config_sha256.
           .replace('\t"sealed_config_sha256" text,\n', '')
+          // Migration 0034 adds secrets.sign_in_required_at.
+          .replace('\t"sign_in_required_at" timestamp (3) with time zone,\n', '')
           .replace('\t"reviewer_agent" jsonb NOT NULL,\n', '')
           .replace('\t"use" text NOT NULL,\n', '')
           .replace(

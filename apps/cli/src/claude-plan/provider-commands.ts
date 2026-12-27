@@ -33,6 +33,9 @@ const registerList = (
       const notAdded = planAuthSchema.options.filter(
         (plan) => !saved.some((item) => item.use === 'plan' && item.name === plan),
       );
+      const stale = saved.filter((item) => item.sign_in_required_since);
+      const signInAgain = (name: string) =>
+        accountCommand(account, 'ai-providers', 'add', planAuthSchema.parse(name));
       printResult({ providers: saved, not_added: notAdded }, mode(), {
         title: 'AI providers',
         fields: [
@@ -45,6 +48,11 @@ const registerList = (
                 item.use === 'plan' && plan ? planDisplayName(plan) : item.name,
                 item.status,
                 `r${String(item.revision)}`,
+                ...(item.sign_in_required_since
+                  ? [
+                      `needs a new sign-in since ${item.sign_in_required_since} · run ${signInAgain(item.name)}`,
+                    ]
+                  : []),
               ].join(' · '),
             ];
           }),
@@ -53,7 +61,9 @@ const registerList = (
             `not added · run ${accountCommand(account, 'ai-providers', 'add', plan)}`,
           ]),
         ],
-        next: `Run ${accountCommand(account, 'ai-providers', 'add')} <plan> or ${accountCommand(account, 'secrets', 'add')} <provider> --use model to add one, or ${accountCommand(account, 'ai-providers', 'remove')} <name> to remove one.`,
+        next: stale[0]
+          ? `Run ${stale.map((item) => signInAgain(item.name)).join(' and ')} to sign in again.`
+          : `Run ${accountCommand(account, 'ai-providers', 'add')} <plan> or ${accountCommand(account, 'secrets', 'add')} <provider> --use model to add one, or ${accountCommand(account, 'ai-providers', 'remove')} <name> to remove one.`,
       });
     });
 };
