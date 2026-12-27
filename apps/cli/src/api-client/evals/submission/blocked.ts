@@ -1,4 +1,5 @@
 import { toJsonValue } from '@malm/contracts';
+import type { ExecutionBlocker } from '@malm/eval-contracts';
 import { CliError } from '../../../errors.ts';
 import { shellArgument } from '../../../presentation.ts';
 import { accountArguments, accountCommand } from '../../account.ts';
@@ -11,10 +12,8 @@ const aimed = (account: Target['account'], command: string) =>
     `${['malm', ...accountArguments(account).map(shellArgument)].join(' ')} `,
   );
 
-type Blocker = Awaited<ReturnType<typeof requestPreview>>['blockers'][number];
-
-const listed = ({ message, hint, fix }: Blocker, index: number) =>
-  `${String(index + 1)}. ${message}\n   ${fix ? `Fix (${fix.actor}): ${fix.command}` : hint}`;
+const listed = ({ message, fix }: ExecutionBlocker, index: number) =>
+  `${String(index + 1)}. ${message}\n   Fix (${fix.actor}): ${fix.command}`;
 
 /** The preview found blockers: every one of them, with its fix, in one failure. */
 export const blockedError = (
@@ -22,11 +21,10 @@ export const blockedError = (
   preview: Awaited<ReturnType<typeof requestPreview>>,
 ) => {
   const trials = preview.trial_count ?? preview.trials.length;
-  const blockers = preview.blockers.map((blocker) =>
-    blocker.fix
-      ? { ...blocker, fix: { ...blocker.fix, command: aimed(account, blocker.fix.command) } }
-      : blocker,
-  );
+  const blockers = preview.blockers.map((blocker) => ({
+    ...blocker,
+    fix: { ...blocker.fix, command: aimed(account, blocker.fix.command) },
+  }));
   return new CliError({
     code: 'EXECUTION_BLOCKED',
     message: `Not ready: ${String(blockers.length)} blocker(s) stop these ${String(trials)} trial(s).\n${blockers.map(listed).join('\n')}`,

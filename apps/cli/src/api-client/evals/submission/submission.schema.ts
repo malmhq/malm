@@ -4,7 +4,6 @@ import {
   executionSubmissionSchema,
   sha256Schema,
   executionPreviewSchema,
-  executionBlockerSchema,
   runGitSchema,
 } from '@malm/eval-contracts';
 import { setupBindingSchema } from '../setup/setup.schema.ts';
@@ -62,11 +61,7 @@ export const githubEventSchema = z.object({
     base: z.object({ repo: repository }).optional(),
   }),
 });
-/** A 0.8.0 server sends no fix and no `models_not_checked`, and the CLI ships before the server. */
-export const previewSchema = executionPreviewSchema.extend({
-  blockers: z.array(executionBlockerSchema.partial({ fix: true })),
-  models_not_checked: z.array(z.string()).default([]),
-});
+export const previewSchema = executionPreviewSchema;
 export const submissionReceiptSchema = setupBindingSchema
   .extend({
     schema_version: z.literal(1),
