@@ -6,6 +6,7 @@ import { printResult, type OutputMode } from '../presentation.ts';
 import { planDisplayName, claudeOauthTokenPattern } from '@malm/eval-contracts';
 import type { z } from 'zod';
 import { accountCommand, loadAccount } from '../api-client/account.ts';
+import { requireAdmin } from '../api-client/connect.ts';
 import type { accountOptionsSchema } from '../api-client/account.schema.ts';
 import { ApiHttpError, requestApiJson } from '../api-client/client.ts';
 import { listSecrets, secretPath, type SecretAccount } from '../api-client/secrets/client.ts';
@@ -93,20 +94,6 @@ const readClaudeLogin = async (
     });
   }
   return token;
-};
-
-/** A member cannot write secrets; say so before any sign-in. A key carries no role and is left to the server. */
-const requireAdmin = (account: SecretAccount) => {
-  if (account.identity.role === 'org:member') {
-    throw new CliError(
-      {
-        code: 'ORG_ADMIN_REQUIRED',
-        message: 'An organization admin must perform this action.',
-        hint: 'Check the selected organization and its access status with an administrator.',
-      },
-      'external',
-    );
-  }
 };
 
 /** A revision that moved or a name that appeared since the list was read. */

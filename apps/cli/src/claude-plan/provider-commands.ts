@@ -1,10 +1,17 @@
 import type { Command } from 'commander';
 import type { z } from 'zod';
-import { planAuthSchema, planDisplayName, servedModelsSchema } from '@malm/eval-contracts';
+import {
+  aiProviderListSchema,
+  modelProviderSchema,
+  planAuthSchema,
+  planDisplayName,
+  servedModelsSchema,
+} from '@malm/eval-contracts';
 import { CliError } from '../errors.ts';
 import { accountCommand, loadAccount } from '../api-client/account.ts';
-import { requestApiJson } from '../api-client/client.ts';
 import type { accountOptionsSchema } from '../api-client/account.schema.ts';
+import { requestApiJson } from '../api-client/client.ts';
+import { registerConnect } from '../api-client/connect.ts';
 import { listSecrets, saveSecret, selectSecret } from '../api-client/secrets/client.ts';
 import { printResult, type OutputMode } from '../presentation.ts';
 
@@ -126,6 +133,47 @@ const registerRemove = (
     });
 };
 
+const registerProviderConnect = (
+  providers: Command,
+  accountOptions: AccountOptions,
+  mode: () => OutputMode,
+) => {
+  const names: readonly string[] = modelProviderSchema.options;
+  registerConnect(
+    providers,
+    {
+      kind: 'ai-provider',
+      words: ['ai-providers', 'connect'],
+      argument: 'provider',
+      description: `Have the person connect a provider in their browser, by plan sign-in or API key: ${names.join(', ')}. Prints the page; --wait blocks until it is saved`,
+      checkName: (name) => {
+        if (!names.includes(name)) {
+          throw new CliError({
+            code: 'INVALID_ARGUMENTS',
+            message: 'That is not an AI provider.',
+            hint: `Pass one of: ${names.join(', ')}.`,
+            exitCode: 2,
+          });
+        }
+      },
+      page: (name) => `/settings/ai-providers?connect=${name}`,
+      state: async (account, name) => {
+        const { items } = await requestApiJson(
+          {
+            origin: account.origin,
+            key: account.key,
+            path: `/v1/orgs/${account.identity.organization.id}/ai-providers`,
+          },
+          aiProviderListSchema,
+        );
+        const connected = items.some((item) => item.id === name && item.state === 'connected');
+        return { status: connected ? 'connected' : 'pending' };
+      },
+    },
+    { accountOptions, mode },
+  );
+};
+
 export const registerListAndRemove = (
   providers: Command,
   accountOptions: AccountOptions,
@@ -134,4 +182,5 @@ export const registerListAndRemove = (
   registerList(providers, accountOptions, mode);
   registerModels(providers, accountOptions, mode);
   registerRemove(providers, accountOptions, mode);
+  registerProviderConnect(providers, accountOptions, mode);
 };

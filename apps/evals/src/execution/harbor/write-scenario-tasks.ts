@@ -55,7 +55,6 @@ const taskToml = ({
   const paths = [
     ...new Set([
       ...(posix.resolve(workingDirectory) === '/' ? [] : [posix.resolve(workingDirectory)]),
-      '/workspace/outputs',
       ...requiredFiles,
     ]),
   ];
