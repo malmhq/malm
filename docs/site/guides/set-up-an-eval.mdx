@@ -8,7 +8,7 @@ import { AgentPrompt } from '/snippets/agent-prompt.jsx';
 
 <AgentPrompt
   page="/guides/set-up-an-eval"
-  prompt="Set up a Malm eval for my product. Research first and ask me nothing yet: from this repository, the product's help or tool list and what you already know, work out the product, its interface, package and version, how it signs in, tasks a real user would ask with success checks, and agents and models. Then send me one message, 'Here is what I will test', all as suggestions, with the trial count. After my yes, write eval.json, upload it with malm eval setup and tell me the eval ID."
+  prompt="Set up a Malm eval for my product. Research first and ask me nothing yet: from this repository, the product's help or tool list and what you already know, work out the product, its interface, package and version, how it signs in, tasks a real user would ask with success checks, and agents and models (malm ai-providers models lists the model names). Then send me one message, 'Here is what I will test', all as suggestions, with the trial count. After my yes, write eval.json, upload it with malm eval setup and tell me the eval ID."
 />
 
 An eval is a folder with one `eval.json` and any files the agent needs. Run this in the folder that should hold it, usually your project root:

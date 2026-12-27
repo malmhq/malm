@@ -3,12 +3,14 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { randomUUID } from 'node:crypto';
 import { jsonObjectSchema, parseJson } from '@malm/contracts';
+import { sql } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, test } from 'vitest';
 import { blockedSchema, modelsEnvelopeSchema } from './agent-shape.schema.ts';
 import { buildServers } from '../../apps/api/src/server.ts';
 import { unusedBuiltIn } from '../../apps/api/src/auth/built-in/unused.fixture.ts';
 import { dbUrl, openDisposablePostgres, runCli } from '../support/disposable-postgres.fixture.ts';
 import { startFakeS3 } from '../support/object-storage.fixture.ts';
+import { savePlanLogin } from '../support/plan-login.fixture.ts';
 import { enrollOrganization } from '../support/organizations.fixture.ts';
 
 const key = (key_env: string) => ({ kind: 'api-key', key_env });
@@ -159,6 +161,32 @@ describe.skipIf(!dbUrl)('an eval that names a harness, model, host and auth', ()
       'openai',
     ]);
   });
+
+  test('a plan login that needs a new sign-in blocks the preview and the run', async () => {
+    await savePlanLogin(database.admin, org, 'chatgpt-plan');
+    await database.admin.execute(
+      sql`UPDATE malm.secrets SET sign_in_required_at=now() WHERE org_id=${org}::uuid AND name='chatgpt-plan'`,
+    );
+    const id = await save({
+      agents: { trials: [{ ...codex, auth: { kind: 'chatgpt-plan' } }] },
+      env: {},
+    });
+
+    const preview = await cli(['eval', 'execute', '--evaluation', id, '--dry-run']);
+    const { blockers } = blockedSchema.parse(failure(preview.stdout)['details']);
+    expect(blockers.map(({ code, message, fix }) => [code, message, fix.actor])).toStrictEqual([
+      [
+        'PLAN_SIGN_IN_REQUIRED',
+        'The ChatGPT plan login needs a new sign-in: it was refused or could not renew.',
+        'agent',
+      ],
+    ]);
+    expect(blockers[0]?.fix.command).toContain('ai-providers add chatgpt-plan');
+
+    const submit = await cli(['eval', 'execute', '--evaluation', id]);
+    expect(submit.code).not.toBe(0);
+    expect(submit.stdout).toContain('needs a new sign-in');
+  }, 60000);
 
   // The preview names each credential the server lacks, named after the host.
   test.each([
