@@ -138,7 +138,7 @@ process.stdout.write(JSON.stringify(out));
   }
 });
 
-test('a valid submission finalizes while an over-long title still fails the last line of defence', () => {
+test('a valid submission finalizes and the last line of defence leaves out an over-long title', () => {
   const evidence = {
     id: 'e1',
     trial_id: 't1',
@@ -161,5 +161,9 @@ test('a valid submission finalizes while an over-long title still fails the last
     trial_ids: ['t1'],
     fact_ids: [],
   });
-  expect(() => finalizeAnalysis(tooBig, catalog)).toThrow(/too_big|Too big/u);
+  const checked = finalizeAnalysis(tooBig, catalog);
+  expect(checked.output.findings.map(({ id }) => id)).toStrictEqual(['f1', 'f2']);
+  expect(checked.dropped).toStrictEqual([
+    'finding f3: title: Too big: expected string to have <=80 characters',
+  ]);
 });
