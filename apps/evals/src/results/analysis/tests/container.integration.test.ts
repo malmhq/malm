@@ -39,7 +39,7 @@ test.skipIf(!base)(
         ].join('\n'),
       );
       await copyFile(
-        new URL('./analyst-fixture.py', import.meta.url),
+        new URL('./fixtures/analyst-fixture.py', import.meta.url),
         join(root, 'fake/rewardkit/agents.py'),
       );
       await copyFile(

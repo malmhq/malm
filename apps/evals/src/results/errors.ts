@@ -35,17 +35,6 @@ export const resultsErrors = {
       'ANALYSIS_EVIDENCE_OVERSIZED',
       'Analysis evidence exceeds the 2 MiB index or 128 MiB archive limit. No source was silently omitted. Select a smaller explicit set of executions.',
     ),
-  patternUnknownScope: () =>
-    failure(
-      'PATTERN_UNKNOWN_SCOPE',
-      'A measurement pattern references an unknown execution or scenario.',
-    ),
-  findingUnknownMeasurement: () =>
-    failure(
-      'FINDING_UNKNOWN_MEASUREMENT',
-      'A finding references an unknown measurement or pattern.',
-    ),
-  patternIdDuplicate: () => failure('PATTERN_ID_DUPLICATE', 'Duplicate measurement pattern ID.'),
   findingEvidenceOutOfScope: () =>
     failure(
       'FINDING_EVIDENCE_OUT_OF_SCOPE',
@@ -84,6 +73,11 @@ export const resultsErrors = {
     failure('SUPPORTING_TRIAL_NEEDS_EVIDENCE', 'Every supporting trial needs cited evidence.'),
   recommendationUnknownFinding: () =>
     failure('RECOMMENDATION_UNKNOWN_FINDING', 'A recommendation references an unknown finding.'),
+  noUsableFinding: (reasons: string) =>
+    failure(
+      'ANALYST_NO_USABLE_FINDING',
+      `No finding in the analyst reply could be used. ${reasons}`,
+    ),
   findingEvidenceMissing: () =>
     failure('FINDING_EVIDENCE_MISSING', 'A finding references missing evidence.'),
   trialMetadataInconsistent: () =>
@@ -246,8 +240,6 @@ export const resultsErrors = {
   executionUnavailable: () => failure('EXECUTION_UNAVAILABLE', 'Execution is not available.'),
   redactionValuesUnavailable: () =>
     failure('REDACTION_VALUES_UNAVAILABLE', 'Original redaction values are unavailable.'),
-  patternNotMatched: (patternId: string) =>
-    failure('PATTERN_NOT_MATCHED', `Pattern ${patternId} does not match recorded interactions.`),
   duplicateLabel: (label: string) => failure('DUPLICATE_LABEL', `Duplicate ${label}.`),
   executionNotFound: (executionId: string, evaluationId: string) =>
     failure(

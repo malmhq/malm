@@ -330,6 +330,11 @@
           "plan_type": {
             "type": "string",
             "maxLength": 64
+          },
+          "sign_in_required_since": {
+            "type": "string",
+            "format": "date-time",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
           }
         },
         "required": [
@@ -576,6 +581,11 @@
               "plan_type": {
                 "type": "string",
                 "maxLength": 64
+              },
+              "sign_in_required_since": {
+                "type": "string",
+                "format": "date-time",
+                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
               }
             },
             "required": [
@@ -1616,7 +1626,7 @@
                         "secret": {
                           "type": "string",
                           "pattern": "^[a-z][a-z0-9-]{0,63}$",
-                          "description": "Name of an organization trial secret whose value this variable receives."
+                          "description": "Name of an organization trial secret whose value this variable receives. Its owner saves it in their browser, on the page malm secrets connect <name> prints."
                         },
                         "id": {
                           "description": "Secret ID pinned by setup. Set together with revision.",
@@ -3914,7 +3924,7 @@
                         "secret": {
                           "type": "string",
                           "pattern": "^[a-z][a-z0-9-]{0,63}$",
-                          "description": "Name of an organization trial secret whose value this variable receives."
+                          "description": "Name of an organization trial secret whose value this variable receives. Its owner saves it in their browser, on the page malm secrets connect <name> prints."
                         },
                         "id": {
                           "description": "Secret ID pinned by setup. Set together with revision.",
@@ -6287,7 +6297,7 @@
                         "secret": {
                           "type": "string",
                           "pattern": "^[a-z][a-z0-9-]{0,63}$",
-                          "description": "Name of an organization trial secret whose value this variable receives."
+                          "description": "Name of an organization trial secret whose value this variable receives. Its owner saves it in their browser, on the page malm secrets connect <name> prints."
                         },
                         "id": {
                           "description": "Secret ID pinned by setup. Set together with revision.",
@@ -11777,6 +11787,47 @@
         ],
         "additionalProperties": false
       },
+      "servedModelsInput": {
+        "type": "object",
+        "properties": {
+          "hosts": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "host": {
+                  "type": "string",
+                  "enum": [
+                    "anthropic",
+                    "openai",
+                    "deepseek",
+                    "opencode-go"
+                  ]
+                },
+                "listed": {
+                  "type": "boolean"
+                },
+                "models": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                }
+              },
+              "required": [
+                "host",
+                "listed",
+                "models"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "hosts"
+        ],
+        "additionalProperties": false
+      },
       "executionSelectionInput": {
         "type": "object",
         "properties": {
@@ -13651,7 +13702,7 @@
                         "secret": {
                           "type": "string",
                           "pattern": "^[a-z][a-z0-9-]{0,63}$",
-                          "description": "Name of an organization trial secret whose value this variable receives."
+                          "description": "Name of an organization trial secret whose value this variable receives. Its owner saves it in their browser, on the page malm secrets connect <name> prints."
                         },
                         "id": {
                           "description": "Secret ID pinned by setup. Set together with revision.",
@@ -17141,6 +17192,11 @@
           "plan_type": {
             "type": "string",
             "maxLength": 64
+          },
+          "sign_in_required_since": {
+            "type": "string",
+            "format": "date-time",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
           }
         },
         "required": [
@@ -17389,6 +17445,11 @@
               "plan_type": {
                 "type": "string",
                 "maxLength": 64
+              },
+              "sign_in_required_since": {
+                "type": "string",
+                "format": "date-time",
+                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
               }
             },
             "required": [
@@ -18684,7 +18745,7 @@
                         "secret": {
                           "type": "string",
                           "pattern": "^[a-z][a-z0-9-]{0,63}$",
-                          "description": "Name of an organization trial secret whose value this variable receives."
+                          "description": "Name of an organization trial secret whose value this variable receives. Its owner saves it in their browser, on the page malm secrets connect <name> prints."
                         },
                         "id": {
                           "description": "Secret ID pinned by setup. Set together with revision.",
@@ -24509,6 +24570,47 @@
         ],
         "additionalProperties": false
       },
+      "servedModels": {
+        "type": "object",
+        "properties": {
+          "hosts": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "host": {
+                  "type": "string",
+                  "enum": [
+                    "anthropic",
+                    "openai",
+                    "deepseek",
+                    "opencode-go"
+                  ]
+                },
+                "listed": {
+                  "type": "boolean"
+                },
+                "models": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                }
+              },
+              "required": [
+                "host",
+                "listed",
+                "models"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "hosts"
+        ],
+        "additionalProperties": false
+      },
       "executionSelection": {
         "type": "object",
         "properties": {
@@ -26389,7 +26491,7 @@
                         "secret": {
                           "type": "string",
                           "pattern": "^[a-z][a-z0-9-]{0,63}$",
-                          "description": "Name of an organization trial secret whose value this variable receives."
+                          "description": "Name of an organization trial secret whose value this variable receives. Its owner saves it in their browser, on the page malm secrets connect <name> prints."
                         },
                         "id": {
                           "description": "Secret ID pinned by setup. Set together with revision.",
@@ -32963,6 +33065,52 @@
               "application/json": {
                 "schema": {
                   "description": "Success."
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/apiErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/orgs/{orgId}/models": {
+      "get": {
+        "summary": "List the model names each host serves.",
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "sessionCookie": []
+          }
+        ],
+        "x-malm-access": "organization",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string"
+            },
+            "in": "path",
+            "name": "orgId",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/servedModels"
                 }
               }
             }

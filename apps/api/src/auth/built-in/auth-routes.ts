@@ -3,7 +3,7 @@ import { sendMembersPage } from './members-page.ts';
 import type { PageSocial } from './social-page.ts';
 
 /** The built-in HTML page, and the old reset page's redirect, are GET-only and pinned below. */
-export const htmlPagePaths = new Set(['/reset-password', '/members']);
+export const htmlPagePaths = new Set(['/reset-password', '/members', '/settings/:tab']);
 
 /** Copy the client headers, replacing any forwarded address with the peer's own. */
 const forwardedHeaders = (request: FastifyRequest) => {
@@ -67,16 +67,19 @@ export const builtInAuthRoutes = (
       return sendAuthResponse(reply, response);
     },
   });
-  // Links already sent name the API. A web app served by the API takes this path itself.
+  // Links already sent, and the Settings links the CLI prints, name the API. A web app served by
+  // the API takes these paths itself.
   if (appOrigin) {
-    publicApi.get(
-      '/reset-password',
-      { exposeHeadRoute: false, config: { access: 'html_page' } },
-      (request, reply) =>
-        reply
-          .headers({ 'cache-control': 'no-store', 'referrer-policy': 'no-referrer' })
-          .redirect(`${appOrigin}${request.url}`),
-    );
+    for (const path of ['/reset-password', '/settings/:tab']) {
+      publicApi.get(
+        path,
+        { exposeHeadRoute: false, config: { access: 'html_page' } },
+        (request, reply) =>
+          reply
+            .headers({ 'cache-control': 'no-store', 'referrer-policy': 'no-referrer' })
+            .redirect(`${appOrigin}${request.url}`),
+      );
+    }
   }
   publicApi.get(
     '/members',

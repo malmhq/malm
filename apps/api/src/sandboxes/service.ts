@@ -139,6 +139,7 @@ const sandboxBlocker = (provider: string, refused: readonly SandboxProvider[]) =
     ? `This server does not offer the ${provider} sandbox.`
     : `The saved sandbox ${provider} is no longer supported.`,
   hint: `Run malm sandboxes use <${sandboxProviderNames.filter((name) => !refused.includes(name)).join('|')}>.`,
+  fix: { command: 'malm sandboxes list', actor: 'agent' as const },
 });
 
 /**
@@ -234,7 +235,7 @@ const onlyReadySecretName = async (
     hint:
       ready.length > 1
         ? `Several sandbox secrets are ready (${ready.map((holder) => holder.name).join(', ')}); run malm sandboxes use ${provider} --secret <name> with one of them.`
-        : `Add one with malm secrets add <name> --use sandbox, then run malm sandboxes use ${provider} --secret <name>.`,
+        : `Run malm sandboxes connect ${provider} --wait.`,
   });
 };
 
@@ -290,7 +291,7 @@ const sandboxSecret = async (
       status: 409,
       code: 'SANDBOX_SECRET_USE_INVALID',
       message: `Secret ${name} has use ${row.use}; a provider sandbox needs a sandbox secret.`,
-      hint: `Add one with malm secrets add <name> --use sandbox, then run malm sandboxes use ${provider} --secret <name>.`,
+      hint: `Run malm sandboxes connect ${provider} --wait.`,
     });
   }
   if (row.status !== 'active') {

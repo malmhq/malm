@@ -85,6 +85,7 @@ test('the secrets group covers the merged lifecycle', () => {
   expect(secrets.commands.map((command) => command.name()).sort()).toStrictEqual([
     'add',
     'authorize',
+    'connect',
     'delete',
     'list',
     'replace',

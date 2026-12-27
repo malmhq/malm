@@ -8,10 +8,12 @@ import { AgentPrompt } from '/snippets/agent-prompt.jsx';
 
 <AgentPrompt
   page="/guides/malm-cloud"
-  prompt="Help me use Malm Cloud at https://api.malmhq.com. Run malm whoami, malm sandboxes list and malm ai-providers list, and tell me what is ready and what is missing. Never run malm login yourself and never handle keys or passwords."
+  prompt="Set up Malm Cloud at https://api.malmhq.com and test how agents use my product, following https://docs.malmhq.com/getting-started.md (Let your agent set it up). Install or update the CLI, run malm login yourself and show me the link, research before you ask me anything, then send me one 'Here is what I will test' message."
 />
 
 Malm Cloud is Malm run for you by the Malm team, at `https://api.malmhq.com`. You don't start a server or install Docker. To run your own server instead, see the [Quickstart](/getting-started).
+
+Your agent follows [the same setup flow](/getting-started#let-your-agent-set-it-up) here; below are the steps by hand.
 
 An eval is a set of tasks you give an AI agent. Each task runs as a trial in a sandbox, a throwaway environment. An organization is the group that shares one setup.
 
@@ -26,7 +28,7 @@ If you have no organization yet, the app sends you to **Create your organization
 Install the CLI (it needs Node.js 22.14 or newer), then sign in:
 
 ```bash
-npm install -g @malmhq/malm
+npm install -g @malmhq/malm@latest
 malm login --api-origin https://api.malmhq.com
 ```
 
@@ -50,7 +52,7 @@ malm sandboxes use e2b --secret e2b
 malm sandboxes list
 ```
 
-`Selected` should say `e2b`. The other providers are on [Sandboxes](/reference/sandboxes).
+If the variable is not set, run `malm sandboxes connect e2b` instead: it prints a link where you type the key in your browser, and also chooses the sandbox. `Selected` should say `e2b`. The other providers are on [Sandboxes](/reference/sandboxes).
 
 ## 4. Add a model key or plan login
 
@@ -59,6 +61,8 @@ Get an API key from your model provider's website and put it in an environment v
 ```bash
 malm secrets add anthropic --use model --from-env ANTHROPIC_API_KEY
 ```
+
+To type the model key in your browser instead, run `malm ai-providers connect anthropic` ([how it works](/reference/secrets#hand-a-key-to-the-person)).
 
 Or pay with a Claude, ChatGPT or OpenCode Go plan: run `malm ai-providers add claude-plan` in your own terminal, or `malm ai-providers add chatgpt-plan` (or `opencode-go-plan`) and approve the code in your browser. See [Plan logins](/guides/run-an-eval#plan-logins).
 
@@ -85,7 +89,7 @@ malm execution show EXECUTION_ID --watch
 
 ## 6. Invite teammates
 
-An owner or admin opens `https://api.malmhq.com/members`, types the teammate's email, chooses `member` or `admin` and selects **Create invitation link**. Copy the link and send it to them yourself: Malm sends no email, and the page shows the link only once. It works for 48 hours. The same page lists the members and lets an admin remove one.
+An owner or admin opens `https://api.malmhq.com/members`, types the teammate's email, chooses `member` or `admin` and selects **Invite**. Malm emails the invitation. The page also shows the link, only once, so you can copy it and send it yourself. It works for 48 hours. The same page lists the members and lets an admin remove one.
 
 ## What your organization shares
 

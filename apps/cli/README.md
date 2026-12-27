@@ -11,7 +11,7 @@ Full documentation: [docs.malmhq.com](https://docs.malmhq.com).
 You need Node.js 22.14+, Docker with Buildx (at least 6 GiB of memory), Git, and macOS or glibc Linux.
 
 ```bash
-npm install -g @malmhq/malm
+npm install -g @malmhq/malm@latest
 malm --version
 ```
 
@@ -25,13 +25,13 @@ Start a local server and preview an evaluation:
 
 ```bash
 malm server up
+malm secrets add anthropic --use model --from-env ANTHROPIC_API_KEY
 malm eval setup --config ./eval.json
 malm eval execute --evaluation EVALUATION_ID --dry-run
-malm secrets add anthropic --use model --from-env ANTHROPIC_API_KEY
 malm eval execute --evaluation EVALUATION_ID
 ```
 
-`server up` asks nothing and saves the web UI password to `~/.malm/server/admin-password` and prints the path. Before a run, add the organization's `model` secret for each provider with `malm secrets add <anthropic|openai|deepseek|opencode-go> --use model`. `opencode-go` takes a key from the OpenCode console and bills your OpenCode Go subscription.
+`server up` asks nothing and saves the web UI password to `~/.malm/server/admin-password` and prints the path. Before a run, an agent with `api-key` auth needs the organization's `model` secret for its provider: `malm secrets add <anthropic|openai|deepseek|opencode-go> --use model`. An agent on a plan login needs `malm ai-providers add <claude-plan|chatgpt-plan|opencode-go-plan>` instead. `opencode-go` takes a key from the OpenCode console and bills your OpenCode Go subscription.
 
 ## Learn more
 

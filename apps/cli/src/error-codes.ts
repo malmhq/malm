@@ -25,6 +25,7 @@ export const cliErrorCodes = {
   COMPOSE_TEMPLATE_MISSING: 'The compose files the local server runs are missing from this CLI.',
   COMPOSE_UP_FAILED: 'Docker Compose could not start the local server.',
   COMPUTE_IMAGE_BUILD_FAILED: 'Building the local server compute image failed.',
+  CONNECT_WAIT_TIMED_OUT: 'The person did not finish in the browser before --wait ran out.',
   CONTROLLER_IMAGE_BUILD_FAILED: 'Building the local server controller image failed.',
   CREDENTIAL_BUSY: 'Another malm process is already updating this sign-in.',
   CREDENTIAL_CHANGED: 'The saved sign-in changed while this command ran.',
@@ -47,6 +48,7 @@ export const cliErrorCodes = {
   EVALUATION_SCOPE_INVALID: 'The evaluation response does not match this account.',
   EVAL_CONFIG_MISSING: 'The evaluation configuration file does not exist.',
   EVAL_REFERENCE_INVALID: 'A {"$file": …} reference in eval.json cannot be resolved.',
+  EXECUTION_BLOCKED: 'The dry run found blockers; each one is listed with its fix.',
   EXECUTION_OPTIONS_INVALID: 'The execution options are invalid.',
   EXECUTION_REJECTED: 'The API rejected the execution submission.',
   EXECUTION_SCOPE_INVALID:

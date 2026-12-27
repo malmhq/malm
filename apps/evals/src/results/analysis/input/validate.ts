@@ -1,14 +1,15 @@
 import { EvaluationError } from '../../../execution/errors.ts';
 import { resultsErrors } from '../../errors.ts';
-import { parseJson, type RuntimeValue } from '@malm/contracts';
+import { isJsonObject, parseJson, type RuntimeValue } from '@malm/contracts';
 import {
   analystOutputSchema,
   analystResponseSchema,
+  analysisPatternSchema,
   type AnalysisEvidence,
   type AnalysisFact,
 } from '@malm/eval-contracts';
-import type { z } from 'zod';
-import type { analysisPacketSchema } from './packet.schema.ts';
+import { z } from 'zod';
+import { analystReplySchema, type analysisPacketSchema } from './packet.schema.ts';
 import { buildAnalysisFacts } from './facts.ts';
 import { analysisHash } from '../settings.ts';
 
@@ -95,6 +96,93 @@ export const validateAnalysis = (value: RuntimeValue, catalog: Catalog) => {
 const withoutNulls = (value: RuntimeValue) =>
   parseJson(JSON.stringify(value, (_key, item: unknown) => item ?? undefined));
 
+const reasonOf = (error: unknown) => {
+  if (error instanceof z.ZodError) {
+    return error.issues.map((issue) => `${issue.path.join('.')}: ${issue.message}`).join(', ');
+  }
+  if (error instanceof EvaluationError) {
+    return error.message;
+  }
+  throw error;
+};
+
+const itemName = (value: RuntimeValue, index: number) =>
+  isJsonObject(value) && typeof value['id'] === 'string'
+    ? value['id'].slice(0, 160)
+    : `#${String(index + 1)}`;
+
+/** Keep each item that passes on its own, and note why every other one was left out. */
+const keepValid = <T extends { id: string }>(
+  kind: 'finding' | 'suggestion' | 'pattern',
+  values: RuntimeValue[],
+  { check, dropped }: { check: (value: RuntimeValue) => T; dropped: string[] },
+) => {
+  const kept = new Map<string, T>();
+  for (const [index, value] of values.entries()) {
+    try {
+      const item = check(value);
+      if (kept.has(item.id)) {
+        throw new EvaluationError(resultsErrors.duplicateLabel(`${kind} ID`));
+      }
+      kept.set(item.id, item);
+    } catch (error) {
+      dropped.push(`${kind} ${itemName(value, index)}: ${reasonOf(error)}`);
+    }
+  }
+  return [...kept.values()];
+};
+
+/** Code owns the trial and fact links, so whatever the analyst put there is replaced. */
+const checkFinding = (value: RuntimeValue, catalog: Catalog): Finding => {
+  const raw = analystResponseSchema.shape.findings.element.parse(
+    isJsonObject(value) ? { ...value, trial_ids: [], fact_ids: [] } : value,
+  );
+  const evidenceIds = [...new Set(raw.evidence_ids)];
+  const cited = catalog.evidence.filter((entry) => evidenceIds.includes(entry.id));
+  if (cited.length !== evidenceIds.length) {
+    throw new EvaluationError(resultsErrors.findingEvidenceMissing());
+  }
+  const finding = {
+    ...raw,
+    evidence_ids: evidenceIds,
+    trial_ids: [...new Set(cited.map((entry) => entry.trial_id))],
+  };
+  validateFinding(finding, catalog);
+  return finding;
+};
+
+const checkRecommendation = (value: RuntimeValue, findings: Finding[]) => {
+  const recommendation = analystResponseSchema.shape.recommendations.element.parse(value);
+  if (recommendation.finding_ids.some((id) => !findings.some((finding) => finding.id === id))) {
+    throw new EvaluationError(resultsErrors.recommendationUnknownFinding());
+  }
+  return recommendation;
+};
+
+/** One bad item never costs the others; only a reply with no usable finding fails. */
+const usableReply = (value: RuntimeValue, catalog: Catalog) => {
+  const reply = analystReplySchema.parse(withoutNulls(value));
+  const dropped: string[] = [];
+  const findings = keepValid('finding', reply.findings, {
+    check: (item) => checkFinding(item, catalog),
+    dropped,
+  });
+  if (reply.findings.length && !findings.length) {
+    throw new EvaluationError(resultsErrors.noUsableFinding(dropped.join('; ')));
+  }
+  const recommendations = keepValid('suggestion', reply.recommendations, {
+    check: (item) => checkRecommendation(item, findings),
+    dropped,
+  });
+  const patterns =
+    reply.patterns &&
+    keepValid('pattern', reply.patterns, {
+      check: (item) => analysisPatternSchema.parse(item),
+      dropped,
+    });
+  return { response: { findings, recommendations, ...(patterns ? { patterns } : {}) }, dropped };
+};
+
 /** The model selects evidence, while code owns every displayed linked-trial outcome count. */
 export const finalizeAnalysis = (
   value: RuntimeValue,
@@ -103,27 +191,7 @@ export const finalizeAnalysis = (
     'trial_ids' | 'facts' | 'evidence' | 'observations'
   >,
 ) => {
-  const raw = analystResponseSchema.parse(withoutNulls(value));
-  const response = validateAnalysis(
-    {
-      ...raw,
-      findings: raw.findings.map((finding) => ({
-        ...finding,
-        trial_ids: [
-          ...new Set(
-            finding.evidence_ids.map((id) => {
-              const evidence = catalog.evidence.find((entry) => entry.id === id);
-              if (!evidence) {
-                throw new EvaluationError(resultsErrors.findingEvidenceMissing());
-              }
-              return evidence.trial_id;
-            }),
-          ),
-        ],
-      })),
-    },
-    catalog,
-  );
+  const { response, dropped } = usableReply(value, catalog);
   const facts = [...catalog.facts];
   const findings = response.findings.map((finding) => {
     const selected = catalog.observations.filter((entry) =>
@@ -140,5 +208,5 @@ export const finalizeAnalysis = (
     return { ...finding, fact_ids: linked.map((fact) => fact.id) };
   });
   const output = validateAnalysis({ ...response, findings }, { ...catalog, facts });
-  return { output, facts };
+  return { output, facts, dropped };
 };

@@ -54,15 +54,16 @@ maps each core flow to its tests.
 
 ## Acceptance evals
 
-Both evals spend model tokens and need a Docker setup with 6 GiB of memory.
-Never run them in CI.
+Both evals spend model tokens. Run by hand, they need a Docker setup with 6 GiB of memory.
+CI never runs the canary. It runs Malm on Malm on pull requests labelled `malm-eval` and on
+release candidates.
 
 - **Canary:** committed evals with one trial each, except `claude-cli-slashinfra` (three). Run one by hand against a
   local server, or three of them through the shared sandbox suite. See the
   [canary README](https://github.com/malmhq/malm/tree/main/tests/acceptance/canary).
-- **Malm on Malm:** one eval where Claude Code, Codex and OpenCode each run 15 scenarios
+- **Malm on Malm:** one eval where Claude Code, Codex and OpenCode each run 17 scenarios
   against the Malm CLI: product questions, five user stories on real open-source products
-  and two docs-page questions. With a Malm server signed in and the three plan
+  and four docs-page questions. With a Malm server signed in and the three plan
   logins added:
 
   ```sh

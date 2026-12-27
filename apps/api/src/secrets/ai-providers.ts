@@ -9,7 +9,7 @@ import { changeSecret } from './service.ts';
 type Provider = z.infer<typeof modelProviderSchema>;
 
 /** The plan secret a provider's login is saved as; its API key is the `model` secret named after it. */
-const plans: Partial<Record<Provider, PlanAuth>> = {
+export const providerPlans: Partial<Record<Provider, PlanAuth>> = {
   anthropic: 'claude-plan',
   openai: 'chatgpt-plan',
   'opencode-go': 'opencode-go-plan',
@@ -25,24 +25,29 @@ type Row = Awaited<ReturnType<typeof activeSecrets>>[number];
 
 /** Everything saved for a provider, the plan login first: it is the one the state describes. */
 const credentialsOf = (provider: Provider, rows: Row[]) => [
-  ...rows.filter(({ use, name }) => use === 'plan' && name === plans[provider]),
+  ...rows.filter(({ use, name }) => use === 'plan' && name === providerPlans[provider]),
   ...rows.filter(({ use, name }) => use === 'model' && name === provider),
 ];
+
+/** Only a sign-in the server made records an expiry. A refused login stopped working too. */
+const stoppedWorking = ({ expires_at: expiresAt, sign_in_required_at: refusedAt }: Row) =>
+  refusedAt !== null || (expiresAt !== null && expiresAt.getTime() <= Date.now());
 
 const stateOf = (id: Provider, rows: Row[]) => {
   const [row] = credentialsOf(id, rows);
   if (!row) {
     return { id, state: 'disconnected' as const };
   }
-  // Only a sign-in the server made records an expiry, so nothing else ever expires here.
-  const expired = row.expires_at !== null && row.expires_at.getTime() <= Date.now();
   return {
     id,
-    state: expired ? ('expired' as const) : ('connected' as const),
+    state: stoppedWorking(row) ? ('expired' as const) : ('connected' as const),
     method: row.use === 'plan' ? ('plan' as const) : ('key' as const),
     connected_at: row.updated_at.toISOString(),
     ...(row.expires_at && { expires_at: row.expires_at.toISOString() }),
     ...(row.plan_type && { plan_type: row.plan_type }),
+    ...(row.sign_in_required_at && {
+      sign_in_required_since: row.sign_in_required_at.toISOString(),
+    }),
   };
 };
 

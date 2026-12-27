@@ -56,14 +56,18 @@ test.each(['{"private":"secret-value"}', 'secret-value invalid JSON'])(
   },
 );
 
-test('a server from before agents named a harness is reported as older', async () => {
+test.each([
+  ['agents named a harness', '{"series":[{"kind":"claude"}]}', executionTrendSchema],
+  [
+    'the preview checked model names',
+    '{"blockers":[{"code":"c","message":"m","hint":"h"}]}',
+    previewSchema.pick({ blockers: true, models_not_checked: true }),
+  ],
+])('a server from before %s is reported as older', async (_, body, schema) => {
   vi.stubEnv('MALM_TRACEPARENT', undefined);
-  await withResponse('{"series":[{"kind":"claude"}]}', async (origin) => {
+  await withResponse(body, async (origin) => {
     await expect(
-      requestApiJson(
-        { origin, key: 'fixture-only-key', path: '/v1/preview' },
-        executionTrendSchema,
-      ),
+      requestApiJson({ origin, key: 'fixture-only-key', path: '/v1/preview' }, schema),
     ).rejects.toMatchObject({
       code: 'API_RESPONSE_INVALID',
       message: 'The server is older than this CLI and must be upgraded.',

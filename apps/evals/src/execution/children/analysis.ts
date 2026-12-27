@@ -54,18 +54,17 @@ const inventoryAnalysisOutput = async (
 ) => {
   const inventory = [];
   const loginSecrets = await readPlanLoginSecrets(secrets.planLoginFile);
-  for (const path of [
-    'analysis.json',
-    'report.html',
-    ...(
-      await readdir(join(destination, 'analysis', secrets.analysisId, 'evidence'), {
-        recursive: true,
-        withFileTypes: true,
-      })
-    )
-      .filter((entry) => entry.isFile())
-      .map((entry) => join(entry.parentPath, entry.name).slice(destination.length + 1)),
-  ]) {
+  const attempt = join('analysis', secrets.analysisId);
+  // The frozen evidence, and the analyst's redacted reply when it answered.
+  const attemptFiles = (
+    await readdir(join(destination, attempt), { recursive: true, withFileTypes: true })
+  )
+    .filter((entry) => entry.isFile())
+    .map((entry) => join(entry.parentPath, entry.name).slice(destination.length + 1))
+    .filter(
+      (path) => path.startsWith(`${attempt}/evidence/`) || path === `${attempt}/response.txt`,
+    );
+  for (const path of ['analysis.json', 'report.html', ...attemptFiles]) {
     const body = await readFile(join(destination, path));
     if (
       body.includes(Buffer.from(secrets.modelNonce)) ||

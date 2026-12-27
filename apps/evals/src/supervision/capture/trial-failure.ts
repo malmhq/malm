@@ -1,13 +1,19 @@
-import { parseJson, redactSecrets } from '@malm/contracts';
+import { parseJson, redactSecrets, tryParseJson } from '@malm/contracts';
 import {
+  evalAgentPlan,
+  planDisplayName,
+  planLoginRefused,
+  planSignInRequiredCode,
   taskEvidenceHandoffSchema,
   type ControllerFailureCause,
   type EvalAuthMethod,
   type TrialRecord,
+  type PlanAuth,
 } from '@malm/eval-contracts';
+import { harborEvidenceLayout } from '../../evidence/harbor/evidence-layout.ts';
 import { killedAgentMessage } from '../../evidence/harbor/killed-agent.ts';
-import { readPlanModelRejection } from '../../results/interruption/index.ts';
-import { harborExceptionSchema } from './trial-failure.schema.ts';
+import { planSessionEnded, readPlanModelRejection } from '../../results/interruption/index.ts';
+import { agentErrorEventSchema, harborExceptionSchema } from './trial-failure.schema.ts';
 
 const maximumMessage = 448;
 const next =
@@ -49,6 +55,64 @@ const boundedDiagnostic = (message: string, redact: (value: string) => string): 
 type Redact = (value: string) => string;
 type HarborException = ReturnType<typeof harborExceptionSchema.parse>;
 
+/** Where Harbor tees each plan agent's whole output; the exception keeps only its two ends. */
+const agentLogs: Record<PlanAuth, string> = {
+  'claude-plan': 'claude-code.txt',
+  'chatgpt-plan': 'codex.txt',
+  'opencode-go-plan': 'opencode.txt',
+};
+
+// Codex logs a failed login renewal to stderr, outside its event stream.
+const codexLogLine = /^\d{4}-\d\d-\d\dT[\d:.]+Z\s+ERROR codex_[\w:]+: Failed to refresh token\b/u;
+
+/** The agent's own error lines: a product under test can print any text into the rest. */
+const agentErrors = (output: string): string =>
+  output
+    .split('\n')
+    .filter(
+      (line) =>
+        codexLogLine.test(line) || agentErrorEventSchema.safeParse(tryParseJson(line)).success,
+    )
+    .join('\n');
+
+/** The plan whose login this agent output says was refused or could not renew. */
+const refusedPlan = (authKind: EvalAuthMethod | undefined, log: string, executionId: string) => {
+  const plan = authKind ? evalAgentPlan({ auth: { kind: authKind } }) : null;
+  if (!plan) {
+    return null;
+  }
+  const output = agentErrors(log);
+  const ended = plan === 'chatgpt-plan' && planSessionEnded(output, executionId);
+  return ended || planLoginRefused(plan, output) ? plan : null;
+};
+
+/** The reason first, then the raw agent error. */
+const planSignInCause = (
+  exception: HarborException,
+  redact: Redact,
+  {
+    authKind,
+    executionId,
+    agentLog,
+  }: {
+    authKind: EvalAuthMethod | undefined;
+    executionId: string;
+    agentLog?: string | undefined;
+  },
+): ControllerFailureCause | undefined => {
+  const output = redact(exception.exception_message ?? '');
+  const plan = refusedPlan(authKind, agentLog ?? output, executionId);
+  if (!plan) {
+    return undefined;
+  }
+  const reason = `The ${planDisplayName(plan)} plan login needs a new sign-in.`;
+  return {
+    code: planSignInRequiredCode,
+    message: `${reason} ${diagnosticTail(output).slice(-(maximumMessage - reason.length - 1))}`,
+    next: `Run malm ai-providers add ${plan}, then rerun this trial. Retrying before that will not help.`,
+  };
+};
+
 /** Claude reports a provider rejection only as a status inside its result stream. */
 const authRejectionCause = (
   exception: HarborException,
@@ -89,8 +153,11 @@ const creditExhaustionCause = (
 const modelRejectionCause = (
   exception: HarborException,
   redact: Redact,
-  executionId: string,
+  { authKind, executionId }: { authKind: EvalAuthMethod | undefined; executionId: string },
 ): ControllerFailureCause | undefined => {
+  if (authKind !== 'chatgpt-plan') {
+    return undefined;
+  }
   const rejection = readPlanModelRejection(redact(exception.exception_message ?? ''), executionId);
   return rejection
     ? { code: rejection.code, message: rejection.message, next: rejection.hint }
@@ -150,17 +217,17 @@ export const trialExecutionFailureCause = (input: {
   executionId: string;
   authKind: EvalAuthMethod | undefined;
   reason?: string | undefined;
+  agentLog?: string | undefined;
   secrets?: readonly string[];
 }): ControllerFailureCause => {
   const redact: Redact = (value) => redactSecrets(value, input.secrets ?? []);
   const exception = harborExceptionSchema.safeParse(input.exception);
   if (exception.success) {
     return (
+      planSignInCause(exception.data, redact, input) ??
       authRejectionCause(exception.data, redact) ??
       creditExhaustionCause(exception.data, redact) ??
-      (input.authKind === 'chatgpt-plan'
-        ? modelRejectionCause(exception.data, redact, input.executionId)
-        : undefined) ??
+      modelRejectionCause(exception.data, redact, input) ??
       taskExceptionCause(exception.data, redact)
     );
   }
@@ -170,6 +237,19 @@ export const trialExecutionFailureCause = (input: {
     message: reason || 'The trial ended failed without a retained task exception.',
     next,
   };
+};
+
+const readAgentLog = async (
+  read: (path: string) => Promise<Buffer | null>,
+  harbor: string,
+  authKind: EvalAuthMethod | undefined,
+) => {
+  const plan = authKind ? evalAgentPlan({ auth: { kind: authKind } }) : null;
+  if (!plan) {
+    return undefined;
+  }
+  const log = await read(`${harbor}/${harborEvidenceLayout.taskAgentDirectory}/${agentLogs[plan]}`);
+  return log?.toString('utf8');
 };
 
 /**
@@ -193,6 +273,7 @@ export const readTrialExecutionFailure = async ({
   if (trial.status !== 'failed') {
     return undefined;
   }
+  const agentLog = await readAgentLog(read, harbor, authKind);
   const body = await read(`${harbor}/steps/task/malm-outcome.json`);
   if (body) {
     try {
@@ -203,6 +284,7 @@ export const readTrialExecutionFailure = async ({
           executionId: trial.execution_id,
           authKind,
           reason: trial.reason,
+          agentLog,
           secrets,
         });
       }

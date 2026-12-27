@@ -58,7 +58,7 @@ malm execution show EXECUTION_ID
 malm execution download EXECUTION_ID --output ./results
 ```
 
-`show` lists the analysis state, its ID and its error, and the last successful analysis if the latest one failed. `results` and `download` include the report; `download` saves it under `analysis/`.
+`show` lists the analysis state, its ID and its error, and the last successful analysis if the latest one failed. `results` and `download` include the report; `download` saves it under `analysis/`. A finding, suggestion or pattern the analyst got wrong is left out, and the analysis message says which and why. The analyst's redacted reply is saved as `response.txt` under `analysis/analysis/<analysis-id>/`; `download` also saves a failed analysis when no earlier one succeeded.
 
 Good to know:
 

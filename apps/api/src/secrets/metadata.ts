@@ -27,4 +27,7 @@ export const secretMetadata = (row: typeof secrets.$inferSelect) =>
     updated_at: row.updated_at.toISOString(),
     ...(row.expires_at && { expires_at: row.expires_at.toISOString() }),
     ...(row.plan_type && { plan_type: row.plan_type }),
+    ...(row.sign_in_required_at && {
+      sign_in_required_since: row.sign_in_required_at.toISOString(),
+    }),
   });

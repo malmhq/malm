@@ -231,7 +231,7 @@ describe.skipIf(!dbUrl)('a build given for one run', () => {
 
   test.each([
     { name: 'a run', flags: [], code: 'EXECUTION_REJECTED' },
-    { name: 'a dry run', flags: ['--dry-run'], code: 'SECRET_NOT_READY' },
+    { name: 'a dry run', flags: ['--dry-run'], code: 'EXECUTION_BLOCKED' },
   ])('$name refuses an MCP address outside the secret destinations', async ({ flags, code }) => {
     const count = (await database.admin.select({ id: executions.id }).from(executions)).length;
     const refused = await cli([
@@ -244,11 +244,11 @@ describe.skipIf(!dbUrl)('a build given for one run', () => {
       ...flags,
     ]);
     expect(refused.code).not.toBe(0);
-    expect(refused.output['error']).toMatchObject({
-      code,
-      message:
-        'Secret staging cannot be sent to https://attacker.example.invalid: it is not one of its listed destinations.',
-    });
+    const error = jsonObjectSchema.parse(refused.output['error']);
+    expect(error['code']).toBe(code);
+    expect(error['message']).toContain(
+      'Secret staging cannot be sent to https://attacker.example.invalid: it is not one of its listed destinations.',
+    );
     expect((await database.admin.select({ id: executions.id }).from(executions)).length).toBe(
       count,
     );
@@ -266,7 +266,10 @@ describe.skipIf(!dbUrl)('a build given for one run', () => {
       ...entry.flags,
       '--dry-run',
     ]);
-    expect(refused.output['error']).toMatchObject({ code: 'EXECUTION_BUILD_INVALID' });
+    expect(refused.output['error']).toMatchObject({
+      code: 'EXECUTION_BLOCKED',
+      details: { blockers: [expect.objectContaining({ code: 'EXECUTION_BUILD_INVALID' })] },
+    });
   });
 
   const submit = async (evaluationId: string, requestId: string, build: object) => {

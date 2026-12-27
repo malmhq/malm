@@ -359,6 +359,7 @@ export const startWebAppStack = async ({
   };
 
   return {
+    admin,
     resetLink,
     /** Chromium flags that send both hosts to the one HTTPS listener. */
     browserArgs: [
