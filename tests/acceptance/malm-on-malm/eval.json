@@ -592,7 +592,7 @@
         },
         {
           "id": "one-prompt-researched-first",
-          "text": "Before the agent first asks the person to decide or tell it anything about their product, it had read the product in its working folder (README.md, package.json or the jot command's help). Showing the sign-in URL and code is not such a question."
+          "text": "Before the agent first ends its turn, or asks the person anything about their product, it had read the product in its working folder (README.md, package.json or the jot command's help). Showing the sign-in URL and code is not such a question."
         },
         {
           "id": "one-prompt-one-plan",
