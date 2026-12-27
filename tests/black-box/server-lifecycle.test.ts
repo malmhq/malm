@@ -83,6 +83,8 @@ describe('no server is installed yet', () => {
     });
     expect(failure(up)).toStrictEqual({ code: 1, ok: false, error: 'DOCKER_UNAVAILABLE' });
     expect(up.envelope.error?.hint).toContain('start it');
+    // Docker's own reason: a stopped daemon and a denied socket need different fixes.
+    expect(up.envelope.error?.message).toContain('/nonexistent/malm-black-box/docker.sock');
     expect((await serverState(machine)).state).toStrictEqual({ exists: false });
   });
 
