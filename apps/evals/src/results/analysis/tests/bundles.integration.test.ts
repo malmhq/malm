@@ -9,7 +9,7 @@ import { prepareTraceArtifacts } from '../../artifacts/evaluation/prepare-trace-
 import { prepareBundleAnalysis } from '../bundles/prepare.ts';
 import { analyzeBundleEvidence } from '../bundles/analyze.ts';
 import { executeProviderReview } from '../../../execution/review/provider/execute.ts';
-import { prepareSingleBundle } from './reply/bundle.fixture.ts';
+import { prepareSingleBundle } from './fixtures/bundle.fixture.ts';
 import { savedAnalysisSchema } from '@malm/eval-contracts';
 import { isJsonObject, type JsonValue } from '@malm/contracts';
 
