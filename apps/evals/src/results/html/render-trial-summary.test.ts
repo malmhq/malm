@@ -48,7 +48,6 @@ test('partial token measurements do not establish a total', () => {
 
 test('interface call counts distinguish complete, partial and unavailable coverage', () => {
   const entry = trial();
-  entry.scenario.requirements = [{ id: 'budget', kind: 'call-limit', max_calls: 3 }];
   entry.grade = {
     grade_id: 'synthetic',
     grading_policy: 'independent-v1',
@@ -58,19 +57,11 @@ test('interface call counts distinguish complete, partial and unavailable covera
     grader: { name: 'synthetic', version: '1' },
     limitations: [],
     reviews: [],
-    checks: { requirements: entry.scenario.requirements, findings: [] },
+    checks: { requirements: [], findings: [] },
   };
-  const values = ['complete', 'partial', 'unavailable'].map((coverage) => {
+  const values = (['complete', 'partial', 'unavailable'] as const).map((coverage) => {
     expect.assert(entry.grade);
-    entry.grade.checks.findings = [
-      {
-        requirement_id: 'budget',
-        verdict: 'ungradable',
-        explanation: 'Recorded coverage',
-        evidence: [],
-        observation: { confirmed_calls: 0, max_calls: 3, coverage },
-      },
-    ];
+    entry.grade.checks.interface_calls = { confirmed_calls: 0, coverage };
     return renderTrialSummary(entry).match(/<dt>Interface calls<\/dt><dd>(.*?)<\/dd>/u)?.[1];
   });
   expect(values).toStrictEqual(['0', '0 or more', 'Unavailable']);

@@ -190,6 +190,18 @@ const parseResponse = <T extends z.ZodType>(schema: T, body: unknown): z.infer<T
   return parseResponse(schema, known);
 };
 
+/** A server from before agents named a harness sends none, and says no version of its own. */
+const responseMismatch = (error: unknown) =>
+  error instanceof ZodError && error.issues.some((issue) => issue.path.includes('harness'))
+    ? {
+        message: 'The server is older than this CLI and must be upgraded.',
+        hint: 'Upgrade the server, then repeat the command: run malm server up for a local server, or ask the operator of a hosted or shared server. Nothing needs to change on this machine.',
+      }
+    : {
+        message: 'The API response does not match this CLI’s required format.',
+        hint: 'Ask the operator to check that the CLI, API and worker releases are compatible, or investigate a server response defect. Do not change credentials or create replacement requests to resolve this error.',
+      };
+
 const parseApiBody = <T extends z.ZodType>(
   schema: T,
   bytes: Buffer,
@@ -203,8 +215,7 @@ const parseApiBody = <T extends z.ZodType>(
     }
     throw new CliError({
       code: 'API_RESPONSE_INVALID',
-      message: 'The API response does not match this CLI’s required format.',
-      hint: 'Ask the operator to check that the CLI, API and worker releases are compatible, or investigate a server response defect. Do not change credentials or create replacement requests to resolve this error.',
+      ...responseMismatch(error),
       retryable: false,
       details: {
         origin: request.origin,

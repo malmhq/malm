@@ -1,4 +1,4 @@
-import { escapeHtml as html, interfaceCallCount, type ReportTrial } from '../state/html-format.ts';
+import { escapeHtml as html, type ReportTrial } from '../state/html-format.ts';
 import { scenarioResultLabel } from '../../../grading/shared/scenario-result.ts';
 import { hasNoMatchingCall } from './render-requirement-details.ts';
 import { icon } from '../icons.ts';
@@ -90,7 +90,7 @@ const reviewStatusLabel = (judging: ReportTrial['judging']): string => {
 };
 
 const interfaceCallsLabel = (entry: ReportTrial): string => {
-  const callCount = interfaceCallCount(entry);
+  const callCount = entry.grade?.checks.interface_calls;
   if (!callCount || callCount.coverage === 'unavailable') {
     return 'Unavailable';
   }
@@ -127,16 +127,17 @@ const usageRows = (entry: ReportTrial, retainedUsage?: RetainedTaskUsage): strin
 
 export const renderTrialSummary = (
   entry: ReportTrial,
-  retainedUsage?: RetainedTaskUsage,
+  retained: { usage?: RetainedTaskUsage; toolCalls?: number } = {},
 ): string => {
   const { trial, result } = entry;
-  const usage = usageRows(entry, retainedUsage);
+  const usage = usageRows(entry, retained.usage);
   return `<section class="trial-overview">
     <p class="result-line ${resultClassOf(result)}">${html(scenarioResultLabel[result])}</p>
     <dl class="execution-facts">
       <div><dt>Execution</dt><dd>${html(trial.status.charAt(0).toUpperCase() + trial.status.slice(1))}</dd></div>
       ${taskOutcomeRow(entry)}
       <div><dt>Independent review</dt><dd>${html(reviewStatusLabel(entry.judging))}: ${html(entry.judging.completed)} of ${html(entry.judging.required)} completed</dd></div>
+      <div><dt>Tool calls</dt><dd>${count(retained.toolCalls)}</dd></div>
       <div><dt>Interface calls</dt><dd>${interfaceCallsLabel(entry)}</dd></div>
     </dl>
     <section class="task-usage"><h3>Task usage <span class="info-tip"><button type="button" class="tooltip-trigger" aria-label="About task usage" aria-describedby="${html(trial.trial_id)}-usage-tip">${icon('Info')}</button><span class="popover" role="tooltip" id="${html(trial.trial_id)}-usage-tip">Task execution only. Excludes agent observations. Cached tokens are included in input.</span></span></h3>

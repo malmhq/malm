@@ -6,6 +6,7 @@ import {
   gradeSchema,
   nativeCheckpointLimits,
   trialAt,
+  agentModelLabel,
 } from '@malm/eval-contracts';
 import type { z } from 'zod';
 import { apiClientError, requestApiJson } from '../../client.ts';
@@ -64,7 +65,9 @@ const entryReportTrial = (
   const agent = config.agents.trials[entry.coding_agent_index];
   return {
     scenario: entry.scenario_id,
-    agent: agent ? `${agent.kind} · ${agent.model}` : String(entry.coding_agent_index + 1),
+    agent: agent
+      ? `${agent.harness} · ${agentModelLabel(agent)}`
+      : String(entry.coding_agent_index + 1),
     repetition: entry.repetition,
     status: entry.task_may_have_started ? entry.status : `${entry.status} (never started)`,
     verdict: entry.grading_revision?.verdict ?? entry.grading?.verdict ?? 'incomplete',

@@ -53,21 +53,28 @@ export const installLines = ({ kind }: { kind: string }) =>
  * own machine. After the pinned base image it holds only COPY, RUN, ENV, WORKDIR and
  * USER, and every evaluation writes the same bytes.
  */
-export const sandboxEnvironmentDefinition = async () => {
-  const [base, agent, scripts, recorder] = await Promise.all([
+export const sandboxEnvironmentDefinition = async ({ docker = false } = {}) => {
+  const [base, agent, scripts, recorder, dockerScript] = await Promise.all([
     readFile(runtimeFile('runtime-base.Dockerfile'), 'utf8'),
     readFile(runtimeFile('agents.Dockerfile'), 'utf8'),
     runtimeScripts(agentInstallations),
     readFile(evaluationRuntimeFile('evidence/cli-recorder/cli-recorder.mjs')),
+    docker ? readFile(runtimeFile('runtime-docker.sh'), 'utf8') : undefined,
   ]);
   return {
     dockerfile: [
       base,
       ...agentInstallations.map(installLines),
       agent,
+      ...(dockerScript
+        ? [
+            // Not under /tmp: E2B's builder empties it between a cached COPY and the next RUN.
+            'COPY runtime-docker.sh /opt/malm/runtime-docker.sh\nRUN bash /opt/malm/runtime-docker.sh',
+          ]
+        : []),
       'USER malm\nWORKDIR /workspace\n',
     ].join('\n'),
-    scripts,
+    scripts: dockerScript ? { ...scripts, 'runtime-docker.sh': dockerScript } : scripts,
     readiness: evaluationRuntimeFile('preparation/interfaces/mcp-readiness'),
     recorder,
   };
@@ -106,8 +113,8 @@ export const runtimeImageRecipe = async () => {
  * `sandboxEnvironmentDefinition`, so nothing is built or inspected on the local Docker
  * daemon; the identity is the hash of that definition.
  */
-export const providerRuntime = async (): Promise<PreparedEvalRuntime> => {
-  const id = `sha256:${await runtimeHash(await sandboxEnvironmentDefinition(), '')}`;
+export const providerRuntime = async ({ docker = false } = {}): Promise<PreparedEvalRuntime> => {
+  const id = `sha256:${await runtimeHash(await sandboxEnvironmentDefinition({ docker }), '')}`;
   return {
     kind: 'docker',
     image: `malm-eval-runtime:${id.slice('sha256:'.length)}`,

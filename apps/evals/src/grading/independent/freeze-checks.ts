@@ -112,6 +112,9 @@ const rebaseEvidence = (
       ordering.evidence = ordering.evidence.map(reference);
     }
   }
+  for (const skill of observations.skills ?? []) {
+    skill.evidence = skill.evidence.map(reference);
+  }
   for (const file of observations.files) {
     file.evidence = file.evidence.map(reference);
   }
@@ -158,7 +161,7 @@ const redactFrozen = (frozen: ReturnType<typeof gradeFrozen>, redact: FreezeInpu
   frozenChecksSchema.parse({
     ...frozen,
     checks: {
-      requirements: frozen.checks.requirements,
+      ...frozen.checks,
       findings: frozen.checks.findings.map((finding) => ({
         ...finding,
         observation: parseJson(redact(JSON.stringify(finding.observation))),

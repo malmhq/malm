@@ -19,7 +19,7 @@ import { afterAll, afterEach, describe, expect, test } from 'vitest';
 
 import type { CliResult } from './support/cli.ts';
 import { removeScratch } from './support/scratch.ts';
-import { dataOf, malm, malmRaw, readApiKey, repoRoot, startMalm } from './support/cli.ts';
+import { dataOf, malm, readApiKey, repoRoot, startMalm } from './support/cli.ts';
 import {
   checkoutCopy,
   emptyServer,
@@ -46,6 +46,7 @@ import {
   serverStateSchema,
   serverUpSchema,
   statusSchema,
+  logLineSchema,
 } from './support/shapes.schema.ts';
 import { addPlaceholderModelSecret, freePort, startStack, tearDown } from './support/stack.ts';
 import type { Stack } from './support/stack.ts';
@@ -326,16 +327,16 @@ describe('a running server', () => {
   });
 
   test('4.8 server logs api --tail 20 prints at most 20 lines of the service log', async () => {
-    const logs = await malmRaw(stack.account, ['server', 'logs', 'api', '--tail', '20']);
-    const lines = logs.stdout.split('\n').filter((line) => line.trim() !== '');
-    expect({ code: logs.code, printed: lines.length > 0 && lines.length <= 20 }).toStrictEqual({
-      code: 0,
-      printed: true,
-    });
+    const logLines = async (tail: string) => {
+      const logs = await malm(stack.account, ['server', 'logs', 'api', '--tail', tail]);
+      expect({ code: logs.code, ok: logs.envelope.ok }).toStrictEqual({ code: 0, ok: true });
+      return logs.progress.map((event) => logLineSchema.parse(event).line);
+    };
+    const lines = await logLines('20');
+    expect(lines.length > 0 && lines.length <= 20).toBe(true);
     expect(lines.every((line) => line.includes('api-1'))).toBe(true);
     // Positive control: --tail is what limits the output.
-    const one = await malmRaw(stack.account, ['server', 'logs', 'api', '--tail', '1']);
-    expect(one.stdout.split('\n').filter((line) => line.trim() !== '')).toHaveLength(1);
+    expect(await logLines('1')).toHaveLength(1);
   });
 
   test('4.7 with the api container stopped, server status exits 1 and the API is unreachable', async () => {

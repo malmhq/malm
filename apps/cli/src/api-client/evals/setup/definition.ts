@@ -13,6 +13,11 @@ import { setupConflict } from './errors.ts';
 
 export const jsonHash = (value: Parameters<typeof toJsonValue>[0]) =>
   canonicalJson(toJsonValue(value)).hash;
+/** The hash a run's sealed evidence names; an old run's config was rewritten after sealing. */
+export const sealedConfigHash = (execution: {
+  config_snapshot: Parameters<typeof toJsonValue>[0];
+  sealed_config_sha256?: string | undefined;
+}) => execution.sealed_config_sha256 ?? jsonHash(execution.config_snapshot);
 /** The command that reads the newer cloud definition before a conflicting retry. */
 export const readDefinitionArgv = (
   account: Awaited<ReturnType<typeof loadAccount>>,

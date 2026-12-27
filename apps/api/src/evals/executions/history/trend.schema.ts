@@ -16,7 +16,7 @@ export const trendExecutionRowSchema = z.union([
     action_revision: z.number().int(),
     finished: z.boolean(),
     scenario_ids: z.array(z.string()),
-    agents: z.array(z.object({ kind: z.string(), model: z.string() })),
+    agents: z.array(z.object({ harness: z.string(), model: z.string(), host: z.string() })),
   }),
   z.object({ id: z.null() }),
 ]);

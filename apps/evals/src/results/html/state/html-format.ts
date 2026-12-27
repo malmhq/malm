@@ -1,18 +1,6 @@
 import { isAbsolute, relative, resolve } from 'node:path';
-import { interfaceCallCountObservationSchema, type ReportTrial } from './html-format.schema.ts';
 export { interfaceCallCountObservationSchema } from './html-format.schema.ts';
 export type { ReportExecution, ReportTrial } from './html-format.schema.ts';
-
-export const interfaceCallCount = (entry: ReportTrial) => {
-  const finding = entry.grade?.checks.findings.find((candidate) =>
-    (entry.scenario.requirements ?? []).some(
-      (requirement) =>
-        requirement.id === candidate.requirement_id && requirement.kind === 'call-limit',
-    ),
-  );
-  const parsed = interfaceCallCountObservationSchema.safeParse(finding?.observation);
-  return parsed.success ? parsed.data : null;
-};
 
 export const escapeHtml = (value: string | number | boolean | null | undefined): string =>
   String(value ?? 'Unknown')

@@ -41,7 +41,7 @@ const selectTrial = (fixture: Parameters<Parameters<typeof withFixture>[0]>[0]) 
   selectSavedReviews(fixture.executionId, {
     trials: [trial],
     codingAgent: 'claude',
-    model: 'fixture-model',
+    model: 'anthropic/fixture-model',
   });
 
 test('one rejected citation is retried once with the valid line range, then accepted', async () => {

@@ -111,17 +111,17 @@ const releaseCheckEval = {
   agents: {
     trials: [
       {
-        kind: 'claude',
-        model: 'claude-haiku-4-5-20251001',
+        harness: 'claude',
+        model: 'anthropic/claude-haiku-4-5-20251001',
         auth: { kind: 'api-key', key_env: 'RELEASE_CLAUDE_KEY' },
       },
       {
-        kind: 'codex',
-        model: 'gpt-6-luna',
+        harness: 'codex',
+        model: 'openai/gpt-6-luna',
         auth: { kind: 'api-key', key_env: 'RELEASE_CODEX_KEY' },
       },
       {
-        kind: 'opencode',
+        harness: 'opencode',
         model: 'deepseek/deepseek-flash',
         auth: { kind: 'api-key', key_env: 'RELEASE_DEEPSEEK_KEY' },
       },

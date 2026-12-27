@@ -1,16 +1,14 @@
 import { expect, test } from 'vitest';
 import { ApiError } from '@malm/contracts';
+import { evalAgentSchema } from '@malm/eval-contracts';
 import { modelProxyRule, modelSecretMissing, modelSecretProvider } from './model-secret.ts';
 
-const agent = (kind: 'claude' | 'codex' | 'opencode', model: string) => ({
-  kind,
-  model,
-  auth: { kind: 'api-key' as const, key_env: 'MODEL_KEY' },
-});
+const agent = (harness: 'claude' | 'codex' | 'opencode', model: string) =>
+  evalAgentSchema.parse({ harness, model, auth: { kind: 'api-key', key_env: 'MODEL_KEY' } });
 
-test('the model secret is named after the provider of the selected model', () => {
-  expect(modelSecretProvider(agent('claude', 'claude-sonnet-5-5'))).toBe('anthropic');
-  expect(modelSecretProvider(agent('codex', 'gpt-5.5'))).toBe('openai');
+test('the model secret is named after the host of the selected model', () => {
+  expect(modelSecretProvider(agent('claude', 'anthropic/claude-sonnet-5-5'))).toBe('anthropic');
+  expect(modelSecretProvider(agent('codex', 'openai/gpt-5.5'))).toBe('openai');
   expect(modelSecretProvider(agent('opencode', 'deepseek/deepseek-flash'))).toBe('deepseek');
   expect(modelSecretProvider(agent('opencode', 'anthropic/claude-sonnet-5-5'))).toBe('anthropic');
 });

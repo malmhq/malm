@@ -41,8 +41,9 @@ const config = {
   agents: {
     trials: [
       {
-        kind: 'opencode',
+        harness: 'opencode',
         model: 'deepseek/deepseek-flash',
+        host: 'deepseek',
         auth: { kind: 'api-key', key_env: 'MODEL_KEY' },
       },
     ],
@@ -158,6 +159,21 @@ test.skipIf(!dbUrl)(
       await database.admin.execute(
         sql`UPDATE malm.evaluations SET config = ${JSON.stringify(row.config)}::jsonb WHERE id = ${row.id}`,
       );
+
+      // A store that cannot write names the full disk, through the CLI as well.
+      await writeFile(join(project, descriptor.path), Buffer.from('changed'));
+      storage.setFull(true);
+      const full = await runCli(origin, ['eval', 'setup', '--input', descriptor.path], {
+        cwd: project,
+        env: cliEnv,
+      });
+      storage.setFull(false);
+      const failure = jsonObjectSchema.parse(parseJson(full.stdout));
+      expect(failure['error']).toMatchObject({
+        code: 'SETUP_INCOMPLETE',
+        details: { cause_code: 'OBJECT_STORE_UNAVAILABLE' },
+      });
+      expect(JSON.stringify(failure['error'])).toContain('docker system df');
 
       const downloadPath = (orgId: string) =>
         `${origin}/v1/orgs/${orgId}/evaluations/${row.id}/inputs/files/0`;

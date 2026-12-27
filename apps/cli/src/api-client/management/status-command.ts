@@ -3,6 +3,11 @@ import type { Command } from 'commander';
 import type { z } from 'zod';
 import type { accountOptionsSchema } from '../account.schema.ts';
 import { inspectSkills } from './lifecycle.ts';
+import {
+  absentAccountSkills,
+  skillsAutoInstallOff,
+  skillsAutoInstallOffNotice,
+} from '../../skills/skill-lifecycle.ts';
 import { managementOptionsSchema } from './lifecycle.schema.ts';
 import { printResult, shellArgument, type OutputMode } from '../../presentation.ts';
 import { hasStarterPlaceholders } from '../evals/setup/starter.ts';
@@ -110,6 +115,7 @@ type StatusResult = Omit<Awaited<ReturnType<typeof inspectSkills>>, 'api_access'
   api_access: Awaited<ReturnType<typeof signInStatus>>;
   runtime: ReturnType<typeof runtimeStatus>;
   starter_placeholders: boolean;
+  account_skills?: string;
 };
 type Field = [string, string];
 
@@ -129,6 +135,19 @@ const configurationErrorFields = ({ configuration }: StatusResult): Field[] =>
 const starterFields = ({ starter_placeholders: starter }: StatusResult): Field[] =>
   starter ? [['Starter', 'eval.json still has placeholders']] : [];
 
+const accountSkills = async (packageRoot: string) => {
+  if (!skillsAutoInstallOff()) {
+    return {};
+  }
+  const { folders, links } = await absentAccountSkills(packageRoot);
+  return folders.length || links.length
+    ? { account_skills: `Not installed: ${skillsAutoInstallOffNotice}` }
+    : {};
+};
+
+const accountSkillsFields = ({ account_skills: notice }: StatusResult): Field[] =>
+  notice ? [['Account Skills', notice]] : [];
+
 const lastSyncText = (result: StatusResult) => {
   const last = result.last_synchronization;
   if (last) {
@@ -142,6 +161,7 @@ const pendingFields = ({ pending_synchronization: pending }: StatusResult): Fiel
 
 const statusFields = (result: StatusResult): Field[] => [
   ['Skills', result.skills.status],
+  ...accountSkillsFields(result),
   ['Configuration', `${result.configuration.status}: ${result.configuration.path}`],
   ...configurationErrorFields(result),
   ...starterFields(result),
@@ -220,6 +240,7 @@ export const registerStatusCommand = (
         ...step,
         ...(step && { setup_action: null, account_setup: null }),
         runtime: runtimeStatus(),
+        ...(await accountSkills(packageRoot)),
         starter_placeholders:
           local.configuration.status === 'valid' &&
           hasStarterPlaceholders(await readFile(local.configuration.path, 'utf8')),

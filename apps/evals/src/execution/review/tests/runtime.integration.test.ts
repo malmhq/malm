@@ -115,8 +115,9 @@ test.skipIf(!image)(
     const network = await openReviewNetwork(
       { image_id: image, client_version: '2.1.284', rewardkit_version: '0.2.3' },
       {
-        kind: 'claude',
-        model: 'fixture',
+        harness: 'claude',
+        model: 'anthropic/fixture',
+        host: 'anthropic' as const,
         auth: { kind: 'api-key', key_env: 'TEST_KEY' },
       },
     );

@@ -2,7 +2,7 @@ import { beforeEach, afterEach, expect, test, vi } from 'vitest';
 import { randomUUID } from 'node:crypto';
 import { mkdir, mkdtemp, readFile, realpath, writeFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
 import type * as Account from '../../account.ts';
 import type * as ApiClient from '../../client.ts';
 import type * as Secrets from '../../secrets/setup.ts';
@@ -346,8 +346,8 @@ test('setup refuses an update when the stored definition differs from the lock e
   }).toStrictEqual({
     code: 'SETUP_CONFLICT',
     message:
-      'The cloud revision or stored definition differs from this local lock entry. Read the newer cloud definition before updating.',
-    hint: `Read the newer cloud definition with malm eval show --evaluation ${id} before removing the .malm/eval.lock.json entry, then run malm eval setup --evaluation ${id} to update the existing evaluation.`,
+      'The server was upgraded and rewrote how this evaluation is stored without a new revision, so .malm/eval.lock.json holds the old hash.',
+    hint: `Run: rm ${join(dirname(resolvedPath), '.malm', 'eval.lock.json')} && malm --api-origin https://api.malmhq.com --profile default --org ${id} eval setup --config ${resolvedPath} --evaluation ${id} Then commit the new .malm/eval.lock.json if your repository tracks it.`,
     retryable: false,
     exitCode: 1,
     details: {

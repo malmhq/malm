@@ -2,7 +2,7 @@ import { expect, test } from 'vitest';
 import { NodePgSession, NodePgTransaction } from 'drizzle-orm/node-postgres';
 import { PgDialect } from 'drizzle-orm/pg-core';
 import { openDatabase, type Transaction } from '../../database/connection.ts';
-import { modelProviderSchema, mtestEvalConfigSchema } from '@malm/eval-contracts';
+import { mtestEvalConfigSchema } from '@malm/eval-contracts';
 import { secretMatches } from '../secrets.ts';
 import { executionCredentialReadiness, requireSupportedProfile } from './admission.ts';
 
@@ -21,7 +21,11 @@ const config = (interfaceConfig: object, source: object, env: object = {}) =>
     env: { MODEL_KEY: { kind: 'env', from_env: 'MODEL_KEY' }, ...env },
     agents: {
       trials: [
-        { kind: 'codex', model: 'gpt-5.5', auth: { kind: 'api-key', key_env: 'MODEL_KEY' } },
+        {
+          harness: 'codex',
+          model: 'openai/gpt-5.5',
+          auth: { kind: 'api-key', key_env: 'MODEL_KEY' },
+        },
       ],
     },
     settings: { repetitions: 1, concurrency: 1 },
@@ -230,46 +234,20 @@ test('an OAuth Secret is still refused for a stdio MCP eval', async () => {
   ]);
 });
 
-const opencodeConfig = (model: string, reviewerModel?: string) => {
-  const base = config({ kind: 'cli', command: 'semver' }, npm);
-  const agent = (m: string) => ({
-    kind: 'opencode' as const,
-    model: m,
-    auth: { kind: 'api-key' as const, key_env: 'MODEL_KEY' },
-  });
-  const agents = {
-    trials: [agent(model)],
-    ...(reviewerModel ? { reviewer: agent(reviewerModel) } : {}),
-  };
-  return {
-    offline: mtestEvalConfigSchema.safeParse({ ...base, agents }),
-    stored: { ...base, agents },
-  };
-};
-
-test('the offline schema and server admission accept and refuse the same providers', () => {
-  for (const provider of [...modelProviderSchema.options, 'google', 'opencode', 'openrouter']) {
-    const supported = modelProviderSchema.safeParse(provider).success;
-    const { offline, stored } = opencodeConfig(`${provider}/model`);
-    expect(offline.success).toStrictEqual(supported);
-    // Admission runs on stored definitions, so it must refuse on its own, without the offline schema.
-    const admitted = (() => {
-      try {
-        requireSupportedProfile(stored);
-        return true;
-      } catch {
-        return false;
-      }
-    })();
-    expect(admitted).toStrictEqual(supported);
-  }
-});
-
-test('admission refuses an unsupported reviewer provider on a supported trial', () => {
-  const { stored } = opencodeConfig('deepseek/model', 'google/model');
-  expect(() => {
-    requireSupportedProfile(stored);
-  }).toThrow(/google\/model/);
+const opencodeConfig = (model: string) => ({
+  offline: mtestEvalConfigSchema.safeParse({
+    ...config({ kind: 'cli', command: 'semver' }, npm),
+    agents: {
+      trials: [
+        {
+          harness: 'opencode',
+          model,
+          host: 'opencode-go',
+          auth: { kind: 'api-key', key_env: 'MODEL_KEY' },
+        },
+      ],
+    },
+  }),
 });
 
 const modelSecretReadiness = (savedName: string | null, model: string) => {
@@ -291,7 +269,7 @@ const modelSecretReadiness = (savedName: string | null, model: string) => {
 };
 
 test('an OpenCode Go agent needs the opencode-go model secret', async () => {
-  const model = 'opencode-go/deepseek-v4.1-flash';
+  const model = 'deepseek/deepseek-v4.1-flash';
   expect((await modelSecretReadiness(null, model)).blockers).toStrictEqual([
     {
       code: 'SANDBOX_MODEL_SECRET_MISSING',

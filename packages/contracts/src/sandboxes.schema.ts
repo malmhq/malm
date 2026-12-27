@@ -35,7 +35,7 @@ export const sandboxProviderInfoSchema = z.strictObject({
   ready: z.boolean(),
   /** The name of the secret that makes it ready; `null` for a provider that needs none or is not ready. */
   secret: secretNameSchema.nullable(),
-  /** Why it is not ready; `variables_missing` also covers a plain key stored but not selected for this provider. `null` when ready. */
+  /** Why it is not ready; `variables_missing` also covers a plain key stored but not selected for this provider, and `server_key_unavailable` a stored secret the server cannot decrypt. `null` when ready. */
   blocker: z.enum(['secret_missing', 'variables_missing', 'server_key_unavailable']).nullable(),
 });
 export type SandboxProviderInfo = z.infer<typeof sandboxProviderInfoSchema>;

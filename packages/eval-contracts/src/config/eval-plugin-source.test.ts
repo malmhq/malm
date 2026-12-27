@@ -13,8 +13,8 @@ const hostedSetupConfig = {
   agents: {
     trials: [
       {
-        kind: 'claude' as const,
-        model: 'claude-sonnet-5-5',
+        harness: 'claude' as const,
+        model: 'anthropic/claude-sonnet-5-5',
         auth: { kind: 'api-key' as const, key_env: 'EXAMPLE_API_KEY' },
       },
     ],

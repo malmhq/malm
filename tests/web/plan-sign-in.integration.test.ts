@@ -178,6 +178,7 @@ test.skipIf(!dbUrl)(
     });
     // However often the browser asks, OpenCode is not asked before the interval.
     expect((await api(page, signIn.check)).body).toStrictEqual({
+      plan: 'opencode-go-plan',
       status: 'pending',
       interval_seconds: 1,
     });
@@ -186,6 +187,7 @@ test.skipIf(!dbUrl)(
     await nextPoll();
     opencode.answer = 'slow_down';
     expect((await api(page, signIn.check)).body).toStrictEqual({
+      plan: 'opencode-go-plan',
       status: 'pending',
       interval_seconds: 6,
     });
@@ -196,6 +198,7 @@ test.skipIf(!dbUrl)(
     await new Promise((done) => setTimeout(done, 5000));
     opencode.answer = 'approve';
     expect((await api(page, signIn.check)).body).toStrictEqual({
+      plan: 'opencode-go-plan',
       status: 'approved',
       interval_seconds: 6,
     });
@@ -255,6 +258,7 @@ test.skipIf(!dbUrl)('a refused or expired sign-in ends and saves nothing', async
   const refused = await start(page, organizationId);
   await nextPoll();
   expect((await api(page, refused.check)).body).toStrictEqual({
+    plan: 'opencode-go-plan',
     status: 'denied',
     interval_seconds: 1,
   });
@@ -339,6 +343,7 @@ test.skipIf(!dbUrl)('an API key starts and completes a sign-in, and no more', as
   expect((await api(first.page, check)).status).toBe(404);
   expect((await asKey(await createKey(first.page, first.organizationId), check)).status).toBe(404);
   expect((await asKey(secret, check)).body).toStrictEqual({
+    plan: 'opencode-go-plan',
     status: 'approved',
     interval_seconds: 1,
   });

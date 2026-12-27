@@ -16,6 +16,8 @@ export type ControllerLoop = {
   retryAfter: Map<string, number>;
   /** Capture or recovery failures per attempt directory since the first; reset by a controller restart. */
   captureFailures: Map<string, { count: number; since: number }>;
+  /** Failed materializations per execution; reset by a controller restart. */
+  materializationFailures: Map<string, number>;
   /** Failed starts per attempt directory; reset by a controller restart. */
   startFailures: Map<string, number>;
   /** Failed attempts per saved action, automatic review or report; reset by a controller restart. */

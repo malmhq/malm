@@ -5,6 +5,7 @@ import { dirname, join } from 'node:path';
 import type { z } from 'zod';
 import { parseJson } from '@malm/contracts';
 import {
+  countToolCalls,
   gradeSchema,
   type controllerReportInvocationSchema,
   evaluationTraceArtifactSchema,
@@ -35,6 +36,7 @@ type Attempt = Awaited<ReturnType<typeof readCheckpoint>>['attempt'];
 type Collected = {
   traces: EvaluationTraceArtifact[];
   usage: Map<string, RetainedTaskUsage>;
+  toolCalls: Map<string, number>;
   trials: TrialEntry[];
   results: EvaluationResults | undefined;
   generatedAt: string;
@@ -186,6 +188,13 @@ const collectUsage = (trajectory: unknown, trialId: string, collected: Collected
   }
 };
 
+const collectToolCalls = (trajectory: unknown, trialId: string, collected: Collected) => {
+  const steps = harborTrajectorySchema.safeParse(trajectory).data?.steps;
+  if (steps) {
+    collected.toolCalls.set(trialId, countToolCalls(steps));
+  }
+};
+
 const collectTrajectory = async (
   retained: Retained,
   hasTraceFile: boolean,
@@ -200,6 +209,7 @@ const collectTrajectory = async (
     collectDerivedTrace(trajectory, retained, context);
   }
   collectUsage(trajectory, retained.attempt.trial_id, context.collected);
+  collectToolCalls(trajectory, retained.attempt.trial_id, context.collected);
 };
 
 /** The retained trial record still names its capture-time directory, so read the debrief from the retained files. */
@@ -266,6 +276,7 @@ export const renderInteractiveControllerReport = async (directory: string, summa
   const collected: Collected = {
     traces: [],
     usage: new Map(),
+    toolCalls: new Map(),
     trials: [],
     results: undefined,
     generatedAt: new Date().toISOString(),
@@ -292,6 +303,7 @@ export const renderInteractiveControllerReport = async (directory: string, summa
     secrets: [],
     retainedTraces: artifacts.map((entry) => entry.trace),
     retainedUsage: collected.usage,
+    toolCalls: collected.toolCalls,
   });
   const document = toEvaluationResultsArtifact(results, generatedAt, {
     tracePaths: new Map(artifacts.map(({ trace, path }) => [trace.trial_id, path])),

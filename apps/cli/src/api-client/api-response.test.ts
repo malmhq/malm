@@ -2,6 +2,7 @@ import { afterEach, expect, test, vi } from 'vitest';
 import { createServer, type IncomingHttpHeaders } from 'node:http';
 import { previewSchema } from './evals/submission/submission.schema.ts';
 import { accountIdentitySchema } from '@malm/contracts';
+import { executionTrendSchema } from '@malm/eval-contracts';
 import { requestApiJson } from './client.ts';
 
 afterEach(() => vi.unstubAllEnvs());
@@ -54,6 +55,21 @@ test.each(['{"private":"secret-value"}', 'secret-value invalid JSON'])(
     });
   },
 );
+
+test('a server from before agents named a harness is reported as older', async () => {
+  vi.stubEnv('MALM_TRACEPARENT', undefined);
+  await withResponse('{"series":[{"kind":"claude"}]}', async (origin) => {
+    await expect(
+      requestApiJson(
+        { origin, key: 'fixture-only-key', path: '/v1/preview' },
+        executionTrendSchema,
+      ),
+    ).rejects.toMatchObject({
+      code: 'API_RESPONSE_INVALID',
+      message: 'The server is older than this CLI and must be upgraded.',
+    });
+  });
+});
 
 test('response fields this CLI does not know are dropped at any depth', async () => {
   vi.stubEnv('MALM_TRACEPARENT', undefined);
