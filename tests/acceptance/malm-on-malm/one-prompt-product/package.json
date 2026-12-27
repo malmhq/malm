@@ -4,7 +4,7 @@
   "description": "A to-do list in your terminal, by Acorn Labs.",
   "private": true,
   "author": "Acorn Labs",
-  "license": "UNLICENSED",
+  "license": "Apache-2.0",
   "bin": {
     "jot": "./jot.sh"
   }
