@@ -29,6 +29,21 @@ export const planAgentName = (plan: PlanAuth): string => planNames[plan].agent;
 export const evalAgentPlan = (agent: { auth: { kind: string } }): PlanAuth | null =>
   planAuthSchema.safeParse(agent.auth.kind).data ?? null;
 
+/** How each agent says its provider refused the plan login, or that the login could not renew. */
+const planRefusals: Record<PlanAuth, RegExp> = {
+  'claude-plan': /(?:api_error_status"?\s*[:=]\s*|Failed to authenticate\. API Error: )401\b/u,
+  'chatgpt-plan':
+    /Failed to refresh token status=40[01]\b|access token could not be refreshed|log out and sign in again/iu,
+  // The error event of `opencode run --format json`; tool output is escaped, so it cannot match.
+  'opencode-go-plan': /"type":"error"[^\n]*"statusCode":401\b/u,
+};
+
+export const planLoginRefused = (plan: PlanAuth, output: string): boolean =>
+  planRefusals[plan].test(output);
+
+/** The failure code of a trial that stopped because its plan login no longer works. */
+export const planSignInRequiredCode = 'PLAN_SIGN_IN_REQUIRED';
+
 /** Every plan login the agents name, once each. */
 export const evalAgentPlans = (agents: readonly { auth: { kind: string } }[]): PlanAuth[] => [
   ...new Set(agents.flatMap((agent) => evalAgentPlan(agent) ?? [])),

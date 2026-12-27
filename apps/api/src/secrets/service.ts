@@ -263,6 +263,7 @@ export const changeSecret = async (db: Transaction, change: SecretChange) => {
       checked_at: null,
       // A new value's expiry is unknown; a sign-in records its own after this.
       expires_at: null,
+      sign_in_required_at: null,
       plan_type: null,
       updated_at: new Date(),
     })

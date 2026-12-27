@@ -239,6 +239,13 @@
       "when": 1798229010901,
       "tag": "0033_agent_harness_host",
       "breakpoints": true
+    },
+    {
+      "idx": 34,
+      "version": "7",
+      "when": 1798405000243,
+      "tag": "0034_plan_sign_in_required",
+      "breakpoints": true
     }
   ]
 }

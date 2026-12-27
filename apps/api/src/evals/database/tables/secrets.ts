@@ -52,6 +52,8 @@ export const secrets = malm
       checked_at: timestamp('checked_at', { withTimezone: true, precision: 3 }),
       // When the saved login stops working, known only for a sign-in the server made itself.
       expires_at: timestamp('expires_at', { withTimezone: true, precision: 3 }),
+      /** When a plan login was first refused or could not renew; a sign-in or a later use clears it. */
+      sign_in_required_at: timestamp('sign_in_required_at', { withTimezone: true, precision: 3 }),
       /** The subscription that login names, when it names one. */
       plan_type: text('plan_type'),
       created_at: timestamp('created_at', { withTimezone: true, precision: 3 })
@@ -102,6 +104,14 @@ export const secrets = malm
         to: executionController,
         using: sql`${table.org_id} = current_setting('malm.org_id', true)::uuid AND kind = 'oauth2' AND status = 'active'`,
         withCheck: sql`${table.org_id} = current_setting('malm.org_id', true)::uuid AND kind = 'oauth2' AND status = 'active'`,
+      }),
+      // And record on a plan login whether a run could use it (column grant in the same migration).
+      pgPolicy('secrets_controller_sign_in', {
+        as: 'permissive',
+        for: 'update',
+        to: executionController,
+        using: sql`${table.org_id} = current_setting('malm.org_id', true)::uuid AND use = 'plan' AND status = 'active'`,
+        withCheck: sql`${table.org_id} = current_setting('malm.org_id', true)::uuid AND use = 'plan' AND status = 'active'`,
       }),
     ],
   )

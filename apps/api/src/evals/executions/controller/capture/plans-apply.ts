@@ -5,6 +5,8 @@ import {
   controllerResultHeadSchema,
   controllerTrialExecutionFailureSchema,
   controllerTraceMissingCause,
+  planAuthSchema,
+  planSignInRequiredCode,
 } from '@malm/eval-contracts';
 import type { ControllerScope, TrialFacts } from '@malm/eval-contracts';
 import type { z } from 'zod';
@@ -15,6 +17,7 @@ import type { controllerAttemptRowSchema } from '../ownership.schema.ts';
 import { controllerCaptureWork } from './work.ts';
 import { trialCaptureStateSchema } from './trial-capture.schema.ts';
 import { conflict, persist } from './plans.ts';
+import { recordPlanLoginUse } from '../../../../secrets/plan-login-use.ts';
 
 type State = z.infer<typeof trialCaptureStateSchema>;
 type AttemptRow = z.infer<typeof controllerAttemptRowSchema>;
@@ -57,6 +60,31 @@ const capturedFailure = (scope: ControllerScope, native: NativeAttempt, status: 
         cause,
       })
     : undefined;
+};
+
+/** A trial on a plan says whether that login works: it completed, or the provider refused it. */
+const recordTrialLogin = async (
+  client: Transaction,
+  scope: ControllerScope,
+  { applying, status, code }: { applying: boolean; status: string; code: string | undefined },
+) => {
+  const refused = code === planSignInRequiredCode;
+  if (!applying || (!refused && status !== 'completed')) {
+    return;
+  }
+  const attempt = sql`a.org_id=${scope.org_id}::uuid AND a.execution_id=${scope.execution_id}::uuid AND a.trial_id=${scope.trial_id} AND a.attempt=${scope.attempt}`;
+  const { rows } = await client.execute(
+    sql`SELECT e.config->'agents'->'trials'->a.agent_index->'auth'->>'kind' AS auth FROM malm.attempts a JOIN malm.executions e ON e.org_id=a.org_id AND e.id=a.execution_id WHERE ${attempt}`,
+  );
+  const plan = planAuthSchema.safeParse(rows[0]?.['auth']).data;
+  if (plan) {
+    await recordPlanLoginUse(client, {
+      orgId: scope.org_id,
+      plan,
+      usedAt: sql`(SELECT a.claimed_at FROM malm.attempts a WHERE ${attempt})`,
+      refused,
+    });
+  }
 };
 
 /** A single selected trial writes the execution result head here. */
@@ -116,6 +144,7 @@ export const applyTrialCapture = (
     await client.execute(
       sql`UPDATE malm.attempts SET status=${status},checkpoint=${toJsonValue(state.verified)}::jsonb,retention_state='captured',facts=COALESCE(facts,${toJsonValue(facts)}::jsonb),${failure ? sql`failure=COALESCE(failure,${toJsonValue(failure)}::jsonb),` : sql``}${applying ? sql`checkpoint_applied_at=clock_timestamp(),` : sql``}updated_at=clock_timestamp() WHERE org_id=${scope.org_id}::uuid AND execution_id=${scope.execution_id}::uuid AND trial_id=${scope.trial_id} AND attempt=${scope.attempt}`,
     );
+    await recordTrialLogin(client, scope, { applying, status, code: failure?.cause.code });
     await writeSingleTrialResultHead(client, scope, { state, manifest, hash });
     return state;
   });
