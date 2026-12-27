@@ -30,3 +30,9 @@ test('every source-build toolchain comes from the mirror', () => {
     expect(toolchain).toMatch(/^mirror\.gcr\.io\/.+/u);
   }
 });
+
+// An agent takes a folder it finds there as the place to save its answer, so file checks miss it.
+test('the agent starts in an empty working directory', async () => {
+  const recipe = await readFile(join(import.meta.dirname, 'runtime-base.sh'), 'utf8');
+  expect(recipe).not.toMatch(/\/workspace\//u);
+});
