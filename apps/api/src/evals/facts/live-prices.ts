@@ -144,8 +144,4 @@ export const livePriceSource = (url: string) => {
 };
 export const currentPrices = async () => (await current()).prices;
 
-export const servedModelSource = (url: string) => {
-  const source = liveListSource(url);
-  return async () => (await source()).served;
-};
 export const currentServedModels = async () => (await current()).served;
