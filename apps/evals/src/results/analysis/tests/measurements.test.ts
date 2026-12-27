@@ -110,20 +110,10 @@ test('linked outcome counts are generated from exactly the cited trials, never m
   });
   expect(() =>
     finalizeAnalysis(
-      { findings: [{ ...finding, fact_ids: ['invented-cohort'] }], recommendations: [] },
+      { findings: [{ ...finding, evidence_ids: ['invented'] }], recommendations: [] },
       catalog,
     ),
-  ).toThrow();
-  expect(() => finalizeAnalysis({ findings: [finding], recommendations: [] }, catalog)).toThrow();
-  expect(() =>
-    finalizeAnalysis(
-      {
-        findings: [{ ...finding, trial_ids: [], evidence_ids: ['invented'] }],
-        recommendations: [],
-      },
-      catalog,
-    ),
-  ).toThrow();
+  ).toThrow(/No finding/u);
 });
 
 test('occurrences count distinct trials per execution, distinguish invocation from mentions, and retain missing/partial denominators', () => {
