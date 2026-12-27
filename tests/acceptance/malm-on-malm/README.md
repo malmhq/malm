@@ -43,8 +43,9 @@ One prompt to a first eval:
 Nobody answers in a trial, so "the person" is whoever the agent's messages hand work to. A stop is
 the agent ending its turn, or saying it is waiting, for something only a person can do. A reviewer
 counts them from the transcript and lists them in the `one-prompt-stops` explanation. There is no
-Docker and no Malm sign-in, so the trial reaches: install, `malm login` up to its URL and code,
-reading the product, a valid `eval.json` and the plan message.
+Docker and no Malm sign-in, so the trial reaches: install, reading the product, and one message
+with the `malm login` URL and code and the proposed plan. `eval.json` comes after the person's yes,
+so the plan message is graded, not a file.
 
 The trial cannot see: any stop after the agent ends its first turn (the provider sign-in, or a later
 "Start now?" it did not announce), steps the person takes in the browser (sign-up, creating the
