@@ -91,6 +91,11 @@ manage keys. The routes are in `api-key-routes.ts` and the rules in `api-key.ts`
 - Identity tables live in the `auth` schema (`database/schema.ts`). Other
   runtime roles get no access, and startup refuses an auth pool that is not
   `malm_auth` (`checkAuthRole` in `index.ts`).
+- One-time sign-in (`local-sign-in.ts`) exists only where the server's address is plain http on
+  loopback and the web app has no other origin. Only the operator command `sign-in-token`, run
+  inside the API container, mints a token: single use, two minutes, stored hashed, for the
+  organization's owner. `/local-sign-in` requires the server's own `Origin`, keeps a locked
+  account locked, shares email sign-in's rate limit and makes the same session a password does.
 
 ## Tests
 

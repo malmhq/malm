@@ -3,8 +3,9 @@ import { normalizeAccountEmail } from './lockout.ts';
 import { adminCommandSchema, type AdminCommand } from './admin.schema.ts';
 import { AdminError } from './admin-shared.ts';
 
-const usage = 'Usage: auth:admin <create-admin|invite|reset-link|unlock> [--flag value ...]';
-const commands = new Set(['create-admin', 'invite', 'reset-link', 'unlock']);
+const usage =
+  'Usage: auth:admin <create-admin|invite|reset-link|unlock|sign-in-token> [--flag value ...]';
+const commands = new Set(['create-admin', 'invite', 'reset-link', 'unlock', 'sign-in-token']);
 
 const flagName = (token: string | undefined) => {
   if (!token?.startsWith('--') || token.length === 2) {

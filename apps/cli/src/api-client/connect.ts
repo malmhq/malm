@@ -7,6 +7,7 @@ import type { Command } from 'commander';
 import type { z } from 'zod';
 import { CliError } from '../errors.ts';
 import { printProgress, printResult, type OutputMode } from '../presentation.ts';
+import { openSignedIn } from '../server/browser-sign-in.ts';
 import { accountArguments, accountCommand, loadAccount } from './account.ts';
 import type { accountOptionsSchema } from './account.schema.ts';
 
@@ -81,6 +82,33 @@ const printConnected = (
   });
 };
 
+const printWaiting = (url: string, opened: boolean, mode: OutputMode) => {
+  const message = opened
+    ? `Opened ${url} signed in, in the default browser. Waiting for the person to finish there.`
+    : `Waiting for the person to finish at ${url}`;
+  if (mode === 'json') {
+    process.stdout.write(`${JSON.stringify({ event: 'progress', message, url })}\n`);
+  } else {
+    printProgress(mode, message);
+  }
+};
+
+/** Asks until it is saved or the time is up. */
+const saved = async (
+  connect: Connect,
+  { account, name, seconds }: { account: Account; name: string; seconds: number },
+) => {
+  const deadline = Date.now() + seconds * 1000;
+  for (;;) {
+    const { status } = await connect.state(account, name);
+    const left = deadline - Date.now();
+    if (status === 'connected' || left <= 0) {
+      return status === 'connected';
+    }
+    await sleep(Math.min(pollMs, left));
+  }
+};
+
 const waitFor = async (
   connect: Connect,
   {
@@ -90,32 +118,34 @@ const waitFor = async (
     seconds,
   }: { account: Account; name: string; mode: OutputMode; seconds: number },
 ) => {
-  const { url, command, next_action } = handOff(connect, account, name);
-  const message = `Waiting for the person to finish at ${url}`;
-  if (mode === 'json') {
-    process.stdout.write(`${JSON.stringify({ event: 'progress', message, url })}\n`);
-  } else {
-    printProgress(mode, message);
+  const context = { account, name, mode };
+  if ((await connect.state(account, name)).status === 'connected') {
+    printConnected(connect, context);
+    return;
   }
-  const deadline = Date.now() + seconds * 1000;
-  for (;;) {
-    const { status } = await connect.state(account, name);
-    if (status === 'connected') {
-      printConnected(connect, { account, name, mode });
+  const { url, command, next_action } = handOff(connect, account, name);
+  // On the local server the person needs no password: their browser opens signed in.
+  const close = await openSignedIn({
+    origin: account.origin,
+    organizationId: account.identity.organization.id,
+    to: connect.page(name),
+  });
+  try {
+    printWaiting(url, close !== undefined, mode);
+    if (await saved(connect, { account, name, seconds })) {
+      printConnected(connect, context);
       return;
     }
-    const left = deadline - Date.now();
-    if (left <= 0) {
-      throw new CliError({
-        code: 'CONNECT_WAIT_TIMED_OUT',
-        message: `${name} was not saved within ${String(seconds)} seconds.`,
-        hint: `Ask the person to open ${url} and finish there, then run:\n${command}`,
-        retryable: true,
-        details: { url, next_action },
-      });
-    }
-    await sleep(Math.min(pollMs, left));
+  } finally {
+    await close?.();
   }
+  throw new CliError({
+    code: 'CONNECT_WAIT_TIMED_OUT',
+    message: `${name} was not saved within ${String(seconds)} seconds.`,
+    hint: `Ask the person to open ${url} and finish there, then run:\n${command}`,
+    retryable: true,
+    details: { url, next_action },
+  });
 };
 
 const offer = async (

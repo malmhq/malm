@@ -24,6 +24,7 @@ import { cliPlugin } from './cli.ts';
 import { deviceFlow } from './device-flow.ts';
 import { invitationLifetimeSeconds } from './admin-shared.ts';
 import { invitationMail } from './invitation-mail.ts';
+import { isLocalServer, localSignIn, localSignInPrefix } from './local-sign-in.ts';
 import type { Mailer } from './mail.ts';
 import { invitationRegisterPlugin } from './invitation-register.ts';
 import { organizationAccess, organizationRoles } from './access.ts';
@@ -229,6 +230,7 @@ const authDisabledPaths = (mail: Mailer | undefined) => [
 
 const rateLimitRules = {
   '/sign-in/email': { window: 60, max: 30 },
+  '/local-sign-in': { window: 60, max: 30 },
   // Open sign-up lets any new user send mail from the server's address.
   '/organization/invite-member': { window: 86400, max: 50 },
 };
@@ -329,8 +331,12 @@ export const builtInAuthConfig = ({
     },
     verification: {
       fields: verificationFields,
-      // Reset tokens are stored as SHA-256 hashes, so a database read cannot replay one.
-      storeIdentifier: { default: 'plain', overrides: { 'reset-password:': 'hashed' } },
+      // Reset and local sign-in tokens are stored as SHA-256 hashes, so a database read cannot
+      // replay one.
+      storeIdentifier: {
+        default: 'plain',
+        overrides: { 'reset-password:': 'hashed', [localSignInPrefix]: 'hashed' },
+      },
     },
     // One database counter across API instances. Users behind one address share the
     // sign-in budget, so allow 30 per minute; the per-email lockout stops guessing.
@@ -354,6 +360,7 @@ export const builtInAuthConfig = ({
       cliPlugin({ database, tokens: cliTokens }),
       organizationApiKeys(),
       invitationRegisterPlugin({ database }),
+      ...(isLocalServer(options.baseUrl, options.webAppOrigin) ? [localSignIn(database)] : []),
       ...(options.mail ? [signInCodePlugin(options.mail)] : []),
       ...(hasProviders ? [selfServeOrganization({ database, linkOrganization })] : []),
     ],

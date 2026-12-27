@@ -5,7 +5,7 @@ import { createBuiltInAuth } from './index.ts';
 import { authAdminConfigSchema, type AdminCommand } from './admin.schema.ts';
 import { parseArgs, parseCommand } from './admin-args.ts';
 import { createAdmin } from './admin-create.ts';
-import { invite, resetLink, unlock } from './admin-commands.ts';
+import { invite, resetLink, signInToken, unlock } from './admin-commands.ts';
 import { AdminError, type CommandContext } from './admin-shared.ts';
 import { createMailer } from './mail.ts';
 import { mailSettings } from './mail.schema.ts';
@@ -34,6 +34,8 @@ const runCommand = (
       return resetLink(context, args);
     case 'unlock':
       return unlock(context, args);
+    case 'sign-in-token':
+      return signInToken(context, args);
   }
 };
 
@@ -124,6 +126,7 @@ export const runAuthAdmin = async (
       databaseUrl: config.AUTH_DATABASE_URL,
       secret: config.BETTER_AUTH_SECRET,
       baseUrl: config.BETTER_AUTH_URL,
+      ...(config.WEB_APP_ORIGIN ? { webAppOrigin: config.WEB_APP_ORIGIN } : {}),
       resetPassword: ({ token }) => {
         resetToken = token;
         return Promise.resolve();

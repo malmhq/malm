@@ -55,7 +55,12 @@ const unlockArgsSchema = z
   .object({ command: z.literal('unlock'), email: operatorEmailSchema })
   .strict();
 
+const signInTokenArgsSchema = z
+  .object({ command: z.literal('sign-in-token'), org: z.uuid() })
+  .strict();
+
 export const adminCommandSchema = z.discriminatedUnion('command', [
+  signInTokenArgsSchema,
   createAdminArgsSchema,
   inviteArgsSchema,
   resetLinkArgsSchema,
