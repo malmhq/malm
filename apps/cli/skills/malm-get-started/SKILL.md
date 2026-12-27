@@ -47,7 +47,6 @@ The one rule, for every Malm Skill.
 - Otherwise the user types it on a Malm web page: `malm ai-providers connect <anthropic|openai|deepseek|opencode-go>` for a model key, `malm sandboxes connect <e2b|slashinfra|modal>` for a sandbox provider key, `malm secrets connect <name>` for a product token. Give the user the `url` it prints, exactly, to open in their own browser (never one you drive), then at once run its `next_action` (`--wait`, up to 10 minutes: give the call a long timeout or run it in the background). It ends by itself when they finish, so never ask them to say done. On `CONNECT_WAIT_TIMED_OUT`, run it again. The page asks them to sign in; on the local server that is the password in `~/.malm/server/admin-password`, which only they open.
 - `malm ai-providers add chatgpt-plan` or `opencode-go-plan`: run it, show the user the link and code, then run the `--poll` command it names until they have approved.
 - `malm ai-providers add claude-plan` with no variable set: run it. If it prints a link and code, treat it like the two above; if it needs a terminal, that step is the user's.
-- A `PLAN_SIGN_IN_REQUIRED` blocker: the saved plan login stopped working. Run its `ai-providers add` fix as above; `ai-providers connect` counts a saved login as done.
 - `malm secrets authorize <name>`: run it, show the link, then run it with `--poll` until approved.
 - `malm secrets replace <name>` with no variable set is the user's, in their own terminal: give them the exact command once, then check `malm secrets list`.
 

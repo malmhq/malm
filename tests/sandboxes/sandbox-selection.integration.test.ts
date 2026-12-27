@@ -430,7 +430,7 @@ test.skipIf(!dbUrl)(
     expect(await previewBlockers(id)).toContainEqual(
       expect.objectContaining({
         code: 'SANDBOX_SECRET_REQUIRED',
-        fix: { command: 'malm secrets add slashinfra --use sandbox', actor: 'user' },
+        fix: { command: 'malm sandboxes connect slashinfra --wait', actor: 'user' },
       }),
     );
   },

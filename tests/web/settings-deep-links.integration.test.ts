@@ -1,5 +1,7 @@
+import { sql } from 'drizzle-orm';
 import { chromium, type Browser, type Page } from 'playwright';
 import { afterAll, beforeAll, expect, test } from 'vitest';
+import { savePlanLogin } from '../support/plan-login.fixture.ts';
 import { dbUrl } from '../support/disposable-postgres.fixture.ts';
 import {
   apiOrigin,
@@ -72,6 +74,18 @@ test.skipIf(!dbUrl)(
     await secrets.context().close();
   },
 );
+
+test.skipIf(!dbUrl)('a plan login that needs a new sign-in opens its sign-in', async () => {
+  expect.assert(stack);
+  const owner = await stack.createMember();
+  await savePlanLogin(stack.admin, owner.organizationId, 'chatgpt-plan');
+  await stack.admin.execute(
+    sql`UPDATE malm.secrets SET sign_in_required_at=now() WHERE org_id=${owner.organizationId}::uuid`,
+  );
+  const page = await open(owner.email, '/settings/ai-providers?connect=openai');
+  await page.getByRole('dialog', { name: 'Sign in with ChatGPT' }).waitFor();
+  await page.context().close();
+});
 
 test.skipIf(!dbUrl)('a person who is not signed in lands on the same dialog', async () => {
   expect.assert(stack);

@@ -3,7 +3,9 @@ import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { sql } from 'drizzle-orm';
 import { afterAll, beforeAll, expect, test, vi } from 'vitest';
+import { savePlanLogin } from '../support/plan-login.fixture.ts';
 import { dbUrl } from '../support/disposable-postgres.fixture.ts';
 import { fixture, headers, orgA, useSecretSuite } from './secret-suite.fixture.ts';
 
@@ -47,7 +49,7 @@ const malm = (...argv: string[]) => {
 };
 
 /** What the web dialogs do: the person's own save, never through the CLI. */
-const personSaves = async (name: string, use: 'model' | 'sandbox' | 'trial') => {
+const personSaves = async (name: string, use: 'model' | 'sandbox' | 'trial', saved = value) => {
   const response = await fixture().servers.publicApi.inject({
     method: 'POST',
     url: `/v1/orgs/${orgA}/secrets`,
@@ -57,7 +59,7 @@ const personSaves = async (name: string, use: 'model' | 'sandbox' | 'trial') => 
       use,
       auth: { type: 'static' },
       destinations: use === 'trial' ? ['https://api.example.com'] : [],
-      value,
+      value: saved,
     },
   });
   expect(response.statusCode).toBe(201);
@@ -173,4 +175,47 @@ test.skipIf(!dbUrl)('a name no page can take is refused before anything is print
     expect(exitCode).not.toBe(0);
     expect(envelope).toMatchObject({ ok: false });
   }
+});
+
+test.skipIf(!dbUrl)(
+  'a plan login that needs a new sign-in is not connected until it works again',
+  async () => {
+    const { db } = fixture();
+    await savePlanLogin(db, orgA, 'chatgpt-plan');
+    await db.execute(
+      sql`UPDATE malm.secrets SET sign_in_required_at=now() WHERE org_id=${orgA}::uuid AND name='chatgpt-plan'`,
+    );
+
+    const asked = await malm('ai-providers', 'connect', 'openai').ended;
+    expect(asked.envelope).toMatchObject({ data: { status: 'pending' } });
+
+    const waiting = malm('ai-providers', 'connect', 'openai', '--wait', '30');
+    await vi.waitFor(
+      () => {
+        expect(waiting.printed()).toContain('"event":"progress"');
+      },
+      { timeout: 15_000 },
+    );
+    // What a finished sign-in does to the row.
+    await db.execute(
+      sql`UPDATE malm.secrets SET sign_in_required_at=NULL WHERE org_id=${orgA}::uuid AND name='chatgpt-plan'`,
+    );
+    expect((await waiting.ended).envelope).toMatchObject({ data: { status: 'connected' } });
+  },
+  30_000,
+);
+
+test.skipIf(!dbUrl)('a disabled chosen key leaves the other one to choose', async () => {
+  // A named variable marks a secret as this provider's, chosen or not.
+  const stored = '{"SI_API_KEY":"si_synthetic.value"}';
+  await personSaves('si-old', 'sandbox', stored);
+  await personSaves('si-new', 'sandbox', stored);
+  await personChoosesSandbox('slashinfra', 'si-old');
+  await fixture().db.execute(
+    sql`UPDATE malm.secrets SET status='disabled' WHERE org_id=${orgA}::uuid AND name='si-old'`,
+  );
+  const argv: unknown = expect.arrayContaining(['si-new']);
+  expect((await malm('sandboxes', 'connect', 'slashinfra').ended).envelope).toMatchObject({
+    data: { status: 'saved', next_action: { argv } },
+  });
 });
