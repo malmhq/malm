@@ -17,7 +17,8 @@ import { PageLoading } from '#/components/page-container';
 import { ViewOnlyChip } from '#/components/settings/settings-group';
 import { ConnectDialog } from '#/features/settings-ai-providers/connect-dialog';
 import { closeSignInTab, openSignInTab } from '#/features/settings-ai-providers/plan-sign-in';
-import { providers } from '#/features/settings-ai-providers/providers';
+import { offered } from '#/features/settings-ai-providers/providers';
+import { useConnecting } from '#/features/settings-ai-providers/use-connecting';
 import type { Provider } from '#/features/settings-ai-providers/providers';
 import { aiProvidersQuery, createFetchApiClient } from '#/lib/api-client';
 import type { components } from '#/lib/api-schema.gen';
@@ -171,16 +172,6 @@ const ProviderRow = ({
   );
 };
 
-const keyOnly = ({ signIn: _, ...provider }: Provider): Provider => provider;
-
-/** A plan the server cannot sign in to is not offered. */
-const offered = (claudeSignIn: boolean) =>
-  claudeSignIn
-    ? providers
-    : providers.map((provider) =>
-        provider.signIn?.plan === 'claude-plan' ? keyOnly(provider) : provider,
-      );
-
 /** The server removes everything the provider has saved, or nothing. */
 const useDisconnect = (onSettled: () => void) => {
   const { api, apiAddress, organizationId } = useRouteContext({
@@ -240,35 +231,24 @@ const useDisconnectDialog = () => {
   return { handleDisconnect, error, dialog };
 };
 
-export const AiProvidersTab = () => {
-  const { api, organizationId, canManage } = useRouteContext({
-    from: '/_authenticated/settings',
-  });
-  const list = useQuery(aiProvidersQuery(api, organizationId));
-  const [connecting, setConnecting] = useState<{ provider: Provider; reconnect: boolean }>();
-  const closeConnect = useCallback(() => {
-    setConnecting(undefined);
-  }, []);
-  const disconnect = useDisconnectDialog();
+type Listed = NonNullable<ReturnType<typeof useList>['data']>;
 
-  if (list.isPending) {
-    return <PageLoading />;
-  }
-  if (list.data === undefined) {
-    return (
-      <Section title="AI providers">
-        <ErrorScreen error={list.error} retry={list.refetch} part="AI providers" />
-      </Section>
-    );
-  }
+const useList = () => {
+  const { api, organizationId } = useRouteContext({ from: '/_authenticated/settings' });
+  return useQuery(aiProvidersQuery(api, organizationId));
+};
+
+const ProviderList = ({ data, canManage }: { data: Listed; canManage: boolean }) => {
+  const { connecting, setConnecting, closeConnect } = useConnecting(data, canManage);
+  const disconnect = useDisconnectDialog();
   return (
     <Section title="AI providers" action={canManage ? undefined : <ViewOnlyChip />}>
       <Card variant="list">
-        {offered(list.data.claude_sign_in).map((provider) => (
+        {offered(data.claude_sign_in).map((provider) => (
           <ProviderRow
             key={provider.id}
             provider={provider}
-            states={list.data.items}
+            states={data.items}
             canManage={canManage}
             onConnect={setConnecting}
             onDisconnect={disconnect.handleDisconnect}
@@ -280,4 +260,21 @@ export const AiProvidersTab = () => {
       <ConfirmDialog {...disconnect.dialog} />
     </Section>
   );
+};
+
+export const AiProvidersTab = () => {
+  const { canManage } = useRouteContext({ from: '/_authenticated/settings' });
+  const list = useList();
+
+  if (list.isPending) {
+    return <PageLoading />;
+  }
+  if (list.data === undefined) {
+    return (
+      <Section title="AI providers">
+        <ErrorScreen error={list.error} retry={list.refetch} part="AI providers" />
+      </Section>
+    );
+  }
+  return <ProviderList data={list.data} canManage={canManage} />;
 };
