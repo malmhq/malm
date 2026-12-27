@@ -1,6 +1,7 @@
 import type { z } from 'zod';
 import type { evaluationSetupConfigSchema } from '@malm/eval-contracts';
 import type { setupOperationSchema } from '../evals/setup/setup.schema.ts';
+import { starterChoices } from '../evals/setup/starter.ts';
 
 type PendingOperation = z.infer<typeof setupOperationSchema>;
 
@@ -82,7 +83,7 @@ const configurationStep = (
   if (validationCode === 'LOCAL_FILE_MISSING') {
     return {
       argv: [...prefix, 'eval', 'setup', '--init', '--config', path],
-      next: 'Create an offline starter, or ask your agent to author eval.json using malm-design-eval.',
+      next: `Create an offline starter that matches the product (${starterChoices}), or ask your agent to author eval.json using malm-design-eval.`,
     };
   }
   return { argv: null, next: 'Repair the reported configuration fields before synchronization.' };

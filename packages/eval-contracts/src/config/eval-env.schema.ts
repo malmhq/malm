@@ -6,7 +6,7 @@ import { envName } from './eval-agent.schema.ts';
 export const evalSecretReferenceSchema = z
   .strictObject({
     secret: secretNameSchema.describe(
-      'Name of an organization trial secret whose value this variable receives.',
+      'Name of an organization trial secret whose value this variable receives. Its owner adds it with malm secrets add <name> --use trial --destination <product origin> in their own terminal.',
     ),
     id: resourceIdSchema
       .optional()
