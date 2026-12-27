@@ -88,7 +88,7 @@ const setupSkillEval = async (stacked: Stack, harness: (typeof harnesses)[number
   const scenario = (id: string, prompt: string) => ({
     id,
     prompt,
-    requirements: [{ id: 'budget', kind: 'call-limit', max_calls: 3 }],
+    requirements: [{ id: `${id}-budget`, kind: 'call-limit', max_calls: 3 }],
   });
   const config = {
     name: `skills-plugin-${format}`,

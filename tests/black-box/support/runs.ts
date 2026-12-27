@@ -117,7 +117,7 @@ export const setupCallCountCanary = async (account: Account): Promise<Eval> => {
     ...scenario,
     id,
     // The limit is the only requirement, so it alone decides the trial.
-    requirements: [{ id: 'budget', kind: 'call-limit', max_calls: 3 }],
+    requirements: [{ id: `${id}-budget`, kind: 'call-limit', max_calls: 3 }],
     prompt: commands.map((command) => `fake-run: \`${command}\``).join(' '),
   });
   const scenarios = [
