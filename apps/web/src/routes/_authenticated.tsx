@@ -3,7 +3,8 @@ import { useCallback, useState } from 'react';
 
 import { AppNavigation } from '#/components/app-navigation';
 import { organizationLogoUrl } from '#/components/settings/organization-logo';
-import { sessionContextQuery, signedOut } from '#/lib/active-organization';
+import { forgetSessionContext, sessionContextQuery, signedOut } from '#/lib/active-organization';
+import { readDomainChoice } from '#/features/join-organization/domain-choice';
 
 const routeApi = getRouteApi('/_authenticated');
 
@@ -71,6 +72,12 @@ export const Route = createFileRoute('/_authenticated')({
     }
     const { user, organization } = read;
     if (organization === null) {
+      // Not cached: the next screen must see the organization they choose.
+      forgetSessionContext(context.queryClient);
+      const choice = await readDomainChoice(context.authClient);
+      if (choice.status !== 'none') {
+        throw redirect({ to: '/join-organization', search: { redirect: location.href } });
+      }
       // The API's members page has the create-organization form; a full page load, not a route.
       throw redirect({ href: `${context.apiAddress}/members` });
     }

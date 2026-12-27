@@ -370,6 +370,9 @@ export const startWebAppStack = async ({
     join: async (userId: string, organizationId: string, role: 'member' | 'admin') => {
       await builtInAuth.auth.api.addMember({ body: { userId, organizationId, role } });
     },
+    resetRateLimits: async () => {
+      await admin.execute(sql`DELETE FROM auth.rate_limit`);
+    },
     /** Gives the organization a company domain, as the sign-up rule does. */
     setDomain: async (orgId: string, domain: string) => {
       await admin.execute(sql`UPDATE auth.organization SET domain=${domain} WHERE id=${orgId}`);

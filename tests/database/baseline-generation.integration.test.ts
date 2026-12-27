@@ -117,6 +117,8 @@ describe('the baseline is generated from the next/ schemas', () => {
           )
           .replaceAll(/"secrets(_[a-z_]+)?"/gu, '"connections$1"')
           .replace('\t"domain" text,\n', '')
+          // Migration 0034 adds user.domain_choice_pending.
+          .replace('\t"domain_choice_pending" boolean DEFAULT false NOT NULL,\n', '')
           // Migration 0032 adds organization.domain_join.
           .replace('\t"domain_join" boolean DEFAULT true NOT NULL,\n', '')
           .replace('\t"created_by_user_id" uuid,\n', '')

@@ -32,6 +32,7 @@ import { authHooks } from './auth-hooks.ts';
 import { errorHandling } from './last-owner.ts';
 import { selfServeOrganization } from './self-serve-organization.ts';
 import { joinDomainOrganization } from './domain-organization.ts';
+import { domainChoice } from './domain-choice.ts';
 import {
   isProviderRequest,
   type SocialOptions,
@@ -352,6 +353,7 @@ export const builtInAuthConfig = ({
       bearer(),
       deviceFlow(options.webAppOrigin),
       cliPlugin({ database, tokens: cliTokens }),
+      domainChoice({ database, linkOrganization }),
       organizationApiKeys(),
       invitationRegisterPlugin({ database }),
       ...(options.mail ? [signInCodePlugin(options.mail)] : []),
