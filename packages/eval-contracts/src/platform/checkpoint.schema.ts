@@ -12,30 +12,6 @@ import type { evaluationTraceArtifactSchema } from '../results/evaluation-trace-
 
 export const checkpointRecoveryPartSchema = z.enum(['outcome', 'trace', 'diagnostic']);
 const recoveryReferenceSchema = z.object({ path: inputPathSchema, sha256: sha256Schema }).strict();
-export const checkpointStartupFailureSchema = z.object({
-  id: z.uuid(),
-  trial_name: z.string(),
-  started_at: z.iso.datetime(),
-  finished_at: z.iso.datetime(),
-  exception_info: z.object({
-    exception_type: z.string().min(1).max(512),
-    exception_message: z.string().min(1).max(4096),
-  }),
-  agent_setup: z.null(),
-  agent_execution: z.null(),
-  agent_result: z.null(),
-  step_results: z.null(),
-});
-export const checkpointStartupFailureMatches = (
-  trial: z.infer<typeof trialRecordSchema>,
-  failure: z.infer<typeof checkpointStartupFailureSchema>,
-) =>
-  ['failed', 'cancelled'].includes(trial.status) &&
-  failure.id === trial.harbor_trial_id &&
-  failure.trial_name === `${trial.trial_id}__a${String(trial.attempt)}` &&
-  trial.finished_at !== undefined &&
-  Date.parse(failure.finished_at) >= Date.parse(failure.started_at) &&
-  Date.parse(failure.finished_at) <= Date.parse(trial.finished_at);
 const publicRecoveryTraceSchema = z
   .object({ kind: z.literal('public_trace'), file: recoveryReferenceSchema })
   .strict();
@@ -71,7 +47,7 @@ export const checkpointRecoveryEnvelopeSchema = z
       })
       .strict(),
     trace: checkpointRecoveryTraceSchema.nullable(),
-    startup_failure: recoveryReferenceSchema.optional(),
+    recorded_failure: recoveryReferenceSchema.optional(),
     missing: z.array(checkpointRecoveryPartSchema).max(3),
   })
   .strict();

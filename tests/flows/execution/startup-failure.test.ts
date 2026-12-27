@@ -8,6 +8,7 @@ import {
   workerCheckpointSchema,
   checkpointRecoveryEnvelopeSchema,
 } from '@malm/eval-contracts';
+import { publicTraceOf } from './native-files.fixture.ts';
 import { candidate, config } from '../../../apps/evals/src/execution/rerun.fixture.ts';
 import { inventory } from '../../../apps/evals/src/supervision/capture/inventory.ts';
 import { retainRecoveryMinimum } from '../../../apps/evals/src/supervision/capture/minimum/recovery.ts';
@@ -69,7 +70,8 @@ const native = {
   agent_result: null,
   step_results: null,
 };
-const collect = async (result: unknown) => {
+const publicPath = `results/revisions/r1/traces/${trial.trial_id}.json`;
+const collect = async (result: unknown, publicTrace?: unknown) => {
   const source = new Map([
     ['execution.json', Buffer.from(JSON.stringify(execution))],
     [record, Buffer.from(JSON.stringify(trial))],
@@ -78,36 +80,23 @@ const collect = async (result: unknown) => {
       Buffer.from(JSON.stringify(result)),
     ],
   ]);
+  if (publicTrace) {
+    source.set(publicPath, Buffer.from(JSON.stringify(publicTrace)));
+  }
   const files = inventory({
     close: () => Promise.resolve(),
     list: () => Promise.resolve([]),
     read: (path) => Promise.resolve(source.get(path) ?? null),
   });
+  if (publicTrace) {
+    await files.add(publicPath);
+  }
   const recovery = await retainRecoveryMinimum(files, execution, trial);
   return { files, recovery };
 };
 
-test('a frozen pre-agent failure is recoverable without inventing an agent transcript', async () => {
-  const { files, recovery } = await collect({
-    ...native,
-    config: { ignored: 'opaque Harbor configuration' },
-  });
-  const path = record.replace('trial.json', 'startup-failure.json');
-  const snapshot = files.files.get(path);
-  expect.assert(snapshot);
-  expect(JSON.parse(snapshot.toString('utf8'))).toStrictEqual(native);
-  expect(recovery).toStrictEqual({
-    status: 'complete',
-    envelope: record.replace('trial.json', 'recovery.json'),
-    missing: [],
-  });
-  const envelope = checkpointRecoveryEnvelopeSchema.parse(
-    JSON.parse((await files.required(recovery.envelope ?? '')).toString('utf8')),
-  );
-  expect({ trace: envelope.trace, startup_failure: envelope.startup_failure }).toStrictEqual({
-    trace: null,
-    startup_failure: { path, sha256: digest(snapshot) },
-  });
+/** The server's check of a sealed failed attempt. */
+const verify = ({ files, recovery }: Awaited<ReturnType<typeof collect>>) => {
   const manifest = workerCheckpointSchema.parse({
     schema_version: 1,
     org_id: id(1),
@@ -153,29 +142,51 @@ test('a frozen pre-agent failure is recoverable without inventing an agent trans
       return Promise.resolve(schema.parse(JSON.parse(entry.toString('utf8'))));
     },
   };
-  await expect(
-    verifyNativeFiles({
-      store,
-      bucket: 'private',
-      row: {
-        id: id(3),
-        org_id: id(1),
-        evaluation_id: id(2),
-        config_snapshot: frozenConfig,
-        selected_trials: [
-          {
-            trial_id: trial.trial_id,
-            scenario_id: trial.scenario_id,
-            coding_agent_index: 0,
-            repetition: 1,
-            attempt: 1,
-          },
-        ],
-      },
-      manifest,
-      signal: new AbortController().signal,
-    }),
-  ).resolves.toStrictEqual({
+  return verifyNativeFiles({
+    store,
+    bucket: 'private',
+    row: {
+      id: id(3),
+      org_id: id(1),
+      evaluation_id: id(2),
+      config_snapshot: frozenConfig,
+      selected_trials: [
+        {
+          trial_id: trial.trial_id,
+          scenario_id: trial.scenario_id,
+          coding_agent_index: 0,
+          repetition: 1,
+          attempt: 1,
+        },
+      ],
+    },
+    manifest,
+    signal: new AbortController().signal,
+  });
+};
+
+test('a frozen pre-agent failure is recoverable without inventing an agent transcript', async () => {
+  const { files, recovery } = await collect({
+    ...native,
+    config: { ignored: 'opaque Harbor configuration' },
+  });
+  const path = record.replace('trial.json', 'recorded-failure.json');
+  const snapshot = files.files.get(path);
+  expect.assert(snapshot);
+  expect(JSON.parse(snapshot.toString('utf8'))).toStrictEqual(native);
+  expect(recovery).toStrictEqual({
+    status: 'complete',
+    envelope: record.replace('trial.json', 'recovery.json'),
+    missing: [],
+  });
+  const envelope = checkpointRecoveryEnvelopeSchema.parse(
+    JSON.parse((await files.required(recovery.envelope ?? '')).toString('utf8')),
+  );
+  expect({ trace: envelope.trace, recorded_failure: envelope.recorded_failure }).toStrictEqual({
+    trace: null,
+    recorded_failure: { path, sha256: digest(snapshot) },
+  });
+  await expect(verify({ files, recovery })).resolves.toStrictEqual({
     diagnostic: { failure_code: null, failure_stage: null },
     outcomes: [
       {
@@ -202,5 +213,42 @@ test.each([
     envelope: record.replace('trial.json', 'recovery.json'),
     missing: ['trace'],
   });
-  expect(files.files.has(record.replace('trial.json', 'startup-failure.json'))).toBe(false);
+  expect(files.files.has(record.replace('trial.json', 'recorded-failure.json'))).toBe(false);
+});
+
+test('an agent that exited keeps its truncated trace beside the recorded failure', async () => {
+  const trace = {
+    ...publicTraceOf(),
+    execution_id: execution.execution_id,
+    evaluation_id: execution.evaluation_id,
+    scenario_id: trial.scenario_id,
+    truncated: true,
+  };
+  const collected = await collect(
+    {
+      id: native.id,
+      trial_name: native.trial_name,
+      started_at: native.started_at,
+      finished_at: native.finished_at,
+      step_results: [
+        { step_name: 'task', exception_info: { exception_type: 'NonZeroAgentExitCodeError' } },
+      ],
+    },
+    trace,
+  );
+  const envelope = checkpointRecoveryEnvelopeSchema.parse(
+    JSON.parse(
+      (await collected.files.required(collected.recovery.envelope ?? '')).toString('utf8'),
+    ),
+  );
+  expect({
+    trace: envelope.trace?.file.path,
+    recorded_failure: envelope.recorded_failure?.path,
+  }).toStrictEqual({
+    trace: publicPath,
+    recorded_failure: record.replace('trial.json', 'recorded-failure.json'),
+  });
+  await expect(verify(collected)).resolves.toMatchObject({
+    outcomes: [{ verdict: 'incomplete' }],
+  });
 });
