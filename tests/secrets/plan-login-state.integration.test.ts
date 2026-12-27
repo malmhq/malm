@@ -5,13 +5,16 @@ import { join } from 'node:path';
 import { and, eq, sql, type SQL } from 'drizzle-orm';
 import { afterAll, beforeAll, expect, test } from 'vitest';
 import { canonicalJson, toJsonValue } from '@malm/contracts';
+import type { PlanAuth } from '@malm/eval-contracts';
 import { applyTrialCapture } from '../../apps/api/src/evals/executions/controller/capture/plans-apply.ts';
 import { trialCaptureStateSchema } from '../../apps/api/src/evals/executions/controller/capture/trial-capture.schema.ts';
 import { secrets } from '../../apps/api/src/evals/database/tables/secrets.ts';
-import { trialExecutionFailureCause } from '../../apps/evals/src/supervision/capture/trial-failure.ts';
+import { trialRecord } from '../../apps/evals/src/supervision/capture/collect.fixture.ts';
+import { readTrialExecutionFailure } from '../../apps/evals/src/supervision/capture/trial-failure.ts';
 import { dbUrl, runCli } from '../support/disposable-postgres.fixture.ts';
 import { createFinishedExecution } from '../support/finished-run.fixture.ts';
 import { startFakeS3 } from '../support/object-storage.fixture.ts';
+import { savePlanLogin } from '../support/plan-login.fixture.ts';
 import { fixture, headers, orgA, orgB, useSecretSuite } from './secret-suite.fixture.ts';
 
 useSecretSuite();
@@ -21,7 +24,8 @@ const chatgptLogin = JSON.stringify({
   auth_mode: 'chatgpt',
   tokens: { access_token: 'synthetic-access', account_id: 'synthetic-account', refresh_token: '' },
 });
-const refused = 'Failed to refresh token status=400 Bad Request';
+const refused =
+  '2026-12-01T10:04:00.000000Z ERROR codex_login::auth::manager: Failed to refresh token status=400 Bad Request';
 const facts = {
   input_tokens: null,
   cached_tokens: null,
@@ -56,21 +60,52 @@ const provider = async () => {
     .items.find((item) => item.id === 'openai');
 };
 
-/** What the capture reports for a trial that ended with this agent error, or completed. */
-const outcome = (executionId: string, error: string | null) =>
-  error === null
-    ? {}
-    : {
-        status: 'failed' as const,
-        failure: trialExecutionFailureCause({
-          exception: { exception_type: 'NonZeroAgentExitCodeError', exception_message: error },
-          executionId,
-          authKind: 'chatgpt-plan',
-        }),
-      };
+const agents = {
+  'claude-plan': { harness: 'claude', model: 'anthropic/model-a', host: 'anthropic' },
+  'chatgpt-plan': { harness: 'codex', model: 'openai/model-a', host: 'openai' },
+  'opencode-go-plan': { harness: 'opencode', model: 'deepseek/model-a', host: 'opencode-go' },
+};
 
-/** One started ChatGPT-plan trial whose capture the controller applies, ending as `error` says. */
-const runTrial = async (error: string | null) => {
+/** What the capture reports for a trial whose agent wrote this log, or that completed. */
+const outcome = async (executionId: string, plan: PlanAuth, log: string | null) => {
+  if (log === null) {
+    return {};
+  }
+  // Harbor keeps the command and the output's ends in the exception; the log file has every event.
+  const handoff = {
+    version: 1,
+    execution_id: executionId,
+    trial_id: 'trial',
+    task_execution_id: randomUUID(),
+    task_finished_at: '2026-12-01T10:04:00.000Z',
+    outcome: 'failed',
+    capture_gaps: [],
+    step_result: {
+      step_name: 'task',
+      agent_result: null,
+      verifier_result: null,
+      exception_info: {
+        exception_type: 'NonZeroAgentExitCodeError',
+        exception_message: `Command failed (exit 1): agent\nstdout: ${log}\nstderr: None`,
+        exception_traceback: '',
+        occurred_at: '2026-12-01T10:04:00.000Z',
+      },
+      agent_execution: null,
+      verifier: null,
+    },
+  };
+  const failure = await readTrialExecutionFailure({
+    read: (path) =>
+      Promise.resolve(Buffer.from(path.endsWith('.json') ? JSON.stringify(handoff) : log)),
+    trial: { ...trialRecord(), status: 'failed' },
+    harbor: 'harbor',
+    authKind: plan,
+  });
+  return { status: 'failed' as const, failure };
+};
+
+/** One started plan trial whose capture the controller applies, ending as its agent log says. */
+const runTrial = async (log: string | null, plan: PlanAuth = 'chatgpt-plan') => {
   const { db, controller } = fixture();
   expect.assert(controller);
   const run = await createFinishedExecution({
@@ -79,18 +114,7 @@ const runTrial = async (error: string | null) => {
     store: s3.store,
     bucket,
     orgId: orgA,
-    overrides: {
-      agents: {
-        trials: [
-          {
-            harness: 'codex',
-            model: 'openai/model-a',
-            host: 'openai',
-            auth: { kind: 'chatgpt-plan' },
-          },
-        ],
-      },
-    },
+    overrides: { agents: { trials: [{ ...agents[plan], auth: { kind: plan } }] } },
   });
   const trialId = String(run.trialIds[0]);
   const stored =
@@ -102,7 +126,7 @@ const runTrial = async (error: string | null) => {
   expect.assert(state.manifest);
   expect.assert(native);
   expect.assert(state.verified);
-  state.manifest.attempts[0] = { ...native, ...outcome(run.executionId, error) };
+  state.manifest.attempts[0] = { ...native, ...(await outcome(run.executionId, plan, log)) };
   // The sealed hash must name the changed manifest.
   state.sha256 = canonicalJson(toJsonValue(state.manifest)).hash;
   state.verified = { ...state.verified, sha256: state.sha256 };
@@ -246,4 +270,86 @@ test.skipIf(!dbUrl)(
     await record(orgA, false);
     expect(await saved()).toStrictEqual(before);
   },
+);
+
+const events = (...lines: object[]) => lines.map((line) => JSON.stringify(line)).join('\n');
+
+/** For each plan: the phrases a product can print, and the agent's own report of a refusal. */
+const logs: [PlanAuth, string, string[]][] = [
+  [
+    'claude-plan',
+    events(
+      {
+        type: 'user',
+        message: {
+          content: [{ type: 'tool_result', content: 'Failed to authenticate. API Error: 401' }],
+        },
+      },
+      { type: 'assistant', message: { content: 'Failed to authenticate. API Error: 401' } },
+      { type: 'result', is_error: true, result: 'Reached the maximum number of turns.' },
+    ),
+    [
+      events({
+        type: 'result',
+        is_error: true,
+        api_error_status: 401,
+        result: 'Failed to authenticate. API Error: 401 OAuth access token has expired.',
+      }),
+    ],
+  ],
+  [
+    'chatgpt-plan',
+    events(
+      {
+        type: 'item.completed',
+        item: {
+          type: 'command_execution',
+          aggregated_output: `please log out and sign in again\n${refused}`,
+        },
+      },
+      { type: 'item.completed', item: { type: 'agent_message', text: refused } },
+      { type: 'turn.failed', error: { message: 'stream disconnected' } },
+    ),
+    [
+      refused,
+      events({
+        type: 'turn.failed',
+        error: { message: 'Your access token could not be refreshed. Please sign in again.' },
+      }),
+    ],
+  ],
+  [
+    'opencode-go-plan',
+    events({
+      type: 'tool_use',
+      part: { state: { metadata: { type: 'error', statusCode: 401 } } },
+    }),
+    [events({ type: 'error', error: { name: 'APIError', data: { statusCode: 401 } } })],
+  ],
+];
+
+test.skipIf(!dbUrl).each(logs)(
+  'only the %s agent saying so marks its login, not what a product printed',
+  async (plan, printed, refusals) => {
+    const { db } = fixture();
+    await db.delete(secrets).where(and(eq(secrets.org_id, orgA), eq(secrets.name, plan)));
+    await savePlanLogin(db, orgA, plan);
+    const needsSignIn = async () => {
+      const [row] = await db
+        .select()
+        .from(secrets)
+        .where(and(eq(secrets.org_id, orgA), eq(secrets.name, plan)));
+      return row?.sign_in_required_at !== null;
+    };
+
+    await runTrial(printed, plan);
+    expect(await needsSignIn()).toBe(false);
+
+    for (const refusal of refusals) {
+      await db.update(secrets).set({ sign_in_required_at: null }).where(eq(secrets.name, plan));
+      await runTrial(`${printed}\n${refusal}`, plan);
+      expect(await needsSignIn()).toBe(true);
+    }
+  },
+  120_000,
 );
