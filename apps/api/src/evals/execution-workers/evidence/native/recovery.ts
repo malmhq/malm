@@ -150,15 +150,10 @@ const verifyFrozenTrace = async (
   );
 };
 
-const verifyRecordedFailure = async (
-  { native, trial }: Recovery,
-  recordedFailure: Reference,
-  trace: Envelope['trace'],
-) => {
+const verifyRecordedFailure = async ({ native, trial }: Recovery, recordedFailure: Reference) => {
   if (
-    trace ||
     recordedFailure.path !==
-      `trials/${trial.trial_id}/attempts/${String(trial.attempt)}/recorded-failure.json`
+    `trials/${trial.trial_id}/attempts/${String(trial.attempt)}/recorded-failure.json`
   ) {
     throw invalidMinimum();
   }
@@ -185,7 +180,11 @@ const verifyRecoveryEvidence = async (
     usable = await verifyFrozenTrace(recovery, trace);
   }
   if (recordedFailure) {
-    await verifyRecordedFailure(recovery, recordedFailure, trace);
+    // It stands in for a trace, so it never comes with a usable one.
+    if (usable) {
+      throw invalidMinimum();
+    }
+    await verifyRecordedFailure(recovery, recordedFailure);
     usable = true;
   }
   return usable;

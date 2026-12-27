@@ -157,7 +157,6 @@ export const retainRecoveryMinimum = async (
   const recordedFailure = resolved.usable
     ? undefined
     : await retainRecordedFailure(files, trial, record);
-  const trace = recordedFailure ? null : resolved.trace;
   const missing = checkpointRecoveryMissing(trial, resolved.usable || Boolean(recordedFailure));
   const envelope = checkpointRecoveryEnvelopeSchema.parse({
     schema_version: 1,
@@ -166,7 +165,7 @@ export const retainRecoveryMinimum = async (
     execution_sha256: digest(await files.required('execution.json')),
     record_sha256: digest(await files.required(record)),
     diagnostic: checkpointNativeDiagnostic(execution),
-    trace,
+    trace: resolved.trace,
     ...(recordedFailure ? { recorded_failure: recordedFailure } : {}),
     missing,
   });
