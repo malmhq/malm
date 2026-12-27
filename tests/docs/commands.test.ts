@@ -104,5 +104,5 @@ test('every malm command and flag in the Skills and setup docs exists in the CLI
     }),
   ).toStrictEqual([]);
   expect(problemIn(program, 'eval execute --evaluation ID --start-now')).not.toBeNull();
-  expect(problemIn(program, 'ai-providers connect')).not.toBeNull();
+  expect(problemIn(program, 'ai-providers disconnect')).not.toBeNull();
 });

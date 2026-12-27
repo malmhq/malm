@@ -12,7 +12,9 @@ import type * as Results from '../../../apps/api/src/evals/results/controller.ts
 import { copiesAtOnce } from '../../../apps/api/src/evals/executions/controller/capture/transfers.ts';
 import { claimControllerSavedAction } from '../../../apps/api/src/evals/executions/controller/actions/saved.ts';
 import { grantControllerSavedTransfer } from '../../../apps/api/src/evals/executions/controller/actions/saved-grade.ts';
+import { recordReviewerLogin } from '../../../apps/api/src/evals/executions/controller/saved/reviewer-login.ts';
 import { dbUrl } from '../../support/disposable-postgres.fixture.ts';
+import { planLoginNeedsSignIn, savePlanLogin } from '../../support/plan-login.fixture.ts';
 import {
   controller,
   evaluation,
@@ -181,6 +183,33 @@ describe.skipIf(!dbUrl)('saved execution actions through HTTP and PostgreSQL', (
       review: { state: counts.failed ? 'failed' : 'completed', total: 1, ...counts },
       verdict: 'incomplete',
     });
+  });
+  test('a reviewer refused by its plan marks the login', async () => {
+    const execution = id(33),
+      request = id(233);
+    await insertExecution({
+      execution,
+      request,
+      status: 'completed',
+      report: true,
+      state: 'finished',
+    });
+    await savePlanLogin(suite.admin, org, 'claude-plan');
+    await suite.admin.execute(sql`INSERT INTO malm.trial_actions
+      (execution_id,request_id,trial_id,org_id,attempt,kind,state,grade_id,native_checkpoint,claimed_at)
+      SELECT execution_id,request_id,trial_id,org_id,attempt,'review','requested',${id(333)}::uuid,checkpoint,clock_timestamp()
+      FROM malm.attempts WHERE execution_id=${execution}::uuid`);
+
+    await recordReviewerLogin(
+      suite.controllerDb,
+      { org_id: org, execution_id: execution, request_id: request, trial_id: trial.trial_id },
+      {
+        agent: { auth: { kind: 'claude-plan' } },
+        errors: [{ explanation: 'Cause: Failed to authenticate. API Error: 401' }],
+      },
+    );
+
+    expect(await planLoginNeedsSignIn(suite.admin, org)).toBe(true);
   });
   describe('saved actions', () => {
     const gradeBody = (baseline: string, request: string) => ({

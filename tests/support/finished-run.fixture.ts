@@ -100,6 +100,8 @@ export interface FinishedExecutionInput {
   }) => Promise<void>;
   /** Settings over one repetition, which is two trials. */
   settings?: { repetitions: number };
+  /** Replaces parts of the fixture's eval, such as its coding agents. */
+  overrides?: { agents: unknown };
   /** Matrix ordinals of the trials the run selected; the whole matrix by default. */
   selected?: number[];
   /** Reviews to put on every trial in the stored results; the trials carry none by default. */
@@ -176,6 +178,7 @@ export const createFinishedExecution = async ({
   withResults = true,
   reviews = [],
   settings,
+  overrides,
   selected,
   stage,
   adjustTrial,
@@ -189,6 +192,7 @@ export const createFinishedExecution = async ({
     ...fixtureConfig,
     evaluation_id: evaluationId,
     scenarios: fixtureConfig.scenarios.slice(0, 1),
+    ...overrides,
     settings: { repetitions: 1, concurrency: 1, ...settings },
   });
   const selection = selectionOf(config, selected);

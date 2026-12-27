@@ -13,6 +13,8 @@ const savedSchema = z.strictObject({
   connected_at: z.iso.datetime(),
   expires_at: z.iso.datetime().optional(),
   plan_type: z.string().max(64).optional(),
+  /** Since when the plan login has needed a new sign-in: a run found it refused or unable to renew. */
+  sign_in_required_since: z.iso.datetime().optional(),
 });
 /**
  * A model provider and how the organization is connected to it. With both a plan login and an API

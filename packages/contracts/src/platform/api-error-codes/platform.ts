@@ -209,7 +209,8 @@ export const platformErrorCodes = {
   },
   SECRET_VALUE_INVALID: {
     status: 400,
-    meaning: 'The secret value is missing, or was supplied for an OAuth secret that takes none.',
+    meaning:
+      'The secret value is missing, has the wrong form, or was supplied for an OAuth secret that takes none.',
   },
   SECRET_VALUE_UNAVAILABLE: {
     status: 409,

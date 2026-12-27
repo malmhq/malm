@@ -27,7 +27,7 @@ const reviewerModel = (site: SavedTrialSite, agent: SavedAgent) => {
 };
 
 /** The reviewer block when eval.json names one, else the trial's own coding agent. */
-const reviewerAgent = (site: SavedTrialSite) => {
+export const reviewerAgent = (site: SavedTrialSite) => {
   const { run, trial, work } = site;
   const selected = trialForId(run.scope.execution_id, work.config, trial.trial_id);
   const agent = selected && work.config.agents.trials[selected.coding_agent_index];

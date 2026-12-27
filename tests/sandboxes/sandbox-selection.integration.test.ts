@@ -402,6 +402,7 @@ test.skipIf(!dbUrl)(
       code: 'SANDBOX_DOCKER_UNSUPPORTED',
       message: `The ${provider} sandbox cannot run Docker inside a trial. environment.docker works on e2b and slashinfra.`,
       hint: 'Run malm sandboxes use <e2b|slashinfra> --secret <name>, or remove environment.docker from eval.json.',
+      fix: { command: 'malm sandboxes list', actor: 'agent' },
     });
 
     await malm(['sandboxes', 'use', 'docker']);
@@ -422,5 +423,15 @@ test.skipIf(!dbUrl)(
         expect.objectContaining({ code: 'SANDBOX_DOCKER_UNSUPPORTED' }),
       );
     }
+
+    await fixture().db.execute(
+      sql`UPDATE malm.secrets SET status = 'disabled' WHERE name = 'si-docker'`,
+    );
+    expect(await previewBlockers(id)).toContainEqual(
+      expect.objectContaining({
+        code: 'SANDBOX_SECRET_REQUIRED',
+        fix: { command: 'malm secrets add slashinfra --use sandbox', actor: 'user' },
+      }),
+    );
   },
 );

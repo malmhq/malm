@@ -17,6 +17,7 @@ import {
   reservationRejected,
 } from './allowance.ts';
 import { scopeControllerSecrets } from '../executions/controller/credential-gates.ts';
+import { recordAnalystLogin } from './analyst-login.ts';
 
 type AnalysisStep = z.infer<typeof analysisStepSchema>;
 
@@ -313,6 +314,7 @@ export const finishAnalysis = (
         reserved_operations: 0n,
       })
       .where(and(eq(analyses.org_id, row.org_id), eq(analyses.id, row.id)));
+    await recordAnalystLogin(client, row, result);
   });
 
 export const analysisOrganizationLive = (
