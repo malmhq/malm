@@ -31,6 +31,8 @@ Open source under Apache 2.0. Runs on your own machine.
 
 ## Get started
 
+To let your coding agent do it, follow [the setup flow](https://docs.malmhq.com/getting-started#let-your-agent-set-it-up).
+
 No server of your own? Try [Malm Cloud](https://docs.malmhq.com/guides/malm-cloud). To run your own server:
 
 You need:
@@ -44,7 +46,7 @@ You need:
 Install the CLI and start a local server:
 
 ```sh
-npm install -g @malmhq/malm
+npm install -g @malmhq/malm@latest
 malm server up
 ```
 

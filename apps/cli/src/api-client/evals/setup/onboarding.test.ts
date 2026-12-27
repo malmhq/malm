@@ -117,7 +117,7 @@ test('with no origin and no local server, status and initialization still work a
   ]);
   const draft = await initializeEvaluation(packageRoot);
   expect(draft.next_action).toBeNull();
-  expect(draft.account_setup.instructions).toMatch(
+  expect(draft.account_setup?.instructions).toMatch(
     /^No Malm server is selected\. Start the local server with malm server up/u,
   );
 });
@@ -342,7 +342,7 @@ test('initialization keeps selected account scope and separates access verificat
   expect({
     next: result.next_action,
     setup: result.setup_action,
-    credential: result.account_setup.credential_action,
+    credential: result.account_setup?.credential_action,
   }).toStrictEqual({
     next: { argv: [...prefix, 'whoami'], cwd: directory },
     setup: {

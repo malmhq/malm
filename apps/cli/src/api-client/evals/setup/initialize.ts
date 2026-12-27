@@ -5,10 +5,16 @@ import { basename, dirname, join, resolve } from 'node:path';
 import { homedir } from 'node:os';
 import { CliError } from '../../../errors.ts';
 import { evaluationSetupConfigSchema } from '@malm/eval-contracts';
-import { cliStarter, evaluationStarter, mcpStdioStarter, pluginStarter } from './starter.ts';
+import {
+  cliStarter,
+  evaluationStarter,
+  mcpStdioStarter,
+  pluginStarter,
+  starterChoices,
+} from './starter.ts';
 import type { z } from 'zod';
-import type { accountOptionsSchema } from '../../account.schema.ts';
-import { accountGuidance, accountOptionArguments } from '../../account.ts';
+import { accountOptionsSchema } from '../../account.schema.ts';
+import { accountGuidance, accountOptionArguments, whoAmI } from '../../account.ts';
 import { shellArgument } from '../../../presentation.ts';
 import { repairSkills } from '../../management/lifecycle.ts';
 import { errorCode } from '@malm/os-compat';
@@ -195,6 +201,34 @@ const reviewNotes = (starter: ReturnType<typeof chooseStarter>, malmArgv: readon
   'Initialization makes no model calls. Executing the evaluation may incur provider charges.',
 ];
 
+/** Whether this CLI is already signed in; then `--init` says nothing about signing in. */
+const isSignedIn = (options: z.input<typeof accountOptionsSchema>) =>
+  whoAmI(accountOptionsSchema.parse(options)).then(
+    () => true,
+    (error: unknown) => {
+      if (error instanceof CliError) {
+        return false;
+      }
+      throw error;
+    },
+  );
+
+/** Guidance and next step for a CLI that may still need to sign in. */
+const accessFor = async (options: z.input<typeof accountOptionsSchema>) => {
+  if (await isSignedIn(options)) {
+    return { server_access: 'signed_in', account_setup: null, next_action: null };
+  }
+  const access = await accountGuidance(options);
+  return {
+    server_access: 'not_checked',
+    account_setup: access,
+    // With no server chosen, whoami would only fail ORIGIN_REQUIRED; account_setup says how to start one.
+    next_action: access.verification_action.argv.includes('--api-origin')
+      ? access.verification_action
+      : null,
+  };
+};
+
 export const initializeEvaluation = async (
   packageRoot: string,
   selected = 'eval.json',
@@ -208,9 +242,7 @@ export const initializeEvaluation = async (
       'Correct --source, --command or --url and repeat setup --init.',
     );
   }
-  const account = options;
-  const access = await accountGuidance(account);
-  const malmArgv = ['malm', ...(await accountOptionArguments(account))];
+  const malmArgv = ['malm', ...(await accountOptionArguments(options))];
   const setup = {
     argv: [...malmArgv, 'eval', 'setup', '--config', resolve(selected)],
     cwd: process.cwd(),
@@ -231,15 +263,17 @@ export const initializeEvaluation = async (
     status: 'draft_created',
     config_path: path,
     skills: lifecycle.skills,
-    server_access: 'not_checked',
+    ...(await accessFor(options)),
     uploaded: false,
     execution_submitted: false,
-    review: reviewNotes(starter, malmArgv),
-    account_setup: access,
-    // With no server chosen, whoami would only fail ORIGIN_REQUIRED; account_setup says how to start one.
-    next_action: access.verification_action.argv.includes('--api-origin')
-      ? access.verification_action
-      : null,
+    review: [
+      ...reviewNotes(starter, malmArgv),
+      ...(options.interface || options.url
+        ? []
+        : [
+            `This is the remote MCP server starter. For another product, delete the file and repeat setup --init with ${starterChoices}.`,
+          ]),
+    ],
     setup_action: { ...setup, argv: [...setup.argv.slice(0, -1), path] },
   };
 };

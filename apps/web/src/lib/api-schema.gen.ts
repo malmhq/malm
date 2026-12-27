@@ -3618,7 +3618,7 @@ export interface components {
                         kind: "env";
                         from_env: string;
                     } | {
-                        /** @description Name of an organization trial secret whose value this variable receives. */
+                        /** @description Name of an organization trial secret whose value this variable receives. Its owner adds it with malm secrets add <name> --use trial --destination <product origin> in their own terminal. */
                         secret: string;
                         /**
                          * Format: uuid
@@ -4267,7 +4267,7 @@ export interface components {
                         kind: "env";
                         from_env: string;
                     } | {
-                        /** @description Name of an organization trial secret whose value this variable receives. */
+                        /** @description Name of an organization trial secret whose value this variable receives. Its owner adds it with malm secrets add <name> --use trial --destination <product origin> in their own terminal. */
                         secret: string;
                         /**
                          * Format: uuid
@@ -4923,7 +4923,7 @@ export interface components {
                         kind: "env";
                         from_env: string;
                     } | {
-                        /** @description Name of an organization trial secret whose value this variable receives. */
+                        /** @description Name of an organization trial secret whose value this variable receives. Its owner adds it with malm secrets add <name> --use trial --destination <product origin> in their own terminal. */
                         secret: string;
                         /**
                          * Format: uuid
@@ -6562,7 +6562,7 @@ export interface components {
                         kind: "env";
                         from_env: string;
                     } | {
-                        /** @description Name of an organization trial secret whose value this variable receives. */
+                        /** @description Name of an organization trial secret whose value this variable receives. Its owner adds it with malm secrets add <name> --use trial --destination <product origin> in their own terminal. */
                         secret: string;
                         /**
                          * Format: uuid
@@ -7797,7 +7797,7 @@ export interface components {
                         kind: "env";
                         from_env: string;
                     } | {
-                        /** @description Name of an organization trial secret whose value this variable receives. */
+                        /** @description Name of an organization trial secret whose value this variable receives. Its owner adds it with malm secrets add <name> --use trial --destination <product origin> in their own terminal. */
                         secret: string;
                         /**
                          * Format: uuid
@@ -9491,7 +9491,7 @@ export interface components {
                         kind: "env";
                         from_env: string;
                     } | {
-                        /** @description Name of an organization trial secret whose value this variable receives. */
+                        /** @description Name of an organization trial secret whose value this variable receives. Its owner adds it with malm secrets add <name> --use trial --destination <product origin> in their own terminal. */
                         secret: string;
                         /**
                          * Format: uuid

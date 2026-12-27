@@ -118,9 +118,10 @@ test('the malm-on-malm eval runs Claude Code, Codex and OpenCode on the publishe
       'choose-sandbox',
       'share-run-publicly',
       'public-vs-private-runs',
+      'one-prompt-setup',
     ],
   });
-  // The docs own the setup prompt; the eval must paste it word for word.
+  // The docs and the web app own the setup prompts; the eval must paste them word for word.
   const expected = await docsPrompts();
   expect(
     Object.fromEntries(
@@ -128,6 +129,6 @@ test('the malm-on-malm eval runs Claude Code, Codex and OpenCode on the publishe
         .filter((scenario) => scenario.id in expected)
         .map((scenario) => [scenario.id, scenario.prompt]),
     ),
-    'A docs prompt changed: run pnpm acceptance:sync-prompts',
+    'A docs or web prompt changed: run pnpm acceptance:sync-prompts',
   ).toStrictEqual(expected);
 });
