@@ -163,34 +163,44 @@ export const measureAnalysis = (
   return measurements.map((item) => analysisMeasurementSchema.parse(item));
 };
 
-const assertKnownPatternScopes = (patterns: Pattern[], observations: AnalysisObservation[]) => {
-  const executions = new Set(observations.map((entry) => entry.execution_id));
-  const scenarios = new Set(observations.map((entry) => entry.scenario_id));
-  for (const pattern of patterns) {
-    if (
-      pattern.execution_ids?.some((id) => !executions.has(id)) ||
-      pattern.scenario_ids?.some((id) => !scenarios.has(id))
-    ) {
-      throw new EvaluationError(resultsErrors.patternUnknownScope());
-    }
-  }
-};
+const hasKnownScope = (pattern: Pattern, observations: AnalysisObservation[]) =>
+  (pattern.execution_ids ?? []).every((id) =>
+    observations.some((entry) => entry.execution_id === id),
+  ) &&
+  (pattern.scenario_ids ?? []).every((id) =>
+    observations.some((entry) => entry.scenario_id === id),
+  );
 
-const assertKnownFindingReferences = (
-  output: AnalystOutput,
+type Finding = AnalystOutput['findings'][number];
+
+const unlinked = 'A link to a measurement or pattern that does not exist was removed.';
+
+const linkCount = (finding: Finding) =>
+  [...(finding.pattern_ids ?? []), ...(finding.measurement_ids ?? [])].length;
+
+const withKnownReferences = (
+  finding: Finding,
   patterns: Pattern[],
   measurements: Measurement[],
-) => {
-  for (const finding of output.findings) {
-    if (
-      (finding.pattern_ids ?? []).some((id) => !patterns.some((pattern) => pattern.id === id)) ||
-      (finding.measurement_ids ?? []).some((id) => !measurements.some((item) => item.id === id))
-    ) {
-      throw new EvaluationError(resultsErrors.findingUnknownMeasurement());
-    }
-  }
+): Finding => {
+  const known = (ids: string[], items: { id: string }[]) =>
+    ids.filter((id) => items.some((item) => item.id === id));
+  const kept = {
+    ...finding,
+    ...(finding.pattern_ids ? { pattern_ids: known(finding.pattern_ids, patterns) } : {}),
+    ...(finding.measurement_ids
+      ? { measurement_ids: known(finding.measurement_ids, measurements) }
+      : {}),
+  };
+  return linkCount(kept) === linkCount(finding)
+    ? finding
+    : { ...kept, limitations: [...finding.limitations, unlinked] };
 };
 
+/**
+ * A pattern or link the recorded interactions cannot back is removed, never published. The
+ * analyst writes these IDs freely, so one wrong ID must not cost the other findings.
+ */
 export const validateMeasurementReferences = (
   output: AnalystOutput,
   observations: AnalysisObservation[],
@@ -199,13 +209,22 @@ export const validateMeasurementReferences = (
   if (new Set(patterns.map((item) => item.id)).size !== patterns.length) {
     throw new EvaluationError(resultsErrors.patternIdDuplicate());
   }
-  assertKnownPatternScopes(patterns, observations);
-  const measurements = measureAnalysis(observations, patterns);
-  for (const pattern of patterns) {
-    if (!measurements.some((item) => item.pattern_id === pattern.id && (item.value ?? 0) > 0)) {
-      throw new EvaluationError(resultsErrors.patternNotMatched(pattern.id));
-    }
-  }
-  assertKnownFindingReferences(output, patterns, measurements);
-  return measurements;
+  const scoped = patterns.filter((pattern) => hasKnownScope(pattern, observations));
+  const candidates = measureAnalysis(observations, scoped);
+  const matched = scoped.filter((pattern) =>
+    candidates.some((item) => item.pattern_id === pattern.id && (item.value ?? 0) > 0),
+  );
+  const measurements = candidates.filter(
+    (item) => !item.pattern_id || matched.some((pattern) => pattern.id === item.pattern_id),
+  );
+  return {
+    output: {
+      ...output,
+      findings: output.findings.map((finding) =>
+        withKnownReferences(finding, matched, measurements),
+      ),
+      ...(output.patterns ? { patterns: matched } : {}),
+    },
+    measurements,
+  };
 };

@@ -9,6 +9,7 @@ import { prepareTraceArtifacts } from '../../artifacts/evaluation/prepare-trace-
 import { prepareBundleAnalysis } from '../bundles/prepare.ts';
 import { analyzeBundleEvidence } from '../bundles/analyze.ts';
 import { executeProviderReview } from '../../../execution/review/provider/execute.ts';
+import { prepareSingleBundle } from './bundle.fixture.ts';
 import { savedAnalysisSchema } from '@malm/eval-contracts';
 import { isJsonObject, type JsonValue } from '@malm/contracts';
 
@@ -388,26 +389,9 @@ test('a failed analyst saves its redacted cause in the analysis message', async 
   const root = await mkdtemp(join(tmpdir(), 'malm-failed-analysis-'));
   vi.stubEnv('MALM_HOME', join(root, 'home'));
   try {
-    const fixture = await createReviewFixture(join(root, 'home'));
-    const results = await readResults(fixture.config.evaluation_id, {
-      execution_id: fixture.executionId,
-    });
-    const traces = await prepareTraceArtifacts(results, '2026-10-30T00:00:00Z', { complete: true });
-    const artifact = toEvaluationResultsArtifact(results, '2026-10-30T00:00:00Z', {
-      tracePaths: new Map(traces.map((item) => [item.trace.trial_id, item.path])),
-    });
-    const directory = join(root, 'source');
-    await mkdir(join(directory, 'traces'), { recursive: true });
-    await writeFile(
-      join(directory, 'results.json'),
-      JSON.stringify({ ...artifact, schema_version: '0.4.0' }),
-    );
-    for (const trace of traces) {
-      await writeFile(join(directory, trace.path), JSON.stringify(trace.trace));
-    }
     const output = join(root, 'review');
     const result = await analyzeBundleEvidence(
-      await prepareBundleAnalysis([directory]),
+      await prepareSingleBundle(root),
       {
         harness: 'claude',
         model: 'anthropic/fixture-model',
@@ -437,26 +421,9 @@ const failedAnalystMessage = async (error: string, logs: string[]) => {
   const root = await mkdtemp(join(tmpdir(), 'malm-failed-analyst-'));
   vi.stubEnv('MALM_HOME', join(root, 'home'));
   try {
-    const fixture = await createReviewFixture(join(root, 'home'));
-    const results = await readResults(fixture.config.evaluation_id, {
-      execution_id: fixture.executionId,
-    });
-    const traces = await prepareTraceArtifacts(results, '2026-10-30T00:00:00Z', { complete: true });
-    const artifact = toEvaluationResultsArtifact(results, '2026-10-30T00:00:00Z', {
-      tracePaths: new Map(traces.map((item) => [item.trace.trial_id, item.path])),
-    });
-    const directory = join(root, 'source');
-    await mkdir(join(directory, 'traces'), { recursive: true });
-    await writeFile(
-      join(directory, 'results.json'),
-      JSON.stringify({ ...artifact, schema_version: '0.4.0' }),
-    );
-    for (const trace of traces) {
-      await writeFile(join(directory, trace.path), JSON.stringify(trace.trace));
-    }
     const output = join(root, 'review');
     await analyzeBundleEvidence(
-      await prepareBundleAnalysis([directory]),
+      await prepareSingleBundle(root),
       {
         harness: 'claude',
         model: 'anthropic/fixture-model',
