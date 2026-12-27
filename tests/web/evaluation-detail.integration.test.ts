@@ -83,7 +83,9 @@ const createEvaluation = (page: Page, organizationId: string, extra = 0) =>
           ...Array.from({ length: extra }, (_, index) => ({
             id: `extra-${String(index)}`,
             prompt: 'List the items in stock.',
-            expectations: [{ id: 'task-outcome', text: 'Gives the list of items.' }],
+            expectations: [
+              { id: `extra-${String(index)}-outcome`, text: 'Gives the list of items.' },
+            ],
           })),
         ],
       },
