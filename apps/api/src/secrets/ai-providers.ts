@@ -9,7 +9,7 @@ import { changeSecret } from './service.ts';
 type Provider = z.infer<typeof modelProviderSchema>;
 
 /** The plan secret a provider's login is saved as; its API key is the `model` secret named after it. */
-const plans: Partial<Record<Provider, PlanAuth>> = {
+export const providerPlans: Partial<Record<Provider, PlanAuth>> = {
   anthropic: 'claude-plan',
   openai: 'chatgpt-plan',
   'opencode-go': 'opencode-go-plan',
@@ -25,7 +25,7 @@ type Row = Awaited<ReturnType<typeof activeSecrets>>[number];
 
 /** Everything saved for a provider, the plan login first: it is the one the state describes. */
 const credentialsOf = (provider: Provider, rows: Row[]) => [
-  ...rows.filter(({ use, name }) => use === 'plan' && name === plans[provider]),
+  ...rows.filter(({ use, name }) => use === 'plan' && name === providerPlans[provider]),
   ...rows.filter(({ use, name }) => use === 'model' && name === provider),
 ];
 

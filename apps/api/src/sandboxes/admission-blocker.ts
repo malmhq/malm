@@ -43,8 +43,8 @@ const missingSecretBlocker = async (client: Transaction, orgId: string) => {
   return {
     code: 'SANDBOX_SECRET_REQUIRED' as const,
     message: `The ${provider} sandbox has no active sandbox secret.`,
-    hint: `Add one with malm secrets add <name> --use sandbox, then run malm sandboxes use ${provider} --secret <name>.`,
-    fix: { command: `malm secrets add ${provider} --use sandbox`, actor: 'user' as const },
+    hint: `Run malm sandboxes connect ${provider} --wait, then run the evaluation again.`,
+    fix: { command: `malm sandboxes connect ${provider} --wait`, actor: 'user' as const },
   };
 };
 

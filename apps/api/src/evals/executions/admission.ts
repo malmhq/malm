@@ -8,7 +8,6 @@ import { and, eq } from 'drizzle-orm';
 import { secrets } from '../database/tables/secrets.ts';
 import {
   type inputManifestSchema,
-  modelKeyVariable,
   modelProviderSchema,
   modelRouteForAgent,
   evalAgentCredentialEnv,
@@ -19,7 +18,7 @@ import {
 import type { z } from 'zod';
 import { ApiError, type SandboxProvider } from '@malm/contracts';
 import { sandboxAdmissionBlocker } from '../../sandboxes/admission-blocker.ts';
-import { planBlockers } from './plan-admission.ts';
+import { modelKeyFix, planBlockers } from './plan-admission.ts';
 import {
   secretCredentials,
   environmentCredentials,
@@ -267,11 +266,7 @@ const modelSecretBlockers = async (client: Transaction, config: EvalConfig) => {
       blockers.push({
         code: 'SANDBOX_MODEL_SECRET_MISSING',
         message: `The ${agent.harness} agent on ${agent.model} pays with an API key, but no active model secret named "${provider}" is saved.`,
-        hint: `Run malm secrets add ${provider} --use model --from-env ${modelKeyVariable[provider]}, then run the evaluation again.`,
-        fix: {
-          command: `malm secrets add ${provider} --use model --from-env ${modelKeyVariable[provider]}`,
-          actor: 'user',
-        },
+        ...(await modelKeyFix(client, provider)),
       });
     }
   }

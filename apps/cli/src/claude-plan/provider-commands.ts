@@ -168,7 +168,7 @@ const registerProviderConnect = (
       },
       page: (name) => `/settings/ai-providers?connect=${name}`,
       state: async (account, name) => {
-        const { items } = await requestApiJson(
+        const { items, claude_sign_in: claudeSignIn } = await requestApiJson(
           {
             origin: account.origin,
             key: account.key,
@@ -176,7 +176,20 @@ const registerProviderConnect = (
           },
           aiProviderListSchema,
         );
-        const connected = items.some((item) => item.id === name && item.state === 'connected');
+        const saved = items.find((item) => item.id === name);
+        const dead = saved !== undefined && 'sign_in_required_since' in saved;
+        if (dead && name === 'anthropic' && !claudeSignIn) {
+          throw new CliError(
+            {
+              code: 'PLAN_SIGN_IN_UNAVAILABLE',
+              message:
+                'The Claude plan login needs a new sign-in, which this server cannot do in the browser.',
+              hint: `Run ${accountCommand(account, 'ai-providers', 'add', 'claude-plan')}.`,
+            },
+            'external',
+          );
+        }
+        const connected = saved?.state === 'connected' && !dead;
         return { status: connected ? 'connected' : 'pending' };
       },
     },
