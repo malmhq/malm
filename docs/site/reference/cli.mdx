@@ -36,7 +36,7 @@ These options apply to every command.
 
 See, add and remove the plan logins and model API keys that run agents
 
-Subcommands: `malm ai-providers add`, `malm ai-providers list`, `malm ai-providers remove`.
+Subcommands: `malm ai-providers add`, `malm ai-providers list`, `malm ai-providers models`, `malm ai-providers remove`.
 
 ### `malm ai-providers add`
 
@@ -78,6 +78,12 @@ Options:
 ### `malm ai-providers list`
 
 Show the plan logins and model API keys saved for the selected organization: kind, secret name, provider and status; never a value
+
+No arguments or options.
+
+### `malm ai-providers models`
+
+List the model names each host serves, for eval.json. A listed name does not prove your key or plan offers it
 
 No arguments or options.
 

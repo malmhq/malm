@@ -1,5 +1,6 @@
 import type { z } from 'zod';
 import { InvariantError, parseJson } from '@malm/contracts';
+import { modelProviderSchema } from '@malm/eval-contracts';
 import { createHttpClient, readHttpBody } from '@malm/http-client';
 import { controllerLogger } from '../../observability/logger.ts';
 import { liveCostSchema, liveListSchema } from './live-prices.schema.ts';
@@ -67,11 +68,29 @@ const livePrice = (model: string, entry: unknown, checkedOn: string): ModelPrice
   return withOurRates(listed, { source_url: listUrl, checked_on: checkedOn });
 };
 
+/** The model names each host serves, by host. A host the live list lacks is left out. */
+export type ServedModels = ReadonlyMap<string, readonly string[]>;
+
+const servedBy = (list: z.infer<typeof liveListSchema>): ServedModels =>
+  new Map(
+    modelProviderSchema.options.flatMap((host) => {
+      const listed = list[host];
+      if (!listed) {
+        return [];
+      }
+      // Our table adds names the list dropped but the host still serves.
+      const own = [...modelPrices.keys()]
+        .filter((model) => model.startsWith(`${host}/`))
+        .map((model) => model.slice(host.length + 1));
+      return [[host, [...new Set([...Object.keys(listed.models), ...own])].sort()] as const];
+    }),
+  );
+
 /** Our table, overridden by every price the live list has. */
-const merged = (list: unknown): ReadonlyMap<string, ModelPrice> => {
+const merged = (list: z.infer<typeof liveListSchema>): ReadonlyMap<string, ModelPrice> => {
   const checkedOn = new Date().toISOString().slice(0, 10);
   const prices = new Map(modelPrices);
-  for (const [provider, { models }] of Object.entries(liveListSchema.parse(list))) {
+  for (const [provider, { models }] of Object.entries(list)) {
     for (const [name, { cost }] of Object.entries(models)) {
       const model = `${provider}/${name}`;
       const price = peakPriced.test(model) ? undefined : livePrice(model, cost, checkedOn);
@@ -93,25 +112,40 @@ const download = async (url: URL) => {
       response.body.destroy();
       throw new InvariantError('The price list did not answer 200.');
     }
-    return merged(parseJson((await readHttpBody(response.body, maxBytes)).toString('utf8')));
+    const list = liveListSchema.parse(
+      parseJson((await readHttpBody(response.body, maxBytes)).toString('utf8')),
+    );
+    return { prices: merged(list), served: servedBy(list) };
   } catch {
     controllerLogger.warn({ event: 'controller_live_prices_unavailable' });
-    return modelPrices;
+    return { prices: modelPrices, served: new Map() satisfies ServedModels };
   }
 };
 
 /**
- * The current prices, shared by every trial for a few minutes and held in memory only.
- * Never throws: without the live list it answers with our table.
+ * The current prices and served model names, shared for a few minutes and held in memory only.
+ * Never throws: without the live list it answers with our price table and no served names.
  */
-export const livePriceSource = (url = listUrl) => {
-  let held: { until: number; prices: ReturnType<typeof download> } | undefined;
+const liveListSource = (url: string) => {
+  let held: { until: number; list: ReturnType<typeof download> } | undefined;
   return () => {
     if (!held || Date.now() >= held.until) {
-      held = { until: Date.now() + keptMs, prices: download(new URL(url)) };
+      held = { until: Date.now() + keptMs, list: download(new URL(url)) };
     }
-    return held.prices;
+    return held.list;
   };
 };
 
-export const currentPrices = livePriceSource();
+const current = liveListSource(listUrl);
+
+export const livePriceSource = (url: string) => {
+  const source = liveListSource(url);
+  return async () => (await source()).prices;
+};
+export const currentPrices = async () => (await current()).prices;
+
+export const servedModelSource = (url: string) => {
+  const source = liveListSource(url);
+  return async () => (await source()).served;
+};
+export const currentServedModels = async () => (await current()).served;

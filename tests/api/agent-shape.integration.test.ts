@@ -4,6 +4,7 @@ import { join } from 'node:path';
 import { randomUUID } from 'node:crypto';
 import { jsonObjectSchema, parseJson } from '@malm/contracts';
 import { afterAll, beforeAll, describe, expect, test } from 'vitest';
+import { blockedSchema, modelsEnvelopeSchema } from './agent-shape.schema.ts';
 import { buildServers } from '../../apps/api/src/server.ts';
 import { unusedBuiltIn } from '../../apps/api/src/auth/built-in/unused.fixture.ts';
 import { dbUrl, openDisposablePostgres, runCli } from '../support/disposable-postgres.fixture.ts';
@@ -67,6 +68,14 @@ describe.skipIf(!dbUrl)('an eval that names a harness, model, host and auth', ()
       pool: await database.connect('malm_api'),
       verifyBuiltInApiKey: () =>
         Promise.resolve({ actor: { kind: 'api-key', id: 'fixture-key' }, org_id: org }),
+      // A fixed list, so the test never reads the public one. opencode-go stays unlisted.
+      servedModels: () =>
+        Promise.resolve(
+          new Map([
+            ['anthropic', ['claude-haiku-5-5', 'claude-sonnet-5-6']],
+            ['openai', ['gpt-5.5']],
+          ]),
+        ),
     });
     origin = await servers.publicApi.listen({ host: '127.0.0.1', port: 0 });
     directory = await mkdtemp(join(tmpdir(), 'malm-agent-shape-'));
@@ -82,7 +91,76 @@ describe.skipIf(!dbUrl)('an eval that names a harness, model, host and auth', ()
     await rm(directory, { recursive: true, force: true });
   });
 
-  // The preview stops at the first credential the server lacks, named after the host.
+  const save = async (config: object) => {
+    const smoke = jsonObjectSchema.parse(
+      parseJson(await readFile('tests/support/context7-smoke.json', 'utf8')),
+    );
+    await writeFile(
+      join(directory, 'project', 'eval.json'),
+      JSON.stringify({ ...smoke, ...config }),
+    );
+    const setup = await cli(['eval', 'setup']);
+    expect(setup.code, setup.stdout).toBe(0);
+    const data = jsonObjectSchema.parse(jsonObjectSchema.parse(parseJson(setup.stdout))['data']);
+    return JSON.stringify(data['evaluation_id']).slice(1, -1);
+  };
+
+  const failure = (stdout: string) =>
+    jsonObjectSchema.parse(jsonObjectSchema.parse(parseJson(stdout))['error']);
+
+  test('the preview lists every blocker at once, each with a fix, and the trial count', async () => {
+    const id = await save({
+      agents: {
+        trials: [
+          { ...claude, model: 'anthropic/claude-nope', auth: { kind: 'claude-plan' } },
+          codex,
+          opencode,
+        ],
+      },
+      env: {
+        OPENAI_API_KEY: { kind: 'env', from_env: 'OPENAI_API_KEY' },
+        PRODUCT_TOKEN: { kind: 'env', from_env: 'PRODUCT_TOKEN' },
+      },
+    });
+    const preview = await cli(['eval', 'execute', '--evaluation', id, '--dry-run']);
+    expect(preview.code).not.toBe(0);
+    const error = failure(preview.stdout);
+    expect(error['code']).toBe('EXECUTION_BLOCKED');
+    const { blockers, trial_count, models_not_checked } = blockedSchema.parse(error['details']);
+    expect({
+      trial_count,
+      models_not_checked,
+      blockers: blockers.map(({ code, fix }) => [code, fix.actor]),
+    }).toStrictEqual({
+      trial_count: 3,
+      models_not_checked: ['opencode-go/glm-5'],
+      blockers: [
+        ['EXECUTION_MODEL_UNKNOWN', 'agent'],
+        ['TRIAL_PLAN_SECRET_MISSING', 'user'],
+        ['TRIAL_PLAN_SECRET_MISSING', 'agent'],
+        ['SANDBOX_MODEL_SECRET_MISSING', 'user'],
+        ['SECRET_REFERENCE_UNAVAILABLE', 'user'],
+      ],
+    });
+    expect(blockers[0]?.message).toContain('claude-sonnet-5-6');
+
+    // The real submit refuses the unknown model too.
+    const submit = await cli(['eval', 'execute', '--evaluation', id]);
+    expect(submit.code).not.toBe(0);
+    expect(submit.stdout).toContain('does not serve');
+  }, 60000);
+
+  test('an agent can list the served models before writing eval.json', async () => {
+    const listed = await cli(['ai-providers', 'models']);
+    expect(listed.code, listed.stdout).toBe(0);
+    const { data } = modelsEnvelopeSchema.parse(parseJson(listed.stdout));
+    expect(data.hosts.filter((host) => host.listed).map((host) => host.host)).toStrictEqual([
+      'anthropic',
+      'openai',
+    ]);
+  });
+
+  // The preview names each credential the server lacks, named after the host.
   test.each([
     { agent: claude, asks: 'no active model secret named \\"anthropic\\"' },
     { agent: codex, asks: 'no active model secret named \\"openai\\"' },

@@ -139,6 +139,7 @@ const sandboxBlocker = (provider: string, refused: readonly SandboxProvider[]) =
     ? `This server does not offer the ${provider} sandbox.`
     : `The saved sandbox ${provider} is no longer supported.`,
   hint: `Run malm sandboxes use <${sandboxProviderNames.filter((name) => !refused.includes(name)).join('|')}>.`,
+  fix: { command: 'malm sandboxes list', actor: 'agent' as const },
 });
 
 /**

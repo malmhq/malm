@@ -13,7 +13,7 @@
 - Never put credentials in `eval.json`, prompts, files or chat.
 - Asked only to write `eval.json` or explain an error, do only that: install, start and run nothing.
 - Use `--json` and follow `next_action` when a result has one, otherwise `next`. Look up error codes at https://docs.malmhq.com/reference/error-codes.
-- Preview with `--dry-run`: `malm format --check` validates `eval.json` offline, and `malm eval execute --dry-run` checks the saved revision against the server (secrets, sandbox, model access). Ask the user before deleting anything.
+- Preview with `--dry-run`: `malm format --check` validates `eval.json` offline, and `malm eval execute --dry-run` checks the saved revision against the server (it lists every blocker at once: secrets, sandbox, model names; it does not prove live model access). Ask the user before deleting anything.
 - If a step is missing, say so and link the page instead of guessing.
 
 ## Get started

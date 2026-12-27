@@ -1,13 +1,24 @@
 import type { Command } from 'commander';
 import type { z } from 'zod';
-import { planAuthSchema, planDisplayName } from '@malm/eval-contracts';
+import { planAuthSchema, planDisplayName, servedModelsSchema } from '@malm/eval-contracts';
 import { CliError } from '../errors.ts';
 import { accountCommand, loadAccount } from '../api-client/account.ts';
+import { requestApiJson } from '../api-client/client.ts';
 import type { accountOptionsSchema } from '../api-client/account.schema.ts';
 import { listSecrets, saveSecret, selectSecret } from '../api-client/secrets/client.ts';
 import { printResult, type OutputMode } from '../presentation.ts';
 
 type AccountOptions = () => z.infer<typeof accountOptionsSchema>;
+
+const listServedModels = (account: Awaited<ReturnType<typeof loadAccount>>) =>
+  requestApiJson(
+    {
+      origin: account.origin,
+      key: account.key,
+      path: `/v1/orgs/${account.identity.organization.id}/models`,
+    },
+    servedModelsSchema,
+  );
 
 const registerList = (
   providers: Command,
@@ -47,6 +58,30 @@ const registerList = (
           ]),
         ],
         next: `Run ${accountCommand(account, 'ai-providers', 'add')} <plan> or ${accountCommand(account, 'secrets', 'add')} <provider> --use model to add one, or ${accountCommand(account, 'ai-providers', 'remove')} <name> to remove one.`,
+      });
+    });
+};
+
+const registerModels = (
+  providers: Command,
+  accountOptions: AccountOptions,
+  mode: () => OutputMode,
+) => {
+  providers
+    .command('models')
+    .description(
+      'List the model names each host serves, for eval.json. A listed name does not prove your key or plan offers it',
+    )
+    .action(async () => {
+      const account = await loadAccount(accountOptions());
+      const result = await listServedModels(account);
+      printResult(result, mode(), {
+        title: 'Served models',
+        fields: result.hosts.map(({ host, listed, models }): [string, string] => [
+          host,
+          listed ? models.join(', ') : 'not checked: this server cannot list this host now',
+        ]),
+        next: `Write a model as lab/name in eval.json, then run ${accountCommand(account, 'eval', 'setup')}.`,
       });
     });
 };
@@ -97,5 +132,6 @@ export const registerListAndRemove = (
   mode: () => OutputMode,
 ) => {
   registerList(providers, accountOptions, mode);
+  registerModels(providers, accountOptions, mode);
   registerRemove(providers, accountOptions, mode);
 };

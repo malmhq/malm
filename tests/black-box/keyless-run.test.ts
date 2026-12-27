@@ -129,7 +129,7 @@ describe('keyless end-to-end run', () => {
       execution: data.execution,
       containers: await leftoverContainers(),
     }).toStrictEqual({ code: 0, dryRun: true, trials: 1, execution: undefined, containers: [] });
-    expect(run.envelope.next).toContain('without --dry-run');
+    expect(run.envelope.next).toContain('Ready: 1 trial(s), no blockers. Start them with malm ');
   });
 
   test('1.4 a passing eval is watched to the end and graded passed', async () => {

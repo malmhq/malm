@@ -57,6 +57,10 @@ export const evaluationExecutionErrorCodes = {
     status: 409,
     meaning: 'Preparation cannot start under the current policy.',
   },
+  EXECUTION_MODEL_UNKNOWN: {
+    status: 409,
+    meaning: 'The agent names a model its host does not serve.',
+  },
   EXECUTION_PROFILE_UNAVAILABLE: {
     status: [400, 409],
     meaning: 'The selected execution profile does not support this configuration.',

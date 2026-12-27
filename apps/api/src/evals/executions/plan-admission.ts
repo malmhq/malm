@@ -13,6 +13,11 @@ const missing = (plan: PlanAuth): CredentialBlocker => ({
   code: 'TRIAL_PLAN_SECRET_MISSING',
   message: `The ${planDisplayName(plan)} plan login this evaluation needs is not saved.`,
   hint: `Run malm ai-providers add ${plan}, then run the evaluation again.`,
+  // The Claude login is a token the user pastes; the others only need the user's approval.
+  fix: {
+    command: `malm ai-providers add ${plan}`,
+    actor: plan === 'claude-plan' ? 'user' : 'agent',
+  },
 });
 
 /** Every plan the agents name needs the organization's active `plan` secret. */

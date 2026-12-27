@@ -23,8 +23,12 @@ import { planBlockers } from './plan-admission.ts';
 import {
   secretCredentials,
   environmentCredentials,
+  credentialBlockers,
+  setupFix,
   type CredentialBlocker,
 } from './credentials.ts';
+import { checkModelNames } from './model-names.ts';
+import type { ServedModels } from '../facts/live-prices.ts';
 import { modelSecretProvider } from './controller/model-secret.ts';
 import { BUILDER_INTERFACE_KINDS } from './controller/preparation/interface-kinds.ts';
 
@@ -145,14 +149,20 @@ const requireSupportedAgents = (config: EvalConfig) => {
   }
 };
 
+/** Run one by one by the preview, so it can list every refusal. */
+export const profileChecks = [
+  requireSupportedInterface,
+  requireSupportedSecrets,
+  requireMcpHttpAuth,
+  requireCodexMcpAuth,
+  requireSupportedSource,
+  requireStdioPackageSource,
+  requireSupportedAgents,
+];
 export const requireSupportedProfile = (config: EvalConfig) => {
-  requireSupportedInterface(config);
-  requireSupportedSecrets(config);
-  requireMcpHttpAuth(config);
-  requireCodexMcpAuth(config);
-  requireSupportedSource(config);
-  requireStdioPackageSource(config);
-  requireSupportedAgents(config);
+  for (const check of profileChecks) {
+    check(config);
+  }
 };
 export const requireDeclaredSource = (
   config: EvalConfig,
@@ -202,6 +212,7 @@ const observationSecretBlockers = async (client: Transaction, config: EvalConfig
         code: 'SECRET_REQUIRED',
         message: `Observer secret ${reference.secret} is not synchronized. Select it with malm eval setup before execution.`,
         hint: 'Run malm eval setup to select the observer secret, then run the evaluation again.',
+        fix: setupFix,
       });
       continue;
     }
@@ -221,6 +232,7 @@ const observationSecretBlockers = async (client: Transaction, config: EvalConfig
         code: 'SECRET_CHANGED',
         message: `Observer secret ${reference.secret} is missing, changed or inactive, or shares the agent credential. Select a separate active static Secret for https://api.linear.app with malm eval setup.`,
         hint: 'Run malm eval setup to select a separate active static Secret for https://api.linear.app.',
+        fix: setupFix,
       });
     }
   }
@@ -256,6 +268,10 @@ const modelSecretBlockers = async (client: Transaction, config: EvalConfig) => {
         code: 'SANDBOX_MODEL_SECRET_MISSING',
         message: `The ${agent.harness} agent on ${agent.model} pays with an API key, but no active model secret named "${provider}" is saved.`,
         hint: `Run malm secrets add ${provider} --use model --from-env ${modelKeyVariable[provider]}, then run the evaluation again.`,
+        fix: {
+          command: `malm secrets add ${provider} --use model --from-env ${modelKeyVariable[provider]}`,
+          actor: 'user',
+        },
       });
     }
   }
@@ -268,8 +284,11 @@ type SandboxRefusal = { orgId: string; refused: readonly SandboxProvider[] };
 export const executionCredentialReadiness = async (
   client: Transaction,
   config: EvalConfig,
-  { sandbox }: { sandbox?: SandboxRefusal } = {},
+  { sandbox, served }: { sandbox?: SandboxRefusal; served?: ServedModels } = {},
 ) => {
+  const models = served
+    ? checkModelNames(evalModelAgents(config), served)
+    : { blockers: [], notChecked: [] };
   const { connected, unsupported, refusedAddress } = await secretCredentials(client, config);
   const refusedSandbox = sandbox
     ? await sandboxAdmissionBlocker(client, sandbox, config.environment ?? {})
@@ -277,7 +296,9 @@ export const executionCredentialReadiness = async (
   const credentials = [...connected, ...environmentCredentials(config)];
   return {
     credentials,
+    modelsNotChecked: models.notChecked,
     blockers: [
+      ...models.blockers,
       ...(refusedSandbox ? [refusedSandbox] : []),
       ...unsupported,
       ...(await planBlockers(client, evalModelAgents(config))),
@@ -288,25 +309,3 @@ export const executionCredentialReadiness = async (
     ],
   };
 };
-
-const credentialBlockers = (
-  credentials: {
-    source: string;
-    configured: boolean | null;
-    enabled: boolean | null;
-    reference: string;
-  }[],
-) =>
-  credentials
-    .filter((item) => !item.configured || !item.enabled)
-    .map((item): CredentialBlocker => ({
-      code: item.source === 'customer_secret' ? 'SECRET_NOT_READY' : 'SECRET_REFERENCE_UNAVAILABLE',
-      message:
-        item.source === 'customer_secret'
-          ? `Secret ${item.reference} is missing, changed, disabled or unauthorized. Select and authorize the intended secret with malm eval setup; no execution was submitted.`
-          : `Required reference ${item.reference} is not a Secret. Add it as a Secret with malm secrets add --use trial, or use a Secret reference.`,
-      hint:
-        item.source === 'customer_secret'
-          ? 'Run malm eval setup to select and authorize the intended secret.'
-          : `Run malm secrets add ${item.reference} --use trial, or use a Secret reference in eval.json.`,
-    }));
