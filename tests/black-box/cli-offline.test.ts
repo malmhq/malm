@@ -159,6 +159,23 @@ describe('malm format', () => {
     expect(message).toContain('already used at scenarios.0.requirements.0.id');
   });
 
+  test('3.4d an http:// MCP address is refused at validation, naming the field', async () => {
+    const directory = await scratchDirectory('malm-black-box-format-http-');
+    const canary = jsonObjectSchema.parse(
+      parseJson(await writeIndentedCanary(directory, 'claude-mcp-http')),
+    );
+    const target = { kind: 'mcp-http', server_name: 'docs', url: 'http://example.com/mcp' };
+    await writeFile(join(directory, 'eval.json'), JSON.stringify({ ...canary, interface: target }));
+    const run = await malm(account, ['format', 'eval.json', '--check'], { cwd: directory });
+    expect({ code: run.code, error: run.envelope.error?.code }).toStrictEqual({
+      code: 2,
+      error: 'INVALID_ARGUMENTS',
+    });
+    expect(String(run.envelope.error?.message)).toContain(
+      'interface.url: The MCP server address must start with https://.',
+    );
+  });
+
   test('3.5 the starter from eval setup --init pays with a plan and passes format --check', async () => {
     const directory = await scratchDirectory('malm-black-box-starter-');
     const init = await malm(account, ['eval', 'setup', '--init'], { cwd: directory });

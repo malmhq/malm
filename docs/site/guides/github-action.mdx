@@ -24,7 +24,7 @@ only informs: it fails only when the run could not be started or finished.
 - A [plan login](/guides/run-an-eval#plan-logins) expires, and its trials then end with no verdict
   until you add it again.
 - The server must be reachable from GitHub.
-- The job needs a Linux runner, such as `ubuntu-latest`. The Action sets up Node.js 22 with
+- The Action is tested on Linux runners, such as `ubuntu-latest`. The Action sets up Node.js 22 with
   `actions/setup-node`, which later steps of the job also get.
 
 ## Malm Cloud

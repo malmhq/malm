@@ -57,7 +57,7 @@ Malm offers only these four providers. Any other name is refused with `SANDBOX_P
   "released, unverified": Malm cannot confirm it stopped. After a crash one may keep
   running. The trial, review and analysis still finish and say so.
 - **Lifetime.** On E2B and SlashInfra a sandbox is stopped after 1 hour, so a longer
-  trial is cut off. On Modal it lives as long as the provider's default allows.
+  trial is cut off. On Modal Malm sets no limit, and the sandbox ends after 24 hours at the latest.
 - **Network.** Every sandbox has an open network and Malm cannot restrict it.
   An `eval.json` that sets `settings.network` is rejected by `malm format --check`
   and when you save it.
@@ -113,8 +113,6 @@ The model API key and your sandbox provider keys are not reachable: they stay ou
   restores its secret encryption key file (`SECRET_KEYS_FILE`; a local server keeps it
   in `~/.malm/server/compose/secret-keys.json`). If that file is lost and the server
   has another, save the key again as a new sandbox secret and choose it.
-- An authenticated HTTP MCP server does not run on a hosted provider yet. Run those
-  evals in local Docker.
 
 ## Local Docker
 

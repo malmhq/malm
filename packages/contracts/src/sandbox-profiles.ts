@@ -40,7 +40,7 @@ export type SandboxProfile = {
   runLive: string | null;
 };
 
-/** SlashInfra documents `si_key_<client id>.<secret>`; its older keys start with `si_` alone. */
+/** SlashInfra documents `si_key_<client id>.<secret>`; its SDK refuses an older key, which has no dot. */
 const slashinfraKeyShape = /^si_[^.]+\..+$/su;
 
 /** The provider names, declared once; the table below must have exactly these entries. */

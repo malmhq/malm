@@ -28,7 +28,9 @@ export const mcpHttpInterfaceSchema = z
   .object({
     kind: z.literal('mcp-http'),
     server_name: text.describe('Server name the agent uses; MCP calls are attributed to it.'),
-    url: z.url().describe('HTTPS endpoint of the remote MCP server.'),
+    url: z
+      .url({ protocol: /^https$/u, error: 'The MCP server address must start with https://.' })
+      .describe('HTTPS endpoint of the remote MCP server.'),
     auth: z
       .strictObject({
         header: text.describe('HTTP header that carries the credential, usually Authorization.'),
