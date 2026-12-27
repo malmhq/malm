@@ -89,8 +89,14 @@ import { AgentPrompt } from '/snippets/agent-prompt.jsx';
   <Accordion title="malm login fails">
     - `DEVICE_CODE_EXPIRED`, `LOGIN_CANCELLED`, `DEVICE_LOGIN_DENIED`: run `malm login` again and approve the code in your browser before it expires.
     - `DEVICE_LOGIN_REJECTED`, `DEVICE_LOGIN_UNAVAILABLE`: the API refused or couldn't complete the login. Check that `malm server status` shows a reachable API, then run `malm login` again.
+    - `CREDENTIAL_STORE_UNAVAILABLE`: this machine has no system credential store (common in containers and on headless Linux). Set `MALM_API_KEY` to an organization API key, and `MALM_API_ORIGIN` to your server, in your own shell.
     - `LOGIN_REFRESH_REJECTED`, `LOGIN_REFRESH_UNAVAILABLE`: the saved sign-in can't refresh. Run `malm login` again.
     - The approval page says `Too many attempts`: it allows 5 code checks per 30 minutes from one address, so wait up to 30 minutes and check the code in your terminal before typing it.
+  </Accordion>
+  <Accordion title="npm install -g fails with EACCES">
+    Your npm global folder belongs to another user. Don't use `sudo`: run
+    `npm install -g --prefix "$HOME/.local" @malmhq/malm@latest` and put `$HOME/.local/bin` first on
+    your `PATH`.
   </Accordion>
   <Accordion title="A plan login is refused">
     `TRIAL_PLAN_SECRET_MISSING` means the organization has no login for a plan `eval.json` names: run
