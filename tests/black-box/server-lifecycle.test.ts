@@ -298,6 +298,27 @@ describe('a running server', () => {
     expect({ code: run.code, dryRun: data.dry_run }).toStrictEqual({ code: 0, dryRun: true });
   });
 
+  test('4.21 the printed setup-token step saves the plan on the shared server it came from', async () => {
+    // A colleague's machine: a home of its own, so nothing but flags points at this server.
+    const colleague = {
+      ...stack.account,
+      home: await scratchDirectory('malm-black-box-colleague-'),
+      apiKey: null,
+    };
+    const env = {
+      MALM_API_KEY: stack.account.apiKey ?? '',
+      // A placeholder in the token's shape; no real login is read.
+      CLAUDE_CODE_OAUTH_TOKEN: `sk-ant-oat01-${'placeholder'.repeat(8)}`,
+    };
+    const shared = ['--api-origin', stack.account.origin, '--allow-loopback-http'];
+    const asked = await malm(colleague, [...shared, 'ai-providers', 'add', 'claude-plan'], { env });
+    const step = /run malm (.+? --from-env)\./u.exec(asked.envelope.error?.hint ?? '')?.[1];
+    expect(step).toContain(`--api-origin ${stack.account.origin} `);
+
+    const followed = await malm(colleague, (step ?? '').split(' '), { env });
+    expect({ code: followed.code, ok: followed.envelope.ok }).toStrictEqual({ code: 0, ok: true });
+  });
+
   test('4.18 a public address changes what the server gives out, not where this machine reaches it', async () => {
     const local = `http://127.0.0.1:${String(stack.port)}`;
     const givenOut = () => apiEnv('BETTER_AUTH_URL');

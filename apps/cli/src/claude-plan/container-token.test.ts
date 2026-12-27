@@ -25,7 +25,7 @@ test('a hidden TTY token handles backspace without echoing the value', async () 
     isTTY: true,
     setRawMode: vi.fn(),
   });
-  const read = readClaudeContainerToken(stdin);
+  const read = readClaudeContainerToken(stdin, 'malm ai-providers add claude-plan');
   stdin.write(`${token}\u007f${token.slice(-1)}\r`);
   expect(await read).toStrictEqual(token);
   expect(stdin.setRawMode).toHaveBeenNthCalledWith(1, true);
@@ -37,7 +37,7 @@ test('Ctrl-C cancels without saving', async () => {
     isTTY: true,
     setRawMode: vi.fn(),
   });
-  const read = readClaudeContainerToken(stdin);
+  const read = readClaudeContainerToken(stdin, 'malm ai-providers add claude-plan');
   stdin.write(`${token}\u0003`);
   await expect(read).rejects.toMatchObject({
     code: 'AI_PROVIDER_CANCELLED',
@@ -49,7 +49,7 @@ test('Escape is not a cancel key', async () => {
     isTTY: true,
     setRawMode: vi.fn(),
   });
-  const read = readClaudeContainerToken(stdin);
+  const read = readClaudeContainerToken(stdin, 'malm ai-providers add claude-plan');
   stdin.write(`${token}\u001b\r`);
   expect(await read).toStrictEqual(token);
 });
@@ -59,7 +59,7 @@ test('Ctrl-D on empty input cancels without saving', async () => {
     isTTY: true,
     setRawMode: vi.fn(),
   });
-  const read = readClaudeContainerToken(stdin);
+  const read = readClaudeContainerToken(stdin, 'malm ai-providers add claude-plan');
   stdin.write('\u0004');
   await expect(read).rejects.toMatchObject({
     code: 'AI_PROVIDER_CANCELLED',
@@ -71,7 +71,7 @@ test('bracketed paste markers are not part of the token', async () => {
     isTTY: true,
     setRawMode: vi.fn(),
   });
-  const read = readClaudeContainerToken(stdin);
+  const read = readClaudeContainerToken(stdin, 'malm ai-providers add claude-plan');
   stdin.write(`\u001b[200~${token}\u001b[201~\r`);
   expect(await read).toStrictEqual(token);
 });
@@ -81,7 +81,7 @@ test('a paste marker split across chunks is ignored', async () => {
     isTTY: true,
     setRawMode: vi.fn(),
   });
-  const read = readClaudeContainerToken(stdin);
+  const read = readClaudeContainerToken(stdin, 'malm ai-providers add claude-plan');
   stdin.write('\u001b[20');
   stdin.write(`0~${token}`);
   stdin.write('\u001b[201~\r');

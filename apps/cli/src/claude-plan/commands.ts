@@ -5,7 +5,7 @@ import { CliError } from '../errors.ts';
 import { printResult, type OutputMode } from '../presentation.ts';
 import { planDisplayName, claudeOauthTokenPattern } from '@malm/eval-contracts';
 import type { z } from 'zod';
-import { loadAccount } from '../api-client/account.ts';
+import { accountCommand, loadAccount } from '../api-client/account.ts';
 import type { accountOptionsSchema } from '../api-client/account.schema.ts';
 import { ApiHttpError, requestApiJson } from '../api-client/client.ts';
 import { listSecrets, secretPath, type SecretAccount } from '../api-client/secrets/client.ts';
@@ -17,7 +17,6 @@ import { pollPlanSignIn, startPlanSignIn, type SignInPlan } from './sign-in.ts';
 type AccountOptions = () => z.infer<typeof accountOptionsSchema>;
 
 const tokenVariable = 'CLAUDE_CODE_OAUTH_TOKEN';
-const command = 'malm ai-providers add claude-plan';
 /** A sign-in or a prompt only on a person's terminal; never with --json or a pipe. */
 const interactive = (mode: OutputMode) =>
   mode === 'human' && process.stdin.isTTY && process.stderr.isTTY;
@@ -26,7 +25,7 @@ const invalidArguments = (message: string, hint: string) =>
   new CliError({ code: 'INVALID_ARGUMENTS', message, hint, exitCode: 2 });
 
 /** The token from a named variable; errors name the variable, never its value. */
-const readTokenFromEnv = (fromEnv: string | true): string => {
+const readTokenFromEnv = (fromEnv: string | true, command: string): string => {
   const name = fromEnv === true ? tokenVariable : fromEnv;
   // A token pasted in place of a name must not be echoed back in an error.
   if (!/^[A-Za-z_][A-Za-z0-9_]*$/u.test(name)) {
@@ -46,12 +45,12 @@ const readTokenFromEnv = (fromEnv: string | true): string => {
 };
 
 /** The hidden paste prompt; bracketed paste lets a token pasted over several lines arrive whole. */
-const promptToken = async (): Promise<string> => {
+const promptToken = async (command: string): Promise<string> => {
   process.stderr.write(
     'Paste the token claude setup-token printed (input is hidden), then press Enter: \u001b[?2004h',
   );
   try {
-    return await readClaudeContainerToken(process.stdin);
+    return await readClaudeContainerToken(process.stdin, command);
   } finally {
     process.stderr.write('\u001b[?2004l\n');
   }
@@ -62,10 +61,10 @@ const noSignIn = 'This server has no Claude browser sign-in, so a setup token is
 /** The token from --from-env, or from claude setup-token and a hidden paste; no flag takes the value. */
 const readToken = async (
   fromEnv: string | true | undefined,
-  canPrompt: boolean,
+  { canPrompt, command }: { canPrompt: boolean; command: string },
 ): Promise<string> => {
   if (fromEnv !== undefined) {
-    return readTokenFromEnv(fromEnv);
+    return readTokenFromEnv(fromEnv, command);
   }
   if (!canPrompt) {
     throw invalidArguments(
@@ -78,14 +77,14 @@ const readToken = async (
   if (failure) {
     process.stderr.write(`${failure} Paste a token from claude setup-token instead.\n`);
   }
-  return promptToken();
+  return promptToken(command);
 };
 
 const readClaudeLogin = async (
   fromEnv: string | true | undefined,
-  canPrompt: boolean,
+  prompt: { canPrompt: boolean; command: string },
 ): Promise<string> => {
-  const token = (await readToken(fromEnv, canPrompt)).trim();
+  const token = (await readToken(fromEnv, prompt)).trim();
   if (!claudeOauthTokenPattern.test(token)) {
     throw new CliError({
       code: 'AI_PROVIDER_TOKEN_INVALID',
@@ -168,7 +167,10 @@ const uploadClaudeToken = async (
   mode: OutputMode,
 ) => {
   const listed = await listSecrets(account);
-  const value = await readClaudeLogin(fromEnv, interactive(mode));
+  const value = await readClaudeLogin(fromEnv, {
+    canPrompt: interactive(mode),
+    command: accountCommand(account, 'ai-providers', 'add', 'claude-plan'),
+  });
   const result = await uploadPlanLogin(account, { plan: 'claude-plan', value }, listed);
   const why = fromEnv === undefined ? `${noSignIn} ` : '';
   printResult(result, mode, {
@@ -177,7 +179,7 @@ const uploadClaudeToken = async (
       ['Secret', result.name],
       ['Revision', String(result.revision)],
     ],
-    next: `${why}Run malm ai-providers list to see it, then malm eval execute --evaluation <id>; an agent runs on the plan only when eval.json names it ("auth": {"kind": "claude-plan"}).`,
+    next: `${why}Run ${accountCommand(account, 'ai-providers', 'list')} to see it, then ${accountCommand(account, 'eval', 'execute', '--evaluation')} <id>; an agent runs on the plan only when eval.json names it ("auth": {"kind": "claude-plan"}).`,
   });
 };
 
