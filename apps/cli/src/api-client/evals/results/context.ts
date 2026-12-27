@@ -8,7 +8,7 @@ import { loadAccount } from '../../account.ts';
 import type { accountOptionsSchema } from '../../account.schema.ts';
 import type { executionIdSchema } from '../execution/execution.schema.ts';
 import { readExecution } from '../execution/access.ts';
-import { jsonHash } from '../setup/definition.ts';
+import { jsonHash, sealedConfigHash } from '../setup/definition.ts';
 import { ApiHttpError, apiClientError, requestApiJson } from '../../client.ts';
 
 type Manifest = z.infer<typeof resultCaptureManifestSchema>;
@@ -201,7 +201,7 @@ const currentRerunOrRenderInvalid = (manifest: Manifest, state: EvidenceState) =
 };
 
 const snapshotMismatch = (manifest: Manifest, execution: Execution) =>
-  manifest.config_sha256 !== jsonHash(execution.config_snapshot) ||
+  manifest.config_sha256 !== sealedConfigHash(execution) ||
   manifest.input_sha256 !== execution.input_manifest.sha256;
 
 const controllerSelectionMismatch = (manifest: ControllerManifest, execution: Execution) =>

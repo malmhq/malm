@@ -76,6 +76,16 @@ export const checkResultsSchema = z
       'Exact configured requirements. Each finding refers to its expectation here by requirement_id.',
     ),
     findings: z.array(checkFindingSchema),
+    interface_calls: z
+      .object({
+        confirmed_calls: z.number().int().nonnegative(),
+        coverage: z.enum(['complete', 'partial', 'unavailable']),
+      })
+      .strict()
+      .optional()
+      .describe(
+        'Task-phase calls to the interface under test, with or without a call-limit requirement. Unless coverage is complete, confirmed_calls is a lower bound.',
+      ),
   })
   .strict()
   .superRefine((results, context) => {

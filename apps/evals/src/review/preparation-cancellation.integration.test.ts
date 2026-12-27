@@ -29,7 +29,7 @@ test('cancellation after the first queued publication terminalizes prepared revi
     const result = await executeReviews(
       await selectSavedReviews(fixture.executionId, {
         codingAgent: 'claude',
-        model: 'fixture-model',
+        model: 'anthropic/fixture-model',
       }),
       {
         environment: { REVIEW_TEST_KEY: 'fixture-credential' },

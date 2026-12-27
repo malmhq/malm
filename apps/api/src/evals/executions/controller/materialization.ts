@@ -1,10 +1,13 @@
 import { sql } from 'drizzle-orm';
 import type { Database } from '../../../database/connection.ts';
-import { trialSelectionBatch } from '@malm/eval-contracts';
+import { controllerFailureCauseSchema, trialSelectionBatch } from '@malm/eval-contracts';
 import { materializationScopeSchema, materializationRowSchema } from './materialization.schema.ts';
 import { controllerGateRowSchema } from './ownership.schema.ts';
 import { scopeControllerSecrets } from './credential-gates.ts';
 import { InvariantError } from '@malm/contracts';
+import { endExecutionWithoutSandbox } from './release-replaced.ts';
+import { controllerLogger } from '../../../observability/logger.ts';
+import type { ControllerLoop } from './loop-state.ts';
 
 /** Incomplete selections are expanded independently of trial admission in bounded transactions. */
 export const pendingControllerMaterializations = async (pool: Database) => {
@@ -79,3 +82,65 @@ export const materializeControllerExecution = (
     );
     return { cursor, complete };
   });
+
+const attemptLimit = 5;
+
+const materializationFailed = controllerFailureCauseSchema.parse({
+  code: 'CONTROLLER_MATERIALIZATION_FAILED',
+  message: `The server could not expand this run into trials after ${String(attemptLimit)} attempts, so it ended the run.`,
+  next: 'Run the evaluation again. If it fails again, send the server operator this run ID.',
+});
+
+type Loop = Pick<
+  ControllerLoop,
+  'config' | 'pool' | 'shutdown' | 'report' | 'retryAfter' | 'materializationFailures'
+>;
+
+/** Log one failed attempt; end the run at the limit, else put it off and to the back of the queue. */
+const recordFailure = async (
+  loop: Loop,
+  { org_id: org, execution_id: execution }: { org_id: string; execution_id: string },
+  error: unknown,
+) => {
+  const attempt = (loop.materializationFailures.get(execution) ?? 0) + 1;
+  loop.materializationFailures.set(execution, attempt);
+  controllerLogger.error({
+    event: 'controller_materialization_failed',
+    organization_id: org,
+    execution_id: execution,
+    attempt,
+    reason: String(error).slice(0, 300),
+  });
+  if (attempt >= attemptLimit) {
+    await endExecutionWithoutSandbox(
+      loop,
+      { org, execution },
+      { failure: 'preparation_failed', failure_cause: materializationFailed },
+    );
+    return;
+  }
+  loop.retryAfter.set('materialize:' + execution, Date.now() + 10_000);
+  // Discovery takes the oldest few, so a failing run must not keep its place.
+  await loop.pool.transaction(async (client) => {
+    await scopeControllerSecrets(client, org);
+    await client.execute(
+      sql`UPDATE malm.executions SET updated_at=clock_timestamp() WHERE org_id=${org}::uuid AND id=${execution}::uuid`,
+    );
+  });
+};
+
+/** One run that cannot be expanded must not stop the pass for every other one. */
+export const materializePendingExecutions = async (loop: Loop) => {
+  const { pool, shutdown, retryAfter, report } = loop;
+  for (const item of await pendingControllerMaterializations(pool)) {
+    shutdown.signal.throwIfAborted();
+    if (retryAfter.has('materialize:' + item.execution_id)) {
+      continue;
+    }
+    try {
+      await materializeControllerExecution(pool, item.org_id, item.execution_id);
+    } catch (error) {
+      await recordFailure(loop, item, error).catch(report);
+    }
+  }
+};

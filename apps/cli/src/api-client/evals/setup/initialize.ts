@@ -9,6 +9,7 @@ import { cliStarter, evaluationStarter, mcpStdioStarter, pluginStarter } from '.
 import type { z } from 'zod';
 import type { accountOptionsSchema } from '../../account.schema.ts';
 import { accountGuidance, accountOptionArguments } from '../../account.ts';
+import { shellArgument } from '../../../presentation.ts';
 import { repairSkills } from '../../management/lifecycle.ts';
 import { errorCode } from '@malm/os-compat';
 import { optionalLocalJson } from '../../files/local.ts';
@@ -187,9 +188,10 @@ const placeholderNote = ({ interface: target }: ReturnType<typeof chooseStarter>
     : ' The MCP tool name is a placeholder to replace.';
 };
 
-const reviewNotes = (starter: ReturnType<typeof chooseStarter>) => [
+// The login is saved on one server, so the command names the server this setup names.
+const reviewNotes = (starter: ReturnType<typeof chooseStarter>, malmArgv: readonly string[]) => [
   replaceNote[starter.interface.kind],
-  `The starter runs Claude Code with ${starterAgent.model} on a Claude plan: save the login with malm ai-providers add claude-plan, or set auth to api-key.${placeholderNote(starter)}`,
+  `The starter runs Claude Code with ${starterAgent.model} on a Claude plan: save the login with ${[...malmArgv, 'ai-providers', 'add', 'claude-plan'].map(shellArgument).join(' ')}, or set auth to api-key.${placeholderNote(starter)}`,
   'Initialization makes no model calls. Executing the evaluation may incur provider charges.',
 ];
 
@@ -208,15 +210,9 @@ export const initializeEvaluation = async (
   }
   const account = options;
   const access = await accountGuidance(account);
+  const malmArgv = ['malm', ...(await accountOptionArguments(account))];
   const setup = {
-    argv: [
-      'malm',
-      ...(await accountOptionArguments(account)),
-      'eval',
-      'setup',
-      '--config',
-      resolve(selected),
-    ],
+    argv: [...malmArgv, 'eval', 'setup', '--config', resolve(selected)],
     cwd: process.cwd(),
   };
   await assertProjectDirectory();
@@ -238,7 +234,7 @@ export const initializeEvaluation = async (
     server_access: 'not_checked',
     uploaded: false,
     execution_submitted: false,
-    review: reviewNotes(starter),
+    review: reviewNotes(starter, malmArgv),
     account_setup: access,
     // With no server chosen, whoami would only fail ORIGIN_REQUIRED; account_setup says how to start one.
     next_action: access.verification_action.argv.includes('--api-origin')

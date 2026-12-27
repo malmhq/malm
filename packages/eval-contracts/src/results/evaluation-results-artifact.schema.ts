@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { sha256Schema } from '../platform/inputs.schema.ts';
+import { modelProviderSchema } from '../platform/model/route.schema.ts';
 import { evalAuthMethodSchema } from '../config/eval-agent.schema.ts';
 import { evaluationCompanySchema } from '../config/eval-config.schema.ts';
 import { pluginFormatSchema } from '../config/eval-requirements.schema.ts';
@@ -8,6 +9,7 @@ import { pluginInspectionSchema } from '../preparation/prepared-eval-candidate.s
 import { independentReviewingSummarySchema } from './automatic-judgment.schema.ts';
 import { gradingPolicySchema } from './grading-policy.schema.ts';
 import { evaluationTakeawaySchema } from './evaluation-analysis.schema.ts';
+import { checkResultsSchema } from './grade.schema.ts';
 import { trialCheckDetailsSchema } from './trial-details.schema.ts';
 
 export const evaluationArtifactSchemaVersion = '0.2.0' as const;
@@ -132,6 +134,8 @@ const trialSchema = z
     finished_at: dateTime.optional(),
     coding_agent: z.enum(['codex', 'claude', 'opencode']),
     model: text,
+    /** Absent in results written before eval.json named a host. */
+    host: modelProviderSchema.optional(),
     auth_method: evalAuthMethodSchema,
     coding_agent_version: text.optional(),
     result: z.enum(['passed', 'failed', 'ungradable', 'error', 'not_graded']),
@@ -154,6 +158,7 @@ const trialSchema = z
       .optional(),
     trace: traceArtifactReferenceSchema,
     findings: z.array(findingSchema),
+    interface_calls: checkResultsSchema.shape.interface_calls,
     reviews: z.array(reviewSchema),
     limitations: z.array(text),
     feedback: feedbackSchema.nullable(),
@@ -184,6 +189,8 @@ export const evaluationResultsArtifactSchema = z
             .object({
               coding_agent: z.enum(['codex', 'claude', 'opencode']),
               model: text,
+              /** Absent in results written before eval.json named a host. */
+              host: modelProviderSchema.optional(),
               auth_method: evalAuthMethodSchema,
               summary: evaluationSummarySchema,
             })

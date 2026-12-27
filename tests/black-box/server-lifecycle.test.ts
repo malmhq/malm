@@ -18,8 +18,8 @@ import { promisify } from 'node:util';
 import { afterAll, afterEach, describe, expect, test } from 'vitest';
 
 import type { CliResult } from './support/cli.ts';
-import { removeScratch } from './support/scratch.ts';
-import { dataOf, malm, malmRaw, readApiKey, repoRoot, startMalm } from './support/cli.ts';
+import { removeScratch, scratchDirectory } from './support/scratch.ts';
+import { dataOf, malm, readApiKey, repoRoot, startMalm } from './support/cli.ts';
 import {
   checkoutCopy,
   emptyServer,
@@ -31,10 +31,12 @@ import {
 } from './support/lifecycle.ts';
 import {
   cancelExecution,
+  dryRunEval,
   executeEval,
   leftoverContainers,
   serverLeftovers,
   setupCanary,
+  setupDirectory,
   setupLongCanary,
   waitFor,
   watchExecution,
@@ -42,10 +44,12 @@ import {
 import type { Eval } from './support/runs.ts';
 import {
   evalListSchema,
+  initSchema,
   serverDownSchema,
   serverStateSchema,
   serverUpSchema,
   statusSchema,
+  logLineSchema,
 } from './support/shapes.schema.ts';
 import { addPlaceholderModelSecret, freePort, startStack, tearDown } from './support/stack.ts';
 import type { Stack } from './support/stack.ts';
@@ -267,6 +271,33 @@ describe('a running server', () => {
     });
   });
 
+  test('4.20 a new starter runs on the plan login that its own review step saves here', async () => {
+    // A person on this machine: no API key and no --api-origin, only what `server up` saved.
+    const person = { ...stack.account, apiKey: null };
+    const directory = await scratchDirectory('malm-black-box-starter-local-');
+    const init = await malm(person, ['eval', 'setup', '--init'], { cwd: directory });
+    const step = /save the login with malm (.+? claude-plan),/u.exec(
+      dataOf(initSchema, init).review[1] ?? '',
+    )?.[1];
+    expect(step).toContain(`--api-origin http://127.0.0.1:${String(stack.port)} `);
+
+    const saved = await malm(person, [...(step ?? '').split(' '), '--from-env'], {
+      cwd: directory,
+      // A placeholder in the token's shape; no real login is read.
+      env: { CLAUDE_CODE_OAUTH_TOKEN: `sk-ant-oat01-${'placeholder'.repeat(8)}` },
+    });
+    expect({ code: saved.code, ok: saved.envelope.ok }).toStrictEqual({ code: 0, ok: true });
+
+    const file = join(directory, 'eval.json');
+    const draft = await readFile(file, 'utf8');
+    await writeFile(
+      file,
+      draft.replace('Replace this prompt', 'Do').replace('"your-tool"', '"search"'),
+    );
+    const { run, data } = await dryRunEval(person, await setupDirectory(person, directory));
+    expect({ code: run.code, dryRun: data.dry_run }).toStrictEqual({ code: 0, dryRun: true });
+  });
+
   test('4.18 a public address changes what the server gives out, not where this machine reaches it', async () => {
     const local = `http://127.0.0.1:${String(stack.port)}`;
     const givenOut = () => apiEnv('BETTER_AUTH_URL');
@@ -326,16 +357,16 @@ describe('a running server', () => {
   });
 
   test('4.8 server logs api --tail 20 prints at most 20 lines of the service log', async () => {
-    const logs = await malmRaw(stack.account, ['server', 'logs', 'api', '--tail', '20']);
-    const lines = logs.stdout.split('\n').filter((line) => line.trim() !== '');
-    expect({ code: logs.code, printed: lines.length > 0 && lines.length <= 20 }).toStrictEqual({
-      code: 0,
-      printed: true,
-    });
+    const logLines = async (tail: string) => {
+      const logs = await malm(stack.account, ['server', 'logs', 'api', '--tail', tail]);
+      expect({ code: logs.code, ok: logs.envelope.ok }).toStrictEqual({ code: 0, ok: true });
+      return logs.progress.map((event) => logLineSchema.parse(event).line);
+    };
+    const lines = await logLines('20');
+    expect(lines.length > 0 && lines.length <= 20).toBe(true);
     expect(lines.every((line) => line.includes('api-1'))).toBe(true);
     // Positive control: --tail is what limits the output.
-    const one = await malmRaw(stack.account, ['server', 'logs', 'api', '--tail', '1']);
-    expect(one.stdout.split('\n').filter((line) => line.trim() !== '')).toHaveLength(1);
+    expect(await logLines('1')).toHaveLength(1);
   });
 
   test('4.7 with the api container stopped, server status exits 1 and the API is unreachable', async () => {

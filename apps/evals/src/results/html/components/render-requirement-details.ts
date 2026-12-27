@@ -185,11 +185,19 @@ const statusByVerdict: Record<string, string> = {
   error: 'Error',
 };
 
+const productNotUsed = (requirement: EvalRequirement, finding: CheckFinding | undefined) =>
+  requirement.kind === 'call-limit' &&
+  finding?.verdict === 'fail' &&
+  interfaceCallCountObservationSchema.safeParse(finding.observation).data?.confirmed_calls === 0;
+
 const requirementStatus = (
   requirement: EvalRequirement,
   finding: CheckFinding | undefined,
   verdict: string,
 ): string => {
+  if (productNotUsed(requirement, finding)) {
+    return 'Product not used';
+  }
   const noMatch =
     finding &&
     (requirement.kind === 'mcp' || requirement.kind === 'tool' || requirement.kind === 'cli') &&

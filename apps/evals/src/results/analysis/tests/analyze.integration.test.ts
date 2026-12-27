@@ -9,7 +9,11 @@ import { readResults } from '../../read-results.ts';
 import { loadAnalystSettings } from '../settings.ts';
 import { readAnalysisView, saveAnalysisRecord } from '../storage.ts';
 
-const reviewer = { kind: 'claude' as const, model: 'fixture-model' };
+const reviewer = {
+  harness: 'claude' as const,
+  model: 'anthropic/fixture-model',
+  host: 'anthropic',
+};
 const settings = loadAnalystSettings(reviewer, null);
 const source = 'a'.repeat(64);
 
@@ -41,7 +45,7 @@ const record = (
   duration_seconds: status === 'running' ? null : 60,
   source_sha256: source,
   settings_sha256: settings.sha256,
-  reviewer: { coding_agent: reviewer.kind, model: reviewer.model },
+  reviewer: { coding_agent: reviewer.harness, model: reviewer.model },
   status,
   message: null,
   usage: {},

@@ -2,6 +2,7 @@ import { sha256 } from '@malm/contracts';
 import { z } from 'zod';
 import type { EvalAgent } from '../config/eval-config.schema.ts';
 import { codexVersion, claudeVersion, opencodeVersion } from '../config/agent-versions.ts';
+import { harnessModel } from '../platform/model/route.ts';
 import { analystPrompt } from './analysis-prompt.ts';
 import { analystResponseSchema } from './evaluation-analysis.schema.ts';
 
@@ -24,13 +25,13 @@ const requireEveryProperty = ({ jsonSchema }: { jsonSchema: z.core.JSONSchema.Ba
 
 /** API and runtime fingerprint the same prompt, response contract and pinned client. */
 export const analystSettings = (
-  reviewer: Pick<EvalAgent, 'kind' | 'model'>,
+  reviewer: { harness: EvalAgent['harness']; model: string; host: string },
   reasoningEffort: 'high' | null = null,
 ) => {
   // Only Codex gets the strict form: other agents keep the schema their saved analyses were hashed with.
   const schema = z.toJSONSchema(analystResponseSchema, {
     target: 'draft-7',
-    ...(reviewer.kind === 'codex' ? { override: requireEveryProperty } : {}),
+    ...(reviewer.harness === 'codex' ? { override: requireEveryProperty } : {}),
   });
   return {
     prompt: analystPrompt,
@@ -40,10 +41,11 @@ export const analystSettings = (
         JSON.stringify({
           prompt: analystPrompt,
           schema,
-          reviewer: { kind: reviewer.kind, model: reviewer.model },
+          // Saved analyses were hashed under these names, with the harness's model string.
+          reviewer: { kind: reviewer.harness, model: harnessModel(reviewer) },
           reasoning_effort: reasoningEffort,
           client: { codex: codexVersion, claude: claudeVersion, opencode: opencodeVersion }[
-            reviewer.kind
+            reviewer.harness
           ],
         }),
       ),

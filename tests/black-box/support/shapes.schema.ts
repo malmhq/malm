@@ -10,6 +10,11 @@ export const envelopeSchema = z.looseObject({
     .optional(),
 });
 
+/** `status`: why the account has no Skills, when the automatic installation is off. */
+export const accountSkillsSchema = z.looseObject({
+  data: z.looseObject({ account_skills: z.string().optional() }),
+});
+
 export const serverStatusSchema = z.looseObject({ api: z.looseObject({ reachable: z.boolean() }) });
 export const serverDownSchema = z.looseObject({
   removed: z.boolean(),
@@ -31,6 +36,8 @@ export const serverUpSchema = z.looseObject({
   admin: z.looseObject({ email: z.string() }).nullable(),
 });
 export const setupSchema = z.looseObject({ evaluation_id: z.string().min(1) });
+/** `eval setup --init`: what the person is told to do before a run. */
+export const initSchema = z.looseObject({ review: z.array(z.string()) });
 export const executeSchema = z.looseObject({
   execution: z.looseObject({ execution_id: z.string().min(1), status: z.string() }),
 });
@@ -170,6 +177,9 @@ export const progressEventSchema = z.strictObject({
   stages: stagesSchema,
 });
 
+/** One `{"event":"progress",…}` line of `server logs --json`. */
+export const logLineSchema = z.strictObject({ event: z.literal('progress'), line: z.string() });
+
 /** `execution show --watch`: the last status it read and why the watch ended. */
 export const watchSchema = z.looseObject({
   execution: statusSchema.nullable(),
@@ -244,6 +254,41 @@ export const packageVersionSchema = z.object({ version: z.string() });
 
 /** `GET /v1/me`: the organization a credential acts in. */
 export const identitySchema = z.looseObject({ organization: z.looseObject({ id: z.string() }) });
+
+/** `execution results`: each trial's two call counts. */
+export const callCountsSchema = z.looseObject({
+  results: z.looseObject({
+    execution: z.looseObject({
+      trials: z.array(
+        z.looseObject({
+          scenario_id: z.string(),
+          result: z.string(),
+          facts: z.looseObject({ actions: z.number() }),
+          interface_calls: z.looseObject({ confirmed_calls: z.number(), coverage: z.string() }),
+        }),
+      ),
+    }),
+  }),
+});
+
+/** `execution results`: each trial's verdict, interface calls and findings. */
+export const skillResultsSchema = z.looseObject({
+  results: z.looseObject({
+    execution: z.looseObject({
+      trials: z.array(
+        z.looseObject({
+          scenario_id: z.string(),
+          result: z.string(),
+          interface_calls: z.looseObject({ confirmed_calls: z.number(), coverage: z.string() }),
+          findings: z.array(z.looseObject({ explanation: z.string() })),
+        }),
+      ),
+    }),
+  }),
+});
+
+/** A canary `eval.json` with its one scenario, to copy it. */
+export const oneScenarioSchema = z.looseObject({ scenarios: z.tuple([z.looseObject({})]) });
 
 /** What an `eval setup --init` starter installs and tests. */
 export const starterSchema = z

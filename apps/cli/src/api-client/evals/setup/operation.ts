@@ -5,6 +5,7 @@ import type { z } from 'zod';
 import type { loadAccount } from '../../account.ts';
 import { accountArguments } from '../../account.ts';
 import { apiClientError, ApiHttpError } from '../../client.ts';
+import { shellArgument } from '../../../presentation.ts';
 import { optionalLocalJson, writeLocalJson } from '../../files/local.ts';
 import type { evalLockEntrySchema } from './setup.schema.ts';
 import { setupOperationSchema, evalLockSchema } from './setup.schema.ts';
@@ -122,10 +123,47 @@ const readCurrentDefinition = async (context: OperationContext, id: string | und
 
 type StoredDefinition = Awaited<ReturnType<typeof readCurrentDefinition>>;
 
+/** A rewritten definition keeps its revision; only the lock entry has to go. */
+const staleLockFix = async (context: OperationContext, id: string) => {
+  const { source, account } = context;
+  const lock = await optionalLocalJson(source.lock, evalLockSchema);
+  const setup = [
+    'malm',
+    ...accountArguments(account),
+    ...['eval', 'setup', '--config', source.path, '--evaluation', id],
+  ]
+    .map(shellArgument)
+    .join(' ');
+  return lock?.entries.length === 1
+    ? { fix: `Run: rm ${shellArgument(source.lock)} && ${setup}` }
+    : {
+        fix: `Delete the "${source.configName}" entry from ${source.lock}, then run: ${setup}`,
+      };
+};
+
+const lockConflict = async (context: OperationContext, current: StoredDefinition) => {
+  const { previous, account, progress } = context;
+  const id = previous?.evaluation_id ?? '';
+  const nextArgv = current ? { nextArgv: readDefinitionArgv(account, id) } : {};
+  progress.deletedEvaluation = current === null;
+  if (current && current.revision === previous?.revision) {
+    return setupConflict(
+      'The server was upgraded and rewrote how this evaluation is stored without a new revision, so .malm/eval.lock.json holds the old hash.',
+      { evaluationId: id, staleLock: await staleLockFix(context, id), ...nextArgv },
+    );
+  }
+  return setupConflict(
+    current
+      ? 'The cloud revision or stored definition differs from this local lock entry. Read the newer cloud definition before updating.'
+      : 'The locked evaluation no longer exists on the server.',
+    { evaluationId: id, evaluationDeleted: progress.deletedEvaluation, ...nextArgv },
+  );
+};
+
 // Resolve the stored definition before any secret prompt so a conflict
 // fails without asking the user to rebind secrets.
-const assertLockCurrent = (context: OperationContext, current: StoredDefinition) => {
-  const { previous, account, progress } = context;
+const assertLockCurrent = async (context: OperationContext, current: StoredDefinition) => {
+  const { previous } = context;
   if (
     !previous ||
     (current &&
@@ -134,17 +172,7 @@ const assertLockCurrent = (context: OperationContext, current: StoredDefinition)
   ) {
     return;
   }
-  progress.deletedEvaluation = current === null;
-  throw setupConflict(
-    current
-      ? 'The cloud revision or stored definition differs from this local lock entry. Read the newer cloud definition before updating.'
-      : 'The locked evaluation no longer exists on the server.',
-    {
-      evaluationId: previous.evaluation_id,
-      evaluationDeleted: progress.deletedEvaluation,
-      ...(current ? { nextArgv: readDefinitionArgv(account, previous.evaluation_id) } : {}),
-    },
-  );
+  throw await lockConflict(context, current);
 };
 
 const buildOperation = (
@@ -176,7 +204,7 @@ const startOperation = async (context: OperationContext, pinned: EvalConfigDraft
   assertNewSetupAllowed(options, previous);
   const id = options.evaluation ?? previous?.evaluation_id;
   const current = await readCurrentDefinition(context, id);
-  assertLockCurrent(context, current);
+  await assertLockCurrent(context, current);
   progress.secretChecks = await attachSetupSecrets(pinned, account, {
     human: context.interactive && process.stdin.isTTY && process.stdout.isTTY,
     refresh: options.refreshSecrets,

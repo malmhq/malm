@@ -354,6 +354,12 @@
         ]
       }
     },
+    "environment": {
+      "description": "What every trial sandbox must offer besides the interface. docker: true installs Docker and starts its daemon before setup, and lets the agent run docker and docker compose without sudo, which gives the agent root inside the sandbox. E2B and SlashInfra sandboxes only. Off by default.",
+      "type": "object",
+      "properties": { "docker": { "type": "boolean" } },
+      "additionalProperties": false
+    },
     "interface": {
       "oneOf": [
         {
@@ -566,10 +572,25 @@
               {
                 "type": "object",
                 "properties": {
-                  "kind": { "type": "string", "const": "claude" },
+                  "harness": { "type": "string", "const": "claude" },
                   "model": {
                     "anyOf": [
-                      { "type": "string", "minLength": 1 },
+                      {
+                        "type": "string",
+                        "pattern": "^(?!opencode-go\\/)[a-z0-9][a-z0-9.-]*\\/\\S+$",
+                        "description": "The model as lab/model, for example anthropic/claude-sonnet-5-6. The same model has the same name under every harness and host."
+                      },
+                      { "$ref": "#/$defs/fileReference" }
+                    ]
+                  },
+                  "host": {
+                    "anyOf": [
+                      {
+                        "default": "anthropic",
+                        "description": "Where the model is served: \"anthropic\", the default.",
+                        "type": "string",
+                        "enum": ["anthropic"]
+                      },
                       { "$ref": "#/$defs/fileReference" }
                     ]
                   },
@@ -584,7 +605,7 @@
                               {
                                 "type": "string",
                                 "pattern": "^[A-Za-z_][A-Za-z0-9_]*$",
-                                "description": "The env entry that names the API key. The key itself comes from the organization's model secret for the model's provider, added with malm secrets add <provider> --use model."
+                                "description": "The env entry that names the API key. The key itself comes from the organization's model secret for the agent's host, added with malm secrets add <host> --use model."
                               },
                               { "$ref": "#/$defs/fileReference" }
                             ]
@@ -602,19 +623,34 @@
                         "description": "Pay with a plan login: the Claude plan saved with malm ai-providers add claude-plan."
                       }
                     ],
-                    "description": "How this agent is paid for: an API key or a plan login. Only this field picks the credential; a saved key or plan is used only where eval.json names it."
+                    "description": "How this agent pays and signs in: an API key or a plan login. Only this field picks the credential; a saved key or plan is used only where eval.json names it."
                   }
                 },
-                "required": ["kind", "model", "auth"],
+                "required": ["harness", "model", "auth"],
                 "additionalProperties": false
               },
               {
                 "type": "object",
                 "properties": {
-                  "kind": { "type": "string", "const": "codex" },
+                  "harness": { "type": "string", "const": "codex" },
                   "model": {
                     "anyOf": [
-                      { "type": "string", "minLength": 1 },
+                      {
+                        "type": "string",
+                        "pattern": "^(?!opencode-go\\/)[a-z0-9][a-z0-9.-]*\\/\\S+$",
+                        "description": "The model as lab/model, for example anthropic/claude-sonnet-5-6. The same model has the same name under every harness and host."
+                      },
+                      { "$ref": "#/$defs/fileReference" }
+                    ]
+                  },
+                  "host": {
+                    "anyOf": [
+                      {
+                        "default": "openai",
+                        "description": "Where the model is served: \"openai\", the default.",
+                        "type": "string",
+                        "enum": ["openai"]
+                      },
                       { "$ref": "#/$defs/fileReference" }
                     ]
                   },
@@ -629,7 +665,7 @@
                               {
                                 "type": "string",
                                 "pattern": "^[A-Za-z_][A-Za-z0-9_]*$",
-                                "description": "The env entry that names the API key. The key itself comes from the organization's model secret for the model's provider, added with malm secrets add <provider> --use model."
+                                "description": "The env entry that names the API key. The key itself comes from the organization's model secret for the agent's host, added with malm secrets add <host> --use model."
                               },
                               { "$ref": "#/$defs/fileReference" }
                             ]
@@ -647,22 +683,22 @@
                         "description": "Pay with a plan login: the ChatGPT plan saved with malm ai-providers add chatgpt-plan."
                       }
                     ],
-                    "description": "How this agent is paid for: an API key or a plan login. Only this field picks the credential; a saved key or plan is used only where eval.json names it."
+                    "description": "How this agent pays and signs in: an API key or a plan login. Only this field picks the credential; a saved key or plan is used only where eval.json names it."
                   }
                 },
-                "required": ["kind", "model", "auth"],
+                "required": ["harness", "model", "auth"],
                 "additionalProperties": false
               },
               {
                 "type": "object",
                 "properties": {
-                  "kind": { "type": "string", "const": "opencode" },
+                  "harness": { "type": "string", "const": "opencode" },
                   "model": {
                     "anyOf": [
                       {
                         "type": "string",
-                        "pattern": "^(anthropic|openai|deepseek|opencode-go)\\/\\S+$",
-                        "description": "OpenCode provider/model identifier. The provider must be one of: anthropic, openai, deepseek, opencode-go. Name the API key variable in env; the key comes from the organization's model secret."
+                        "pattern": "^(?!opencode-go\\/)[a-z0-9][a-z0-9.-]*\\/\\S+$",
+                        "description": "The model as lab/model, for example anthropic/claude-sonnet-5-6. The same model has the same name under every harness and host."
                       },
                       { "$ref": "#/$defs/fileReference" }
                     ]
@@ -678,7 +714,7 @@
                               {
                                 "type": "string",
                                 "pattern": "^[A-Za-z_][A-Za-z0-9_]*$",
-                                "description": "The env entry that names the API key. The key itself comes from the organization's model secret for the model's provider, added with malm secrets add <provider> --use model."
+                                "description": "The env entry that names the API key. The key itself comes from the organization's model secret for the agent's host, added with malm secrets add <host> --use model."
                               },
                               { "$ref": "#/$defs/fileReference" }
                             ]
@@ -693,13 +729,23 @@
                         "properties": { "kind": { "type": "string", "const": "opencode-go-plan" } },
                         "required": ["kind"],
                         "additionalProperties": false,
-                        "description": "Pay with a plan login: the OpenCode Go login Malm saved with malm ai-providers add opencode-go-plan. The model must be opencode-go/..."
+                        "description": "Pay with a plan login: the OpenCode Go login Malm saved with malm ai-providers add opencode-go-plan. Works with host opencode-go only."
                       }
                     ],
-                    "description": "How this agent is paid for: an API key or a plan login. Only this field picks the credential; a saved key or plan is used only where eval.json names it."
+                    "description": "How this agent pays and signs in: an API key or a plan login. Only this field picks the credential; a saved key or plan is used only where eval.json names it."
+                  },
+                  "host": {
+                    "anyOf": [
+                      {
+                        "description": "Where the model is served: \"anthropic\", \"openai\", \"deepseek\", \"opencode-go\". Leave it out to call the lab's own API, when the lab is one of these.",
+                        "type": "string",
+                        "enum": ["anthropic", "openai", "deepseek", "opencode-go"]
+                      },
+                      { "$ref": "#/$defs/fileReference" }
+                    ]
                   }
                 },
-                "required": ["kind", "model", "auth"],
+                "required": ["harness", "model", "auth"],
                 "additionalProperties": false
               }
             ]
@@ -712,10 +758,25 @@
             {
               "type": "object",
               "properties": {
-                "kind": { "type": "string", "const": "claude" },
+                "harness": { "type": "string", "const": "claude" },
                 "model": {
                   "anyOf": [
-                    { "type": "string", "minLength": 1 },
+                    {
+                      "type": "string",
+                      "pattern": "^(?!opencode-go\\/)[a-z0-9][a-z0-9.-]*\\/\\S+$",
+                      "description": "The model as lab/model, for example anthropic/claude-sonnet-5-6. The same model has the same name under every harness and host."
+                    },
+                    { "$ref": "#/$defs/fileReference" }
+                  ]
+                },
+                "host": {
+                  "anyOf": [
+                    {
+                      "default": "anthropic",
+                      "description": "Where the model is served: \"anthropic\", the default.",
+                      "type": "string",
+                      "enum": ["anthropic"]
+                    },
                     { "$ref": "#/$defs/fileReference" }
                   ]
                 },
@@ -730,7 +791,7 @@
                             {
                               "type": "string",
                               "pattern": "^[A-Za-z_][A-Za-z0-9_]*$",
-                              "description": "The env entry that names the API key. The key itself comes from the organization's model secret for the model's provider, added with malm secrets add <provider> --use model."
+                              "description": "The env entry that names the API key. The key itself comes from the organization's model secret for the agent's host, added with malm secrets add <host> --use model."
                             },
                             { "$ref": "#/$defs/fileReference" }
                           ]
@@ -748,19 +809,34 @@
                       "description": "Pay with a plan login: the Claude plan saved with malm ai-providers add claude-plan."
                     }
                   ],
-                  "description": "How this agent is paid for: an API key or a plan login. Only this field picks the credential; a saved key or plan is used only where eval.json names it."
+                  "description": "How this agent pays and signs in: an API key or a plan login. Only this field picks the credential; a saved key or plan is used only where eval.json names it."
                 }
               },
-              "required": ["kind", "model", "auth"],
+              "required": ["harness", "model", "auth"],
               "additionalProperties": false
             },
             {
               "type": "object",
               "properties": {
-                "kind": { "type": "string", "const": "codex" },
+                "harness": { "type": "string", "const": "codex" },
                 "model": {
                   "anyOf": [
-                    { "type": "string", "minLength": 1 },
+                    {
+                      "type": "string",
+                      "pattern": "^(?!opencode-go\\/)[a-z0-9][a-z0-9.-]*\\/\\S+$",
+                      "description": "The model as lab/model, for example anthropic/claude-sonnet-5-6. The same model has the same name under every harness and host."
+                    },
+                    { "$ref": "#/$defs/fileReference" }
+                  ]
+                },
+                "host": {
+                  "anyOf": [
+                    {
+                      "default": "openai",
+                      "description": "Where the model is served: \"openai\", the default.",
+                      "type": "string",
+                      "enum": ["openai"]
+                    },
                     { "$ref": "#/$defs/fileReference" }
                   ]
                 },
@@ -775,7 +851,7 @@
                             {
                               "type": "string",
                               "pattern": "^[A-Za-z_][A-Za-z0-9_]*$",
-                              "description": "The env entry that names the API key. The key itself comes from the organization's model secret for the model's provider, added with malm secrets add <provider> --use model."
+                              "description": "The env entry that names the API key. The key itself comes from the organization's model secret for the agent's host, added with malm secrets add <host> --use model."
                             },
                             { "$ref": "#/$defs/fileReference" }
                           ]
@@ -793,22 +869,22 @@
                       "description": "Pay with a plan login: the ChatGPT plan saved with malm ai-providers add chatgpt-plan."
                     }
                   ],
-                  "description": "How this agent is paid for: an API key or a plan login. Only this field picks the credential; a saved key or plan is used only where eval.json names it."
+                  "description": "How this agent pays and signs in: an API key or a plan login. Only this field picks the credential; a saved key or plan is used only where eval.json names it."
                 }
               },
-              "required": ["kind", "model", "auth"],
+              "required": ["harness", "model", "auth"],
               "additionalProperties": false
             },
             {
               "type": "object",
               "properties": {
-                "kind": { "type": "string", "const": "opencode" },
+                "harness": { "type": "string", "const": "opencode" },
                 "model": {
                   "anyOf": [
                     {
                       "type": "string",
-                      "pattern": "^(anthropic|openai|deepseek|opencode-go)\\/\\S+$",
-                      "description": "OpenCode provider/model identifier. The provider must be one of: anthropic, openai, deepseek, opencode-go. Name the API key variable in env; the key comes from the organization's model secret."
+                      "pattern": "^(?!opencode-go\\/)[a-z0-9][a-z0-9.-]*\\/\\S+$",
+                      "description": "The model as lab/model, for example anthropic/claude-sonnet-5-6. The same model has the same name under every harness and host."
                     },
                     { "$ref": "#/$defs/fileReference" }
                   ]
@@ -824,7 +900,7 @@
                             {
                               "type": "string",
                               "pattern": "^[A-Za-z_][A-Za-z0-9_]*$",
-                              "description": "The env entry that names the API key. The key itself comes from the organization's model secret for the model's provider, added with malm secrets add <provider> --use model."
+                              "description": "The env entry that names the API key. The key itself comes from the organization's model secret for the agent's host, added with malm secrets add <host> --use model."
                             },
                             { "$ref": "#/$defs/fileReference" }
                           ]
@@ -839,13 +915,23 @@
                       "properties": { "kind": { "type": "string", "const": "opencode-go-plan" } },
                       "required": ["kind"],
                       "additionalProperties": false,
-                      "description": "Pay with a plan login: the OpenCode Go login Malm saved with malm ai-providers add opencode-go-plan. The model must be opencode-go/..."
+                      "description": "Pay with a plan login: the OpenCode Go login Malm saved with malm ai-providers add opencode-go-plan. Works with host opencode-go only."
                     }
                   ],
-                  "description": "How this agent is paid for: an API key or a plan login. Only this field picks the credential; a saved key or plan is used only where eval.json names it."
+                  "description": "How this agent pays and signs in: an API key or a plan login. Only this field picks the credential; a saved key or plan is used only where eval.json names it."
+                },
+                "host": {
+                  "anyOf": [
+                    {
+                      "description": "Where the model is served: \"anthropic\", \"openai\", \"deepseek\", \"opencode-go\". Leave it out to call the lab's own API, when the lab is one of these.",
+                      "type": "string",
+                      "enum": ["anthropic", "openai", "deepseek", "opencode-go"]
+                    },
+                    { "$ref": "#/$defs/fileReference" }
+                  ]
                 }
               },
-              "required": ["kind", "model", "auth"],
+              "required": ["harness", "model", "auth"],
               "additionalProperties": false
             }
           ]
@@ -856,10 +942,25 @@
             {
               "type": "object",
               "properties": {
-                "kind": { "type": "string", "const": "claude" },
+                "harness": { "type": "string", "const": "claude" },
                 "model": {
                   "anyOf": [
-                    { "type": "string", "minLength": 1 },
+                    {
+                      "type": "string",
+                      "pattern": "^(?!opencode-go\\/)[a-z0-9][a-z0-9.-]*\\/\\S+$",
+                      "description": "The model as lab/model, for example anthropic/claude-sonnet-5-6. The same model has the same name under every harness and host."
+                    },
+                    { "$ref": "#/$defs/fileReference" }
+                  ]
+                },
+                "host": {
+                  "anyOf": [
+                    {
+                      "default": "anthropic",
+                      "description": "Where the model is served: \"anthropic\", the default.",
+                      "type": "string",
+                      "enum": ["anthropic"]
+                    },
                     { "$ref": "#/$defs/fileReference" }
                   ]
                 },
@@ -874,7 +975,7 @@
                             {
                               "type": "string",
                               "pattern": "^[A-Za-z_][A-Za-z0-9_]*$",
-                              "description": "The env entry that names the API key. The key itself comes from the organization's model secret for the model's provider, added with malm secrets add <provider> --use model."
+                              "description": "The env entry that names the API key. The key itself comes from the organization's model secret for the agent's host, added with malm secrets add <host> --use model."
                             },
                             { "$ref": "#/$defs/fileReference" }
                           ]
@@ -892,19 +993,34 @@
                       "description": "Pay with a plan login: the Claude plan saved with malm ai-providers add claude-plan."
                     }
                   ],
-                  "description": "How this agent is paid for: an API key or a plan login. Only this field picks the credential; a saved key or plan is used only where eval.json names it."
+                  "description": "How this agent pays and signs in: an API key or a plan login. Only this field picks the credential; a saved key or plan is used only where eval.json names it."
                 }
               },
-              "required": ["kind", "model", "auth"],
+              "required": ["harness", "model", "auth"],
               "additionalProperties": false
             },
             {
               "type": "object",
               "properties": {
-                "kind": { "type": "string", "const": "codex" },
+                "harness": { "type": "string", "const": "codex" },
                 "model": {
                   "anyOf": [
-                    { "type": "string", "minLength": 1 },
+                    {
+                      "type": "string",
+                      "pattern": "^(?!opencode-go\\/)[a-z0-9][a-z0-9.-]*\\/\\S+$",
+                      "description": "The model as lab/model, for example anthropic/claude-sonnet-5-6. The same model has the same name under every harness and host."
+                    },
+                    { "$ref": "#/$defs/fileReference" }
+                  ]
+                },
+                "host": {
+                  "anyOf": [
+                    {
+                      "default": "openai",
+                      "description": "Where the model is served: \"openai\", the default.",
+                      "type": "string",
+                      "enum": ["openai"]
+                    },
                     { "$ref": "#/$defs/fileReference" }
                   ]
                 },
@@ -919,7 +1035,7 @@
                             {
                               "type": "string",
                               "pattern": "^[A-Za-z_][A-Za-z0-9_]*$",
-                              "description": "The env entry that names the API key. The key itself comes from the organization's model secret for the model's provider, added with malm secrets add <provider> --use model."
+                              "description": "The env entry that names the API key. The key itself comes from the organization's model secret for the agent's host, added with malm secrets add <host> --use model."
                             },
                             { "$ref": "#/$defs/fileReference" }
                           ]
@@ -937,22 +1053,22 @@
                       "description": "Pay with a plan login: the ChatGPT plan saved with malm ai-providers add chatgpt-plan."
                     }
                   ],
-                  "description": "How this agent is paid for: an API key or a plan login. Only this field picks the credential; a saved key or plan is used only where eval.json names it."
+                  "description": "How this agent pays and signs in: an API key or a plan login. Only this field picks the credential; a saved key or plan is used only where eval.json names it."
                 }
               },
-              "required": ["kind", "model", "auth"],
+              "required": ["harness", "model", "auth"],
               "additionalProperties": false
             },
             {
               "type": "object",
               "properties": {
-                "kind": { "type": "string", "const": "opencode" },
+                "harness": { "type": "string", "const": "opencode" },
                 "model": {
                   "anyOf": [
                     {
                       "type": "string",
-                      "pattern": "^(anthropic|openai|deepseek|opencode-go)\\/\\S+$",
-                      "description": "OpenCode provider/model identifier. The provider must be one of: anthropic, openai, deepseek, opencode-go. Name the API key variable in env; the key comes from the organization's model secret."
+                      "pattern": "^(?!opencode-go\\/)[a-z0-9][a-z0-9.-]*\\/\\S+$",
+                      "description": "The model as lab/model, for example anthropic/claude-sonnet-5-6. The same model has the same name under every harness and host."
                     },
                     { "$ref": "#/$defs/fileReference" }
                   ]
@@ -968,7 +1084,7 @@
                             {
                               "type": "string",
                               "pattern": "^[A-Za-z_][A-Za-z0-9_]*$",
-                              "description": "The env entry that names the API key. The key itself comes from the organization's model secret for the model's provider, added with malm secrets add <provider> --use model."
+                              "description": "The env entry that names the API key. The key itself comes from the organization's model secret for the agent's host, added with malm secrets add <host> --use model."
                             },
                             { "$ref": "#/$defs/fileReference" }
                           ]
@@ -983,13 +1099,23 @@
                       "properties": { "kind": { "type": "string", "const": "opencode-go-plan" } },
                       "required": ["kind"],
                       "additionalProperties": false,
-                      "description": "Pay with a plan login: the OpenCode Go login Malm saved with malm ai-providers add opencode-go-plan. The model must be opencode-go/..."
+                      "description": "Pay with a plan login: the OpenCode Go login Malm saved with malm ai-providers add opencode-go-plan. Works with host opencode-go only."
                     }
                   ],
-                  "description": "How this agent is paid for: an API key or a plan login. Only this field picks the credential; a saved key or plan is used only where eval.json names it."
+                  "description": "How this agent pays and signs in: an API key or a plan login. Only this field picks the credential; a saved key or plan is used only where eval.json names it."
+                },
+                "host": {
+                  "anyOf": [
+                    {
+                      "description": "Where the model is served: \"anthropic\", \"openai\", \"deepseek\", \"opencode-go\". Leave it out to call the lab's own API, when the lab is one of these.",
+                      "type": "string",
+                      "enum": ["anthropic", "openai", "deepseek", "opencode-go"]
+                    },
+                    { "$ref": "#/$defs/fileReference" }
+                  ]
                 }
               },
-              "required": ["kind", "model", "auth"],
+              "required": ["harness", "model", "auth"],
               "additionalProperties": false
             }
           ]
@@ -1778,7 +1904,7 @@
                       "type": "integer",
                       "minimum": 0,
                       "maximum": 9007199254740991,
-                      "description": "Maximum task-phase calls to the evaluated CLI, MCP or plugin interface. Help calls and retries count; unrelated shell commands and debrief actions do not."
+                      "description": "Maximum task-phase calls to the evaluated CLI, MCP or plugin interface. Help calls and retries count; unrelated shell commands and debrief actions do not. A trial with no interface calls fails as product not used."
                     }
                   },
                   "required": ["id", "kind", "max_calls"],

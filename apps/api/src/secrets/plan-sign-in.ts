@@ -102,17 +102,21 @@ const savePlan = async (
     .where(eq(secrets.id, saved.id));
 };
 
-type Claim = {
-  interval: number;
-  poll: { provider: PlanProvider; plan: Plan; pending: string } | undefined;
-};
+type Claim = { plan: Plan } & (
+  | { expired: true }
+  | {
+      expired?: never;
+      interval: number;
+      poll: { provider: PlanProvider; pending: string } | undefined;
+    }
+);
 
 /**
  * Takes the next poll of a sign-in: `poll` is set only when the provider may be asked now, so
  * the polling interval holds however often the browser asks.
  */
 const claimPoll = ({ write, cipher, userId, claudeClient }: SignIn, id: string) =>
-  write(async (db, org): Promise<Claim | 'expired'> => {
+  write(async (db, org): Promise<Claim> => {
     const [row] = await db
       .select()
       .from(planSignIns)
@@ -123,10 +127,10 @@ const claimPoll = ({ write, cipher, userId, claudeClient }: SignIn, id: string) 
     }
     if (row.expires_at.getTime() <= Date.now()) {
       await db.delete(planSignIns).where(owned(org.id, id, userId));
-      return 'expired';
+      return { plan: row.plan, expired: true };
     }
     if (row.next_poll_at.getTime() > Date.now()) {
-      return { interval: row.interval_seconds, poll: undefined };
+      return { plan: row.plan, interval: row.interval_seconds, poll: undefined };
     }
     await db
       .update(planSignIns)
@@ -134,8 +138,9 @@ const claimPoll = ({ write, cipher, userId, claudeClient }: SignIn, id: string) 
       .where(owned(org.id, id, userId));
     const pending = cipher.decrypt({ ...row, revision: 1 });
     return {
+      plan: row.plan,
       interval: row.interval_seconds,
-      poll: { provider: providers[row.plan](claudeClient), plan: row.plan, pending },
+      poll: { provider: providers[row.plan](claudeClient), pending },
     };
   });
 
@@ -181,12 +186,12 @@ const finish = async (
 /** Asks the provider once, when its interval allows, and saves the login when it was approved. */
 export const checkSignIn = async (signIn: SignIn, id: string) => {
   const claim = await claimPoll(signIn, id);
-  if (claim === 'expired') {
-    return { status: 'expired' as const, interval_seconds: 1 };
+  if (claim.expired) {
+    return { plan: claim.plan, status: 'expired' as const, interval_seconds: 1 };
   }
-  const { interval, poll } = claim;
+  const { plan, interval, poll } = claim;
   if (poll === undefined) {
-    return { status: 'pending' as const, interval_seconds: interval };
+    return { plan, status: 'pending' as const, interval_seconds: interval };
   }
   let result;
   try {
@@ -198,12 +203,12 @@ export const checkSignIn = async (signIn: SignIn, id: string) => {
   if (result.status === 'pending') {
     const next = result.slowDown ? interval + 5 : interval;
     await schedulePoll(signIn, id, next);
-    return { status: 'pending' as const, interval_seconds: next };
+    return { plan, status: 'pending' as const, interval_seconds: next };
   }
   if (result.status === 'approved') {
-    await finish(signIn, id, { plan: poll.plan, approved: result.login });
-    return { status: 'approved' as const, interval_seconds: interval };
+    await finish(signIn, id, { plan, approved: result.login });
+    return { plan, status: 'approved' as const, interval_seconds: interval };
   }
   await end(signIn, id);
-  return { status: result.status, interval_seconds: interval };
+  return { plan, status: result.status, interval_seconds: interval };
 };

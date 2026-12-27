@@ -1,4 +1,8 @@
-import { executionTrendQuerySchema, executionTrendSchema } from '@malm/eval-contracts';
+import {
+  executionTrendQuerySchema,
+  executionTrendSchema,
+  agentModelLabel,
+} from '@malm/eval-contracts';
 import type { z } from 'zod';
 import { cliErrors } from '../../errors.ts';
 import type { accountOptionsSchema } from '../account.schema.ts';
@@ -61,10 +65,10 @@ export const trendFields = ({
         counts(run.trials_passed, run.trials_failed, run.trials_total),
       ].join(' · '),
     ]),
-    ...series.flatMap(({ scenario_id, kind, model, points }) =>
+    ...series.flatMap(({ scenario_id, harness, model, host, points }) =>
       points.map((point): [string, string] => [
         scenario_id,
-        `${kind} ${model} · run ${numbers.get(point.execution_id) ?? ''} · ${counts(point.passed, point.failed, point.total)}`,
+        `${harness} ${agentModelLabel({ model, host })} · run ${numbers.get(point.execution_id) ?? ''} · ${counts(point.passed, point.failed, point.total)}`,
       ]),
     ),
   ];

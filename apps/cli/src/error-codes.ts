@@ -141,6 +141,7 @@ export const cliErrorCodes = {
   RESULT_OPTIONS_INVALID: 'The result-read options are invalid.',
   RESULT_SCOPE_INVALID: 'The result evidence does not match the selected execution or attempt.',
   SANDBOX_CHANGE_UNCERTAIN: 'The sandbox change was not confirmed.',
+  SANDBOX_DOCKER_UNSUPPORTED: 'The sandbox provider cannot run Docker inside a trial.',
   SANDBOX_INPUT_INVALID: 'The sandbox choice is invalid.',
   SANDBOX_NOT_READY: 'The sandbox provider is missing something it needs.',
   SANDBOX_PROVIDER_REFUSED: 'This server does not offer the sandbox provider.',

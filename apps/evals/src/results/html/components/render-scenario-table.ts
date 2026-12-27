@@ -1,7 +1,7 @@
+import { agentModelLabel, median } from '@malm/eval-contracts';
 import { summarizeScenarioResults } from '../../../grading/shared/summarize-scenario-results.ts';
 import { scenarioResultLabel } from '../../../grading/shared/scenario-result.ts';
 import { icon } from '../icons.ts';
-import { median } from '@malm/eval-contracts';
 const resultIcons = {
   passed: 'Check',
   failed: 'X',
@@ -11,7 +11,6 @@ const resultIcons = {
 } as const;
 import {
   escapeHtml as html,
-  interfaceCallCount,
   type ReportExecution,
   type ReportTrial,
 } from '../state/html-format.ts';
@@ -91,7 +90,7 @@ const medianTaskSeconds = (trials: ReportTrial[]) =>
 // A partial call trace is a lower bound. Keep it in trial details only.
 const medianCompleteCalls = (trials: ReportTrial[]) => {
   const calls = trials.map((entry) => {
-    const count = interfaceCallCount(entry);
+    const count = entry.grade?.checks.interface_calls;
     return count?.coverage === 'complete' ? count.confirmed_calls : null;
   });
   return calls.every((value) => value !== null) ? median(calls) : null;
@@ -141,7 +140,7 @@ const renderRow = (
     .map((agent, index) => {
       const trials = all.filter((entry) => entry.trial.coding_agent_index === index);
       const id = `case-${String(scenarioIndex)}-${String(index)}`;
-      const title = `${scenario.id} — ${agent.kind} / ${agent.model}`;
+      const title = `${scenario.id} — ${agent.harness} / ${agentModelLabel(agent)}`;
       groups.push({ id, title, trials });
       return renderCell(trials, id, title);
     })

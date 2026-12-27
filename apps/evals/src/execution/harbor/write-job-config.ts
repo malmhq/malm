@@ -79,7 +79,7 @@ const configuredAgents = (input: WriteJobInput, installScriptPath: string) =>
     }
     if (input.candidate.kind === 'plugin') {
       configured.agent.kwargs['plugin'] = configureEvaluationPlugin(agent, input.candidate);
-      if (agent.kind === 'opencode') {
+      if (agent.harness === 'opencode') {
         const existing = configured.agent.kwargs['opencode_config'];
         configured.agent.kwargs['opencode_config'] = {
           ...(isJsonObject(existing) ? existing : {}),
@@ -225,7 +225,7 @@ const writeTaskEnvironment = async (
 };
 
 const writeProviderTaskEnvironment = async (input: WriteJobInput) => {
-  const definition = await sandboxEnvironmentDefinition();
+  const definition = await sandboxEnvironmentDefinition(input.config.environment);
   for (const task of input.taskDirectories) {
     const environment = join(task, 'environment');
     await mkdir(environment, { recursive: true, mode: 0o700 });

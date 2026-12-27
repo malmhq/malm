@@ -36,8 +36,8 @@ const evaluationConfig = {
   interface: { kind: 'cli', command: 'inventory' },
   agents: {
     trials: [
-      { kind: 'codex', model: 'model-a', auth: { kind: 'chatgpt-plan' } },
-      { kind: 'claude', model: 'model-b', auth: { kind: 'claude-plan' } },
+      { harness: 'codex', model: 'openai/model-a', auth: { kind: 'chatgpt-plan' } },
+      { harness: 'claude', model: 'anthropic/model-b', auth: { kind: 'claude-plan' } },
     ],
   },
   scenarios: [

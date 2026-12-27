@@ -25,11 +25,17 @@ type CellTrial = {
   scenario_id: string;
   coding_agent: string;
   model: string;
+  host?: string | undefined;
   auth_method: string;
 };
 /** What makes trials repetitions of one another: one cell, one median group. */
-export const cellKey = ({ scenario_id, coding_agent, model, auth_method }: CellTrial): string =>
-  JSON.stringify([scenario_id, coding_agent, model, auth_method]);
+export const cellKey = ({
+  scenario_id,
+  coding_agent,
+  model,
+  host,
+  auth_method,
+}: CellTrial): string => JSON.stringify([scenario_id, coding_agent, model, host, auth_method]);
 
 /** The counts and status of one set of trials, such as one scenario and agent cell. */
 export const trialCounts = (trials: readonly { result: string; grade_status: string }[]) => {
@@ -45,3 +51,12 @@ export const trialCounts = (trials: readonly { result: string; grade_status: str
           : ('partial' as const);
   return { trials_passed: passed, trials_total: trials.length, status };
 };
+
+/** Every tool call the agent made in a trajectory, the interface under test included. */
+export const countToolCalls = (
+  steps: readonly { source: string; tool_calls?: readonly unknown[] | null | undefined }[],
+) =>
+  steps.reduce(
+    (sum, step) => sum + (step.source === 'agent' ? (step.tool_calls?.length ?? 0) : 0),
+    0,
+  );

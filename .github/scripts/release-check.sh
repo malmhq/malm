@@ -66,7 +66,7 @@ summary() {
       "| Scenario | Agent | Previous | Now |",
       "| --- | --- | --- | --- |",
       ($trend.series[]
-        | "| \(.scenario_id | safe) | \(.kind | safe) \(.model | safe) | \(.points | map(select(.execution_id == $previous.id)) | first | cell) | \(.points | map(select(.execution_id == $now.id)) | first | cell) |")
+        | "| \(.scenario_id | safe) | \(.harness | safe) \(.model | safe) | \(.points | map(select(.execution_id == $previous.id)) | first | cell) | \(.points | map(select(.execution_id == $now.id)) | first | cell) |")
   '
 }
 

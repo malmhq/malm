@@ -36,8 +36,9 @@ const scope = {
 const directory = '/var/lib/malm-controller/executions/execution/review';
 const sessionId = '00000000-0000-4000-8000-000000000003';
 const agent = {
-  kind: 'claude' as const,
+  harness: 'claude' as const,
   model: 'anthropic/claude-sonnet-5-5',
+  host: 'anthropic' as const,
   auth: { kind: 'api-key' as const, key_env: 'ANTHROPIC_API_KEY' },
 };
 const modelSecret = {

@@ -12,7 +12,7 @@ import { join } from 'node:path';
 
 import { afterAll, afterEach, describe, expect, test } from 'vitest';
 
-import { dataOf, malm, malmRaw } from './support/cli.ts';
+import { dataOf, malm } from './support/cli.ts';
 import { buildWheel, packTarball } from './support/packages.ts';
 import { scratchDirectory } from './support/scratch.ts';
 import {
@@ -32,6 +32,7 @@ import {
   otherServerContainer,
   resultsVerdict,
   serverLeftovers,
+  setupCallCountCanary,
   setupCanary,
   setupHeldExpectationCanary,
   setupVenvCanary,
@@ -43,6 +44,7 @@ import {
 } from './support/runs.ts';
 import type { Eval } from './support/runs.ts';
 import {
+  callCountsSchema,
   cancelledShowSchema,
   downloadSchema,
   evaluationShowSchema,
@@ -52,6 +54,7 @@ import {
   serverStatusSchema,
   statusSchema,
   trialTimesSchema,
+  logLineSchema,
 } from './support/shapes.schema.ts';
 import { addPlaceholderModelSecret, startStack } from './support/stack.ts';
 import type { Stack } from './support/stack.ts';
@@ -371,9 +374,9 @@ describe('keyless end-to-end run', () => {
     const execution = await executeEval(stack.account, evaluation);
     await watchExecution(stack.account, execution);
     const results = await malm(stack.account, ['execution', 'results', execution]);
-    const logs = await malmRaw(stack.account, ['server', 'logs', 'controller', '--tail', '100000']);
-    const reviews = logs.stdout
-      .split('\n')
+    const logs = await malm(stack.account, ['server', 'logs', 'controller', '--tail', '100000']);
+    const reviews = logs.progress
+      .map((event) => logLineSchema.parse(event).line)
       .filter((line) => line.includes(execution) && line.includes('"controller_automatic_review"'));
     const cause = 'The saved expectation contains credential material.';
     expect({
@@ -398,6 +401,47 @@ describe('keyless end-to-end run', () => {
     const shown = await malm(stack.account, ['execution', 'show', execution]);
     const { stages, failure } = dataOf(statusSchema, shown);
     expect([stages.analysis.state, failure?.message]).toStrictEqual(['completed', undefined]);
+  });
+
+  test('1.18 every trial reports both call counts, and no interface call fails a call limit', async () => {
+    const evaluation = await setupCallCountCanary(stack.account);
+    const execution = await executeEval(stack.account, evaluation);
+    await watchExecution(stack.account, execution);
+    const results = await malm(stack.account, ['execution', 'results', execution]);
+    const counted = new Map(
+      dataOf(callCountsSchema, results).results.execution.trials.map((trial) => [
+        trial.scenario_id,
+        { result: trial.result, tool: trial.facts.actions, interface: trial.interface_calls },
+      ]),
+    );
+    const { output } = await downloadEvidence(stack.account, { evaluation, execution }, 'calls');
+    const report = await readFile(join(output, 'report.html'), 'utf8');
+    // One hidden template per scenario cell, in the order the scenarios are configured.
+    const shown = [...report.matchAll(/<template id="case-\d-0"[\s\S]*?<\/template>/gu)].map(
+      ([trial]) =>
+        ['Tool calls', 'Interface calls'].map(
+          (label) => new RegExp(`<dt>${label}</dt><dd>(.*?)</dd>`, 'u').exec(trial)?.[1],
+        ),
+    );
+    expect({ counted: Object.fromEntries(counted), shown }).toStrictEqual({
+      counted: {
+        'uses-product': {
+          result: 'passed',
+          tool: 2,
+          interface: { confirmed_calls: 1, coverage: 'complete' },
+        },
+        // Within its limit, but it never used the product.
+        'ignores-product': {
+          result: 'failed',
+          tool: 1,
+          interface: { confirmed_calls: 0, coverage: 'complete' },
+        },
+      },
+      shown: [
+        ['2', '1'],
+        ['1', '0'],
+      ],
+    });
   });
 
   test('1.14 server down removes the server and leaves no Malm containers or volumes', async () => {

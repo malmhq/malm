@@ -11,6 +11,7 @@ const uniqueEvidence = (observations: GradingObservations): CheckFinding['eviden
       ...observations.mcp,
       ...(observations.native_tools ?? []),
       ...observations.shell,
+      ...(observations.skills ?? []),
     ].flatMap((observation) => observation.evidence),
   ].filter(
     (reference, index, references) =>
@@ -22,28 +23,36 @@ const uniqueEvidence = (observations: GradingObservations): CheckFinding['eviden
       ) === index,
   );
 
-/** Grade the configured upper bound from confirmed task-phase interface calls. */
-export const checkInterfaceCallCount = (
-  requirement: CallCountRequirement,
-  observations: GradingObservations,
-): CheckFinding => {
-  const confirmedCalls =
+export const countInterfaceCalls = (observations: GradingObservations) => ({
+  confirmed_calls:
     observations.cli.filter(
       (call) => call.source === 'recorder' || call.execution.status === 'known',
     ).length +
     observations.mcp.length +
-    (observations.native_tools?.length ?? 0);
+    (observations.native_tools?.length ?? 0) +
+    (observations.skills?.length ?? 0),
+  coverage: observations.call_coverage,
+});
+
+/** Grade the upper bound from confirmed task-phase interface calls; no call at all is a fail. */
+export const checkInterfaceCallCount = (
+  requirement: CallCountRequirement,
+  observations: GradingObservations,
+): CheckFinding => {
+  const { confirmed_calls: confirmedCalls, coverage } = countInterfaceCalls(observations);
   const maxCalls = requirement.max_calls;
   const exceedsBudget = confirmedCalls > maxCalls;
   const complete = observations.call_coverage === 'complete';
-  const verdict = exceedsBudget ? 'fail' : complete ? 'pass' : 'ungradable';
+  const unused = complete && confirmedCalls === 0;
+  const verdict = exceedsBudget || unused ? 'fail' : complete ? 'pass' : 'ungradable';
   const evidence = uniqueEvidence(observations);
-  const coverage = observations.call_coverage;
-  const explanation = exceedsBudget
-    ? `${String(confirmedCalls)} confirmed interface calls exceed the configured maximum of ${String(maxCalls)}.`
-    : complete
-      ? `${String(confirmedCalls)} confirmed interface calls are within the configured maximum of ${String(maxCalls)}.`
-      : `${String(confirmedCalls)} interface calls are confirmed, but ${coverage} call coverage cannot establish that the maximum of ${String(maxCalls)} was respected.`;
+  const explanation = unused
+    ? 'Product not used: the agent made no interface calls.'
+    : exceedsBudget
+      ? `${String(confirmedCalls)} confirmed interface calls exceed the configured maximum of ${String(maxCalls)}.`
+      : complete
+        ? `${String(confirmedCalls)} confirmed interface calls are within the configured maximum of ${String(maxCalls)}.`
+        : `${String(confirmedCalls)} interface calls are confirmed, but ${coverage} call coverage cannot establish that the maximum of ${String(maxCalls)} was respected.`;
   return {
     requirement_id: requirement.id,
     verdict,

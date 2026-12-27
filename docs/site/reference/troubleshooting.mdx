@@ -36,12 +36,17 @@ import { AgentPrompt } from '/snippets/agent-prompt.jsx';
     The operator listed the provider in `REFUSED_SANDBOX_PROVIDERS`. If the organization never chose a sandbox, it runs on `docker`, which counts. Run `malm sandboxes use <provider>` with one the error names (hosted providers also need `--secret <name>`), then run the command again. The same code says "no longer supported" when the saved sandbox is one this version dropped; `malm sandboxes use <provider>` replaces it.
   </Accordion>
   <Accordion title="SANDBOX_MODEL_SECRET_MISSING: the eval has no model key">
-    The run needs the organization's `model` secret named after each agent's model provider. For OpenCode that is the part of `model` before the `/`: `opencode-go/deepseek-v4.1-flash` needs `opencode-go`, not `deepseek`. Add it with `malm secrets add <anthropic|openai|deepseek|opencode-go> --use model --from-env <VARIABLE>`, then run the eval again. `opencode-go` takes a key from the OpenCode console and bills your OpenCode Go subscription.
+    The run needs the organization's `model` secret named after each agent's model provider. That is the agent's `host`: `deepseek/deepseek-v4.1-flash` on `opencode-go` needs `opencode-go`, not `deepseek`. Add it with `malm secrets add <anthropic|openai|deepseek|opencode-go> --use model --from-env <VARIABLE>`, then run the eval again. `opencode-go` takes a key from the OpenCode console and bills your OpenCode Go subscription.
   </Accordion>
-  <Accordion title="INVALID_ARGUMENTS or LOCAL_SCHEMA_INVALID: use provider/model for OpenCode">
-    An OpenCode agent's `model` must start with `anthropic/`, `openai/`, `deepseek/` or `opencode-go/`,
-    such as `opencode-go/deepseek-v4.1-flash`. Change it in `eval.json`, then run the same
-    command again.
+  <Accordion title="INVALID_ARGUMENTS or LOCAL_SCHEMA_INVALID: write model as lab/model">
+    An agent is `harness`, `model` written as `lab/model`, an optional `host` and `auth`, such as
+    `{"harness": "claude", "model": "anthropic/claude-sonnet-5-6", "auth": {"kind": "claude-plan"}}`.
+    `opencode-go` is a host, not a lab: write `"model": "deepseek/deepseek-v4.1-flash", "host": "opencode-go"`.
+    The message names the allowed values. Change `eval.json`, then run the same command again.
+  </Accordion>
+  <Accordion title="EXECUTION_PREDATES_AGENT_SHAPE: an old run can't be graded or rerun">
+    The run was made before agents named a `harness`, `model` and `host`. Its results and report still
+    open. To grade or review it again, run the evaluation again with `malm eval execute`.
   </Accordion>
   <Accordion title="EXECUTION_PROFILE_UNAVAILABLE: this server can't run the eval's setup">
     The message names the part it can't run, such as an agent's model or a stdio MCP server without a

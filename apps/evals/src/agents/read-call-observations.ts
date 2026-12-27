@@ -9,6 +9,7 @@ import { readCodexCallObservations } from './codex/read-call-observations.ts';
 import { readClaudeCallObservations } from './claude/read-call-observations.ts';
 import { readOpenCodeCallObservations } from './opencode/read-call-observations.ts';
 import { interpretShellSubmissions } from './shared/interpret-shell-submissions.ts';
+import { readSkillUses } from './shared/read-skill-uses.ts';
 import { readCallOrdering } from './shared/read-call-ordering.ts';
 import {
   emptyCallObservations,
@@ -19,7 +20,7 @@ import { failedMcpBatchSchema } from './shared/call-observation-helpers.schema.t
 
 type CallReading = Pick<
   GradingObservations,
-  'shell' | 'cli' | 'mcp' | 'native_tools' | 'call_coverage' | 'limitations'
+  'shell' | 'cli' | 'mcp' | 'native_tools' | 'skills' | 'call_coverage' | 'limitations'
 >;
 
 interface ReadOptions {
@@ -112,6 +113,7 @@ export const readCallObservations = async (options: ReadOptions): Promise<CallRe
   markFailedMcpBatches(observations);
   if (candidate?.kind === 'plugin') {
     mapPluginServers(observations, candidate);
+    observations.skills = readSkillUses(source, candidate);
   }
   const interpreted = await interpretShellSubmissions(
     observations,

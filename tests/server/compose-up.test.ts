@@ -11,6 +11,7 @@ import { readServerState, writeServerState } from '../../apps/cli/src/server/sta
 import {
   adminLine,
   dockerInfo,
+  ghcr,
   packageRoot,
   readEnvFile,
   releaseDigests,
@@ -95,6 +96,35 @@ describe('server up on Docker Compose', () => {
     expect(after['MALM_BETTER_AUTH_SECRET']).toBe(before['MALM_BETTER_AUTH_SECRET']);
     expect(after['MALM_CONTROLLER_ID']).toBe(before['MALM_CONTROLLER_ID']);
     expect(await readFile(composeSecretKeysFile(), 'utf8')).toBe(secretKeys);
+  });
+
+  test('stops the running services before an upgrade migrates, and only then', async () => {
+    const started = async () => {
+      const { calls, run } = runner(respond());
+      await up({ run });
+      return calls
+        .filter((argv) => argv.includes('up') || argv.includes('stop'))
+        .map((argv) => argv.slice(argv.findIndex((word) => word === 'up' || word === 'stop')));
+    };
+    /** The record as a finished install left it, without an admin whose key `up` would verify. */
+    const recordedReady = async (api: string) => {
+      const recorded = await readServerState();
+      if (recorded?.runtime !== 'compose') {
+        throw new Error('The test needs a recorded Compose server.');
+      }
+      await writeServerState({
+        ...recorded,
+        admin: undefined,
+        images: { controller: api, compute: api, ...recorded.images, api },
+      });
+    };
+    const upOnly = ['up', '--detach', '--remove-orphans', '--quiet-pull'];
+    const stop = ['stop', 'controller', 'api', 'report-publisher'];
+    expect(await started()).toStrictEqual([upOnly]);
+    await recordedReady(releaseDigests.api);
+    expect(await started()).toStrictEqual([upOnly]);
+    await recordedReady(ghcr('api', '9'));
+    expect(await started()).toStrictEqual([stop, upOnly]);
   });
 
   test('writes the generated values and the key file owner-only', async () => {
