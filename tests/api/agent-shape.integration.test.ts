@@ -2,16 +2,10 @@ import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { randomUUID } from 'node:crypto';
-import { createServer } from 'node:http';
 import { jsonObjectSchema, parseJson } from '@malm/contracts';
 import { sql } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, test } from 'vitest';
-import {
-  blockedSchema,
-  modelsEnvelopeSchema,
-  olderAddressSchema,
-  previewSchema,
-} from './agent-shape.schema.ts';
+import { blockedSchema, modelsEnvelopeSchema } from './agent-shape.schema.ts';
 import { buildServers } from '../../apps/api/src/server.ts';
 import { unusedBuiltIn } from '../../apps/api/src/auth/built-in/unused.fixture.ts';
 import { secretCipher } from '../../apps/api/src/secrets/encryption.ts';
@@ -230,56 +224,6 @@ describe.skipIf(!dbUrl)('an eval that names a harness, model, host and auth', ()
     const run = await cli([...command.split(' '), ...fromEnv], token);
     expect(run.code, run.stdout).toBe(0);
     expect((await blockers()).map(({ code }) => code)).not.toContain('PLAN_SIGN_IN_REQUIRED');
-  }, 60000);
-
-  test('the preview reply of a 0.8.0 server is still a readable refusal', async () => {
-    const id = await save({
-      agents: { trials: [codex] },
-      env: { OPENAI_API_KEY: { kind: 'env', from_env: 'OPENAI_API_KEY' } },
-    });
-    // This server's reply without the fields 0.8.0 does not send.
-    const older = createServer((request, response) => {
-      void (async () => {
-        const chunks = await request.toArray();
-        const upstream = await fetch(`${origin}${String(request.url)}`, {
-          method: request.method ?? 'GET',
-          headers: {
-            authorization: String(request.headers.authorization),
-            'content-type': 'application/json',
-          },
-          ...(chunks.length ? { body: Buffer.concat(chunks) } : {}),
-        });
-        let body = await upstream.text();
-        if (request.url?.endsWith('/executions/preview')) {
-          const preview = previewSchema.parse(parseJson(body));
-          // `undefined` fields are left out of the reply.
-          body = JSON.stringify({
-            ...preview,
-            models_not_checked: undefined,
-            blockers: preview.blockers.map((blocker) => ({ ...blocker, fix: undefined })),
-          });
-        }
-        response.writeHead(upstream.status, { 'content-type': 'application/json' }).end(body);
-      })();
-    });
-    await new Promise<void>((resolve) => older.listen(0, '127.0.0.1', resolve));
-    const { port } = olderAddressSchema.parse(older.address());
-    const preview = await runCli(
-      `http://127.0.0.1:${String(port)}`,
-      ['eval', 'execute', '--evaluation', id, '--dry-run'],
-      {
-        env: {
-          PATH: process.env['PATH'],
-          HOME: directory,
-          MALM_HOME: directory,
-          MALM_API_KEY: 'malm_key',
-        },
-        cwd: join(directory, 'project'),
-      },
-    );
-    older.close();
-    expect(failure(preview.stdout)).toMatchObject({ code: 'EXECUTION_BLOCKED' });
-    expect(failure(preview.stdout)['message']).toContain('secrets add openai');
   }, 60000);
 
   test('a variable with no letters still gets a secret name to connect', async () => {

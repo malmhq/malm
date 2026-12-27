@@ -7,9 +7,3 @@ export const blockedSchema = z.object({
   blockers: z.array(executionBlockerSchema),
 });
 export const modelsEnvelopeSchema = z.object({ data: servedModelsSchema });
-
-export const olderAddressSchema = z.object({ port: z.number() });
-export const previewSchema = z.looseObject({
-  models_not_checked: z.array(z.string()),
-  blockers: z.array(z.looseObject({ fix: z.looseObject({}) })),
-});

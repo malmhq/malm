@@ -91,6 +91,25 @@ test.skipIf(!dbUrl)('a plan login that needs a new sign-in opens its sign-in', a
   await page.context().close();
 });
 
+// This server has no Claude browser sign-in, so the page has no way to fix that login.
+test.skipIf(!dbUrl)(
+  'a dead Claude plan login reads as before where only the CLI can fix it',
+  async () => {
+    expect.assert(stack);
+    const owner = await stack.createMember();
+    await savePlanLogin(stack.admin, owner.organizationId, 'claude-plan');
+    await stack.admin.execute(
+      sql`UPDATE malm.secrets SET sign_in_required_at=now() WHERE org_id=${owner.organizationId}::uuid`,
+    );
+    const page = await open(owner.email, '/settings/ai-providers?connect=anthropic');
+    await page.getByRole('button', { name: 'Disconnect' }).waitFor();
+    await page.getByText(/^Connected [A-Z][a-z]{2} \d+$/u).waitFor();
+    expect(await page.getByRole('button', { name: 'Reconnect' }).count()).toBe(0);
+    expect(await page.getByRole('dialog').count()).toBe(0);
+    await page.context().close();
+  },
+);
+
 test.skipIf(!dbUrl)('a person who is not signed in lands on the same dialog', async () => {
   expect.assert(stack);
   expect.assert(browser);

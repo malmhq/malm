@@ -263,6 +263,22 @@ const ProviderList = ({ data, canManage }: { data: Listed; canManage: boolean })
   );
 };
 
+/**
+ * Without the Claude browser sign-in this page cannot renew a Claude plan login (only the CLI
+ * can), so a refused one is shown as saved.
+ */
+const shown = (data: Listed): Listed =>
+  data.claude_sign_in
+    ? data
+    : {
+        ...data,
+        items: data.items.map((item) =>
+          item.id === 'anthropic' && 'sign_in_required_since' in item
+            ? { ...item, state: 'connected' as const }
+            : item,
+        ),
+      };
+
 export const AiProvidersTab = () => {
   const { canManage } = useRouteContext({ from: '/_authenticated/settings' });
   const list = useList();
@@ -277,5 +293,5 @@ export const AiProvidersTab = () => {
       </Section>
     );
   }
-  return <ProviderList data={list.data} canManage={canManage} />;
+  return <ProviderList data={shown(list.data)} canManage={canManage} />;
 };

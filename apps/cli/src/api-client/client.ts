@@ -190,9 +190,12 @@ const parseResponse = <T extends z.ZodType>(schema: T, body: unknown): z.infer<T
   return parseResponse(schema, known);
 };
 
-/** A server from before agents named a harness sends none, and says no version of its own. */
+/** An older server says no version: it shows in what it lacks, and for the preview in that alone. */
+const fromOlderServer = ({ issues }: ZodError) =>
+  issues.some((issue) => issue.path.includes('harness')) ||
+  issues.every((issue) => issue.path.some((key) => key === 'fix' || key === 'models_not_checked'));
 const responseMismatch = (error: unknown) =>
-  error instanceof ZodError && error.issues.some((issue) => issue.path.includes('harness'))
+  error instanceof ZodError && fromOlderServer(error)
     ? {
         message: 'The server is older than this CLI and must be upgraded.',
         hint: 'Upgrade the server, then repeat the command: run malm server up for a local server, or ask the operator of a hosted or shared server. Nothing needs to change on this machine.',
