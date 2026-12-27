@@ -11,7 +11,8 @@ export const evaluationExecutionErrorCodes = {
   EVALUATION_REVISION_CONFLICT: { status: 409, meaning: 'The evaluation or its evidence changed.' },
   EVALUATION_SOURCE_INPUT_MISSING: {
     status: 409,
-    meaning: 'The declared executable must be uploaded and sealed before submission.',
+    meaning:
+      'The declared source file or plugin folder must be uploaded and sealed before submission.',
   },
   EVALUATION_UPLOAD_ACTIVE: { status: 409, meaning: 'An earlier upload plan must finish first.' },
   EVALUATION_UPLOAD_CLOSED: { status: 409, meaning: 'The upload plan is closed or stale.' },
