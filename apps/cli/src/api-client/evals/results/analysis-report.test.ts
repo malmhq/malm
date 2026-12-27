@@ -1,6 +1,6 @@
 import { expect, test, vi } from 'vitest';
 import type * as Client from '../../client.ts';
-import { analysisSummary } from './analysis-report.ts';
+import { analysisSummary, loadAnalysisDownload } from './analysis-report.ts';
 
 const boundary = vi.hoisted(() => ({ read: vi.fn() }));
 vi.mock('../../client.ts', async (original) => ({
@@ -15,6 +15,17 @@ const account = {
   origin: 'https://fixture.invalid',
   key: 'key',
   identity: { organization: { id: '10000000-0000-4000-8000-000000000001' } },
+};
+const failedExecution = {
+  id: execution,
+  analysis: {
+    id: failed,
+    state: 'error' as const,
+    error: 'It failed.',
+    last_success_id: null,
+    step: null,
+    updated_at: '2026-12-24T00:00:00.000Z',
+  },
 };
 const run = () =>
   analysisSummary(
@@ -74,4 +85,16 @@ test('an unreadable analysis report does not fail the results read', async () =>
     report_current: null,
     report_error: 'Not found',
   });
+});
+
+test('a failed analysis that saved no files does not fail the download', async () => {
+  boundary.read.mockResolvedValueOnce({
+    id: failed,
+    execution_id: execution,
+    status: 'error',
+    output: null,
+  });
+  expect(
+    await loadAnalysisDownload(account, failedExecution, new AbortController().signal),
+  ).toStrictEqual(null);
 });

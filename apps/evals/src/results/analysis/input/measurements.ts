@@ -1,5 +1,3 @@
-import { EvaluationError } from '../../../execution/errors.ts';
-import { resultsErrors } from '../../errors.ts';
 import {
   analysisMeasurementSchema,
   median,
@@ -206,9 +204,6 @@ export const validateMeasurementReferences = (
   observations: AnalysisObservation[],
 ) => {
   const patterns = output.patterns ?? [];
-  if (new Set(patterns.map((item) => item.id)).size !== patterns.length) {
-    throw new EvaluationError(resultsErrors.patternIdDuplicate());
-  }
   const scoped = patterns.filter((pattern) => hasKnownScope(pattern, observations));
   const candidates = measureAnalysis(observations, scoped);
   const matched = scoped.filter((pattern) =>
@@ -226,5 +221,8 @@ export const validateMeasurementReferences = (
       ...(output.patterns ? { patterns: matched } : {}),
     },
     measurements,
+    dropped: patterns
+      .filter((pattern) => !matched.includes(pattern))
+      .map((pattern) => `pattern ${pattern.id}: It matches no recorded interaction.`),
   };
 };
