@@ -46,8 +46,13 @@ All agents apply these rules when scoping, implementing or reviewing work.
    command may print `{"event":"progress",…}` lines on stdout first; the
    envelope is always the last line. Lint rejects a bare
    `throw new Error` in `apps/cli/src` and `apps/evals/src`.
-7. Follow the [PR documentation requirements](CONTRIBUTING.md#documentation).
-   Update affected authoritative docs or explain in the PR why they still apply.
+7. A change to what a user sees updates the docs in the same pull request.
+   `.github/scripts/docs-impact.sh` decides what counts and names the pages to
+   read. It blocks `git commit` and `gh pr create` in Claude Code, and fails the
+   Docs impact check, until a hand-written docs page changes or the commit
+   message or pull request description has the line
+   `No docs change needed: <reason>`. Follow the
+   [PR documentation requirements](CONTRIBUTING.md#documentation).
 
 ## Where to look
 

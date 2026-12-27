@@ -15,7 +15,8 @@ name the docs reviewed and explain specifically why they remain accurate.
 See CONTRIBUTING.md#documentation. -->
 
 - [ ] Reviewed documentation affected by this PR.
-- Updates or reason no update is needed:
+- Docs updated:
+- No docs change needed:
 
 ## Verification
 

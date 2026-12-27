@@ -1,0 +1,32 @@
+name: Docs impact
+
+on:
+  pull_request:
+    branches: [main]
+    # `edited` runs the check again when the description gains or loses its reason; that is
+    # why this is not a job in Quality, which would run all its checks on every edit.
+    types: [opened, synchronize, reopened, edited]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: docs-impact-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  docs-impact:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      # The same script as the Claude Code hook in .claude/settings.json.
+      - name: A change to what a user sees updates the docs or says why not
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+          HEAD: ${{ github.event.pull_request.head.sha }}
+          DOCS_IMPACT_REASON: ${{ github.event.pull_request.body }}
+        run: .github/scripts/docs-impact.sh "$BASE" "$HEAD"

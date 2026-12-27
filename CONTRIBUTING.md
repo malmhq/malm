@@ -197,6 +197,14 @@ change is required when the PR changes a documented behavior or instruction.
 - Verify changed commands, links and diagrams as appropriate. State what was
   checked and what remains unverified.
 
+The Docs impact check runs `.github/scripts/docs-impact.sh` on every pull request. It
+fails when the change touches what a user sees (CLI commands, `eval.json`, error codes,
+sandbox providers, the GitHub Action) and no hand-written docs page, and it names the
+pages to read. If the docs are still right, add the line `No docs change needed: <reason>`
+to the pull request description or a commit message. Claude Code runs the same script
+before `git commit` and `gh pr create` (`.claude/settings.json`); other agents and
+people meet it in CI.
+
 The PR description must link the documentation updates, or name the docs reviewed
 and explain why no update is needed. Do not make unrelated edits merely to touch
 a documentation file. Reviewers should require this explanation and resolve stale
