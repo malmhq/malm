@@ -1,5 +1,4 @@
 import { chmod, chown } from 'node:fs/promises';
-import { sql } from 'drizzle-orm';
 import type { z } from 'zod';
 import {
   InvariantError,
@@ -14,8 +13,6 @@ import {
   controllerSavedStoredHeadSchema,
   gradeSchema,
   controllerActionClaimSchema,
-  evalAgentPlan,
-  planLoginRefused,
   savedCheckpointLimits,
   trialForId,
 } from '@malm/eval-contracts';
@@ -29,8 +26,7 @@ import { controllerSavedStore, uploadControllerSavedFile } from './files.ts';
 import { closeSavedTrial, recordSavedGrade, savedOutput, type SavedTrialSite } from './context.ts';
 import { grantSavedTransfer, type SavedInputs } from './launch.ts';
 import { reviewerAgent } from './reviewer-plan.ts';
-import { scopeControllerSecrets } from '../credential-gates.ts';
-import { recordPlanLoginUse } from '../../../../secrets/plan-login-use.ts';
+import { recordReviewerLogin } from './reviewer-login.ts';
 
 type SavedManifest = z.infer<typeof controllerSavedTrialCheckpointSchema>;
 
@@ -134,33 +130,6 @@ const verifyGrade = async (site: SavedTrialSite, inputs: SavedInputs, manifest: 
 export const erroredReviews = <Review extends { grade: string }>(grade: { reviews: Review[] }) =>
   grade.reviews.filter((review) => review.grade === 'error');
 
-/** A reviewer on a plan says whether that login works, unless its review failed for another reason. */
-const recordReviewerLogin = async (
-  site: SavedTrialSite,
-  errors: readonly { explanation: string }[],
-) => {
-  const { run, trial } = site;
-  const agent = run.reviewing ? reviewerAgent(site) : null;
-  const plan = agent && evalAgentPlan(agent);
-  if (!plan) {
-    return;
-  }
-  const refused = errors.some(({ explanation }) => planLoginRefused(plan, explanation));
-  if (!refused && errors.length > 0) {
-    return;
-  }
-  const { org_id, execution_id, request_id } = run.scope;
-  await run.pool.transaction(async (client) => {
-    await scopeControllerSecrets(client, org_id);
-    await recordPlanLoginUse(client, {
-      orgId: org_id,
-      plan,
-      usedAt: sql`(SELECT claimed_at FROM malm.trial_actions WHERE org_id=${org_id}::uuid AND execution_id=${execution_id}::uuid AND request_id=${request_id}::uuid AND trial_id=${trial.trial_id})`,
-      refused,
-    });
-  });
-};
-
 /** The errored reviews of the saved grade, read from its verified file. */
 const readErroredReviews = async (site: SavedTrialSite, manifest: SavedManifest, hash: string) => {
   const entry = manifest.files.find((file) => file.path === manifest.attempt.grade);
@@ -216,7 +185,14 @@ export const publishSavedGrade = async (site: SavedTrialSite, inputs: SavedInput
   const outcome = await verifyGrade(site, inputs, manifest);
   const checkpoint = await publishCheckpoint(site, manifest);
   const errors = await readErroredReviews(site, manifest, outcome.grade_sha256);
-  await recordReviewerLogin(site, errors);
+  const reviewer = run.reviewing ? reviewerAgent(site) : null;
+  if (reviewer) {
+    await recordReviewerLogin(
+      run.pool,
+      { ...run.scope, trial_id: trial.trial_id },
+      { agent: reviewer, errors },
+    );
+  }
   const head = controllerSavedStoredHeadSchema.parse({
     ...run.scope,
     protocol: 'controller_saved_trial_head_v1',

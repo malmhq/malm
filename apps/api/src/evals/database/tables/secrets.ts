@@ -105,14 +105,6 @@ export const secrets = malm
         using: sql`${table.org_id} = current_setting('malm.org_id', true)::uuid AND kind = 'oauth2' AND status = 'active'`,
         withCheck: sql`${table.org_id} = current_setting('malm.org_id', true)::uuid AND kind = 'oauth2' AND status = 'active'`,
       }),
-      // And record on a plan login whether a run could use it (column grant in the same migration).
-      pgPolicy('secrets_controller_sign_in', {
-        as: 'permissive',
-        for: 'update',
-        to: executionController,
-        using: sql`${table.org_id} = current_setting('malm.org_id', true)::uuid AND use = 'plan' AND status = 'active'`,
-        withCheck: sql`${table.org_id} = current_setting('malm.org_id', true)::uuid AND use = 'plan' AND status = 'active'`,
-      }),
     ],
   )
   .enableRLS();

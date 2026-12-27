@@ -79,7 +79,6 @@ const recordTrialLogin = async (
   const plan = planAuthSchema.safeParse(rows[0]?.['auth']).data;
   if (plan) {
     await recordPlanLoginUse(client, {
-      orgId: scope.org_id,
       plan,
       usedAt: sql`(SELECT a.claimed_at FROM malm.attempts a WHERE ${attempt})`,
       refused,

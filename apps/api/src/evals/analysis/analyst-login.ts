@@ -15,7 +15,6 @@ export const recordAnalystLogin = async (
   const refused = plan !== null && status === 'error' && planLoginRefused(plan, message);
   if (plan && (refused || status === 'completed')) {
     await recordPlanLoginUse(client, {
-      orgId: row.org_id,
       plan,
       usedAt: sql`(SELECT claimed_at FROM malm.analyses WHERE org_id=${row.org_id}::uuid AND id=${row.id}::uuid)`,
       refused,

@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { and, eq, sql } from 'drizzle-orm';
+import { and, eq, sql, type SQL } from 'drizzle-orm';
 import { afterAll, beforeAll, expect, test } from 'vitest';
 import { canonicalJson, toJsonValue } from '@malm/contracts';
 import { applyTrialCapture } from '../../apps/api/src/evals/executions/controller/capture/plans-apply.ts';
@@ -12,7 +12,7 @@ import { trialExecutionFailureCause } from '../../apps/evals/src/supervision/cap
 import { dbUrl, runCli } from '../support/disposable-postgres.fixture.ts';
 import { createFinishedExecution } from '../support/finished-run.fixture.ts';
 import { startFakeS3 } from '../support/object-storage.fixture.ts';
-import { fixture, headers, orgA, useSecretSuite } from './secret-suite.fixture.ts';
+import { fixture, headers, orgA, orgB, useSecretSuite } from './secret-suite.fixture.ts';
 
 useSecretSuite();
 
@@ -195,4 +195,53 @@ test.skipIf(!dbUrl)(
     expect((await provider())?.sign_in_required_since).toBeUndefined();
   },
   60_000,
+);
+
+test.skipIf(!dbUrl)(
+  'the controller sets and clears only the sign-in time, never a plan token or another column',
+  async () => {
+    const { db, controller } = fixture();
+    expect.assert(controller);
+    await signIn();
+    const saved = async () => {
+      const [row] = await db
+        .select()
+        .from(secrets)
+        .where(and(eq(secrets.org_id, orgA), eq(secrets.name, 'chatgpt-plan')));
+      expect.assert(row);
+      return row;
+    };
+    const before = await saved();
+    const asController = (orgId: string, statement: SQL) =>
+      controller.transaction(async (tx) => {
+        await tx.execute(sql`SELECT set_config('malm.org_id', ${orgId}, true)`);
+        return tx.execute(statement);
+      });
+
+    // Row security hides plan rows from the OAuth refresh grant, so nothing changes.
+    const rewrite = await asController(
+      orgA,
+      sql`UPDATE malm.secrets SET encrypted_token='rewritten' WHERE id=${before.id}::uuid`,
+    );
+    expect(rewrite.rowCount).toBe(0);
+    await expect(
+      asController(orgA, sql`UPDATE malm.secrets SET sign_in_required_at=now()`),
+    ).rejects.toMatchObject({ cause: { code: '42501' } });
+    expect(await saved()).toStrictEqual(before);
+
+    // A run takes the login after it was saved; the app and database clocks may differ slightly.
+    const record = (orgId: string, refused: boolean) =>
+      asController(
+        orgId,
+        sql`SELECT malm.record_plan_login_use('chatgpt-plan', clock_timestamp() + interval '1 minute', ${refused})`,
+      );
+    await record(orgB, true);
+    expect(await saved()).toStrictEqual(before);
+    await record(orgA, true);
+    const { sign_in_required_at: since, ...rest } = await saved();
+    expect(since).toBeInstanceOf(Date);
+    expect({ ...rest, sign_in_required_at: null }).toStrictEqual(before);
+    await record(orgA, false);
+    expect(await saved()).toStrictEqual(before);
+  },
 );

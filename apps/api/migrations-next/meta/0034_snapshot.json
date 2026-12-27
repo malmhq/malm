@@ -1,5 +1,5 @@
 {
-  "id": "fa5b001b-d2c7-4876-af31-8190713470e1",
+  "id": "ae2d314a-8fd2-46f3-ba8d-fd978d2b14da",
   "prevId": "a416b0e2-b973-44dc-b6b1-f08e7c57f87d",
   "version": "7",
   "dialect": "postgresql",
@@ -1772,14 +1772,6 @@
           "to": ["malm_controller"],
           "using": "\"malm\".\"secrets\".\"org_id\" = current_setting('malm.org_id', true)::uuid AND kind = 'oauth2' AND status = 'active'",
           "withCheck": "\"malm\".\"secrets\".\"org_id\" = current_setting('malm.org_id', true)::uuid AND kind = 'oauth2' AND status = 'active'"
-        },
-        "secrets_controller_sign_in": {
-          "name": "secrets_controller_sign_in",
-          "as": "PERMISSIVE",
-          "for": "UPDATE",
-          "to": ["malm_controller"],
-          "using": "\"malm\".\"secrets\".\"org_id\" = current_setting('malm.org_id', true)::uuid AND use = 'plan' AND status = 'active'",
-          "withCheck": "\"malm\".\"secrets\".\"org_id\" = current_setting('malm.org_id', true)::uuid AND use = 'plan' AND status = 'active'"
         }
       },
       "checkConstraints": {
