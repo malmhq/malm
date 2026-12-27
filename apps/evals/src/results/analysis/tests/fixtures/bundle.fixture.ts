@@ -1,10 +1,10 @@
 import { mkdir, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
-import { createReviewFixture } from '../../../review/review.fixture.ts';
-import { readResults } from '../../read-results.ts';
-import { toEvaluationResultsArtifact } from '../../artifacts/evaluation/evaluation-results.ts';
-import { prepareTraceArtifacts } from '../../artifacts/evaluation/prepare-trace-artifacts.ts';
-import { prepareBundleAnalysis } from '../bundles/prepare.ts';
+import { createReviewFixture } from '../../../../review/review.fixture.ts';
+import { readResults } from '../../../read-results.ts';
+import { toEvaluationResultsArtifact } from '../../../artifacts/evaluation/evaluation-results.ts';
+import { prepareTraceArtifacts } from '../../../artifacts/evaluation/prepare-trace-artifacts.ts';
+import { prepareBundleAnalysis } from '../../bundles/prepare.ts';
 
 /** One complete exported bundle of the review fixture, ready for an analyst. */
 export const prepareSingleBundle = async (root: string) => {

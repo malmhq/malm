@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os';
 import { expect, test, vi } from 'vitest';
 import { savedAnalysisSchema } from '@malm/eval-contracts';
 import { analyzeBundleEvidence } from '../bundles/analyze.ts';
-import { prepareSingleBundle } from './bundle.fixture.ts';
+import { prepareSingleBundle } from './fixtures/bundle.fixture.ts';
 
 test('an analyst reference to something that does not exist is left out, not the whole analysis', async () => {
   const root = await mkdtemp(join(tmpdir(), 'malm-invented-reference-'));
