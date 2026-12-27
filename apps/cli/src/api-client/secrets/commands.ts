@@ -10,6 +10,7 @@ import {
 } from '@malm/contracts';
 import type { accountOptionsSchema } from '../account.schema.ts';
 import { loadAccount, accountArguments } from '../account.ts';
+import { registerSecretConnect } from './connect.ts';
 import { readLocalJson } from '../files/local.ts';
 import { requestApiJson } from '../client.ts';
 import type { OutputMode } from '../../presentation.ts';
@@ -277,6 +278,7 @@ export const registerSecretCommands = (
     .description('Manage encrypted organization secrets for CLI, MCP and plugin evals');
   registerList(command, accountOptions, mode);
   registerAuthorize(command, accountOptions, mode);
+  registerSecretConnect(command, accountOptions, mode);
   for (const action of ['add', 'replace', 'delete'] as const) {
     registerSave(command, action, { accountOptions, mode });
   }
