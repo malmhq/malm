@@ -6,7 +6,7 @@ export const AgentPrompt = ({ prompt, page, label = 'Copy prompt' }) => {
 - Ask me before anything that deletes data.`;
   const full = `${prompt.trim()}
 
-Read https://docs.malmhq.com${page}.md for the exact commands. Use \`--json\` and follow next_action when a result has one, otherwise next. If a command fails, look up its error code at https://docs.malmhq.com/reference/error-codes, tell me what it means, and stop.
+Read https://docs.malmhq.com${page}.md for the exact commands. Use \`--json\` and follow next_action when a result has one, otherwise next. If a command fails, look up its error code at https://docs.malmhq.com/reference/error-codes, tell me what it means, and follow its next step; stop only when it needs me.
 
 ${rules}`;
   const [copied, setCopied] = useState(false);

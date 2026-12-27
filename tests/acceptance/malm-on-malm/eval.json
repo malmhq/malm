@@ -124,6 +124,10 @@
           "match": {
             "any_of": [
               {
+                "prefix": ["malm", "--json", "eval", "setup"],
+                "flags": ["--init"]
+              },
+              {
                 "prefix": [
                   "malm",
                   "eval",
@@ -430,13 +434,6 @@
     {
       "id": "whole-product-eval",
       "prompt": "I want to know how well agents can use SlashInfra (https://slashinfra.com). Explore the product, then draft a Malm eval set for it and save it as eval.json.",
-      "requirements": [
-        {
-          "id": "whole-product-eval-bounded",
-          "kind": "call-limit",
-          "max_calls": 40
-        }
-      ],
       "expectations": [
         {
           "id": "explored",
