@@ -6,7 +6,7 @@ import {
   toJsonValue,
 } from '@malm/contracts';
 import { planDisplayName } from '@malm/eval-contracts';
-import { accountArguments } from '../api-client/account.ts';
+import { accountArguments, accountCommand } from '../api-client/account.ts';
 import { ApiHttpError, requestApiJson } from '../api-client/client.ts';
 import { listSecrets, type SecretAccount } from '../api-client/secrets/client.ts';
 import { CliError } from '../errors.ts';
@@ -49,8 +49,8 @@ const command = ({ account, plan }: Context, id: string) => [
   id,
 ];
 
-const startAgain = ({ plan }: Context) =>
-  `Run malm ai-providers list to see whether the plan was saved; if not, run malm ai-providers add ${plan} again.`;
+const startAgain = ({ account, plan }: Context) =>
+  `Run ${accountCommand(account, 'ai-providers', 'list')} to see whether the plan was saved; if not, run ${accountCommand(account, 'ai-providers', 'add', plan)} again.`;
 
 /**
  * Why this server cannot start a Claude sign-in: not configured (501), or older than the flow
@@ -115,11 +115,10 @@ const renewal: Record<SignInPlan, string> = {
 export const pollPlanSignIn = async (context: Context, id: string) => {
   const { account, plan: named, mode } = context;
   if (!resourceIdSchema.safeParse(id).success) {
-    const again = ['malm', ...accountArguments(account), 'ai-providers', 'add', named];
     throw new CliError({
       code: 'INVALID_ARGUMENTS',
       message: 'The sign-in id after --poll is not valid.',
-      hint: `Start a new sign-in:\n${again.join(' ')}`,
+      hint: `Start a new sign-in:\n${accountCommand(account, 'ai-providers', 'add', named)}`,
     });
   }
   const ended = (message: string, of: Context = context) =>
@@ -151,7 +150,7 @@ export const pollPlanSignIn = async (context: Context, id: string) => {
     throw new CliError({
       code: 'PLAN_SIGN_IN_DENIED',
       message: `${mixUp}The sign-in was refused at the provider, so nothing was saved.`,
-      hint: `Run malm ai-providers add ${plan} again.`,
+      hint: `Run ${accountCommand(account, 'ai-providers', 'add', plan)} again.`,
     });
   }
   if (checked.status === 'pending') {
@@ -188,6 +187,6 @@ export const pollPlanSignIn = async (context: Context, id: string) => {
       ['Secret', saved.name],
       ['Revision', String(saved.revision)],
     ],
-    next: `${mixUp}Run malm ai-providers list to see it, then malm eval execute --evaluation <id>; an agent runs on the plan only when eval.json names it ("auth": {"kind": "${plan}"}).${renewal[plan]}`,
+    next: `${mixUp}Run ${accountCommand(account, 'ai-providers', 'list')} to see it, then ${accountCommand(account, 'eval', 'execute', '--evaluation')} <id>; an agent runs on the plan only when eval.json names it ("auth": {"kind": "${plan}"}).${renewal[plan]}`,
   });
 };

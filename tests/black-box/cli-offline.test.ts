@@ -15,13 +15,14 @@ import { afterAll, beforeAll, describe, expect, test } from 'vitest';
 import { dataOf, malm, malmIntoClosedPipe, repoRoot } from './support/cli.ts';
 import type { Account, CliResult } from './support/cli.ts';
 import { emptyServer } from './support/lifecycle.ts';
-import { writeIndentedCanary, writeRepeatedIdEval } from './support/runs.ts';
+import { writeBrokenEval, writeIndentedCanary, writeRepeatedIdEval } from './support/runs.ts';
 import { removeScratch, scratchDirectory } from './support/scratch.ts';
 import {
   failureEnvelopeSchema,
   filesSchema,
   formatDetailsSchema,
   formatSchema,
+  initSchema,
   jsonObjectSchema,
   nextActionDetailsSchema,
   successEnvelopeSchema,
@@ -43,30 +44,6 @@ afterAll(async () => {
 const indentedEval = async () => {
   const directory = await scratchDirectory('malm-black-box-format-');
   return { directory, original: await writeIndentedCanary(directory) };
-};
-
-/** The same canary with three schema errors, each at its own path. */
-const brokenEval = async () => {
-  const directory = await scratchDirectory('malm-black-box-format-broken-');
-  const canary = jsonObjectSchema.parse(
-    parseJson(
-      await readFile(
-        join(repoRoot, 'tests/acceptance/canary/evals/claude-cli-npm/eval.json'),
-        'utf8',
-      ),
-    ),
-  );
-  const text = JSON.stringify(
-    {
-      ...Object.fromEntries(Object.entries(canary).filter(([key]) => key !== 'name')),
-      interface: { kind: 'bogus' },
-      settings: { repetitions: 0 },
-    },
-    null,
-    2,
-  );
-  await writeFile(join(directory, 'eval.json'), text);
-  return { directory, original: text };
 };
 
 describe('malm format', () => {
@@ -111,7 +88,7 @@ describe('malm format', () => {
   });
 
   test('3.3 a file with schema errors is refused with every bad path listed and is not rewritten', async () => {
-    const { directory, original } = await brokenEval();
+    const { directory, original } = await writeBrokenEval();
     const run = await malm(account, ['format', 'eval.json'], { cwd: directory });
     const paths = formatDetailsSchema
       .parse(run.envelope.error?.['details'])
@@ -182,10 +159,14 @@ describe('malm format', () => {
     expect(message).toContain('already used at scenarios.0.requirements.0.id');
   });
 
-  test('3.5 the starter from eval setup --init passes format --check', async () => {
+  test('3.5 the starter from eval setup --init pays with a plan and passes format --check', async () => {
     const directory = await scratchDirectory('malm-black-box-starter-');
     const init = await malm(account, ['eval', 'setup', '--init'], { cwd: directory });
     const check = await malm(account, ['format', 'eval.json', '--check'], { cwd: directory });
+    const starter = await readFile(join(directory, 'eval.json'), 'utf8');
+    expect(starter).toContain('"claude-plan"');
+    expect(starter).not.toContain('ANTHROPIC_API_KEY');
+    expect(init.stdout).toContain('ai-providers add claude-plan');
     expect({
       init: init.code,
       check: check.code,
@@ -195,6 +176,18 @@ describe('malm format', () => {
       check: 0,
       valid: true,
     });
+  });
+
+  test('3.5b for a shared server the plan login step names that server', async () => {
+    const directory = await scratchDirectory('malm-black-box-starter-shared-');
+    const init = await malm(
+      account,
+      ['--api-origin', 'https://malm.example.com', 'eval', 'setup', '--init'],
+      { cwd: directory },
+    );
+    expect(dataOf(initSchema, init).review[1]).toContain(
+      'malm --api-origin https://malm.example.com --profile default ai-providers add claude-plan,',
+    );
   });
 });
 
@@ -312,7 +305,7 @@ describe('3.17 the envelope of the commands that need no server', () => {
   test('every success names its next step and every failure has a code, a hint and a retry flag', async () => {
     const directory = await scratchDirectory('malm-black-box-envelope-');
     const { directory: formatDirectory } = await indentedEval();
-    const { directory: brokenDirectory } = await brokenEval();
+    const { directory: brokenDirectory } = await writeBrokenEval();
     const runs = {
       'eval setup --init': await malm(account, ['eval', 'setup', '--init'], { cwd: directory }),
       'format --check': await malm(account, ['format', 'eval.json', '--check'], {

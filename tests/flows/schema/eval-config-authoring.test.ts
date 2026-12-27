@@ -80,7 +80,6 @@ test('an authored eval.json carrying server-owned fields is rejected with a poin
   const withPins = evaluationSetupConfigSchema.safeParse({
     ...evaluationStarter,
     env: {
-      ...evaluationStarter.env,
       EXAMPLE_KEY: {
         secret: 'example-conn',
         id: '20000000-0000-4000-8000-000000000003',

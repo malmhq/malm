@@ -2,7 +2,7 @@ import type { Command } from 'commander';
 import type { z } from 'zod';
 import { planAuthSchema, planDisplayName } from '@malm/eval-contracts';
 import { CliError } from '../errors.ts';
-import { loadAccount } from '../api-client/account.ts';
+import { accountCommand, loadAccount } from '../api-client/account.ts';
 import type { accountOptionsSchema } from '../api-client/account.schema.ts';
 import { listSecrets, saveSecret, selectSecret } from '../api-client/secrets/client.ts';
 import { printResult, type OutputMode } from '../presentation.ts';
@@ -20,7 +20,8 @@ const registerList = (
       'Show the plan logins and model API keys saved for the selected organization: kind, secret name, provider and status; never a value',
     )
     .action(async () => {
-      const { items } = await listSecrets(await loadAccount(accountOptions()));
+      const account = await loadAccount(accountOptions());
+      const { items } = await listSecrets(account);
       const saved = items.filter((item) => item.use === 'plan' || item.use === 'model');
       const notAdded = planAuthSchema.options.filter(
         (plan) => !saved.some((item) => item.use === 'plan' && item.name === plan),
@@ -42,10 +43,10 @@ const registerList = (
           }),
           ...notAdded.map((plan): [string, string] => [
             plan,
-            `not added · run malm ai-providers add ${plan}`,
+            `not added · run ${accountCommand(account, 'ai-providers', 'add', plan)}`,
           ]),
         ],
-        next: 'Run malm ai-providers add <plan> or malm secrets add <provider> --use model to add one, or malm ai-providers remove <name> to remove one.',
+        next: `Run ${accountCommand(account, 'ai-providers', 'add')} <plan> or ${accountCommand(account, 'secrets', 'add')} <provider> --use model to add one, or ${accountCommand(account, 'ai-providers', 'remove')} <name> to remove one.`,
       });
     });
 };
@@ -70,8 +71,8 @@ const registerRemove = (
             ? `${name} is a ${selected.use} secret, not a plan login or model key.`
             : `No plan login or model key is named ${name}.`,
           hint: selected
-            ? `Run malm secrets delete ${name} to remove it.`
-            : 'Run malm ai-providers list to see the names.',
+            ? `Run ${accountCommand(account, 'secrets', 'delete', name)} to remove it.`
+            : `Run ${accountCommand(account, 'ai-providers', 'list')} to see the names.`,
         });
       }
       const result = await saveSecret(account, {
@@ -85,7 +86,7 @@ const registerRemove = (
           ['Secret', result.name],
           ['Use', result.use],
         ],
-        next: 'Run malm ai-providers list to check what remains.',
+        next: `Run ${accountCommand(account, 'ai-providers', 'list')} to check what remains.`,
       });
     });
 };

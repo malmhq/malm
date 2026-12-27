@@ -457,3 +457,22 @@ export const writeRepeatedIdEval = async (directory: string) => {
   ];
   await writeFile(join(directory, 'eval.json'), JSON.stringify({ ...canary, scenarios }));
 };
+
+/** The same canary with three schema errors, each at its own path. */
+export const writeBrokenEval = async () => {
+  const directory = await scratchDirectory('malm-black-box-format-broken-');
+  const canary = jsonObjectSchema.parse(
+    JSON.parse(await readFile(join(canaryEvals, 'claude-cli-npm', 'eval.json'), 'utf8')),
+  );
+  const text = JSON.stringify(
+    {
+      ...Object.fromEntries(Object.entries(canary).filter(([key]) => key !== 'name')),
+      interface: { kind: 'bogus' },
+      settings: { repetitions: 0 },
+    },
+    null,
+    2,
+  );
+  await writeFile(join(directory, 'eval.json'), text);
+  return { directory, original: text };
+};

@@ -36,6 +36,8 @@ export const serverUpSchema = z.looseObject({
   admin: z.looseObject({ email: z.string() }).nullable(),
 });
 export const setupSchema = z.looseObject({ evaluation_id: z.string().min(1) });
+/** `eval setup --init`: what the person is told to do before a run. */
+export const initSchema = z.looseObject({ review: z.array(z.string()) });
 export const executeSchema = z.looseObject({
   execution: z.looseObject({ execution_id: z.string().min(1), status: z.string() }),
 });

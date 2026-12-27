@@ -18,7 +18,7 @@ import { promisify } from 'node:util';
 import { afterAll, afterEach, describe, expect, test } from 'vitest';
 
 import type { CliResult } from './support/cli.ts';
-import { removeScratch } from './support/scratch.ts';
+import { removeScratch, scratchDirectory } from './support/scratch.ts';
 import { dataOf, malm, readApiKey, repoRoot, startMalm } from './support/cli.ts';
 import {
   checkoutCopy,
@@ -31,10 +31,12 @@ import {
 } from './support/lifecycle.ts';
 import {
   cancelExecution,
+  dryRunEval,
   executeEval,
   leftoverContainers,
   serverLeftovers,
   setupCanary,
+  setupDirectory,
   setupLongCanary,
   waitFor,
   watchExecution,
@@ -42,6 +44,7 @@ import {
 import type { Eval } from './support/runs.ts';
 import {
   evalListSchema,
+  initSchema,
   serverDownSchema,
   serverStateSchema,
   serverUpSchema,
@@ -266,6 +269,54 @@ describe('a running server', () => {
       database,
       objects,
     });
+  });
+
+  test('4.20 a new starter runs on the plan login that its own review step saves here', async () => {
+    // A person on this machine: no API key and no --api-origin, only what `server up` saved.
+    const person = { ...stack.account, apiKey: null };
+    const directory = await scratchDirectory('malm-black-box-starter-local-');
+    const init = await malm(person, ['eval', 'setup', '--init'], { cwd: directory });
+    const step = /save the login with malm (.+? claude-plan),/u.exec(
+      dataOf(initSchema, init).review[1] ?? '',
+    )?.[1];
+    expect(step).toContain(`--api-origin http://127.0.0.1:${String(stack.port)} `);
+
+    const saved = await malm(person, [...(step ?? '').split(' '), '--from-env'], {
+      cwd: directory,
+      // A placeholder in the token's shape; no real login is read.
+      env: { CLAUDE_CODE_OAUTH_TOKEN: `sk-ant-oat01-${'placeholder'.repeat(8)}` },
+    });
+    expect({ code: saved.code, ok: saved.envelope.ok }).toStrictEqual({ code: 0, ok: true });
+
+    const file = join(directory, 'eval.json');
+    const draft = await readFile(file, 'utf8');
+    await writeFile(
+      file,
+      draft.replace('Replace this prompt', 'Do').replace('"your-tool"', '"search"'),
+    );
+    const { run, data } = await dryRunEval(person, await setupDirectory(person, directory));
+    expect({ code: run.code, dryRun: data.dry_run }).toStrictEqual({ code: 0, dryRun: true });
+  });
+
+  test('4.21 the printed setup-token step saves the plan on the shared server it came from', async () => {
+    // A colleague's machine: a home of its own, so nothing but flags points at this server.
+    const colleague = {
+      ...stack.account,
+      home: await scratchDirectory('malm-black-box-colleague-'),
+      apiKey: null,
+    };
+    const env = {
+      MALM_API_KEY: stack.account.apiKey ?? '',
+      // A placeholder in the token's shape; no real login is read.
+      CLAUDE_CODE_OAUTH_TOKEN: `sk-ant-oat01-${'placeholder'.repeat(8)}`,
+    };
+    const shared = ['--api-origin', stack.account.origin, '--allow-loopback-http'];
+    const asked = await malm(colleague, [...shared, 'ai-providers', 'add', 'claude-plan'], { env });
+    const step = /run malm (.+? --from-env)\./u.exec(asked.envelope.error?.hint ?? '')?.[1];
+    expect(step).toContain(`--api-origin ${stack.account.origin} `);
+
+    const followed = await malm(colleague, (step ?? '').split(' '), { env });
+    expect({ code: followed.code, ok: followed.envelope.ok }).toStrictEqual({ code: 0, ok: true });
   });
 
   test('4.18 a public address changes what the server gives out, not where this machine reaches it', async () => {
