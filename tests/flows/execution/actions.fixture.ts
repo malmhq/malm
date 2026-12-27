@@ -109,7 +109,7 @@ export const executeWork = (
 export interface ExecutionSeed {
   execution: string;
   request: string;
-  status: 'queued' | 'preparing' | 'running' | 'completed' | 'cancelled';
+  status: 'queued' | 'preparing' | 'running' | 'completed' | 'cancelled' | 'unknown';
   materialized?: boolean;
   report?: boolean;
   state?: 'queued' | 'started' | 'finished';

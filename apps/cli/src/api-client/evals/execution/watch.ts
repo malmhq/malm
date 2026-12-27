@@ -156,6 +156,10 @@ const settledResult = async (state: WatchState, execution: Execution) => {
   if (execution.status === 'completed') {
     return await completedResult(state, execution);
   }
+  // An unknown run can still have its analysis to finish, so it waits for `done` like the others.
+  if (execution.status === 'unknown') {
+    return watchResult(state, { reason: 'unknown', exitCode: 3 });
+  }
   return ['failed', 'cancelled'].includes(execution.status)
     ? watchResult(state, { reason: 'terminal', exitCode: 3 })
     : null;
@@ -175,9 +179,6 @@ const watchStep = async (
   }
   state.last = current;
   onUpdate?.(current);
-  if (current.status === 'unknown') {
-    return watchResult(state, { reason: 'unknown', exitCode: 3 });
-  }
   return await settledResult(state, current);
 };
 

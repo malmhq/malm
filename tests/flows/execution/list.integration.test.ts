@@ -1,3 +1,4 @@
+import { setTimeout } from 'node:timers/promises';
 import { describe, expect, test, vi } from 'vitest';
 import { sql } from 'drizzle-orm';
 import { jsonObjectSchema } from '@malm/contracts';
@@ -282,5 +283,27 @@ describe.skipIf(!dbUrl)('execution list through HTTP and PostgreSQL', () => {
     );
     const item = (await list()).items.find(({ id: found }) => found === lost);
     expect(item).toMatchObject({ status: 'completed', trials_total: 1, trials_done: 1 });
+  });
+
+  test('a watch of an unknown run waits until its analysis has ended', async () => {
+    await suite.insertExecution({ execution: id(97), request: id(197), status: 'unknown' });
+    await suite.admin.execute(
+      sql`INSERT INTO malm.analyses(org_id,execution_id,request_id,request_sha256,source,reviewer_index,reviewer_agent,status)
+        VALUES (${org}::uuid,${id(97)}::uuid,${id(197)}::uuid,${'a'.repeat(64)},${'{"kind":"baseline"}'}::jsonb,0,${'{}'}::jsonb,'running')`,
+    );
+    const ends = setTimeout(3_000).then(() =>
+      suite.admin.execute(
+        sql`UPDATE malm.analyses SET status='completed' WHERE execution_id=${id(97)}::uuid`,
+      ),
+    );
+    const output = await run([
+      ...['execution', 'show', id(97), '--watch'],
+      ...['--interval', '1', '--timeout', '30'],
+    ]);
+    await ends;
+    expect(output['data']).toMatchObject({
+      execution: { status: 'unknown', stage: 'done' },
+      observation: { reason: 'unknown' },
+    });
   });
 });
