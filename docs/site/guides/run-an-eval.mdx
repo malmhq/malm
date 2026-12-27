@@ -128,7 +128,9 @@ local Codex or OpenCode, and work whether the CLI signed in with `malm login` or
 for a sign-in you started. Both can also be connected in the web app under Settings, AI providers. Run
 `malm ai-providers list` to see what is saved and `malm ai-providers remove <name>` to remove one. A ChatGPT login
 lasts about 10 days and an OpenCode Go login about 30 days: run the add command again after that. The execution uses a
-plan only where its frozen config names one. A plan login is delivered into every sandbox, so the
+plan only where its frozen config names one.
+When a trial, review or analysis finds a plan login refused or unable to renew, `malm ai-providers list`
+shows that it needs a new sign-in, since when, and the command; signing in again clears it. A plan login is delivered into every sandbox, so the
 agent can read it, and `malm eval execute --dry-run` warns about it, naming the login and the
 sandbox. An API key stays outside a sandbox only with a header proxy (E2B, SlashInfra); every other sandbox delivers it. See
 [Sandboxes](/reference/sandboxes#plan-logins).

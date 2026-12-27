@@ -9,11 +9,13 @@ import {
 import {
   analysisControllerScope,
   claimAnalysis,
+  finishAnalysis,
   grantAnalysisTransfer,
   pendingAnalyses,
   reserveAnalysisPublication,
 } from '../../../apps/api/src/evals/analysis/controller.ts';
 import { dbUrl } from '../../support/disposable-postgres.fixture.ts';
+import { planLoginNeedsSignIn, savePlanLogin } from '../../support/plan-login.fixture.ts';
 import { admin, controller, useAnalysisService } from './service.fixture.ts';
 import { seed, insertAttempt, type Seeded } from './service.seed.fixture.ts';
 
@@ -173,6 +175,20 @@ describe.skipIf(!dbUrl)('automatic analysis after the report commit', () => {
     ).rows;
     expect(row).toStrictEqual({ cancel_requested: true });
     expect(await cancel()).toHaveLength(1);
+  });
+
+  test('an analyst refused by its plan marks the login', async () => {
+    const { org, scope } = await claimedAnalysis();
+    await savePlanLogin(admin, org, 'chatgpt-plan');
+    await admin.execute(
+      sql`UPDATE malm.analyses SET reviewer_agent=jsonb_set(reviewer_agent,'{auth}','{"kind":"chatgpt-plan"}')
+        WHERE id=${scope.request_id}`,
+    );
+    await finishAnalysis(controller, scope, {
+      status: 'error',
+      message: 'Analysis failed. Cause: Failed to refresh token status=400 Bad Request',
+    });
+    expect(await planLoginNeedsSignIn(admin, org)).toBe(true);
   });
 
   test('grants and reserves while other sessions share the organization lock', async () => {
