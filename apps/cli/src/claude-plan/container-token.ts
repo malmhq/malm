@@ -1,10 +1,10 @@
 import { CliError } from '../errors.ts';
 
-const cancelled = () =>
+const cancelled = (command: string) =>
   new CliError({
     code: 'AI_PROVIDER_CANCELLED',
     message: 'No Claude setup token was entered, so nothing was changed.',
-    hint: 'Run malm ai-providers add claude-plan again and enter the token.',
+    hint: `Run ${command} again and enter the token.`,
   });
 
 /** The stdin surface the token reader needs. */
@@ -110,7 +110,7 @@ const createTokenInput = () => {
 };
 
 /** Read a pasted token without echoing it; only the hidden TTY path needs raw mode. */
-const readHidden = (stream: ContainerTokenStream): Promise<string> =>
+const readHidden = (stream: ContainerTokenStream, command: string): Promise<string> =>
   new Promise((resolve, reject) => {
     const input = createTokenInput();
     // Input after the submit still counts: a token cut at its first line break is refused.
@@ -141,14 +141,14 @@ const readHidden = (stream: ContainerTokenStream): Promise<string> =>
       const step = input.feed(chunk);
       if (step === 'cancel') {
         finish(() => {
-          reject(cancelled());
+          reject(cancelled(command));
         });
       } else if (step === 'submit') {
         finish(() => {
           try {
             resolve(input.token());
           } catch (error) {
-            reject(error instanceof Error ? error : cancelled());
+            reject(error instanceof Error ? error : cancelled(command));
           }
         });
       }

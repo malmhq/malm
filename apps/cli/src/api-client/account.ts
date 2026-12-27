@@ -1,5 +1,6 @@
 import type { AccountIdentity } from '@malm/contracts';
 import { originArguments } from './account-guidance.ts';
+import { shellArgument } from '../presentation.ts';
 import type { loadAccount } from './saved-account.ts';
 
 export { accountGuidance, accountOptionArguments } from './account-guidance.ts';
@@ -17,3 +18,9 @@ export const accountIdentityLine = (identity: AccountIdentity): string =>
 export const accountArguments = (
   account: Pick<Awaited<ReturnType<typeof loadAccount>>, 'origin' | 'profile' | 'identity'>,
 ) => originArguments(account.origin, account.profile, account.identity.organization.id);
+
+/** A command to print as the next step: it reaches the same server, profile and organization. */
+export const accountCommand = (
+  account: Parameters<typeof accountArguments>[0],
+  ...args: readonly string[]
+) => ['malm', ...accountArguments(account), ...args].map(shellArgument).join(' ');

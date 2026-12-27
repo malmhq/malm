@@ -57,8 +57,6 @@ test('--check names each trial secret the file references, once', async () => {
     SECOND: { secret: 'example-api' },
     OTHER: { secret: 'other-api' },
   };
-  const path = await fileWith(
-    JSON.stringify({ ...evaluationStarter, env: { ...evaluationStarter.env, ...env } }),
-  );
+  const path = await fileWith(JSON.stringify({ ...evaluationStarter, env }));
   await expect(formatWorkflowJson(path, true)).resolves.toStrictEqual(['example-api', 'other-api']);
 });
