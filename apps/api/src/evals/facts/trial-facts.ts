@@ -1,7 +1,7 @@
 import type { z } from 'zod';
 import { modelPrices } from './prices.ts';
 import { trajectorySchema, type metricsSchema } from './trajectory.schema.ts';
-import { durationBetween, type TrialFacts } from '@malm/eval-contracts';
+import { countToolCalls, durationBetween, type TrialFacts } from '@malm/eval-contracts';
 import type { ModelPrice } from './prices.ts';
 
 type Trajectory = z.infer<typeof trajectorySchema>;
@@ -153,7 +153,7 @@ const countsOf = (trajectory: Trajectory) => {
   });
   return {
     turns: steps.length,
-    actions: steps.reduce((sum, step) => sum + (step.tool_calls?.length ?? 0), 0),
+    actions: countToolCalls(trajectory.steps),
     calls,
   };
 };

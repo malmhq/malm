@@ -122,6 +122,7 @@ export const verifyFrozenChecks = async (
         task_outcome: frozen.task_outcome,
         evidence_sha256: frozen.evidence_sha256,
         requirements: frozen.checks.requirements,
+        interface_calls: frozen.checks.interface_calls,
         findings: frozen.checks.findings.map((finding) => finding.requirement_id),
       },
       {
@@ -129,6 +130,7 @@ export const verifyFrozenChecks = async (
         task_outcome: basis.task_outcome,
         evidence_sha256: evidence.sha256,
         requirements: grade.checks.requirements,
+        interface_calls: grade.checks.interface_calls,
         findings: grade.checks.findings.map((finding) => finding.requirement_id),
       },
     )

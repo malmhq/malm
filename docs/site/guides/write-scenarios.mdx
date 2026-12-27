@@ -41,6 +41,12 @@ Each check answers one question about how the agent used your server.
 
 The first five are requirements: Malm decides them from the recorded tool calls. Prefer them. Use an expectation only for what the calls can't show, such as the answer the user reads.
 
+`call-limit` counts interface calls only: calls to the CLI command or MCP tools under test, and loads of a Skill of the plugin under test (the Skill tool, or reading its `SKILL.md`). Skills from elsewhere don't count. Web searches, file reads and other shell commands don't count toward it. An agent that makes no interface calls did not use your product, so `call-limit` fails with **Product not used** and the trial does not count as passed. This applies to any `max_calls`, including `0`. Use `call-limit` only in scenarios where the agent must use your product, not ones it can answer from docs alone.
+
+Every trial shows two counts, with or without `call-limit`: **Tool calls**, every tool call the agent made in the task, and **Interface calls**. `malm --json execution results` gives them as `facts.actions` and `interface_calls` on each trial under `results.execution.trials`. Unless `interface_calls.coverage` is `complete`, `confirmed_calls` is a lower bound.
+
+Both counts and the `call-limit` result are recorded when the trial runs. Regrading keeps them: a run from before this rule keeps its old result and shows no interface call count.
+
 ## Example
 
 ```json

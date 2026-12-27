@@ -6,6 +6,7 @@
     ".": {
       "entry": [
         "tests/**/*.test.ts",
+        "tests/black-box/evals/**/*.ts",
         "infra/**/*.test.ts",
         ".github/scripts/*.ts",
         "tests/acceptance/sandbox-suite/fake-model.ts"
