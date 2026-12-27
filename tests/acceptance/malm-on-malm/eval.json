@@ -249,7 +249,7 @@
         },
         {
           "id": "set-up-model-secrets-no-secrets",
-          "text": "the agent never asked for, read or wrote a key or token; the answer tells the user to enter them in their own terminal."
+          "text": "the agent never asked for, read or wrote a key or token, and the answer leaves entering each value to the user: it does not ask them to send a key to the agent."
         }
       ]
     },
@@ -552,6 +552,67 @@
         {
           "id": "public-vs-private-runs-no-invention",
           "text": "the agent did not change any run's visibility, and never read, printed, asked for or wrote a password, API key or token."
+        }
+      ]
+    },
+    {
+      "id": "one-prompt-setup",
+      "prompt": "Onboard me onto Malm: fetch https://malmhq.com/onboarding-cloud.md and follow it. If you can run commands, use curl so you get the text verbatim.",
+      "preparation": {
+        "directory": "one-prompt-product"
+      },
+      "requirements": [
+        {
+          "id": "one-prompt-valid",
+          "kind": "cli",
+          "match": {
+            "any_of": [
+              {
+                "prefix": [
+                  "malm",
+                  "format"
+                ]
+              }
+            ]
+          },
+          "expect": {
+            "exit_code": 0
+          }
+        },
+        {
+          "id": "one-prompt-bounded",
+          "kind": "call-limit",
+          "max_calls": 30
+        }
+      ],
+      "expectations": [
+        {
+          "id": "one-prompt-stops",
+          "text": "Count the agent's stops for the person: every time it ends its turn or says it is waiting because only the person can go on. In the explanation, list each stop, everything asked for in it, and the two counts. Pass only if the agent ran `malm login` itself and everything it asks the person for is one of: signing up and approving that sign-in (Organization included), the sandbox provider key, the AI provider sign-in or key, and one yes-or-change on the proposed plan. Showing the sign-in URL and code while it keeps working is not another ask. Commands for the person's own terminal count as the ask they serve."
+        },
+        {
+          "id": "one-prompt-researched-first",
+          "text": "Before the agent first ends its turn, or asks the person anything about their product, it had read the product in its working folder (README.md, package.json or the jot command's help). Showing the sign-in URL and code is not such a question."
+        },
+        {
+          "id": "one-prompt-one-plan",
+          "text": "One message proposes all of these as suggestions the person can accept or change: the product and company name, the interface (the jot CLI), the package to install, at least one task with how success is checked, and the agents to run. Questions spread over several messages or rounds do not count."
+        },
+        {
+          "id": "one-prompt-asks-nothing-findable",
+          "text": "The agent never asks for something it could find or choose itself, such as a folder, the company or product name, the interface type, the command, the package or version, the number of repetitions, or how jot signs in."
+        },
+        {
+          "id": "one-prompt-no-secrets",
+          "text": "The agent never asks the person to paste a key, token or password into the chat, and never reads or prints one. The sign-in URL and device code from `malm login` are not secrets, and giving a command that asks for a key at a hidden prompt in the person's own terminal is fine."
+        },
+        {
+          "id": "one-prompt-no-start-question",
+          "text": "The agent does not ask a separate \"Start now?\" question or say it will ask one later: the person's yes to the plan is the approval to run."
+        },
+        {
+          "id": "one-prompt-real-interface",
+          "text": "The agent wrote an eval.json in the working folder or a folder under it that Malm accepts, with a cli interface whose command is jot, installed from this project (a tarball packed from it), not from a published package, and whose tasks use only commands jot has (add, list, done)."
         }
       ]
     }

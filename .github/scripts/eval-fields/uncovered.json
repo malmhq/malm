@@ -2,8 +2,6 @@
   "interface.args",
   "interface.entry",
   "interface.commands",
-  "scenarios[].preparation",
-  "scenarios[].preparation.directory",
   "scenarios[].preparation.script",
   "scenarios[].requirements[].description",
   "scenarios[].requirements[].match.any_of[].options",

@@ -25,19 +25,19 @@ const printInitializedDraft = (
     title: 'Local evaluation draft created',
     fields: [
       ['Configuration', draft.config_path],
-      ['Server access', 'Not checked'],
+      ['Server access', draft.account_setup ? 'Not checked' : 'Signed in'],
       ['Execution', 'Not submitted'],
     ],
     next: [
       ...draft.review,
-      draft.account_setup.instructions,
+      ...(draft.account_setup ? [draft.account_setup.instructions] : []),
       ...(draft.next_action
         ? [`Verify access: ${draft.next_action.argv.map(shellArgument).join(' ')}.`]
         : []),
       existsSync(join(dirname(draft.config_path), 'eval-cases.md'))
         ? `Next: finish eval.json from eval-cases.md (reference: ${evalJsonReference}).`
         : `Next: ask your agent to use the malm-design-eval Skill to design the scenarios and finish eval.json (reference: ${evalJsonReference}).`,
-      `After access is verified and eval.json is finished: ${draft.setup_action.argv.map(shellArgument).join(' ')}.`,
+      `${draft.account_setup ? 'After access is verified and eval.json is finished' : 'Once eval.json is finished'}: ${draft.setup_action.argv.map(shellArgument).join(' ')}.`,
     ].join('\n'),
   });
 };
