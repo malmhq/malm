@@ -15,7 +15,7 @@ import { afterAll, beforeAll, describe, expect, test } from 'vitest';
 import { dataOf, malm, malmIntoClosedPipe, repoRoot } from './support/cli.ts';
 import type { Account, CliResult } from './support/cli.ts';
 import { emptyServer } from './support/lifecycle.ts';
-import { writeIndentedCanary } from './support/runs.ts';
+import { writeBrokenEval, writeIndentedCanary, writeRepeatedIdEval } from './support/runs.ts';
 import { removeScratch, scratchDirectory } from './support/scratch.ts';
 import {
   failureEnvelopeSchema,
@@ -44,30 +44,6 @@ afterAll(async () => {
 const indentedEval = async () => {
   const directory = await scratchDirectory('malm-black-box-format-');
   return { directory, original: await writeIndentedCanary(directory) };
-};
-
-/** The same canary with three schema errors, each at its own path. */
-const brokenEval = async () => {
-  const directory = await scratchDirectory('malm-black-box-format-broken-');
-  const canary = jsonObjectSchema.parse(
-    parseJson(
-      await readFile(
-        join(repoRoot, 'tests/acceptance/canary/evals/claude-cli-npm/eval.json'),
-        'utf8',
-      ),
-    ),
-  );
-  const text = JSON.stringify(
-    {
-      ...Object.fromEntries(Object.entries(canary).filter(([key]) => key !== 'name')),
-      interface: { kind: 'bogus' },
-      settings: { repetitions: 0 },
-    },
-    null,
-    2,
-  );
-  await writeFile(join(directory, 'eval.json'), text);
-  return { directory, original: text };
 };
 
 describe('malm format', () => {
@@ -112,7 +88,7 @@ describe('malm format', () => {
   });
 
   test('3.3 a file with schema errors is refused with every bad path listed and is not rewritten', async () => {
-    const { directory, original } = await brokenEval();
+    const { directory, original } = await writeBrokenEval();
     const run = await malm(account, ['format', 'eval.json'], { cwd: directory });
     const paths = formatDetailsSchema
       .parse(run.envelope.error?.['details'])
@@ -165,6 +141,22 @@ describe('malm format', () => {
       code: 0,
       valid: true,
     });
+  });
+
+  test('3.4c an id used twice is refused, naming both places', async () => {
+    const directory = await scratchDirectory('malm-black-box-format-ids-');
+    await writeRepeatedIdEval(directory);
+    const run = await malm(account, ['format', 'eval.json', '--check'], { cwd: directory });
+    expect({ code: run.code, error: run.envelope.error?.code }).toStrictEqual({
+      code: 2,
+      error: 'INVALID_ARGUMENTS',
+    });
+    const message = String(run.envelope.error?.message);
+    // Across scenarios, then between a requirement and an expectation of one scenario.
+    expect(message).toContain('scenarios.1.expectations.0.id: Duplicate id "shared"');
+    expect(message).toContain('already used at scenarios.0.expectations.0.id');
+    expect(message).toContain('scenarios.0.expectations.1.id: Duplicate id "call"');
+    expect(message).toContain('already used at scenarios.0.requirements.0.id');
   });
 
   test('3.5 the starter from eval setup --init pays with a plan and passes format --check', async () => {
@@ -313,7 +305,7 @@ describe('3.17 the envelope of the commands that need no server', () => {
   test('every success names its next step and every failure has a code, a hint and a retry flag', async () => {
     const directory = await scratchDirectory('malm-black-box-envelope-');
     const { directory: formatDirectory } = await indentedEval();
-    const { directory: brokenDirectory } = await brokenEval();
+    const { directory: brokenDirectory } = await writeBrokenEval();
     const runs = {
       'eval setup --init': await malm(account, ['eval', 'setup', '--init'], { cwd: directory }),
       'format --check': await malm(account, ['format', 'eval.json', '--check'], {

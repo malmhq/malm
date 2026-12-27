@@ -26,6 +26,7 @@ const evalConfigRefineInputSchema = z.object({
     z.object({
       id: z.string(),
       requirements: z.array(z.unknown()).optional(),
+      expectations: z.array(z.unknown()).optional(),
     }),
   ),
 });
@@ -196,6 +197,46 @@ const scenarioIssues = (config: RefineInput, context: z.RefinementCtx) => {
     }
     ids.add(scenario.id);
   });
+};
+
+const idHolderSchema = z.object({ id: z.string() });
+
+/** Every requirement and expectation id, with its path. */
+const checkIds = (config: RefineInput) =>
+  config.scenarios.flatMap(({ requirements = [], expectations = [] }, index) =>
+    Object.entries({ requirements, expectations }).flatMap(([kind, list]) =>
+      list.flatMap((item, itemIndex) => {
+        const holder = idHolderSchema.safeParse(item);
+        return holder.success
+          ? [{ id: holder.data.id, path: ['scenarios', index, kind, itemIndex, 'id'] }]
+          : [];
+      }),
+    ),
+  );
+
+/** Results name a check by its id, so one id means one check in the whole evaluation. */
+const duplicateCheckIds = (config: RefineInput, context: z.RefinementCtx) => {
+  const firstUses = new Map<string, string>();
+  for (const { id, path } of checkIds(config)) {
+    const first = firstUses.get(id);
+    if (first === undefined) {
+      firstUses.set(id, path.join('.'));
+    } else {
+      context.addIssue({
+        code: 'custom',
+        path,
+        message: `Duplicate id "${id}", already used at ${first}. Give every requirement and expectation its own id.`,
+      });
+    }
+  }
+};
+
+/** For newly written definitions only, so saved records that repeat an id stay readable. */
+export const checkIdIssues = (rawConfig: unknown, context: z.RefinementCtx) => {
+  const parsed = evalConfigRefineInputSchema.safeParse(rawConfig);
+  if (parsed.success) {
+    duplicateCheckIds(parsed.data, context);
+  }
 };
 
 /** Object-level rules shared by the authored, request and stored configuration. */

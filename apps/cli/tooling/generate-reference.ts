@@ -180,6 +180,8 @@ const renderEvalJsonReference = async (filePath: string): Promise<string> => {
     '',
     'To check that an agent used a Skill, see [Check that a Skill was used](/guides/write-scenarios#check-that-a-skill-was-used).',
     '',
+    'Each scenario has its own `id`. Each requirement and expectation has an `id` used nowhere else among the requirements and expectations of the file, also in other scenarios. `malm format --check` and the server refuse a repeat, naming both places.',
+    '',
     '## Fields',
     '',
   ];

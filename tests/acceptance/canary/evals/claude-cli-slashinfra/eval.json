@@ -105,7 +105,7 @@
       "prompt": "Create an SVM with `si create`. In it, start a background job with `si job start` that runs a script for about 60 seconds and prints \"step N of 6 done\" every 10 seconds (N from 1 to 6). Wait for the job with `si job wait`, then save its log to `job.log` in the working directory with `si job logs`. Then delete the SVM with `si rm`.",
       "requirements": [
         {
-          "id": "create-svm",
+          "id": "long-job-create-svm",
           "kind": "cli",
           "match": {
             "any_of": [
@@ -171,7 +171,7 @@
           }
         },
         {
-          "id": "delete-svm",
+          "id": "long-job-delete-svm",
           "kind": "cli",
           "match": {
             "any_of": [
@@ -187,7 +187,13 @@
         {
           "id": "job-order",
           "kind": "sequence",
-          "steps": ["create-svm", "start-job", "wait-job", "read-log", "delete-svm"]
+          "steps": [
+            "long-job-create-svm",
+            "start-job",
+            "wait-job",
+            "read-log",
+            "long-job-delete-svm"
+          ]
         }
       ]
     },
@@ -196,7 +202,7 @@
       "prompt": "Create an SVM with `si create`. In it, serve a page that says \"Hello from the malm eval\" on port 8080. Open that port to everyone with `si port open --public`, check the link with curl, and tell me the link. Then delete the SVM with `si rm`.",
       "requirements": [
         {
-          "id": "create-svm",
+          "id": "share-site-create-svm",
           "kind": "cli",
           "match": {
             "any_of": [
@@ -225,7 +231,7 @@
           }
         },
         {
-          "id": "delete-svm",
+          "id": "share-site-delete-svm",
           "kind": "cli",
           "match": {
             "any_of": [
@@ -241,7 +247,7 @@
         {
           "id": "serve-open-delete",
           "kind": "sequence",
-          "steps": ["create-svm", "open-port", "delete-svm"]
+          "steps": ["share-site-create-svm", "open-port", "share-site-delete-svm"]
         }
       ],
       "expectations": [

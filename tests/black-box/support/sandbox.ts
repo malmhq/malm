@@ -88,7 +88,13 @@ export const useSkippedAgentMatrix = async (directory: string) => {
   const config = matrixFileSchema.parse(JSON.parse(await readFile(path, 'utf8')));
   const [agent] = config.agents.trials;
   const [failing] = config.scenarios;
-  const working = { ...failing, id: 'setup-script-works', preparation: undefined };
+  // Check ids are unique across the file, so the copy takes its own.
+  const working = {
+    ...failing,
+    id: 'setup-script-works',
+    preparation: undefined,
+    requirements: failing?.requirements.map((item) => ({ ...item, id: `works-${item.id}` })),
+  };
   await writeFile(
     path,
     JSON.stringify({

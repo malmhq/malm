@@ -3,6 +3,7 @@ import {
   authoringEvaluationIdError,
   evalAuthoringEnvValueSchema,
   evalConfigIssues,
+  checkIdIssues,
   evalConfigSchema,
   evalEnvDescription,
   evaluationNameSchema,
@@ -139,7 +140,8 @@ const hostedSetupConfigSchema = z
   })
   .strict()
   .superRefine(evalConfigIssues)
-  .superRefine(hostedConfigIssues);
+  .superRefine(hostedConfigIssues)
+  .superRefine(checkIdIssues);
 export const evaluationRequestConfigSchema = z
   .object({
     ...hostedSetupShape,

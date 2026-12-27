@@ -12,6 +12,7 @@ import { dataOf, malm, repoRoot } from './cli.ts';
 import { scratchDirectory } from './scratch.ts';
 import type { Account, CliResult } from './cli.ts';
 import {
+  jsonObjectSchema,
   dryRunSchema,
   executeSchema,
   receiptSchema,
@@ -116,7 +117,7 @@ export const setupCallCountCanary = async (account: Account): Promise<Eval> => {
     ...scenario,
     id,
     // The limit is the only requirement, so it alone decides the trial.
-    requirements: [{ id: 'budget', kind: 'call-limit', max_calls: 3 }],
+    requirements: [{ id: `${id}-budget`, kind: 'call-limit', max_calls: 3 }],
     prompt: commands.map((command) => `fake-run: \`${command}\``).join(' '),
   });
   const scenarios = [
@@ -434,4 +435,44 @@ export const firstTrialRecord = async (output: string) => {
     throw new Error('The download holds no trial.');
   }
   return first[0];
+};
+
+/** The canary with two ids each used twice: across scenarios, and across kinds in one scenario. */
+export const writeRepeatedIdEval = async (directory: string) => {
+  const canary = jsonObjectSchema.parse(JSON.parse(await writeIndentedCanary(directory)));
+  const scenario = (id: string, ids: string[]) => ({
+    id,
+    prompt: 'Do the task.',
+    expectations: ids.map((expectation) => ({ id: expectation, text: 'The answer is right.' })),
+  });
+  const requirement = {
+    id: 'call',
+    kind: 'cli',
+    match: { any_of: [{ prefix: ['semver'] }] },
+    expect: { exit_code: 0 },
+  };
+  const scenarios = [
+    { ...scenario('first', ['shared', 'call']), requirements: [requirement] },
+    scenario('second', ['shared']),
+  ];
+  await writeFile(join(directory, 'eval.json'), JSON.stringify({ ...canary, scenarios }));
+};
+
+/** The same canary with three schema errors, each at its own path. */
+export const writeBrokenEval = async () => {
+  const directory = await scratchDirectory('malm-black-box-format-broken-');
+  const canary = jsonObjectSchema.parse(
+    JSON.parse(await readFile(join(canaryEvals, 'claude-cli-npm', 'eval.json'), 'utf8')),
+  );
+  const text = JSON.stringify(
+    {
+      ...Object.fromEntries(Object.entries(canary).filter(([key]) => key !== 'name')),
+      interface: { kind: 'bogus' },
+      settings: { repetitions: 0 },
+    },
+    null,
+    2,
+  );
+  await writeFile(join(directory, 'eval.json'), text);
+  return { directory, original: text };
 };
