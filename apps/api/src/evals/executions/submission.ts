@@ -14,6 +14,7 @@ import {
   requireDeclaredSource,
   requireSupportedProfile,
 } from './admission.ts';
+import type { ServedModels } from '../facts/live-prices.ts';
 import { readInitialSubmissionReplay } from './history/replay.ts';
 import { definitionRowSchema, inputVersionRowSchema } from './records.schema.ts';
 import { applyExecutionBuild, readBuildUpload } from './execution-build.ts';
@@ -37,6 +38,7 @@ export type SubmissionRequest = {
   body: SubmissionBody;
   acceptedTrace?: string | undefined;
   refusedSandboxProviders: readonly SandboxProvider[];
+  servedModels: () => Promise<ServedModels>;
 };
 
 const staleInputs = (message: string) =>
@@ -80,11 +82,14 @@ const requireSealedInputs = (definition: Definition, body: SubmissionBody): Inpu
 };
 
 const requireAdmissible = async (request: SubmissionRequest, definition: Definition) => {
-  const { tenant, orgId, refusedSandboxProviders } = request;
+  const { tenant, orgId, refusedSandboxProviders, servedModels } = request;
   requireSupportedProfile(definition.config);
+  // Fetched before the transaction, so a slow list never holds row locks.
+  const served = await servedModels();
   const { blockers } = await tenant((client) =>
     executionCredentialReadiness(client, definition.config, {
       sandbox: { orgId, refused: refusedSandboxProviders },
+      served,
     }),
   );
   if (blockers[0]) {

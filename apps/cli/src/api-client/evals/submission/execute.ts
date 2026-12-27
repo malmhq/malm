@@ -1,4 +1,4 @@
-import { loadAccount } from '../../account.ts';
+import { accountCommand, loadAccount } from '../../account.ts';
 import type { accountOptionsSchema } from '../../account.schema.ts';
 import { readDefinition, scopeFor } from '../setup/definition.ts';
 import type { z } from 'zod';
@@ -22,22 +22,25 @@ import { acceptExecution } from './execute-response.ts';
 import type { executeOptionsSchema } from './submission.schema.ts';
 import { refusedBuild } from './refused-build.ts';
 import { CliError } from '../../../errors.ts';
+import { blockedError } from './blocked.ts';
 import { apiClientError } from '../../client.ts';
 
-/** The first blocker the server preview reports, as the error the run stops with. */
-const failOnBlocker = (preview: Awaited<ReturnType<typeof requestPreview>>) => {
-  const [blocker] = preview.blockers;
-  if (blocker) {
-    throw new CliError(
-      {
-        code: blocker.code,
-        message: blocker.message,
-        hint: blocker.hint,
-      },
-      'external',
-    );
-  }
-};
+type ExecuteOptions = z.infer<typeof executeOptionsSchema>;
+
+/** The same selection, without `--dry-run`. */
+const startCommand = ({ account, id }: Target, options: ExecuteOptions) =>
+  accountCommand(
+    account,
+    'eval',
+    'execute',
+    '--evaluation',
+    id,
+    ...options.trial.flatMap((trial) => ['--trial', trial]),
+    ...(options.package === undefined ? [] : ['--package', options.package]),
+    ...(options.mcpUrl === undefined ? [] : ['--mcp-url', options.mcpUrl]),
+    ...(options.commit === undefined ? [] : ['--commit', options.commit]),
+    ...(options.branch === undefined ? [] : ['--branch', options.branch]),
+  );
 
 /** The saved receipt a resume names, if this is a resume at all. */
 const savedReceipt = (
@@ -48,14 +51,24 @@ const savedReceipt = (
 const previewEvaluation = async (
   target: Target,
   selection: Parameters<typeof requestPreview>[1],
-  { roles, analyst }: { roles: PlanRole[]; analyst: EvalAgent | undefined },
+  {
+    roles,
+    analyst,
+    options,
+  }: { roles: PlanRole[]; analyst: EvalAgent | undefined; options: ExecuteOptions },
 ) => {
   const preview = await requestPreview(target, selection).catch((error: unknown) => {
     throw refusedBuild(error, selection) ?? error;
   });
-  failOnBlocker(preview);
+  if (preview.blockers.length) {
+    throw blockedError(target, preview);
+  }
   return {
-    ...dryRunOutput(target, preview, { planRoles: roles, analyst }),
+    ...dryRunOutput(target, preview, {
+      planRoles: roles,
+      analyst,
+      startCommand: startCommand(target, options),
+    }),
     ...(selection.build ? { build: selection.build } : {}),
   };
 };
@@ -122,6 +135,7 @@ const submitEvaluation = async (
     return previewEvaluation(target, selection, {
       roles,
       analyst: config.agents.analyst ?? config.agents.trials[0],
+      options,
     });
   }
   return submitExecution({

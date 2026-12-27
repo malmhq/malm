@@ -87,6 +87,7 @@ test('an execution read returns the status object for a queued execution before 
     .withTypeProvider<ZodTypeProvider>();
   executionRoutes(api, {
     refusedSandboxProviders: [],
+    servedModels: () => Promise.resolve(new Map()),
     withTenant: (_request, work) =>
       work(client, organization, {
         kind: 'api-key',

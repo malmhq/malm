@@ -19,9 +19,20 @@ First [set up the eval](/guides/set-up-an-eval) and note its eval ID. An agent f
     malm eval execute --evaluation EVAL_ID --dry-run
     ```
 
-    Shows the trial count, or stops at the first blocker. Starts nothing. A missing model secret for
-    an `api-key` agent (`SANDBOX_MODEL_SECRET_MISSING`) or a `from_env` value that is not an agent's
-    model key blocks the preview itself, so it fails before you submit.
+    Starts nothing. With no blocker it says ready, with the trial count and the command that starts
+    the run. Otherwise it fails with `EXECUTION_BLOCKED` and lists every blocker at once, each with a
+    fix and who runs it (`agent` or `user`); `--json` has them in `error.details`, with
+    `trial_count`. A missing model secret, plan login, trial secret or sandbox secret is each its own
+    blocker.
+
+    A model its host does not list is a blocker too (`EXECUTION_MODEL_UNKNOWN`), for the real run as
+    well, and names the closest listed models. `malm ai-providers models` shows them all. The list is
+    the public one at `models.dev` plus Malm's price table, so a model released today can be refused
+    until the list has it. When the server cannot read the list it blocks no model and says the name
+    was not checked.
+
+    A ready preview does not prove that your key or plan login offers the model, or that a sandbox
+    starts.
 
     An `api-key` agent needs the organization's `model` secret named after its `host` (the model's lab unless set); add it
     with `malm secrets add <anthropic|openai|deepseek|opencode-go> --use model --from-env <VARIABLE>`, or in your browser with `malm ai-providers connect <provider>`. `opencode-go` takes

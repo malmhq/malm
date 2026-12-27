@@ -2,10 +2,17 @@ import { secretMatches, secretReferences } from '../secrets.ts';
 import type { Transaction } from '../../database/connection.ts';
 import { and, eq } from 'drizzle-orm';
 import { secrets } from '../database/tables/secrets.ts';
-import { evalAgentCredentialEnv, evalModelAgents, type EvalConfig } from '@malm/eval-contracts';
+import {
+  evalAgentCredentialEnv,
+  evalModelAgents,
+  type EvalConfig,
+  type ExecutionBlocker,
+} from '@malm/eval-contracts';
 import type { ApiErrorCode } from '@malm/contracts';
 
-export type CredentialBlocker = { code: ApiErrorCode; message: string; hint: string };
+export type CredentialBlocker = ExecutionBlocker & { code: ApiErrorCode };
+
+export const setupFix = { command: 'malm eval setup', actor: 'agent' } as const;
 type SecretReference = ReturnType<typeof secretReferences>[number];
 type SecretRow = Awaited<ReturnType<typeof secretRow>>;
 
@@ -75,6 +82,7 @@ const addressRefusals = (
       ? `Secret ${reference.secret} is authorized for another address, so it cannot be sent to ${url}.`
       : `Secret ${reference.secret} cannot be sent to ${origin}: it is not one of its listed destinations.`,
     hint: 'Use an address the secret lists, or add a secret for this one and select it with malm eval setup.',
+    fix: setupFix,
   };
   return [blocker];
 };
@@ -98,6 +106,7 @@ export const secretCredentials = async (client: Transaction, config: EvalConfig)
         code: 'EXECUTION_PROFILE_UNAVAILABLE',
         message: `Secret ${reference.secret} uses OAuth. Use a static Secret, or an OAuth Secret for an HTTP MCP server.`,
         hint: 'Replace it with a static Secret, or use an OAuth Secret only for an HTTP MCP server.',
+        fix: setupFix,
       });
     }
     connected.push(secretCredential(reference, row, matches));
@@ -139,3 +148,32 @@ export const environmentCredentials = (config: EvalConfig) => {
       delivery: 'not_checked' as const,
     }));
 };
+
+export const credentialBlockers = (
+  credentials: {
+    source: string;
+    configured: boolean | null;
+    enabled: boolean | null;
+    reference: string;
+  }[],
+) =>
+  credentials
+    .filter((item) => !item.configured || !item.enabled)
+    .map((item): CredentialBlocker => ({
+      code: item.source === 'customer_secret' ? 'SECRET_NOT_READY' : 'SECRET_REFERENCE_UNAVAILABLE',
+      message:
+        item.source === 'customer_secret'
+          ? `Secret ${item.reference} is missing, changed, disabled or unauthorized. Select and authorize the intended secret with malm eval setup; no execution was submitted.`
+          : `Required reference ${item.reference} is not a Secret. Add it as a Secret with malm secrets add --use trial, or use a Secret reference.`,
+      hint:
+        item.source === 'customer_secret'
+          ? 'Run malm eval setup to select and authorize the intended secret.'
+          : `Run malm secrets add ${item.reference} --use trial, or use a Secret reference in eval.json.`,
+      fix:
+        item.source === 'customer_secret'
+          ? setupFix
+          : {
+              command: `malm secrets add ${item.reference} --use trial --destination <https-origin>`,
+              actor: 'user' as const,
+            },
+    }));

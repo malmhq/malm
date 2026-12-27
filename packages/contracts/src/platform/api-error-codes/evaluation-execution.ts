@@ -33,6 +33,10 @@ export const evaluationExecutionErrorCodes = {
     status: 400,
     meaning: 'The build given for this run does not fit the saved evaluation.',
   },
+  EXECUTION_MODEL_UNKNOWN: {
+    status: 409,
+    meaning: 'The agent names a model its host does not serve.',
+  },
   EXECUTION_NOT_FINISHED: {
     status: 409,
     meaning: 'The run named in a trend comparison has not finished yet.',

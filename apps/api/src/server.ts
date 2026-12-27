@@ -28,6 +28,7 @@ import { serveWebApp } from './web-app/serve-web-app.ts';
 import { evaluationRoutes } from './evals/definitions/routes.ts';
 import { inputRoutes } from './evals/inputs/routes.ts';
 import { executionRoutes } from './evals/executions/http/routes.ts';
+import { currentServedModels, type ServedModels } from './evals/facts/live-prices.ts';
 import { analysisRoutes } from './evals/analysis/routes.ts';
 import { publicationRoutes } from './evals/publication/routes.ts';
 import { resultRoutes } from './evals/results/http/routes.ts';
@@ -99,6 +100,8 @@ type ServerOptions = {
   billingTab?: boolean;
   /** Sandbox providers this server does not offer; none when unset. */
   refusedSandboxProviders?: SandboxProvider[];
+  /** The model names each host serves; the public list when unset. */
+  servedModels?: () => Promise<ServedModels>;
   logger?: FastifyServerOptions['logger'];
   /** IPs or CIDR ranges whose X-Forwarded-For the public listener trusts; unset or empty trusts none. */
   trustedProxy?: string[];
@@ -171,6 +174,7 @@ const storageRoutes = (
     store: storage.store,
     bucket: storage.bucket,
     traceparent,
+    servedModels: options.servedModels ?? currentServedModels,
   });
   savedActionRoutes(publicApi, withTenant, {
     refusedSandboxProviders: routes.refusedSandboxProviders,

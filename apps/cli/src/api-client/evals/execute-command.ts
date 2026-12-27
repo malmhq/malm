@@ -94,13 +94,14 @@ const previewAccessFields = (result: Preview) =>
           (result.credentials.length > 8 ? '; see --json for all references' : '')
         : 'None',
     ],
-    ['Live access', 'Credentials, provider balance and destination authorization not checked'],
+    ['Ready', 'Yes, no blockers found'],
     [
-      'Blockers',
-      result.blockers.length
-        ? result.blockers.map((item) => item.message).join('; ')
-        : 'No known policy blockers; live access is not checked',
+      'Not proven',
+      'Live model access (a listed model can still be refused by your key or plan), provider balance, destination authorization and sandbox start',
     ],
+    ...(result.models_not_checked.length
+      ? [['Models', `Names not checked: ${result.models_not_checked.join(', ')}`] as const]
+      : []),
   ] as const;
 
 const previewFields = (result: Preview) => [
@@ -131,7 +132,9 @@ const nextStep = (result: Awaited<ReturnType<typeof executeEvaluation>>, warning
   const next =
     result.next_action && result.receipt_path
       ? `${result.next_action.argv.map(shellArgument).join(' ')}. Keep receipt: ${shellArgument(result.receipt_path)}`
-      : 'Run the same command without --dry-run to submit the execution.';
+      : 'start_command' in result
+        ? `Ready: ${String(result.trial_count ?? result.trials.length)} trial(s), no blockers. Start them with ${result.start_command}. This dry run did not prove live model access or that a sandbox starts.${result.models_not_checked.length ? ` Model names not checked: ${result.models_not_checked.join(', ')}.` : ''}`
+        : '';
   return [next, ...warnings.map((warning) => `Warning: ${warning}`)].join('\n');
 };
 
