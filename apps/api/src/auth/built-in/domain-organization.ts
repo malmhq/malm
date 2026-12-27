@@ -1,8 +1,8 @@
 import { randomBytes } from 'node:crypto';
-import { eq } from 'drizzle-orm';
+import { and, desc, eq, gt } from 'drizzle-orm';
 import { InvariantError, newId } from '@malm/contracts';
 import { slugify } from './admin-create.ts';
-import { type AuthDatabase, member, organization, user } from './database/schema.ts';
+import { type AuthDatabase, invitation, member, organization, user } from './database/schema.ts';
 
 /** Shared mail providers: a person here never joins another person's organization by domain. */
 const publicDomains = new Set([
@@ -114,6 +114,23 @@ const insertOrganization = async (tx: Transaction, name: string, domain: string 
   return created;
 };
 
+/** The newest invitation still waiting for this address. */
+export const pendingInvitationFor = async (tx: Transaction, email: string) => {
+  const [pending] = await tx
+    .select({ id: invitation.id })
+    .from(invitation)
+    .where(
+      and(
+        eq(invitation.email, email.toLowerCase()),
+        eq(invitation.status, 'pending'),
+        gt(invitation.expires_at, new Date()),
+      ),
+    )
+    .orderBy(desc(invitation.created_at))
+    .limit(1);
+  return pending?.id;
+};
+
 /** Holds the person back from every organization until they choose (`domain-choice.ts`). */
 const askToChoose = async (tx: Transaction, userId: string) => {
   await tx.update(user).set({ domain_choice_pending: true }).where(eq(user.id, userId));
@@ -157,7 +174,7 @@ export const createPrivateOrganization = async (
 
 /**
  * The domain rule for a person who just proved their email (code, Google or GitHub):
- * a company domain that an organization owns, with joining on, leaves the person to choose;
+ * a pending invitation wins and nothing is made for them; a company domain that an organization owns, with joining on, leaves the person to choose;
  * an unowned company domain creates the organization with the person as owner; a public domain,
  * or an owner with joining off, creates a private one. Two first users of a new domain race on
  * the unique `domain`; the loser chooses.
@@ -168,6 +185,10 @@ export const joinDomainOrganization =
     const { domain, company } = emailDomain(person.email);
 
     const createdId = await database.transaction(async (tx) => {
+      if ((await pendingInvitationFor(tx, person.email)) !== undefined) {
+        await askToChoose(tx, person.id);
+        return undefined;
+      }
       const owner = company ? await ownerOfDomain(tx, domain) : undefined;
       if (owner?.joins) {
         await askToChoose(tx, person.id);

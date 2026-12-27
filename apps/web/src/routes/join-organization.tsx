@@ -34,7 +34,10 @@ export const Route = createFileRoute('/join-organization')({
     }
     const choice = await readDomainChoice(context.authClient);
     if (choice.status === 'invitation') {
-      throw redirect({ to: '/accept-invitation', search: { id: choice.invitationId } });
+      throw redirect({
+        to: '/accept-invitation',
+        search: { id: choice.invitationId, redirect: search.redirect },
+      });
     }
     const target = redirectTarget(search.redirect, context.apiAddress);
     if (choice.status !== 'choice') {

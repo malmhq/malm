@@ -113,19 +113,26 @@ test.skipIf(!dbUrl)('creating a new organization instead gives them their own', 
   expect(JSON.stringify(list)).not.toContain(owner.organizationId);
 });
 
-test.skipIf(!dbUrl)('the CLI login goes through the same choice and then approves', async () => {
-  expect.assert(stack);
+/** A CLI login started, then a brand new person opening its link and signing up. */
+const signUpFromDeviceLink = async (email: string) => {
   expect.assert(browser);
-  const { domain, owner } = await companyOrganization('cli');
   const starter = await (await browser.newContext({ ignoreHTTPSErrors: true })).newPage();
   await starter.goto(`${appOrigin}/`);
   const device = deviceCodeSchema.parse(
     (await callApi(starter, '/api/auth/device/code', { client_id: 'malm-cli' })).body,
   );
   const back = `/device?user_code=${device.user_code}`;
-  const page = await signUp(`lee@${domain}`, `/sign-in?redirect=${encodeURIComponent(back)}`);
-  await page.getByRole('button', { name: `Join ${owner.organizationName}` }).click();
+  const page = await signUp(email, `/sign-in?redirect=${encodeURIComponent(back)}`);
+  return { page, device };
+};
+
+/** Back on the Authorize step with the same code: approves, and says whether the CLI got a token. */
+const approveSameCode = async ({
+  page,
+  device,
+}: Awaited<ReturnType<typeof signUpFromDeviceLink>>) => {
   await heading(page, 'Authorize Malm CLI').waitFor();
+  expect(new URL(page.url()).searchParams.get('user_code')).toBe(device.user_code);
   await page.getByRole('button', { name: 'Approve' }).click();
   await heading(page, 'CLI authorized').waitFor();
   const token = await callApi(page, '/api/auth/cli/token', {
@@ -133,8 +140,48 @@ test.skipIf(!dbUrl)('the CLI login goes through the same choice and then approve
     client_id: 'malm-cli',
     grant_type: 'urn:ietf:params:oauth:grant-type:device_code',
   });
-  expect(tokenSchema.safeParse(token.body).success).toBe(true);
+  return tokenSchema.safeParse(token.body).success;
+};
+
+test.skipIf(!dbUrl)('the CLI login goes through Join and comes back to approve', async () => {
+  const { domain, owner } = await companyOrganization('cli-join');
+  const login = await signUpFromDeviceLink(`lee@${domain}`);
+  await login.page.getByRole('button', { name: `Join ${owner.organizationName}` }).click();
+  expect(await approveSameCode(login)).toBe(true);
 });
+
+test.skipIf(!dbUrl)('the CLI login goes through Create and comes back to approve', async () => {
+  const { domain } = await companyOrganization('cli-create');
+  const login = await signUpFromDeviceLink(`ray@${domain}`);
+  await login.page.getByRole('button', { name: 'Create a new organization instead' }).click();
+  expect(await approveSameCode(login)).toBe(true);
+});
+
+test.skipIf(!dbUrl)(
+  'the CLI login goes through a pending invitation on a matching domain',
+  async () => {
+    expect.assert(stack);
+    const { domain } = await companyOrganization('cli-invite');
+    const invited = await stack.createInvitation({ newPerson: true, email: `ana@${domain}` });
+    const login = await signUpFromDeviceLink(invited.inviteeEmail);
+    await login.page.getByRole('button', { name: 'Accept invite' }).click();
+    expect(await approveSameCode(login)).toBe(true);
+  },
+);
+
+test.skipIf(!dbUrl)(
+  'the CLI login goes through a pending invitation on any other domain',
+  async () => {
+    expect.assert(stack);
+    const invited = await stack.createInvitation({ newPerson: true });
+    const login = await signUpFromDeviceLink(invited.inviteeEmail);
+    await login.page.getByRole('button', { name: 'Accept invite' }).click();
+    expect(await approveSameCode(login)).toBe(true);
+    expect((await callApi(login.page, '/api/auth/organization/list')).body).toMatchObject([
+      { id: invited.organizationId },
+    ]);
+  },
+);
 
 test.skipIf(!dbUrl)('Switch signs out and returns to sign-in', async () => {
   const { domain, owner } = await companyOrganization('switch');

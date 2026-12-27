@@ -1,19 +1,20 @@
-import { and, count, desc, eq, gt } from 'drizzle-orm';
+import { and, count, eq } from 'drizzle-orm';
 import { APIError, createAuthEndpoint, sessionMiddleware } from 'better-auth/api';
 import type { BetterAuthPlugin } from 'better-auth';
-import { invitation, member, user } from './database/schema.ts';
+import { member, user } from './database/schema.ts';
 import {
   addMember,
   createPrivateOrganization,
   type Dependencies,
   emailDomain,
   ownerOfDomain,
+  pendingInvitationFor,
   type Transaction,
 } from './domain-organization.ts';
 
 /**
  * The choice a new person of a company domain makes: join the organization that owns it, or
- * have their own. Until then they are a member of nothing, so every API refuses them. Only
+ * have their own. A person with a pending invitation is sent to it first. Until then they are a member of nothing, so every API refuses them. Only
  * `user.domain_choice_pending` offers it, so a removed member can never rejoin this way.
  */
 type Person = { id: string; email: string };
@@ -41,22 +42,6 @@ const joinable = async (tx: Transaction, email: string) => {
   const { domain, company } = emailDomain(email);
   const owner = company ? await ownerOfDomain(tx, domain) : undefined;
   return owner?.joins ? { id: owner.id, name: owner.name, domain } : undefined;
-};
-
-const pendingInvitationFor = async (tx: Transaction, email: string) => {
-  const [pending] = await tx
-    .select({ id: invitation.id })
-    .from(invitation)
-    .where(
-      and(
-        eq(invitation.email, email.toLowerCase()),
-        eq(invitation.status, 'pending'),
-        gt(invitation.expires_at, new Date()),
-      ),
-    )
-    .orderBy(desc(invitation.created_at))
-    .limit(1);
-  return pending?.id;
 };
 
 /** What the person sees next. Joining turned off meanwhile gives them their own organization. */

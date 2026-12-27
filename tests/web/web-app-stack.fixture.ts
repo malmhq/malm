@@ -322,10 +322,13 @@ export const startWebAppStack = async ({
   };
 
   /** An existing user invited to another member's organization. */
-  const createInvitation = async ({ newPerson = false } = {}) => {
+  const createInvitation = async ({
+    newPerson = false,
+    email,
+  }: { newPerson?: boolean; email?: string } = {}) => {
     const owner = await createMember();
     const invitee = newPerson
-      ? { email: `new-${uuid().slice(0, 8)}@example.test` }
+      ? { email: email ?? `new-${uuid().slice(0, 8)}@example.test` }
       : (await createUser(true)).user;
     const invitation = await builtInAuth.auth.api.createInvitation({
       body: {

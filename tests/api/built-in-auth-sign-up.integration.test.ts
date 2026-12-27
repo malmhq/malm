@@ -321,3 +321,23 @@ test.skipIf(!dbUrl)('a removed member is never offered a rejoin', async () => {
   expect((await domainChoice(person)).body).toStrictEqual({ status: 'none' });
   expect((await domainChoice(person, '/join')).status).toBe(409);
 });
+
+test.skipIf(!dbUrl)(
+  'an invited new person gets no organization of their own, whatever their domain',
+  async () => {
+    const inviter = await signUpAs(`inviter2@other-${suffix}.test`, 'inviter2');
+    const other = await createOrganizationFor(
+      inviter.user.id,
+      `Found230 nomatch ${suffix}`,
+      `found230-nomatch-${suffix}`,
+    );
+    const person = `guest-${suffix}@gmail.com`;
+    const { invitation } = await inviteWithOperator(other.id, person);
+    expect(await signUpWithCode(person)).toBe(200);
+    expect(await membershipsOf(person)).toStrictEqual([]);
+    expect((await domainChoice(person)).body).toStrictEqual({
+      status: 'invitation',
+      invitationId: invitation.id,
+    });
+  },
+);
