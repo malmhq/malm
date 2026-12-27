@@ -66,7 +66,7 @@ import { AgentPrompt } from '/snippets/agent-prompt.jsx';
     The image list is unreadable or is for another release. Reinstall with `npm install -g @malmhq/malm` and run `malm server up` again.
   </Accordion>
   <Accordion title="up stops before it starts: Docker, memory, ports, credentials">
-    - `DOCKER_UNAVAILABLE`: install Docker and start it, then run `up` again.
+    - `DOCKER_UNAVAILABLE`: the message carries Docker's own reason. Install Docker, start it and check that your user may use it, then run `up` again.
     - `DOCKER_SOCKET_UNSUPPORTED`: `DOCKER_HOST` names a TCP address, which the controller cannot mount. Unset it, or point it at a `unix://` socket.
     - `LOW_MEMORY`: give Docker at least 6 GiB of memory.
     - `PORT_IN_USE`: another program uses the port the API needs. Stop it or pass `--port`. `PORT_MISMATCH`: the running server uses a different port, so run `malm server down` (this deletes all data) and then `up` with the new port.
