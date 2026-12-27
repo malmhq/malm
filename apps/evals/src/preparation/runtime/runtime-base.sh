@@ -61,7 +61,7 @@ if ! id malm >/dev/null 2>&1; then
   ! getent passwd 1000 >/dev/null || uid_option=()
   useradd --create-home --shell /bin/bash "${uid_option[@]}" malm
 fi
-mkdir -p /workspace/outputs /logs/agent /opt/malm/go /opt/malm/cargo
+mkdir -p /workspace /logs/agent /opt/malm/go /opt/malm/cargo
 chown -R malm:malm /workspace /logs/agent /opt/malm/go /opt/malm/cargo
 
 # Fail the build here, not in a trial, if a pin did not win over a preinstalled version.
