@@ -127,12 +127,17 @@ const completedRecord = (
     throw new EvaluationError(resultsErrors.analystOutputOversized());
   }
   const finalized = finalizeAnalysis(parseJson(prepared.redact(response.output)), prepared.packet);
-  const output = finalized.output;
-  const measurements = validateMeasurementReferences(output, prepared.packet.observations);
+  const { output, measurements } = validateMeasurementReferences(
+    finalized.output,
+    prepared.packet.observations,
+  );
   const cited = new Set(output.findings.flatMap((finding) => finding.evidence_ids));
   return {
     ...record,
     status: 'completed',
+    message: finalized.dropped.length
+      ? `Left out for naming something that does not exist: ${finalized.dropped.join(', ')}.`
+      : null,
     output,
     facts: finalized.facts,
     measurements,

@@ -106,6 +106,7 @@ test('linked outcome counts are generated from exactly the cited trials, never m
         graded: 1,
       },
     ],
+    dropped: [],
   });
   expect(() =>
     finalizeAnalysis(
@@ -206,26 +207,21 @@ test('occurrences count distinct trials per execution, distinguish invocation fr
       .filter((item) => item.kind === 'duration_seconds')
       .map((item) => item.value),
   ).toStrictEqual([20, 20]);
-  expect(() =>
-    validateMeasurementReferences(
-      {
-        findings: [],
-        recommendations: [],
-        patterns: [{ id: 'fake', field: 'tool_name', match: 'invented' }],
-      },
-      trials,
-    ),
-  ).toThrow(/does not match/u);
-  expect(() =>
-    validateMeasurementReferences(
-      {
-        findings: [],
-        recommendations: [],
-        patterns: [{ id: 'fake', field: 'tool_name', match: 'exec', scenario_ids: ['invented'] }],
-      },
-      trials,
-    ),
-  ).toThrow(/unknown/u);
+  const unbacked = validateMeasurementReferences(
+    {
+      findings: [],
+      recommendations: [],
+      patterns: [
+        { id: 'unmatched', field: 'tool_name', match: 'invented' },
+        { id: 'unscoped', field: 'tool_name', match: 'exec', scenario_ids: ['invented'] },
+      ],
+    },
+    trials,
+  );
+  expect({
+    patterns: unbacked.output.patterns,
+    measurements: unbacked.measurements,
+  }).toStrictEqual({ patterns: [], measurements: measureAnalysis(trials) });
 });
 
 test('generic status summaries are rejected before publication', () => {

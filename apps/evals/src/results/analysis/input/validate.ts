@@ -95,6 +95,28 @@ export const validateAnalysis = (value: RuntimeValue, catalog: Catalog) => {
 const withoutNulls = (value: RuntimeValue) =>
   parseJson(JSON.stringify(value, (_key, item: unknown) => item ?? undefined));
 
+type Response = z.infer<typeof analystResponseSchema>;
+
+/** Leave out what names missing evidence or a missing finding; fail only when no finding is left. */
+const withoutMissingReferences = (raw: Response, evidence: AnalysisEvidence[]) => {
+  const findings = raw.findings.filter((finding) =>
+    finding.evidence_ids.every((id) => evidence.some((entry) => entry.id === id)),
+  );
+  if (raw.findings.length && !findings.length) {
+    throw new EvaluationError(resultsErrors.findingEvidenceMissing());
+  }
+  const recommendations = raw.recommendations.filter((recommendation) =>
+    recommendation.finding_ids.every((id) => findings.some((finding) => finding.id === id)),
+  );
+  const dropped = [
+    ...raw.findings.filter((item) => !findings.includes(item)).map((item) => `finding ${item.id}`),
+    ...raw.recommendations
+      .filter((item) => !recommendations.includes(item))
+      .map((item) => `suggestion ${item.id}`),
+  ];
+  return { response: { ...raw, findings, recommendations }, dropped };
+};
+
 /** The model selects evidence, while code owns every displayed linked-trial outcome count. */
 export const finalizeAnalysis = (
   value: RuntimeValue,
@@ -103,21 +125,20 @@ export const finalizeAnalysis = (
     'trial_ids' | 'facts' | 'evidence' | 'observations'
   >,
 ) => {
-  const raw = analystResponseSchema.parse(withoutNulls(value));
+  const known = withoutMissingReferences(
+    analystResponseSchema.parse(withoutNulls(value)),
+    catalog.evidence,
+  );
   const response = validateAnalysis(
     {
-      ...raw,
-      findings: raw.findings.map((finding) => ({
+      ...known.response,
+      findings: known.response.findings.map((finding) => ({
         ...finding,
         trial_ids: [
           ...new Set(
-            finding.evidence_ids.map((id) => {
-              const evidence = catalog.evidence.find((entry) => entry.id === id);
-              if (!evidence) {
-                throw new EvaluationError(resultsErrors.findingEvidenceMissing());
-              }
-              return evidence.trial_id;
-            }),
+            catalog.evidence
+              .filter((entry) => finding.evidence_ids.includes(entry.id))
+              .map((entry) => entry.trial_id),
           ),
         ],
       })),
@@ -140,5 +161,5 @@ export const finalizeAnalysis = (
     return { ...finding, fact_ids: linked.map((fact) => fact.id) };
   });
   const output = validateAnalysis({ ...response, findings }, { ...catalog, facts });
-  return { output, facts };
+  return { output, facts, dropped: known.dropped };
 };

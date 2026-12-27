@@ -35,16 +35,6 @@ export const resultsErrors = {
       'ANALYSIS_EVIDENCE_OVERSIZED',
       'Analysis evidence exceeds the 2 MiB index or 128 MiB archive limit. No source was silently omitted. Select a smaller explicit set of executions.',
     ),
-  patternUnknownScope: () =>
-    failure(
-      'PATTERN_UNKNOWN_SCOPE',
-      'A measurement pattern references an unknown execution or scenario.',
-    ),
-  findingUnknownMeasurement: () =>
-    failure(
-      'FINDING_UNKNOWN_MEASUREMENT',
-      'A finding references an unknown measurement or pattern.',
-    ),
   patternIdDuplicate: () => failure('PATTERN_ID_DUPLICATE', 'Duplicate measurement pattern ID.'),
   findingEvidenceOutOfScope: () =>
     failure(
@@ -246,8 +236,6 @@ export const resultsErrors = {
   executionUnavailable: () => failure('EXECUTION_UNAVAILABLE', 'Execution is not available.'),
   redactionValuesUnavailable: () =>
     failure('REDACTION_VALUES_UNAVAILABLE', 'Original redaction values are unavailable.'),
-  patternNotMatched: (patternId: string) =>
-    failure('PATTERN_NOT_MATCHED', `Pattern ${patternId} does not match recorded interactions.`),
   duplicateLabel: (label: string) => failure('DUPLICATE_LABEL', `Duplicate ${label}.`),
   executionNotFound: (executionId: string, evaluationId: string) =>
     failure(
