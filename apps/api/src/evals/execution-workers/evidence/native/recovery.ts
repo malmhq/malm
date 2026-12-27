@@ -13,8 +13,8 @@ import {
   reviewEvidenceManifestSchema,
   automaticReviewStateSchema,
   checkpointRecoveryJsonLimit,
-  checkpointStartupFailureSchema,
-  checkpointStartupFailureMatches,
+  checkpointRecordedFailureSchema,
+  checkpointRecordedFailureMatches,
 } from '@malm/eval-contracts';
 import type {
   workerCheckpointSchema,
@@ -28,7 +28,7 @@ type Attempt = z.infer<typeof workerCheckpointSchema>['attempts'][number];
 type Trial = z.infer<typeof trialRecordSchema>;
 type Envelope = z.infer<typeof checkpointRecoveryEnvelopeSchema>;
 type Trace = NonNullable<Envelope['trace']>;
-type Reference = NonNullable<Envelope['startup_failure']>;
+type Reference = NonNullable<Envelope['recorded_failure']>;
 type Recovery = { native: NativeFiles; trial: Trial };
 export type NativeRecoveryCheck = {
   native: NativeFiles;
@@ -150,21 +150,25 @@ const verifyFrozenTrace = async (
   );
 };
 
-const verifyStartupFailure = async (
+const verifyRecordedFailure = async (
   { native, trial }: Recovery,
-  startupFailure: Reference,
+  recordedFailure: Reference,
   trace: Envelope['trace'],
 ) => {
   if (
     trace ||
-    startupFailure.path !==
-      `trials/${trial.trial_id}/attempts/${String(trial.attempt)}/startup-failure.json`
+    recordedFailure.path !==
+      `trials/${trial.trial_id}/attempts/${String(trial.attempt)}/recorded-failure.json`
   ) {
     throw invalidMinimum();
   }
-  reference(native.manifest, startupFailure.path, startupFailure.sha256);
-  const failure = await readNativeFile(native, startupFailure.path, checkpointStartupFailureSchema);
-  if (!checkpointStartupFailureMatches(trial, failure)) {
+  reference(native.manifest, recordedFailure.path, recordedFailure.sha256);
+  const failure = await readNativeFile(
+    native,
+    recordedFailure.path,
+    checkpointRecordedFailureSchema,
+  );
+  if (!checkpointRecordedFailureMatches(trial, failure)) {
     throw invalidMinimum();
   }
 };
@@ -172,7 +176,7 @@ const verifyStartupFailure = async (
 const verifyRecoveryEvidence = async (
   recovery: Recovery,
   trace: Envelope['trace'],
-  startupFailure: Envelope['startup_failure'],
+  recordedFailure: Envelope['recorded_failure'],
 ) => {
   let usable = false;
   if (trace?.kind === 'public_trace') {
@@ -180,8 +184,8 @@ const verifyRecoveryEvidence = async (
   } else if (trace) {
     usable = await verifyFrozenTrace(recovery, trace);
   }
-  if (startupFailure) {
-    await verifyStartupFailure(recovery, startupFailure, trace);
+  if (recordedFailure) {
+    await verifyRecordedFailure(recovery, recordedFailure, trace);
     usable = true;
   }
   return usable;
@@ -190,7 +194,7 @@ const verifyRecoveryEvidence = async (
 const verifyEnvelopeScope = (
   { native, execution }: NativeRecoveryCheck,
   { attempt, trial }: { attempt: Attempt; trial: Trial },
-  scope: Omit<Envelope, 'trace' | 'startup_failure' | 'missing'>,
+  scope: Omit<Envelope, 'trace' | 'recorded_failure' | 'missing'>,
 ) => {
   const { row, manifest } = native;
   if (
@@ -240,9 +244,9 @@ export const verifyRecovery = async (
     attempt.recovery.envelope,
     checkpointRecoveryEnvelopeSchema,
   );
-  const { trace, startup_failure: startupFailure, missing, ...scope } = envelope;
+  const { trace, recorded_failure: recordedFailure, missing, ...scope } = envelope;
   verifyEnvelopeScope(check, { attempt, trial }, scope);
-  const usable = await verifyRecoveryEvidence({ native, trial }, trace, startupFailure);
+  const usable = await verifyRecoveryEvidence({ native, trial }, trace, recordedFailure);
   if (recoveryMissingDiffers(attempt, missing, checkpointRecoveryMissing(trial, usable))) {
     throw invalidMinimum();
   }

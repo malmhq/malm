@@ -92,7 +92,7 @@ test('a frozen pre-agent failure is recoverable without inventing an agent trans
     ...native,
     config: { ignored: 'opaque Harbor configuration' },
   });
-  const path = record.replace('trial.json', 'startup-failure.json');
+  const path = record.replace('trial.json', 'recorded-failure.json');
   const snapshot = files.files.get(path);
   expect.assert(snapshot);
   expect(JSON.parse(snapshot.toString('utf8'))).toStrictEqual(native);
@@ -104,9 +104,9 @@ test('a frozen pre-agent failure is recoverable without inventing an agent trans
   const envelope = checkpointRecoveryEnvelopeSchema.parse(
     JSON.parse((await files.required(recovery.envelope ?? '')).toString('utf8')),
   );
-  expect({ trace: envelope.trace, startup_failure: envelope.startup_failure }).toStrictEqual({
+  expect({ trace: envelope.trace, recorded_failure: envelope.recorded_failure }).toStrictEqual({
     trace: null,
-    startup_failure: { path, sha256: digest(snapshot) },
+    recorded_failure: { path, sha256: digest(snapshot) },
   });
   const manifest = workerCheckpointSchema.parse({
     schema_version: 1,
@@ -202,5 +202,5 @@ test.each([
     envelope: record.replace('trial.json', 'recovery.json'),
     missing: ['trace'],
   });
-  expect(files.files.has(record.replace('trial.json', 'startup-failure.json'))).toBe(false);
+  expect(files.files.has(record.replace('trial.json', 'recorded-failure.json'))).toBe(false);
 });

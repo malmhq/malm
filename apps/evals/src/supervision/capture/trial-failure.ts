@@ -5,6 +5,7 @@ import {
   type EvalAuthMethod,
   type TrialRecord,
 } from '@malm/eval-contracts';
+import { killedAgentMessage } from '../../evidence/harbor/killed-agent.ts';
 import { readPlanModelRejection } from '../../results/interruption/index.ts';
 import { harborExceptionSchema } from './trial-failure.schema.ts';
 
@@ -118,6 +119,10 @@ const setupExitCause = (text: string): ControllerFailureCause | undefined => {
 };
 
 const taskExceptionCause = (exception: HarborException, redact: Redact): ControllerFailureCause => {
+  const killed = killedAgentMessage(exception);
+  if (killed) {
+    return { code: 'TRIAL_TASK_EXECUTION_FAILED', message: killed, next };
+  }
   const type = controlStripped(redact(exception.exception_type));
   const detail = boundedDiagnostic(exception.exception_message ?? '', redact);
   const prefix = type ? `${type}: ` : '';

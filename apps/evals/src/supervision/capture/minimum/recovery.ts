@@ -11,8 +11,8 @@ import {
   checkpointFrozenTraceUsable,
   reviewEvidenceManifestSchema,
   checkpointRecoveryJsonLimit,
-  checkpointStartupFailureSchema,
-  checkpointStartupFailureMatches,
+  checkpointRecordedFailureSchema,
+  checkpointRecordedFailureMatches,
   type TrialRecord,
   type EvalExecutionRecord,
 } from '@malm/eval-contracts';
@@ -105,7 +105,7 @@ const findFrozenTrace = async (files: Files, trial: TrialRecord) => {
   return null;
 };
 
-const retainStartupFailure = async (files: Files, trial: TrialRecord, record: string) => {
+const retainRecordedFailure = async (files: Files, trial: TrialRecord, record: string) => {
   if (!['failed', 'cancelled'].includes(trial.status)) {
     return undefined;
   }
@@ -117,9 +117,9 @@ const retainStartupFailure = async (files: Files, trial: TrialRecord, record: st
     true,
   );
   const failure =
-    source && checkpointStartupFailureSchema.safeParse(parseJson(source.toString('utf8')));
-  if (failure && failure.success && checkpointStartupFailureMatches(trial, failure.data)) {
-    const path = record.replace(/trial\.json$/u, 'startup-failure.json');
+    source && checkpointRecordedFailureSchema.safeParse(parseJson(source.toString('utf8')));
+  if (failure && failure.success && checkpointRecordedFailureMatches(trial, failure.data)) {
+    const path = record.replace(/trial\.json$/u, 'recorded-failure.json');
     const body = Buffer.from(JSON.stringify(failure.data));
     files.generated(path, body);
     return { path, sha256: digest(body) };
@@ -154,11 +154,11 @@ export const retainRecoveryMinimum = async (
   }
   const resolved = await resolveTrace(files, execution, trial);
   const record = `trials/${trial.trial_id}/attempts/${String(trial.attempt)}/trial.json`;
-  const startupFailure = resolved.usable
+  const recordedFailure = resolved.usable
     ? undefined
-    : await retainStartupFailure(files, trial, record);
-  const trace = startupFailure ? null : resolved.trace;
-  const missing = checkpointRecoveryMissing(trial, resolved.usable || Boolean(startupFailure));
+    : await retainRecordedFailure(files, trial, record);
+  const trace = recordedFailure ? null : resolved.trace;
+  const missing = checkpointRecoveryMissing(trial, resolved.usable || Boolean(recordedFailure));
   const envelope = checkpointRecoveryEnvelopeSchema.parse({
     schema_version: 1,
     execution_id: execution.execution_id,
@@ -167,7 +167,7 @@ export const retainRecoveryMinimum = async (
     record_sha256: digest(await files.required(record)),
     diagnostic: checkpointNativeDiagnostic(execution),
     trace,
-    ...(startupFailure ? { startup_failure: startupFailure } : {}),
+    ...(recordedFailure ? { recorded_failure: recordedFailure } : {}),
     missing,
   });
   const path = record.replace(/trial\.json$/u, 'recovery.json');
