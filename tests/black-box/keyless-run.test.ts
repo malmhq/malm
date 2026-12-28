@@ -28,6 +28,7 @@ import {
   writeSourced,
   firstTrialRecord,
   leftoverContainers,
+  removeContainers,
   rerunExecution,
   otherServerContainer,
   resultsVerdict,
@@ -462,14 +463,15 @@ describe('keyless end-to-end run', () => {
   test('1.20 a review claimed again after a controller crash reports the later claim', async () => {
     const evaluation = await setupReviewedCanary(stack.account);
     const execution = await executeEval(stack.account, evaluation);
-    await waitFor('a reviewer container', async () =>
-      (await leftoverContainers()).some((name) => name.startsWith('malm-reviewer-'))
-        ? true
-        : undefined,
-    );
+    const orphaned = await waitFor('a reviewer container', async () => {
+      const running = await leftoverContainers();
+      return running.some((name) => name.startsWith('malm-reviewer-')) ? running : undefined;
+    });
     const crashed = Date.now();
     await crashController(stack.account.project);
     await watchExecution(stack.account, execution);
+    // A crashed controller leaves its local reviewer behind until `server down`.
+    await removeContainers([...new Set(orphaned)]);
     const results = await malm(stack.account, ['execution', 'results', execution]);
     const [trial] = dataOf(claimTimesSchema, results).results.execution.trials;
     expect.assert(trial);

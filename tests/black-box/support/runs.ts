@@ -406,6 +406,10 @@ export const leftoverContainers = async (): Promise<string[]> => {
   return names(trials.stdout, reviewers.stdout);
 };
 
+export const removeContainers = async (containers: string[]): Promise<void> => {
+  await docker('docker', ['rm', '--force', ...containers]);
+};
+
 /** Stop the server's controller container with no warning, then start it again, as a crash would. */
 export const crashController = async (project: string): Promise<void> => {
   const { stdout } = await docker('docker', [
