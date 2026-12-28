@@ -7,7 +7,7 @@ import { captureControllerAttempt } from './capture/main.ts';
 import { releaseControllerCapture, resumeControllerRelease } from './capture/release.ts';
 import { startControllerJob } from './jobs.ts';
 import type { ControllerLoop } from './loop-state.ts';
-import { withControllerAttempt } from './ownership.ts';
+import { savingBound, withControllerAttempt } from './ownership.ts';
 import { recoverControllerAttempt } from './recovery.ts';
 import { retainedControllerRuntime } from './release.ts';
 import { controllerAttemptDirectory } from './runtime.ts';
@@ -54,6 +54,10 @@ const finalizeControllerAttempt = async (loop: ControllerLoop, scope: Controller
 /** Start one finalization or release recovery per pass, paging through recoverable attempts. */
 export const resumePendingRecoveries = async (loop: ControllerLoop) => {
   const { config, pool, store, shutdown, control, scopes, retryAfter } = loop;
+  // Each job here may be a capture, so slow object storage never piles them up.
+  if (control.size >= savingBound) {
+    return;
+  }
   const recoveries = await pendingControllerRecoveries(
     pool,
     config.CONTROLLER_ID,

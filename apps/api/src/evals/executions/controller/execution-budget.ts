@@ -3,7 +3,7 @@ import type { Database, Transaction } from '../../../database/connection.ts';
 import type { ControllerScope } from '@malm/eval-contracts';
 import { scopeControllerSecrets } from './credential-gates.ts';
 import { controllerCapacitySchema } from './ownership.schema.ts';
-import { claimTrialAttempt, heldAttempt } from './ownership.ts';
+import { claimTrialAttempt, slotsHeld } from './ownership.ts';
 
 /** An execution's trials and automatic reviews share its `settings.concurrency`. */
 export const executionBudgetFull = async (
@@ -14,7 +14,7 @@ export const executionBudgetFull = async (
     (
       await client.execute(sql`SELECT
       (r.resources->>'concurrency')::numeric AS execution_capacity,
-      (SELECT count(*) FROM malm.attempts a WHERE a.org_id=e.org_id AND a.execution_id=e.id AND ${heldAttempt})
+      ${slotsHeld}
       + (SELECT count(*) FROM malm.trial_actions t WHERE t.org_id=e.org_id AND t.execution_id=e.id AND t.automatic_action IS NOT NULL AND t.state IN ('queued','requested','unknown')) AS execution_held
       FROM malm.executions e JOIN malm.execution_requests r ON r.org_id=e.org_id AND r.id=e.current_request_id WHERE e.org_id=${org_id}::uuid AND e.id=${execution_id}::uuid`)
     ).rows[0],
