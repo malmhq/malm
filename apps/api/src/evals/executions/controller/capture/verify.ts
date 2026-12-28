@@ -5,6 +5,7 @@ import type { controllerTrialCheckpointSchema } from '@malm/eval-contracts';
 import type { z } from 'zod';
 import type { controllerCaptureWork } from './work.ts';
 import { verifyNativeFiles } from '../../../execution-workers/evidence/native/files.ts';
+import { verifySealedFiles } from './transfers.ts';
 import { capturePrefix } from '../../../execution-workers/evidence/allocation.ts';
 
 export const trialCapturePrefix = (manifest: z.infer<typeof controllerTrialCheckpointSchema>) =>
@@ -13,12 +14,11 @@ export const trialCapturePrefix = (manifest: z.infer<typeof controllerTrialCheck
     evaluation_id: manifest.evaluation_id,
     id: manifest.execution_id,
   });
+/** Where a capture's files wait to be sealed, under its execution's prefix, one per content hash. */
 export const trialCaptureStaging = (
   manifest: z.infer<typeof controllerTrialCheckpointSchema>,
   hash: string,
-  { index, transfer_id }: { index: number; transfer_id: string },
-) =>
-  `${trialCapturePrefix(manifest)}/staging/trials/${manifest.trial_id}/${String(manifest.attempt)}/${hash}/${String(index)}/${transfer_id}`;
+) => `trials/${manifest.trial_id}/${String(manifest.attempt)}/${hash}`;
 export const trialCaptureKey = (
   manifest: z.infer<typeof controllerTrialCheckpointSchema>,
   hash: string,
@@ -32,7 +32,6 @@ export const verifyTrialCapture = async ({
   manifest,
   work,
   hash,
-  uploaded,
   signal,
 }: {
   store: ObjectStore;
@@ -40,25 +39,20 @@ export const verifyTrialCapture = async ({
   manifest: z.infer<typeof controllerTrialCheckpointSchema>;
   work: Awaited<ReturnType<typeof controllerCaptureWork>>;
   hash: string;
-  uploaded: { index: number; transfer_id: string }[];
   signal: AbortSignal;
 }) => {
-  const prefix = trialCapturePrefix(manifest);
   const canonical = canonicalJson(toJsonValue(manifest));
   if (canonical.hash !== hash) {
     throw new ObjectStoreError('object_metadata_corrupt');
   }
-  for (const [index, file] of manifest.files.entries()) {
-    const completed = uploaded.find((entry) => entry.index === index);
-    if (!completed) {
-      throw new ObjectStoreError('object_metadata_corrupt');
-    }
-    await store.seal(
-      { bucket, key: `${prefix}/objects/${file.sha256}`, ...file },
-      trialCaptureStaging(manifest, hash, completed),
-      signal,
-    );
-  }
+  // Never trust the upload record: every listed file must be sealed, whole and unchanged.
+  await verifySealedFiles({
+    store,
+    bucket,
+    prefix: trialCapturePrefix(manifest),
+    files: manifest.files,
+    signal,
+  });
   const { outcomes } = await verifyNativeFiles({
     store,
     bucket,

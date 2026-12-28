@@ -8,7 +8,7 @@ import { objectReferenceSchema } from './objects.schema.ts';
 
 const bucket = 'malm-tests';
 const key = 'orgs/o/evaluations/e/manifest.json';
-const stagingKey = `orgs/o/evaluations/e/executions/x/staging/trials/t/0/${'a'.repeat(64)}/1/result`;
+const stagingKey = `orgs/o/evaluations/e/executions/x/staging/trials/t/0/${'a'.repeat(64)}/${'b'.repeat(64)}`;
 
 const startFakeS3 = async (options: { timeoutMs?: number; stallGets?: boolean } = {}) => {
   const objects = new Map<string, Buffer>();

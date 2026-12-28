@@ -115,66 +115,81 @@ export const planTrialCapture = (
     return state;
   });
 
-export const reserveTrialCaptureFile = (
+/** Reserve one group of files to move together; those already saved are left out. */
+export const reserveTrialCaptureFiles = (
   pool: Database,
   scope: ControllerScope,
-  reservation: { hash: string; index: number },
+  reservation: { hash: string; indices: number[] },
 ) =>
   withControllerAttempt(pool, scope, async (client, row) => {
-    const { hash, index } = reservation;
+    const { hash } = reservation;
     const state = trialCaptureStateSchema.parse(row.capture);
-    if (state.sha256 !== hash || !state.manifest) {
+    const manifest = state.manifest;
+    if (state.sha256 !== hash || !manifest) {
       throw conflict();
     }
-    if (state.completed.some((entry) => entry.index === index)) {
+    const saved = new Set(state.completed.map((entry) => entry.index));
+    const indices = reservation.indices.filter((index) => !saved.has(index));
+    const [first] = indices;
+    if (first === undefined) {
       return null;
     }
     if (state.state !== 'uploading' || (state.active && state.active.expires_at > Date.now())) {
       throw conflict();
     }
-    const file = state.manifest.files[index];
-    if (!file) {
-      throw conflict();
-    }
-    await charge(client, scope, { state, bytes: file.bytes, operations: 2 });
+    const files = indices.map((index) => {
+      const file = manifest.files[index];
+      if (!file) {
+        throw conflict();
+      }
+      return file;
+    });
+    await charge(client, scope, {
+      state,
+      bytes: files.reduce((sum, file) => sum + file.bytes, 0),
+      operations: 2 * files.length,
+    });
     const transfer = {
       id: randomUUID(),
       kind: 'file' as const,
-      index,
+      index: first,
       expires_at: Date.now() + 180000,
     };
     state.active = transfer;
     await persist(client, scope, state);
-    return { file, transfer };
+    return { files, indices, transfer };
   });
 
-const activeFileTransferDiffers = (state: State, token: string, index: number) =>
+const activeFileTransferDiffers = (state: State, token: string, index: number | undefined) =>
   state.active?.id !== token || state.active.kind !== 'file' || state.active.index !== index;
 
-export const finishTrialCaptureFile = (
+export const finishTrialCaptureFiles = (
   pool: Database,
   scope: ControllerScope,
-  transfer: { hash: string; index: number; token: string; success: boolean },
+  transfer: { hash: string; indices: number[]; token: string; success: boolean },
 ) =>
   withControllerAttempt(pool, scope, async (client, row) => {
-    const { hash, index, token, success } = transfer;
+    const { hash, indices, token, success } = transfer;
     const state = trialCaptureStateSchema.parse(row.capture);
     if (state.sha256 !== hash) {
       throw conflict();
     }
-    const completed = state.completed.find((entry) => entry.index === index);
-    if (completed) {
-      if (completed.transfer_id !== token) {
+    const completed = state.completed.filter((entry) => indices.includes(entry.index));
+    if (completed.length) {
+      if (
+        completed.length !== indices.length ||
+        completed.some((entry) => entry.transfer_id !== token)
+      ) {
         throw conflict();
       }
       return state;
     }
-    if (activeFileTransferDiffers(state, token, index)) {
+    if (activeFileTransferDiffers(state, token, indices[0])) {
       throw conflict();
     }
     state.active = null;
     if (success) {
-      state.completed.push({ index, transfer_id: token });
+      state.completed.push(...indices.map((index) => ({ index, transfer_id: token })));
     }
     await persist(client, scope, state);
     return state;

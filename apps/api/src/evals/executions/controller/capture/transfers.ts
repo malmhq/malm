@@ -186,6 +186,27 @@ export const stageCapturedFiles = async (request: Request & { files: CheckpointF
   }
 };
 
+/** Read back every listed file's sealed object, in the shared transfer slots; a missing one fails. */
+export const verifySealedFiles = async ({
+  store,
+  bucket,
+  prefix,
+  files,
+  signal,
+}: Pick<Request, 'store' | 'bucket' | 'signal'> & { prefix: string; files: CheckpointFile[] }) => {
+  for (let start = 0; start < files.length; start += copiesAtOnce) {
+    signal.throwIfAborted();
+    await settleAll(
+      files.slice(start, start + copiesAtOnce).map((file) =>
+        inTransferSlot(async () => {
+          const key = `${prefix}/objects/${file.sha256}`;
+          await store.verify({ bucket, key, ...file }, signal);
+        }),
+      ),
+    );
+  }
+};
+
 type Upload = Request & { file: CheckpointFile };
 
 const stagingKey = ({ transfer, file }: Upload) =>
