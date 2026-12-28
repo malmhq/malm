@@ -109,7 +109,15 @@ describe.skipIf(!dbUrl)('trial concurrency through PostgreSQL', () => {
       suite.admin.execute(sql`SELECT status FROM malm.attempts
         WHERE execution_id=${running.execution_id}::uuid ORDER BY repetition`);
 
+    // The restart cut off a transfer of each, which holds a lease for minutes.
+    await suite.admin.execute(sql`UPDATE malm.attempts SET capture=jsonb_set(capture,'{active}',
+      '{"kind":"file"}') WHERE execution_id=${running.execution_id}::uuid AND status='finalizing'`);
+
     await requeueOwnAttempts(config, suite.controllerDb);
+
+    const leases = await suite.admin.execute(sql`SELECT count(*)::int AS held FROM malm.attempts
+      WHERE execution_id=${running.execution_id}::uuid AND capture->>'active' IS NOT NULL`);
+    expect(leases.rows).toStrictEqual([{ held: 0 }]);
 
     // Only the run the restart cut off starts over; the four finished ones keep their evidence.
     expect((await stored()).rows.map((row) => row['status'])).toStrictEqual([
