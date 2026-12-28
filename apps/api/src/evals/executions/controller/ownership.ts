@@ -55,6 +55,22 @@ export const attemptKey = (scope: ControllerScope) =>
     eq(attempts.request_id, scope.request_id),
   );
 
+/**
+ * How many attempts of an execution may save evidence without a concurrency slot, and how many
+ * captures a controller runs at once.
+ */
+export const savingBound = 4;
+
+/** The agent's run is over and its outcome known: only the evidence of attempt `a` is left. */
+const savingAttempt = sql`(a.status IN ('completed','failed','cancelled') OR
+  (a.status='finalizing' AND a.failure->>'protocol' IS DISTINCT FROM 'controller_interrupted_runtime_v1'))`;
+
+/** What counts against `settings.concurrency` of execution `e`: saving attempts only past the bound. */
+export const slotsHeld = sql`(SELECT count(*) FILTER (WHERE NOT ${savingAttempt})
+  + GREATEST(count(*) FILTER (WHERE ${savingAttempt}) - ${savingBound}, 0)
+  FROM malm.attempts a WHERE a.org_id=e.org_id AND a.execution_id=e.id
+    AND a.controller_id IS NOT NULL AND a.released_at IS NULL)`;
+
 /** One database mark per job: a claim marks the attempt taken, and a held mark makes others skip it. */
 export const claimTrialAttempt = async (pool: Database, value: ControllerScope) => {
   const claim = controllerScopeSchema.parse(value);
@@ -71,7 +87,7 @@ export const claimTrialAttempt = async (pool: Database, value: ControllerScope) 
       (
         await client.execute(sql`SELECT
       (r.resources->>'concurrency')::numeric AS execution_capacity,
-      (SELECT count(*) FROM malm.attempts a WHERE a.org_id=e.org_id AND a.execution_id=e.id AND a.controller_id IS NOT NULL AND a.released_at IS NULL) AS execution_held
+      ${slotsHeld} AS execution_held
       FROM malm.executions e JOIN malm.execution_requests r ON r.org_id=e.org_id AND r.id=e.current_request_id WHERE e.org_id=${claim.org_id}::uuid AND e.id=${claim.execution_id}::uuid`)
       ).rows[0],
     );

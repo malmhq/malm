@@ -82,6 +82,7 @@ const loopFor = (overrides: Partial<ControllerLoop> = {}): ControllerLoop => ({
   },
   retryAfter: new Map(),
   captureFailures: new Map(),
+  captures: new Set(),
   automaticReviewFailures: new Map(),
   startFailures: new Map(),
   materializationFailures: new Map(),

@@ -7,7 +7,7 @@ import { captureControllerAttempt } from './capture/main.ts';
 import { releaseControllerCapture, resumeControllerRelease } from './capture/release.ts';
 import { startControllerJob } from './jobs.ts';
 import type { ControllerLoop } from './loop-state.ts';
-import { withControllerAttempt } from './ownership.ts';
+import { savingBound, withControllerAttempt } from './ownership.ts';
 import { recoverControllerAttempt } from './recovery.ts';
 import { retainedControllerRuntime } from './release.ts';
 import { controllerAttemptDirectory } from './runtime.ts';
@@ -28,6 +28,24 @@ const finalizeControllerAttempt = async (loop: ControllerLoop, scope: Controller
     return;
   }
   const directory = controllerAttemptDirectory(config, scope);
+  // Slow object storage must not pile captures up; the other recoveries here are never held back.
+  if (loop.captures.size >= savingBound) {
+    return;
+  }
+  loop.captures.add(directory);
+  try {
+    await captureAndRelease(loop, scope, directory);
+  } finally {
+    loop.captures.delete(directory);
+  }
+};
+
+const captureAndRelease = async (
+  loop: ControllerLoop,
+  scope: ControllerScope,
+  directory: string,
+) => {
+  const { config, pool, store, shutdown } = loop;
   const retained = await retainedControllerRuntime(
     config,
     controllerAttemptDirectory(config, scope),
