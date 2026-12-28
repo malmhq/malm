@@ -62,7 +62,7 @@ export const attemptKey = (scope: ControllerScope) =>
 export const savingBound = 4;
 
 /** The agent's run is over and its outcome known: only the evidence of attempt `a` is left. */
-export const savingAttempt = sql`(a.status IN ('completed','failed','cancelled') OR
+const savingAttempt = sql`(a.status IN ('completed','failed','cancelled') OR
   (a.status='finalizing' AND a.failure->>'protocol' IS DISTINCT FROM 'controller_interrupted_runtime_v1'))`;
 
 /** What counts against `settings.concurrency` of execution `e`: saving attempts only past the bound. */

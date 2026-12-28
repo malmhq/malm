@@ -21,7 +21,6 @@ import { scopeControllerSecrets } from './credential-gates.ts';
 import { controllerAttemptDirectory } from './runtime.ts';
 import { stopSandboxesByLabel } from './sandbox/provider.ts';
 import { optionalControllerFact } from './state.ts';
-import { savingAttempt } from './ownership.ts';
 import { pendingControllerRecoveries } from './work.ts';
 import { stopProviderReviews } from './reviewers/provider.ts';
 
@@ -89,31 +88,12 @@ const requeueAll = async (
   }
 };
 
-/**
- * A finished run is never paid for twice: its capture resumes from the retained files. The restart
- * cut off any transfer, so its lease is dropped instead of blocking the capture until it expires.
- */
-const resumesCapture = (pool: Database, scope: ControllerScope) =>
-  pool.transaction(async (client) => {
-    await scopeControllerSecrets(client, scope.org_id);
-    const result = await client.execute(
-      sql`UPDATE malm.attempts a SET capture=jsonb_set(a.capture,'{active}','null') WHERE a.org_id=${scope.org_id}::uuid AND a.execution_id=${scope.execution_id}::uuid AND a.trial_id=${scope.trial_id} AND a.attempt=${scope.attempt} AND ${savingAttempt} RETURNING 1`,
-    );
-    return result.rows.length > 0;
-  });
-
-/** On restart this controller owns no running job: requeue every attempt whose run it cut off. */
+/** On restart this controller owns no running job: requeue every attempt it still holds. */
 export const requeueOwnAttempts = async (config: ExecutionControllerConfig, pool: Database) => {
   let after: Pick<ControllerScope, 'execution_id' | 'trial_id' | 'attempt'> | undefined;
   for (;;) {
     const page = await pendingControllerRecoveries(pool, config.CONTROLLER_ID, after);
-    const cutOff: ControllerScope[] = [];
-    for (const scope of page) {
-      if (!(await resumesCapture(pool, scope))) {
-        cutOff.push(scope);
-      }
-    }
-    await requeueAll(config, pool, cutOff);
+    await requeueAll(config, pool, page);
     after = page.at(-1);
     if (page.length < 32 || !after) {
       return;

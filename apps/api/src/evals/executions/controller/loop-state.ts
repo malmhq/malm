@@ -24,6 +24,8 @@ export type ControllerLoop = {
   automaticReviewFailures: Map<string, number>;
   active: Map<string, Promise<void>>;
   control: Map<string, Promise<void>>;
+  /** The attempt directories being captured now. */
+  captures: Set<string>;
   scopes: Map<string, { scope: ControllerScope; runtimeUnit: string | null | undefined }>;
   activeTrials: number;
   parentActions: Set<string>;

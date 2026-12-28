@@ -115,6 +115,7 @@ const loop: ControllerLoop = {
   runtimeManifest,
   retryAfter: new Map(),
   captureFailures: new Map(),
+  captures: new Set(),
   startFailures: new Map(),
   materializationFailures: new Map(),
   automaticReviewFailures: new Map(),

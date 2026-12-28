@@ -8,7 +8,7 @@ import { controllerConfig } from '../../../apps/api/src/evals/executions/control
 import { claimTrialWithinBudget } from '../../../apps/api/src/evals/executions/controller/execution-budget.ts';
 import { holdTrialFinalization } from '../../../apps/api/src/evals/executions/controller/ownership-release.ts';
 import { claimTrialAttempt } from '../../../apps/api/src/evals/executions/controller/ownership.ts';
-import { requeueOwnAttempts } from '../../../apps/api/src/evals/executions/controller/requeue.ts';
+import { recoverControllerAttempt } from '../../../apps/api/src/evals/executions/controller/recovery.ts';
 import { controllerAttemptDirectory } from '../../../apps/api/src/evals/executions/controller/runtime.ts';
 import { resumePendingRecoveries } from '../../../apps/api/src/evals/executions/controller/trial-finalize.ts';
 import { dbUrl } from '../../support/disposable-postgres.fixture.ts';
@@ -18,6 +18,9 @@ import { controllerLoop } from './controller-loop.fixture.ts';
 /** A capture that never ends, as against object storage that stopped answering. */
 vi.mock('../../../apps/api/src/evals/executions/controller/capture/main.ts', () => ({
   captureControllerAttempt: vi.fn(() => new Promise(() => {})),
+}));
+vi.mock('../../../apps/api/src/evals/executions/controller/recovery.ts', () => ({
+  recoverControllerAttempt: vi.fn(() => Promise.resolve('recovered')),
 }));
 
 describe.skipIf(!dbUrl)('trial concurrency through PostgreSQL', () => {
@@ -83,58 +86,47 @@ describe.skipIf(!dbUrl)('trial concurrency through PostgreSQL', () => {
     expect(await claimTrialWithinBudget(suite.controllerDb, second)).toBeNull();
   });
 
-  test('a restart resumes saving attempts, at most four captures at once', async () => {
+  test('at most four captures run at once, and other recoveries do not wait for them', async () => {
     // Earlier tests leave attempts held by this controller.
     await suite.admin.execute(sql`UPDATE malm.attempts SET released_at=clock_timestamp()`);
-    const claims = await queued(62, 5);
     const config = controllerConfig({
       CONTROLLER_ID: controller,
       CONTROLLER_STATE_DIRECTORY: await mkdtemp(join(tmpdir(), 'malm-saving-')),
     });
-    const running = claims.pop();
-    expect.assert(running);
-    /** The agent's run ended and the runtime left its outcome: capture is what is left. */
-    const save = async (claim: typeof running) => {
-      await finishTrial(claim);
+    /** The runtime left its outcome, so the controller has this attempt to finish. */
+    const leaveOutcome = async (claim: Awaited<ReturnType<typeof queued>>[number]) => {
       await mkdir(controllerAttemptDirectory(config, claim), { recursive: true });
       await writeFile(join(controllerAttemptDirectory(config, claim), 'outcome.json'), '{}');
     };
-    for (const claim of claims) {
-      await save(claim);
+    const saving = await queued(62, 5);
+    for (const claim of saving) {
+      await finishTrial(claim);
+      await leaveOutcome(claim);
     }
-    expect(await claimTrialAttempt(suite.controllerDb, running)).toStrictEqual(running);
     await suite.admin.execute(sql`UPDATE malm.attempts SET may_have_started=true
-      WHERE execution_id=${running.execution_id}::uuid`);
-    const stored = () =>
-      suite.admin.execute(sql`SELECT status FROM malm.attempts
-        WHERE execution_id=${running.execution_id}::uuid ORDER BY repetition`);
-
-    // The restart cut off a transfer of each, which holds a lease for minutes.
-    await suite.admin.execute(sql`UPDATE malm.attempts SET capture=jsonb_set(capture,'{active}',
-      '{"kind":"file"}') WHERE execution_id=${running.execution_id}::uuid AND status='finalizing'`);
-
-    await requeueOwnAttempts(config, suite.controllerDb);
-
-    const leases = await suite.admin.execute(sql`SELECT count(*)::int AS held FROM malm.attempts
-      WHERE execution_id=${running.execution_id}::uuid AND capture->>'active' IS NOT NULL`);
-    expect(leases.rows).toStrictEqual([{ held: 0 }]);
-
-    // Only the run the restart cut off starts over; the four finished ones keep their evidence.
-    expect((await stored()).rows.map((row) => row['status'])).toStrictEqual([
-      ...claims.map(() => 'finalizing'),
-      'queued',
-    ]);
-    await save(running);
-    await suite.admin.execute(sql`UPDATE malm.attempts SET may_have_started=true
-      WHERE execution_id=${running.execution_id}::uuid`);
+      WHERE execution_id=${id(62)}::uuid`);
     const loop = controllerLoop({ config, pool: suite.controllerDb, store: suite.store });
-    for (let pass = 0; pass < 8; pass += 1) {
-      await resumePendingRecoveries(loop);
-    }
+    const passes = async () => {
+      for (let pass = 0; pass < 8; pass += 1) {
+        await resumePendingRecoveries(loop);
+      }
+    };
+    await passes();
     await vi.waitFor(() => {
       expect(captureControllerAttempt).toHaveBeenCalledTimes(4);
     });
-    expect(loop.control.size).toBe(4);
+    expect(loop.captures.size).toBe(4);
+
+    // Another run's trial that never started, while all four captures are stuck.
+    const [unstarted] = await queued(63, 1);
+    expect.assert(unstarted);
+    expect(await claimTrialAttempt(suite.controllerDb, unstarted)).toStrictEqual(unstarted);
+    await leaveOutcome(unstarted);
+    await passes();
+    await vi.waitFor(() => {
+      expect(recoverControllerAttempt).toHaveBeenCalledWith(loop, unstarted);
+    });
+    expect(captureControllerAttempt).toHaveBeenCalledTimes(4);
     await rm(config.CONTROLLER_STATE_DIRECTORY, { recursive: true, force: true });
   });
 });

@@ -28,6 +28,24 @@ const finalizeControllerAttempt = async (loop: ControllerLoop, scope: Controller
     return;
   }
   const directory = controllerAttemptDirectory(config, scope);
+  // Slow object storage must not pile captures up; the other recoveries here are never held back.
+  if (loop.captures.size >= savingBound) {
+    return;
+  }
+  loop.captures.add(directory);
+  try {
+    await captureAndRelease(loop, scope, directory);
+  } finally {
+    loop.captures.delete(directory);
+  }
+};
+
+const captureAndRelease = async (
+  loop: ControllerLoop,
+  scope: ControllerScope,
+  directory: string,
+) => {
+  const { config, pool, store, shutdown } = loop;
   const retained = await retainedControllerRuntime(
     config,
     controllerAttemptDirectory(config, scope),
@@ -54,10 +72,6 @@ const finalizeControllerAttempt = async (loop: ControllerLoop, scope: Controller
 /** Start one finalization or release recovery per pass, paging through recoverable attempts. */
 export const resumePendingRecoveries = async (loop: ControllerLoop) => {
   const { config, pool, store, shutdown, control, scopes, retryAfter } = loop;
-  // Each job here may be a capture, so slow object storage never piles them up.
-  if (control.size >= savingBound) {
-    return;
-  }
   const recoveries = await pendingControllerRecoveries(
     pool,
     config.CONTROLLER_ID,
