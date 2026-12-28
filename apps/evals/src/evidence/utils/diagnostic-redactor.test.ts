@@ -133,14 +133,18 @@ test('a shell export keeps its name, and only an exact placeholder keeps its val
 
 test('only a plan login file reference is kept', () => {
   const kept = '"apiKey": "{file:/run/malm-plan/opencode-go/api-key}"';
+  const workspace = '"x-opencode-api-key": "{file:/run/malm-plan/opencode-go/workspace}"';
   const redact = createDiagnosticRedactor([], 'evidence');
   expect(
     [
       kept,
+      workspace,
+      '"apiKey": "{file:/run/malm-plan/opencode-go/sk-ant-api03-FAKEKEY}"',
+      '"apiKey": "{file:/run/malm-plan/opencode-go/../FAKEKEY}"',
       '"apiKey": "{file:sk-ant-api03-FAKEKEY}"',
       '"apiKey": "{file:/etc/passwd}"',
       '"apiKey": "live1"',
       '"token": "{file:/run/malm-plan/opencode-go/key}live2"',
     ].map(redact),
-  ).toStrictEqual([kept, '[REDACTED]', '[REDACTED]', '[REDACTED]', '[REDACTED]']);
+  ).toStrictEqual([kept, workspace, ...Array<string>(6).fill('[REDACTED]')]);
 });
