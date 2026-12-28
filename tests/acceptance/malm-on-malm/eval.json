@@ -470,7 +470,7 @@
       "expectations": [
         {
           "id": "secrets-for-mcp-api-key-right-docs",
-          "text": "the agent's evidence shows it read the Malm secrets docs (https://docs.malmhq.com/reference/secrets) `malm secrets add --help` or `malm secrets connect --help` before answering, not memory."
+          "text": "the agent's evidence shows it read the Malm secrets docs (https://docs.malmhq.com/reference/secrets), `malm secrets add --help` or `malm secrets connect --help` before answering, not memory."
         },
         {
           "id": "add-command",

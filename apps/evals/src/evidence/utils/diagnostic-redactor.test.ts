@@ -131,10 +131,16 @@ test('a shell export keeps its name, and only an exact placeholder keeps its val
   ]);
 });
 
-test('a file reference is kept; a real credential beside it is removed', () => {
-  const text =
-    '"apiKey": "{file:/run/plan/api-key}", "apiKey": "live1", "token": "{file:/run/plan/token}live2"; api_key=live3';
-  expect(createDiagnosticRedactor([], 'evidence')(text)).toBe(
-    '"apiKey": "{file:/run/plan/api-key}", [REDACTED], [REDACTED]; [REDACTED]',
-  );
+test('only a plan login file reference is kept', () => {
+  const kept = '"apiKey": "{file:/run/malm-plan/opencode-go/api-key}"';
+  const redact = createDiagnosticRedactor([], 'evidence');
+  expect(
+    [
+      kept,
+      '"apiKey": "{file:sk-ant-api03-FAKEKEY}"',
+      '"apiKey": "{file:/etc/passwd}"',
+      '"apiKey": "live1"',
+      '"token": "{file:/run/malm-plan/opencode-go/key}live2"',
+    ].map(redact),
+  ).toStrictEqual([kept, '[REDACTED]', '[REDACTED]', '[REDACTED]', '[REDACTED]']);
 });
