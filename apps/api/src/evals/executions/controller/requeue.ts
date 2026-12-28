@@ -19,6 +19,7 @@ import type { ExecutionControllerConfig } from './config.schema.ts';
 import type { Database, Transaction } from '../../../database/connection.ts';
 import { scopeControllerSecrets } from './credential-gates.ts';
 import { controllerAttemptDirectory } from './runtime.ts';
+import { unsealCaptureTree } from './capture/files.ts';
 import { stopSandboxesByLabel } from './sandbox/provider.ts';
 import { optionalControllerFact } from './state.ts';
 import { pendingControllerRecoveries } from './work.ts';
@@ -43,6 +44,8 @@ export const requeueAttempt = async (
     controllerLaunchFactSchema,
   );
   const checked = fact ? await stopSandboxesByLabel(config, fact.operation) : true;
+  // rm cannot empty the capture's read-only folders.
+  await unsealCaptureTree(join(root, 'capture'));
   await rm(root, { recursive: true, force: true });
   if (!checked) {
     await writeFile(uncheckedStartMark(root), '');
@@ -50,6 +53,10 @@ export const requeueAttempt = async (
   await pool.transaction(async (client) => {
     await scopeControllerSecrets(client, scope.org_id);
     const key = sql`org_id=${scope.org_id}::uuid AND execution_id=${scope.execution_id}::uuid AND trial_id=${scope.trial_id} AND attempt=${scope.attempt}`;
+    // Lock the run before its attempt, as every attempt write does.
+    await client.execute(
+      sql`SELECT id FROM malm.executions WHERE org_id=${scope.org_id}::uuid AND id=${scope.execution_id}::uuid FOR UPDATE`,
+    );
     // Return the capture reservation the old run held before its row is reset.
     await client.execute(sql`UPDATE malm.execution_states SET
       reserved_bytes=reserved_bytes-r.bytes,reserved_operations=reserved_operations-r.operations,updated_at=clock_timestamp()
@@ -70,6 +77,10 @@ export const requeueAttempt = async (
       AND released_at IS NULL AND EXISTS(SELECT 1 FROM malm.executions e
         WHERE e.org_id=${scope.org_id}::uuid AND e.id=${scope.execution_id}::uuid
         AND e.cancel_requested_at IS NOT NULL)`);
+    // Saving the last trial's evidence left the run `finalizing`, which is offered no work.
+    await client.execute(sql`UPDATE malm.executions SET status='queued',updated_at=clock_timestamp()
+      WHERE org_id=${scope.org_id}::uuid AND id=${scope.execution_id}::uuid AND status='finalizing'
+        AND EXISTS(SELECT 1 FROM malm.attempts WHERE ${key} AND status='queued' AND released_at IS NULL)`);
   });
 };
 
