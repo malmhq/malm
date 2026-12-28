@@ -77,6 +77,18 @@ export const setupHeldExpectationCanary = async (account: Account): Promise<Eval
   return setupDirectory(account, directory);
 };
 
+/** The CLI canary with one expectation, so its trial is reviewed. */
+export const setupReviewedCanary = async (account: Account): Promise<Eval> => {
+  const directory = await scratchDirectory('malm-black-box-reviewed-');
+  const text = await readFile(join(canaryEvals, 'claude-cli-npm', 'eval.json'), 'utf8');
+  const expectation = '[{ "id": "ran", "text": "The agent runs the command." }]';
+  await writeFile(
+    join(directory, 'eval.json'),
+    text.replace('"requirements":', `"expectations": ${expectation}, "requirements":`),
+  );
+  return setupDirectory(account, directory);
+};
+
 /** A canary whose agent leaves more text files behind than the analyst can read. */
 export const setupCrowdedCanary = async (account: Account): Promise<Eval> => {
   const directory = await scratchDirectory('malm-black-box-crowded-');

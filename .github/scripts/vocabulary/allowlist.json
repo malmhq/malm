@@ -182,7 +182,8 @@
     "judge": 2
   },
   "apps/api/src/evals/results/http/response.ts": {
-    "coding-agent": 2
+    "coding-agent": 2,
+    "judge": 3
   },
   "apps/api/src/evals/results/pdf/report-data.ts": {
     "coding-agent": 9
@@ -428,7 +429,7 @@
     "coding-agent": 1
   },
   "apps/evals/src/results/artifacts/evaluation/evaluation-results.ts": {
-    "coding-agent": 8,
+    "coding-agent": 7,
     "judge": 9
   },
   "apps/evals/src/results/artifacts/evaluation/evaluation-trace.test.ts": {
@@ -670,6 +671,9 @@
     "judge": 13,
     "judge-type": 1
   },
+  "packages/eval-contracts/src/platform/publication/publication.schema.ts": {
+    "judge": 2
+  },
   "packages/eval-contracts/src/platform/rerun/compose.ts": {
     "judge": 3
   },
@@ -712,6 +716,12 @@
   },
   "tests/black-box/in-sandbox.test.ts": {
     "coding-agent": 2
+  },
+  "tests/black-box/keyless-run.test.ts": {
+    "judge": 2
+  },
+  "tests/black-box/support/shapes.schema.ts": {
+    "judge": 1
   },
   "tests/flows/analysis/analysis.fixture.ts": {
     "coding-agent": 3,

@@ -35,6 +35,7 @@ import {
   setupCallCountCanary,
   setupCanary,
   setupHeldExpectationCanary,
+  setupReviewedCanary,
   setupVenvCanary,
   setupWaitingCanary,
   trialSandboxes,
@@ -46,6 +47,7 @@ import type { Eval } from './support/runs.ts';
 import {
   callCountsSchema,
   cancelledShowSchema,
+  claimTimesSchema,
   downloadSchema,
   evaluationShowSchema,
   executeSchema,
@@ -442,6 +444,19 @@ describe('keyless end-to-end run', () => {
         ['1', '0'],
       ],
     });
+  });
+
+  test('1.19 results say when the trial and its review took a slot, before each started', async () => {
+    const evaluation = await setupReviewedCanary(stack.account);
+    const execution = await executeEval(stack.account, evaluation);
+    await watchExecution(stack.account, execution);
+    const results = await malm(stack.account, ['execution', 'results', execution]);
+    const [trial] = dataOf(claimTimesSchema, results).results.execution.trials;
+    expect.assert(trial);
+    expect({
+      trial: Date.parse(trial.claimed_at) <= Date.parse(trial.started_at),
+      review: Date.parse(trial.judging.claimed_at) <= Date.parse(trial.judging.started_at),
+    }).toStrictEqual({ trial: true, review: true });
   });
 
   test('1.14 server down removes the server and leaves no Malm containers or volumes', async () => {

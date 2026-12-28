@@ -15,7 +15,7 @@ import {
   type TrialFacts,
 } from '@malm/eval-contracts';
 import type { ObjectStore } from '@malm/object-storage';
-import { readTrialFacts, toResultsResponse } from './response.ts';
+import { readClaimTimes, readTrialFacts, toResultsResponse } from './response.ts';
 import { readP50Duration } from '../../executions/history/list.ts';
 import { publicExecutionCopyRowSchema } from './run-results.schema.ts';
 import type { Database } from '../../../database/connection.ts';
@@ -48,6 +48,7 @@ type ExecutionResultsOptions = {
 /** What only a member's read has beside the stored file. */
 type Member = {
   facts: ReadonlyMap<string, TrialFacts>;
+  claims: Awaited<ReturnType<typeof readClaimTimes>>;
   p50_duration_ms: number | null;
   scenarios: Parameters<typeof withChecks>[1];
 };
@@ -115,6 +116,7 @@ const memberDocument = async ({ options, request, signal, target }: Read) => {
         facts: document.respond
           ? await readTrialFacts(client, org.id, executionId)
           : new Map<string, TrialFacts>(),
+        claims: document.respond ? await readClaimTimes(client, org.id, executionId) : new Map(),
         p50_duration_ms: document.respond
           ? await readP50Duration(client, org.id, executionId)
           : null,
