@@ -322,10 +322,13 @@ export const startWebAppStack = async ({
   };
 
   /** An existing user invited to another member's organization. */
-  const createInvitation = async ({ newPerson = false } = {}) => {
+  const createInvitation = async ({
+    newPerson = false,
+    email,
+  }: { newPerson?: boolean; email?: string } = {}) => {
     const owner = await createMember();
     const invitee = newPerson
-      ? { email: `new-${uuid().slice(0, 8)}@example.test` }
+      ? { email: email ?? `new-${uuid().slice(0, 8)}@example.test` }
       : (await createUser(true)).user;
     const invitation = await builtInAuth.auth.api.createInvitation({
       body: {
@@ -370,6 +373,9 @@ export const startWebAppStack = async ({
     /** Puts an existing user in another organization too. */
     join: async (userId: string, organizationId: string, role: 'member' | 'admin') => {
       await builtInAuth.auth.api.addMember({ body: { userId, organizationId, role } });
+    },
+    resetRateLimits: async () => {
+      await admin.execute(sql`DELETE FROM auth.rate_limit`);
     },
     /** Gives the organization a company domain, as the sign-up rule does. */
     setDomain: async (orgId: string, domain: string) => {
