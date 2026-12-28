@@ -32,7 +32,7 @@ export const readTrialFacts = async (client: Transaction, org: string, execution
 
 type ClaimTimes = { claimed_at: string | null; review_claimed_at: string | null };
 
-/** When the controller took a slot for each attempt, and for the run's own review of it. */
+/** When the controller took a slot for each attempt, and for its review when the run started it. */
 export const readClaimTimes = async (client: Transaction, org: string, execution: string) => {
   const { rows } = await client.execute(
     sql`SELECT a.trial_id,a.attempt,
@@ -41,7 +41,9 @@ export const readClaimTimes = async (client: Transaction, org: string, execution
           FROM malm.trial_actions t
           JOIN malm.execution_requests r ON r.org_id=t.org_id AND r.id=t.request_id
           WHERE t.org_id=a.org_id AND t.execution_id=a.execution_id AND t.trial_id=a.trial_id
-            AND t.attempt=a.attempt AND r.kind IN ('submit','rerun') AND t.claimed_at IS NOT NULL
+            AND t.attempt=a.attempt
+            -- A finished manual review is the one shown, and it records no claim.
+            AND (r.kind IN ('submit','rerun') OR (t.kind='review' AND t.state IN ('verified','failed')))
           ORDER BY (r.request->>'action_revision')::integer DESC LIMIT 1) AS review_claimed_at
       FROM malm.attempts a WHERE a.org_id=${org} AND a.execution_id=${execution}`,
   );

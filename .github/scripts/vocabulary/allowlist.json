@@ -718,7 +718,7 @@
     "coding-agent": 2
   },
   "tests/black-box/keyless-run.test.ts": {
-    "judge": 2
+    "judge": 5
   },
   "tests/black-box/support/shapes.schema.ts": {
     "judge": 1

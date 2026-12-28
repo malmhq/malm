@@ -157,7 +157,7 @@ const resetHeldAction = async (
   }
   const rows = sql`org_id=${scope.org_id}::uuid AND execution_id=${scope.execution_id}::uuid AND request_id=${scope.request_id}::uuid AND (${job.trial_id}::text IS NULL OR trial_id=${job.trial_id})`;
   await client.execute(sql`UPDATE malm.trial_actions SET state='queued',request_sha256=NULL,
-    checkpoint=NULL,outcome=NULL WHERE ${rows} AND state NOT IN ('verified','failed','cancelled')`);
+    checkpoint=NULL,outcome=NULL,claimed_at=NULL WHERE ${rows} AND state NOT IN ('verified','failed','cancelled')`);
   if (job.trial_id) {
     await client.execute(sql`UPDATE malm.trial_actions SET automatic_action=NULL WHERE ${rows}`);
     return true;

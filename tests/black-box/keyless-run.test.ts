@@ -459,6 +459,26 @@ describe('keyless end-to-end run', () => {
     }).toStrictEqual({ trial: true, review: true });
   });
 
+  test('1.20 a review claimed again after a controller crash reports the later claim', async () => {
+    const evaluation = await setupReviewedCanary(stack.account);
+    const execution = await executeEval(stack.account, evaluation);
+    await waitFor('a reviewer container', async () =>
+      (await leftoverContainers()).some((name) => name.startsWith('malm-reviewer-'))
+        ? true
+        : undefined,
+    );
+    const crashed = Date.now();
+    await crashController(stack.account.project);
+    await watchExecution(stack.account, execution);
+    const results = await malm(stack.account, ['execution', 'results', execution]);
+    const [trial] = dataOf(claimTimesSchema, results).results.execution.trials;
+    expect.assert(trial);
+    expect({
+      again: Date.parse(trial.judging.claimed_at) > crashed,
+      beforeStart: Date.parse(trial.judging.claimed_at) <= Date.parse(trial.judging.started_at),
+    }).toStrictEqual({ again: true, beforeStart: true });
+  });
+
   test('1.14 server down removes the server and leaves no Malm containers or volumes', async () => {
     // Positive control: the filter finds the server's containers before they are removed.
     expect((await serverLeftovers(stack.account.project)).length).toBeGreaterThan(0);
