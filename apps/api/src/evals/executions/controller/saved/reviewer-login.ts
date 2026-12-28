@@ -1,5 +1,5 @@
 import { sql } from 'drizzle-orm';
-import { evalAgentPlan, planLoginRefused, type ControllerScope } from '@malm/eval-contracts';
+import { evalAgentPlan, planErrorRefused, type ControllerScope } from '@malm/eval-contracts';
 import type { Database } from '../../../../database/connection.ts';
 import { recordPlanLoginUse } from '../../../../secrets/plan-login-use.ts';
 import { scopeControllerSecrets } from '../credential-gates.ts';
@@ -17,7 +17,7 @@ export const recordReviewerLogin = async (
   if (!plan) {
     return;
   }
-  const refused = errors.some(({ explanation }) => planLoginRefused(plan, explanation));
+  const refused = errors.some(({ explanation }) => planErrorRefused(plan, explanation));
   if (!refused && errors.length > 0) {
     return;
   }

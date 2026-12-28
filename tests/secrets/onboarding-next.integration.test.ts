@@ -71,7 +71,6 @@ test.skipIf(!dbUrl)(
             PATH: '',
             HOME: scratch,
             MALM_HOME: home,
-            FAKE_KEYRING: join(scratch, 'keyring.json'),
             ...env,
           },
         },

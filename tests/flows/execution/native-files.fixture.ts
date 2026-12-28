@@ -13,7 +13,7 @@ import type {
   EvaluationTraceArtifact,
   Grade,
   checkpointRecoveryEnvelopeSchema,
-  checkpointStartupFailureSchema,
+  checkpointRecordedFailureSchema,
   workerCheckpointSchema,
 } from '@malm/eval-contracts';
 import type { workerExecutionRowSchema } from '../../../apps/api/src/evals/execution-workers/worker.schema.ts';
@@ -50,7 +50,7 @@ export const publicPath = `results/revisions/r1/traces/${trialId}.json`;
 export const reviewRoot = 'judgments';
 export const reviewDirectory = `${reviewRoot}/${trialId}/${id(8)}/evidence`;
 export const statePath = `${reviewRoot}/${trialId}/executions/${id(4)}/state.json`;
-export const startupPath = `${attemptRoot}/startup-failure.json`;
+export const startupPath = `${attemptRoot}/recorded-failure.json`;
 export const gradeId = id(9);
 
 type Envelope = z.infer<typeof checkpointRecoveryEnvelopeSchema>;
@@ -123,7 +123,7 @@ const stateOf = (): Omit<AutomaticReviewState, 'snapshot'> => ({
   reviews: [],
   error: null,
 });
-export const startupOf = (): z.infer<typeof checkpointStartupFailureSchema> => ({
+export const startupOf = (): z.infer<typeof checkpointRecordedFailureSchema> => ({
   id: id(4),
   trial_name: `${trialId}__a1`,
   started_at: at,
@@ -152,7 +152,7 @@ export type World = {
   snapshotOwner: { execution_id: string; trial_id: string };
   /** Overrides fields of the snapshot's trajectory source. */
   source: { format?: 'jsonl'; sha256?: string; bytes?: number };
-  startup: z.infer<typeof checkpointStartupFailureSchema>;
+  startup: z.infer<typeof checkpointRecordedFailureSchema>;
   missing: Envelope['missing'];
   grade: Grade | null;
   gradePath: string;
@@ -253,7 +253,7 @@ const envelopeOf = (w: World, keep: Keep) => ({
   finished_at: w.trial.finished_at ?? null,
   diagnostic: checkpointNativeDiagnostic(w.execution),
   trace: traceOf(w, keep),
-  ...(w.kind === 'startup' ? { startup_failure: keep(startupPath, w.startup) } : {}),
+  ...(w.kind === 'startup' ? { recorded_failure: keep(startupPath, w.startup) } : {}),
   missing: w.missing,
 });
 

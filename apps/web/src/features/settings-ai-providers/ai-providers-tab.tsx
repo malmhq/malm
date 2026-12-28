@@ -17,7 +17,7 @@ import { PageLoading } from '#/components/page-container';
 import { ViewOnlyChip } from '#/components/settings/settings-group';
 import { ConnectDialog } from '#/features/settings-ai-providers/connect-dialog';
 import { closeSignInTab, openSignInTab } from '#/features/settings-ai-providers/plan-sign-in';
-import { offered } from '#/features/settings-ai-providers/providers';
+import { offered, opensProviderPage } from '#/features/settings-ai-providers/providers';
 import { useConnecting } from '#/features/settings-ai-providers/use-connecting';
 import type { Provider } from '#/features/settings-ai-providers/providers';
 import { aiProvidersQuery, createFetchApiClient } from '#/lib/api-client';
@@ -74,11 +74,12 @@ const ConnectedChip = ({ date }: { date: string }) => (
 
 /** A login past its expiry shows that in place of when it was connected. */
 const Chips = ({ provider, connection }: { provider: Provider; connection: Connection }) => {
-  const { state, expires_at: expiresAt } = connection;
-  if (state === 'expired' && expiresAt !== undefined) {
+  const { state, expires_at: expiresAt, sign_in_required_since: refusedAt } = connection;
+  const expiredAt = refusedAt ?? expiresAt;
+  if (state === 'expired' && expiredAt !== undefined) {
     return (
       <span className="flex flex-wrap gap-1.5">
-        <ExpiryChip label="Login expired" date={expiresAt} />
+        <ExpiryChip label="Login expired" date={expiredAt} />
         <MethodChip provider={provider} connection={connection} />
       </span>
     );
@@ -139,8 +140,7 @@ const ProviderRow = ({
     onConnect({ provider, reconnect: false });
   }, [onConnect, provider]);
   const reconnect = useCallback(() => {
-    // With no sign-in on offer, reconnecting opens the key form and needs no tab.
-    (provider.signIn === undefined ? closeSignInTab : openSignInTab)();
+    (opensProviderPage(provider) ? openSignInTab : closeSignInTab)();
     onConnect({ provider, reconnect: true });
   }, [onConnect, provider]);
   const disconnect = useCallback(() => {

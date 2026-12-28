@@ -29,17 +29,28 @@ export const planAgentName = (plan: PlanAuth): string => planNames[plan].agent;
 export const evalAgentPlan = (agent: { auth: { kind: string } }): PlanAuth | null =>
   planAuthSchema.safeParse(agent.auth.kind).data ?? null;
 
-/** How each agent says its provider refused the plan login, or that the login could not renew. */
+/**
+ * How each agent says its provider refused the plan login, or that the login could not renew.
+ * Test only the agent's own error text, never a whole output: a product can print these.
+ */
 const planRefusals: Record<PlanAuth, RegExp> = {
   'claude-plan': /(?:api_error_status"?\s*[:=]\s*|Failed to authenticate\. API Error: )401\b/u,
   'chatgpt-plan':
     /Failed to refresh token status=40[01]\b|access token could not be refreshed|log out and sign in again/iu,
-  // The error event of `opencode run --format json`; tool output is escaped, so it cannot match.
+  // The error event of `opencode run --format json`.
   'opencode-go-plan': /"type":"error"[^\n]*"statusCode":401\b/u,
 };
 
 export const planLoginRefused = (plan: PlanAuth, output: string): boolean =>
   planRefusals[plan].test(output);
+
+/**
+ * The same for the error a review or analysis ended with. It holds no tool output, so a bare
+ * Codex 401 counts too; a trial reads that one from Codex's final event instead.
+ */
+export const planErrorRefused = (plan: PlanAuth, error: string): boolean =>
+  planLoginRefused(plan, error) ||
+  (plan === 'chatgpt-plan' && /unexpected status 401\b/iu.test(error));
 
 /** The failure code of a trial that stopped because its plan login no longer works. */
 export const planSignInRequiredCode = 'PLAN_SIGN_IN_REQUIRED';

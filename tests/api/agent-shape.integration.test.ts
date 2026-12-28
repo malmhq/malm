@@ -8,6 +8,7 @@ import { afterAll, beforeAll, describe, expect, test } from 'vitest';
 import { blockedSchema, modelsEnvelopeSchema } from './agent-shape.schema.ts';
 import { buildServers } from '../../apps/api/src/server.ts';
 import { unusedBuiltIn } from '../../apps/api/src/auth/built-in/unused.fixture.ts';
+import { secretCipher } from '../../apps/api/src/secrets/encryption.ts';
 import { dbUrl, openDisposablePostgres, runCli } from '../support/disposable-postgres.fixture.ts';
 import { startFakeS3 } from '../support/object-storage.fixture.ts';
 import { savePlanLogin } from '../support/plan-login.fixture.ts';
@@ -35,9 +36,10 @@ describe.skipIf(!dbUrl)('an eval that names a harness, model, host and auth', ()
   let origin: string;
   let directory: string;
 
-  const cli = (args: string[]) =>
+  const cli = (args: string[], extra: Record<string, string> = {}) =>
     runCli(origin, args, {
       env: {
+        ...extra,
         PATH: process.env['PATH'],
         HOME: directory,
         MALM_HOME: directory,
@@ -67,6 +69,9 @@ describe.skipIf(!dbUrl)('an eval that names a harness, model, host and auth', ()
     servers = await buildServers({
       storage: { store: storage.store, bucket: 'agent-shape' },
       ...unusedBuiltIn,
+      // No Claude browser sign-in, as on a default server.
+      secrets: secretCipher({ active: 'test', keys: { test: 'ab'.repeat(32) } }),
+      secretRedirectUri: 'https://api.example.com/v1/secrets/oauth/callback',
       pool: await database.connect('malm_api'),
       verifyBuiltInApiKey: () =>
         Promise.resolve({ actor: { kind: 'api-key', id: 'fixture-key' }, org_id: org }),
@@ -190,6 +195,56 @@ describe.skipIf(!dbUrl)('an eval that names a harness, model, host and auth', ()
     const submit = await cli(['eval', 'execute', '--evaluation', id]);
     expect(submit.code).not.toBe(0);
     expect(submit.stdout).toContain('needs a new sign-in');
+  }, 60000);
+
+  test('the connect command for a dead Claude plan login opens the page on a default server', async () => {
+    const token = { CLAUDE_CODE_OAUTH_TOKEN: `sk-ant-oat01-${'a'.repeat(80)}` };
+    const saved = await cli(['ai-providers', 'add', 'claude-plan', '--from-env'], token);
+    expect(saved.code, saved.stdout).toBe(0);
+    await database.admin.execute(
+      sql`UPDATE malm.secrets SET sign_in_required_at=now() WHERE org_id=${org}::uuid AND name='claude-plan'`,
+    );
+    const id = await save({
+      agents: { trials: [{ ...claude, auth: { kind: 'claude-plan' } }] },
+      env: {},
+    });
+    const blockers = async () => {
+      const preview = await cli(['eval', 'execute', '--evaluation', id, '--dry-run']);
+      const error = jsonObjectSchema.safeParse(
+        jsonObjectSchema.parse(parseJson(preview.stdout))['error'],
+      );
+      return error.success ? blockedSchema.parse(error.data['details']).blockers : [];
+    };
+
+    const [blocker] = await blockers();
+    expect(blocker?.code).toBe('PLAN_SIGN_IN_REQUIRED');
+    // The page takes a new setup token, so the command is the one every plan prints.
+    expect(blocker?.fix.command).toContain('ai-providers connect anthropic --wait');
+    const asked = await cli(['ai-providers', 'connect', 'anthropic']);
+    expect(asked.stdout).toContain('/settings/ai-providers?connect=anthropic');
+    expect(asked.stdout).toContain('"status":"pending"');
+
+    // Stands for the person's save on that page.
+    expect((await cli(['ai-providers', 'add', 'claude-plan', '--from-env'], token)).code).toBe(0);
+    expect((await cli(['ai-providers', 'connect', 'anthropic'])).stdout).toContain(
+      '"status":"connected"',
+    );
+    expect((await blockers()).map(({ code }) => code)).not.toContain('PLAN_SIGN_IN_REQUIRED');
+  }, 60000);
+
+  test('a variable with no letters still gets a secret name to connect', async () => {
+    const id = await save({
+      agents: { trials: [codex] },
+      env: {
+        OPENAI_API_KEY: { kind: 'env', from_env: 'OPENAI_API_KEY' },
+        _: { kind: 'env', from_env: '_' },
+      },
+    });
+    const preview = await cli(['eval', 'execute', '--evaluation', id, '--dry-run']);
+    const { blockers } = blockedSchema.parse(failure(preview.stdout)['details']);
+    expect(blockers.map(({ fix }) => fix.command).join('\n')).toContain(
+      'secrets connect trial-secret --wait',
+    );
   }, 60000);
 
   test('a provider that holds only a plan login is given its key by command', async () => {

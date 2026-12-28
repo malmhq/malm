@@ -307,7 +307,7 @@ test('retrying logout removes the profile after a successful revoke and failed l
 
 test('login checks the credential store before the browser step', async () => {
   vi.stubEnv('MALM_API_KEY', undefined);
-  boundary.probe.mockRejectedValue(cliErrors.credentialStoreUnavailable('Error'));
+  boundary.probe.mockRejectedValue(cliErrors.credentialStoreUnavailable('/logins.json', 'EACCES'));
   await expect(loginAccount(builtInOptions, vi.fn())).rejects.toMatchObject({
     code: 'CREDENTIAL_STORE_UNAVAILABLE',
   });

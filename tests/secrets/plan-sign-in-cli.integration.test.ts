@@ -101,7 +101,6 @@ const malm = async (origin: string, args: string[]) => {
         PATH: '',
         HOME: scratch,
         MALM_HOME: join(scratch, 'home'),
-        FAKE_KEYRING: join(scratch, 'keyring.json'),
         MALM_API_ORIGIN: origin,
         MALM_API_KEY: 'malm_synthetic-a',
       },

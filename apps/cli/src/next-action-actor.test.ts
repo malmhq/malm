@@ -6,12 +6,6 @@ import { CommanderError } from 'commander';
 import { commandInputError, createCli } from './cli.ts';
 import { printError } from './presentation.ts';
 
-vi.mock('@napi-rs/keyring', () => ({
-  AsyncEntry: class {
-    getPassword = () => Promise.resolve(null);
-  },
-}));
-
 beforeEach(async () => {
   vi.stubGlobal('MALM_CLI_VERSION', 'fixture');
   vi.stubEnv('MALM_API_KEY', undefined);

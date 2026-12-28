@@ -58,7 +58,8 @@ test.skipIf(!dbUrl)(
 
     await connect.first().click();
     const dialog = admin.getByRole('dialog', { name: 'Connect Anthropic' });
-    expect(await dialog.getByRole('button', { name: 'Back' }).count()).toBe(0);
+    await dialog.getByRole('button', { name: /^API key/u }).click();
+    await dialog.getByRole('button', { name: 'Continue' }).click();
     await dialog.getByLabel('API key').fill(key);
     await dialog.getByRole('button', { name: 'Save key' }).click();
     await expect.poll(() => dialog.count()).toBe(0);

@@ -1,8 +1,8 @@
 import { execFile } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
-import { mkdtemp, rm } from 'node:fs/promises';
+import { mkdtemp, rm, stat } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
 import { sql } from 'drizzle-orm';
 import { expect, test } from 'vitest';
 import { runAuthAdmin } from '../../apps/api/src/auth/built-in/admin.ts';
@@ -28,8 +28,7 @@ test.skipIf(!dbUrl)(
   'packaged CLI signs in, identifies the user, and denies whoami after logout',
   async ({ onTestFinished }) => {
     const cliEntry = process.env['MALM_TEST_CLI_ENTRY'];
-    const bus = process.env['DBUS_SESSION_BUS_ADDRESS'];
-    expect.assert(cliEntry && bus, 'Provide a packaged CLI and a private D-Bus session.');
+    expect.assert(cliEntry, 'Provide a packaged CLI.');
     expect.assert(
       !Object.keys(process.env).some((key) => key.startsWith('PG')),
       'Unset PG environment variables before using the disposable PostgreSQL fixture.',
@@ -122,7 +121,7 @@ test.skipIf(!dbUrl)(
     ];
     const cliOptions = {
       cwd: home,
-      env: { HOME: home, MALM_HOME: home, DBUS_SESSION_BUS_ADDRESS: bus },
+      env: { HOME: home, MALM_HOME: home },
       timeout: 20_000,
     };
     const run = (command: string, onPrompt?: (stderr: string) => void) =>
@@ -219,6 +218,9 @@ test.skipIf(!dbUrl)(
     expect(await login).toStrictEqual(
       success(identity, 'Run malm eval setup --init in an evaluation project.', origin),
     );
+    const logins = join(home, 'credentials/logins.json');
+    expect((await stat(logins)).mode & 0o777).toBe(0o600);
+    expect((await stat(dirname(logins))).mode & 0o777).toBe(0o700);
     expect(await run('whoami')).toStrictEqual(
       success(identity, 'Run malm eval list to see this organization’s evaluations.'),
     );
@@ -239,6 +241,7 @@ test.skipIf(!dbUrl)(
       ),
     );
     expect(await familyRevocation()).toStrictEqual([{ revoked: true }]);
+    await expect(stat(logins)).rejects.toMatchObject({ code: 'ENOENT' });
     expect(await run('whoami')).toMatchObject({
       code: 1,
       output: {

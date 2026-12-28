@@ -130,11 +130,9 @@ const previewFields = (result: Preview) => [
 
 const nextStep = (result: Awaited<ReturnType<typeof executeEvaluation>>, warnings: string[]) => {
   const next =
-    result.next_action && result.receipt_path
-      ? `${result.next_action.argv.map(shellArgument).join(' ')}. Keep receipt: ${shellArgument(result.receipt_path)}`
-      : 'start_command' in result
-        ? `Ready: ${String(result.trial_count ?? result.trials.length)} trial(s), no blockers. Start them with ${result.start_command}. This dry run did not prove live model access or that a sandbox starts.${result.models_not_checked.length ? ` Model names not checked: ${result.models_not_checked.join(', ')}.` : ''}`
-        : '';
+    'start_command' in result
+      ? `Ready: ${String(result.trial_count ?? result.trials.length)} trial(s), no blockers. Start them with ${result.start_command}. This dry run did not prove live model access or that a sandbox starts.${result.models_not_checked.length ? ` Model names not checked: ${result.models_not_checked.join(', ')}.` : ''}`
+      : `${result.next_action.argv.map(shellArgument).join(' ')}. Keep receipt: ${shellArgument(result.receipt_path)}`;
   return [next, ...warnings.map((warning) => `Warning: ${warning}`)].join('\n');
 };
 

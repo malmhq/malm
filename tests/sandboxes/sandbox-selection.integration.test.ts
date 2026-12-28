@@ -137,7 +137,10 @@ test.skipIf(!dbUrl)(
     const before = await malm(['sandboxes', 'list']);
     await createSecret(orgA, 'trial-only', 'trial');
     const { cli } = await malm(['sandboxes', 'use', 'modal', '--secret', 'trial-only']);
-    expect(cli['error']).toMatchObject({ code: 'SANDBOX_SECRET_USE_INVALID' });
+    expect(cli['error']).toMatchObject({
+      code: 'SANDBOX_SECRET_USE_INVALID',
+      hint: 'Run malm sandboxes connect modal --wait.',
+    });
     const after = await malm(['sandboxes', 'list']);
     expect(after.cli['data']).toStrictEqual(before.cli['data']);
   },

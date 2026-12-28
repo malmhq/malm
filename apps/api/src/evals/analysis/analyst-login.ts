@@ -1,6 +1,6 @@
 import { sql } from 'drizzle-orm';
 import type { z } from 'zod';
-import { evalAgentPlan, planLoginRefused } from '@malm/eval-contracts';
+import { evalAgentPlan, planErrorRefused } from '@malm/eval-contracts';
 import type { Transaction } from '../../database/connection.ts';
 import { recordPlanLoginUse } from '../../secrets/plan-login-use.ts';
 import type { analysisRowSchema } from './analysis.schema.ts';
@@ -12,7 +12,7 @@ export const recordAnalystLogin = async (
   { status, message = '' }: { status: string; message?: string },
 ) => {
   const plan = evalAgentPlan(row.reviewer_agent);
-  const refused = plan !== null && status === 'error' && planLoginRefused(plan, message);
+  const refused = plan !== null && status === 'error' && planErrorRefused(plan, message);
   if (plan && (refused || status === 'completed')) {
     await recordPlanLoginUse(client, {
       plan,

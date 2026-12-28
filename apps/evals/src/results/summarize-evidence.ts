@@ -1,20 +1,27 @@
+import { killedAgentMessage } from '../evidence/harbor/killed-agent.ts';
 import type { HarborResult } from '../evidence/harbor/schemas/result.schema.ts';
 import type { TrialEvidence } from './summarize-evidence.schema.ts';
+
+// Harbor's process exception embeds the command and captured stdout/stderr.
+// Keep that raw diagnostic in result.json rather than repeating it in results.
+const failureMessage = (failure: NonNullable<HarborResult['exception_info']>) => {
+  if (/credit balance is too low|insufficient balance/iu.test(failure.exception_message ?? '')) {
+    return 'The model provider rejected this trial because the available credit balance was too low.';
+  }
+  const killed = killedAgentMessage(failure);
+  if (killed) {
+    return killed;
+  }
+  return failure.exception_type === 'NonZeroAgentExitCodeError'
+    ? 'The agent exited with an error. Inspect the linked runtime result and agent logs for the provider, model or runtime error before retrying.'
+    : failure.exception_message?.split('\n')[0]?.slice(0, 300);
+};
 
 const summarizeFailure = (failure: HarborResult['exception_info']) => {
   if (!failure) {
     return null;
   }
-  // Harbor's process exception embeds the command and captured stdout/stderr.
-  // Keep that raw diagnostic in result.json rather than repeating it in results.
-  const creditFailure = /credit balance is too low|insufficient balance/iu.test(
-    failure.exception_message ?? '',
-  );
-  const message = creditFailure
-    ? 'The model provider rejected this trial because the available credit balance was too low.'
-    : failure.exception_type === 'NonZeroAgentExitCodeError'
-      ? 'The agent exited with an error. Inspect the linked runtime result and agent logs for the provider, model or runtime error before retrying.'
-      : failure.exception_message?.split('\n')[0]?.slice(0, 300);
+  const message = failureMessage(failure);
   return {
     exception_type: failure.exception_type,
     exception_message:

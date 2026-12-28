@@ -154,8 +154,6 @@ jobs:
         run: pnpm exec vitest run --no-file-parallelism tests/api/built-in-auth
       - name: Verify packaged CLI login with PostgreSQL
         run: |
-          sudo apt-get update
-          sudo apt-get install -y --no-install-recommends dbus gnome-keyring
           pnpm --filter @malmhq/malm... build
           mkdir -p "$PWD/apps/cli/.local"
           package_dir=$(mktemp -d "$PWD/apps/cli/.local/cli-login.XXXXXX")
@@ -163,13 +161,7 @@ jobs:
           pnpm --filter @malmhq/malm pack --pack-destination "$package_dir"
           tar -xzf "$package_dir"/*.tgz -C "$package_dir"
           export MALM_TEST_CLI_ENTRY="$package_dir/package/dist/index.js"
-          export HOME="$package_dir/home"
-          export XDG_DATA_HOME="$HOME/data" XDG_RUNTIME_DIR="$HOME/run"
-          mkdir -m 700 "$HOME" "$XDG_DATA_HOME" "$XDG_RUNTIME_DIR"
-          dbus-run-session -- bash -ec '
-            printf "\n" | gnome-keyring-daemon --unlock --components=secrets >/dev/null
-            node node_modules/vitest/vitest.mjs run tests/api/cli-login.integration.test.ts
-          '
+          node node_modules/vitest/vitest.mjs run tests/api/cli-login.integration.test.ts
       - name: Verify deterministic grading checks in a container
         env:
           MALM_GRADING_CONTAINER_TEST: '1'
