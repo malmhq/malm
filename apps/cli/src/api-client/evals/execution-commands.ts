@@ -42,7 +42,7 @@ const registerExecutionList = (
   executions
     .command('list')
     .description(
-      'List execution summaries with their visibility (private or public), newest first; filter to one evaluation with --evaluation',
+      'List execution summaries with their visibility (private by default, or public), newest first; filter to one evaluation with --evaluation',
     )
     .option('--evaluation <id>', 'Only this evaluation’s executions')
     .option('--status <status>', 'Only executions with this status')
@@ -160,7 +160,7 @@ const registerExecutionShow = (executions: Command, context: EvaluationCommandCo
   executions
     .command('show')
     .description(
-      'Read one execution’s status: its stages, verdict, visibility (private or public) and any failure; --watch follows it until it is done',
+      'Read one execution’s status: its stages, verdict, visibility (private by default, or public) and any failure; --watch follows it until it is done',
     )
     .argument('<execution-id>', 'Execution ID')
     .option(

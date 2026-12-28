@@ -130,3 +130,11 @@ test('a shell export keeps its name, and only an exact placeholder keeps its val
     '[REDACTED]',
   ]);
 });
+
+test('a file reference is kept; a real credential beside it is removed', () => {
+  const text =
+    '"apiKey": "{file:/run/plan/api-key}", "apiKey": "live1", "token": "{file:/run/plan/token}live2"; api_key=live3';
+  expect(createDiagnosticRedactor([], 'evidence')(text)).toBe(
+    '"apiKey": "{file:/run/plan/api-key}", [REDACTED], [REDACTED]; [REDACTED]',
+  );
+});
