@@ -53,9 +53,11 @@ const WrongAccountSignOut = ({ authClient }: { authClient: AuthClient }) => {
 interface InvitationProps {
   authClient: AuthClient;
   state: Extract<InvitationState, { kind: 'invitation' }>;
+  /** Where to go once they accept. */
+  target: string;
 }
 
-const useRespond = ({ authClient, state }: InvitationProps) => {
+const useRespond = ({ authClient, state, target }: InvitationProps) => {
   const [pending, setPending] = useState(false);
   const [failure, setFailure] = useState<string>();
   const [declined, setDeclined] = useState(false);
@@ -85,9 +87,9 @@ const useRespond = ({ authClient, state }: InvitationProps) => {
         setFailure(active.error.message ?? 'Something went wrong. Try again.');
         return;
       }
-      window.location.assign('/evaluations');
+      window.location.assign(target);
     },
-    [authClient, state],
+    [authClient, state, target],
   );
   const accept = useCallback(() => {
     void respond(true);
@@ -99,8 +101,12 @@ const useRespond = ({ authClient, state }: InvitationProps) => {
   return { pending, failure, declined, accept, decline };
 };
 
-const Invitation = ({ authClient, state }: InvitationProps) => {
-  const { pending, failure, declined, accept, decline } = useRespond({ authClient, state });
+const Invitation = ({ authClient, state, target }: InvitationProps) => {
+  const { pending, failure, declined, accept, decline } = useRespond({
+    authClient,
+    state,
+    target,
+  });
   const { signOut, signingOut } = useSignOut(authClient);
 
   if (declined) {
@@ -194,9 +200,11 @@ export const AcceptInvitation = ({
   apiAddress,
   options,
   state,
+  target,
 }: {
   authClient: AuthClient;
   apiAddress: string;
+  target: string;
   /** Without mail there is no emailed sign-in code, so an invited new person sets a password. */
   options: SignInOptions;
   state: InvitationState;
@@ -207,7 +215,7 @@ export const AcceptInvitation = ({
     );
   }
   if (state.kind === 'invitation') {
-    return <Invitation authClient={authClient} state={state} />;
+    return <Invitation authClient={authClient} state={state} target={target} />;
   }
   return <InvitationNotice authClient={authClient} state={state} />;
 };

@@ -3,13 +3,14 @@ import { KeyIcon } from '@phosphor-icons/react';
 import { useCallback, useId, useState } from 'react';
 import type { ReactNode } from 'react';
 
-import { KeyForm, useSaveKey } from '#/features/settings-ai-providers/key-form';
+import { KeyForm, SetupTokenForm, useSaves } from '#/features/settings-ai-providers/key-form';
 import {
   closeSignInTab,
   openSignInTab,
   PlanSignIn,
   usePlanSignIn,
 } from '#/features/settings-ai-providers/plan-sign-in';
+import { opensProviderPage } from '#/features/settings-ai-providers/providers';
 import type { Provider } from '#/features/settings-ai-providers/providers';
 
 type Method = 'plan' | 'key';
@@ -89,21 +90,24 @@ const MethodChoice = ({
 /** Which step is open. A reconnect only signs in again, so it has no step to go back to. */
 const useSteps = (provider: Provider, reconnect: boolean) => {
   const signIn = provider.signIn !== undefined;
+  const inTab = opensProviderPage(provider);
   const first = signIn ? 'choose' : 'key';
   const [step, setStep] = useState<'choose' | Method>(reconnect && signIn ? 'plan' : first);
   const [method, setMethod] = useState<Method>('plan');
   const handleNext = useCallback(() => {
-    if (method === 'plan') {
+    if (method === 'plan' && inTab) {
       openSignInTab();
     }
     setStep(method);
-  }, [method]);
+  }, [method, inTab]);
   const handleBack = useCallback(() => {
     closeSignInTab();
     setStep('choose');
   }, []);
   return {
     canGoBack: signIn && !reconnect,
+    /** The open step takes a pasted setup token, in place of a browser sign-in. */
+    pastesToken: step === 'plan' && !inTab,
     step,
     method,
     handleMethod: setMethod,
@@ -135,9 +139,9 @@ const Actions = ({
           Back
         </Button>
       ) : null}
-      {steps.step === 'key' ? (
+      {steps.step === 'key' || steps.pastesToken ? (
         <Button key="save" type="submit" form={formId} size="sm" disabled={saving}>
-          Save key
+          {steps.pastesToken ? 'Save' : 'Save key'}
         </Button>
       ) : (
         // Never enabled: the dialog closes itself once the provider approves.
@@ -154,16 +158,19 @@ const Body = ({
   steps,
   signIn,
   formId,
-  save,
+  saves,
 }: {
   provider: Provider;
   steps: ReturnType<typeof useSteps>;
   signIn: ReturnType<typeof usePlanSignIn>;
   formId: string;
-  save: ReturnType<typeof useSaveKey>;
+  saves: ReturnType<typeof useSaves>;
 }) => {
   if (steps.step === 'key' || provider.signIn === undefined) {
-    return <KeyForm id={formId} provider={provider} save={save} />;
+    return <KeyForm id={formId} provider={provider} save={saves.key} />;
+  }
+  if (steps.pastesToken) {
+    return <SetupTokenForm id={formId} save={saves.token} />;
   }
   return steps.step === 'plan' ? (
     <PlanSignIn {...signIn} service={provider.signIn} />
@@ -178,7 +185,9 @@ const Body = ({
 };
 
 const dialogTitle = ({ name, signIn }: Provider, step: 'choose' | Method) =>
-  step === 'plan' && signIn !== undefined ? `Sign in with ${signIn.service}` : `Connect ${name}`;
+  step === 'plan' && signIn !== undefined && signIn.setupToken !== true
+    ? `Sign in with ${signIn.service}`
+    : `Connect ${name}`;
 
 /** Connects a provider by its plan or an API key. Mounted only while open. */
 export const ConnectDialog = ({
@@ -191,9 +200,11 @@ export const ConnectDialog = ({
   onClose: () => void;
 }) => {
   const formId = useId();
-  const save = useSaveKey(provider, onClose);
+  const saves = useSaves(provider, onClose);
   const steps = useSteps(provider, reconnect);
-  const signIn = usePlanSignIn(steps.step === 'plan' ? provider.signIn?.plan : undefined);
+  const signIn = usePlanSignIn(
+    steps.step === 'plan' && !steps.pastesToken ? provider.signIn?.plan : undefined,
+  );
   const openChange = useCallback(
     (open: boolean) => {
       if (!open) {
@@ -215,9 +226,9 @@ export const ConnectDialog = ({
           {provider.logo}
         </span>
       }
-      action={<Actions steps={steps} formId={formId} saving={save.isPending} />}
+      action={<Actions steps={steps} formId={formId} saving={saves.pending} />}
     >
-      <Body provider={provider} steps={steps} signIn={signIn} formId={formId} save={save} />
+      <Body provider={provider} steps={steps} signIn={signIn} formId={formId} saves={saves} />
       {/* The dialog closes itself once the provider approves. */}
       {signIn.status === 'approved' ? <span hidden ref={onClose} /> : null}
     </FormDialog>
