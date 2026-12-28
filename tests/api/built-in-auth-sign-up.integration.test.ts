@@ -341,3 +341,38 @@ test.skipIf(!dbUrl)(
     });
   },
 );
+
+test.skipIf(!dbUrl)(
+  'a first person who declines an invitation claims their company domain',
+  async () => {
+    const domain = `declined-${suffix}.test`;
+    const person = `first@${domain}`;
+    const colleague = `second@${domain}`;
+    const inviter = await signUpAs(`inviter3@other-${suffix}.test`, 'inviter3');
+    const other = await createOrganizationFor(
+      inviter.user.id,
+      `Found230 declined ${suffix}`,
+      `found230-declined-${suffix}`,
+    );
+    const { invitation } = await inviteWithOperator(other.id, person);
+    expect(await signUpWithCode(person)).toBe(200);
+    await resetRateLimits();
+    const declined = await pageRequest('/api/auth/organization/reject-invitation', {
+      method: 'POST',
+      cookie: cookies.get(person) ?? '',
+      body: { invitationId: invitation.id },
+    });
+    expect(declined.status).toBe(200);
+    expect((await domainChoice(person)).body).toStrictEqual({ status: 'created' });
+    const [owned] = await membershipsOf(person);
+    expect(await membershipsOf(person)).toStrictEqual([
+      { organization_id: owned?.organization_id, role: 'owner', domain },
+    ]);
+    expect(await linkedProductOrganizations(owned?.organization_id ?? '')).toBe(1);
+    expect(await signUpWithCode(colleague)).toBe(200);
+    expect((await domainChoice(colleague)).body).toStrictEqual({
+      status: 'choice',
+      organization: { name: domain, domain, memberCount: 1 },
+    });
+  },
+);

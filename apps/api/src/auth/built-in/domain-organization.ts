@@ -173,6 +173,21 @@ export const createPrivateOrganization = async (
 };
 
 /**
+ * The person's own organization. It claims a company domain that no organization owns (`owned`),
+ * and returns nothing when another one claimed it first.
+ */
+export const createOwnOrganization = async (
+  tx: Transaction,
+  person: { id: string; email: string },
+  owned: boolean,
+) => {
+  const { domain, company } = emailDomain(person.email);
+  return company && !owned
+    ? insertOwned(tx, { userId: person.id, name: domain.slice(0, 120), domain })
+    : createPrivateOrganization(tx, person);
+};
+
+/**
  * The domain rule for a person who just proved their email (code, Google or GitHub):
  * a pending invitation wins and nothing is made for them; a company domain that an organization owns, with joining on, leaves the person to choose;
  * an unowned company domain creates the organization with the person as owner; a public domain,
@@ -195,14 +210,7 @@ export const joinDomainOrganization =
         return undefined;
       }
       // With joining off the person gets a private organization; the domain stays where it is.
-      if (!company || owner) {
-        return createPrivateOrganization(tx, person);
-      }
-      const claimed = await insertOwned(tx, {
-        userId: person.id,
-        name: domain.slice(0, 120),
-        domain,
-      });
+      const claimed = await createOwnOrganization(tx, person, owner !== undefined);
       // Lost the race on `domain`: the winner's row is committed now.
       if (claimed === undefined) {
         await askToChoose(tx, person.id);
