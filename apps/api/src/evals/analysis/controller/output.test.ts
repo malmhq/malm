@@ -7,14 +7,18 @@ import type { ObjectStore } from '@malm/object-storage';
 
 // The real reader walks Linux descriptor paths; this test is about how uploads are scheduled.
 vi.mock('../../executions/controller/capture/files.ts', () => ({
-  openCaptureFile: () =>
+  openCaptureFile: (_directory: string, path: string) =>
     Promise.resolve({
       createReadStream: () => Readable.from([]),
+      readFile: () => Promise.resolve(Buffer.from(bodies.get(path) ?? '')),
       close: () => Promise.resolve(),
     }),
 }));
 
 import { publishAnalysisOutput } from './output.ts';
+
+/** What each captured path holds on disk. */
+const bodies = new Map<string, string>();
 
 const unused = () => Promise.reject(new Error('unexpected storage call'));
 
@@ -44,15 +48,11 @@ const slowStore = () => {
   return { store, seen };
 };
 
-test('publishes a large analysis several files at a time, each distinct content once', async () => {
-  // 40 files of which the last two repeat the first content, as identical evidence does.
-  const files = Array.from({ length: 40 }, (_, index) => ({
-    path: `file-${String(index)}.txt`,
-    bytes: 5,
-    sha256: String(index < 38 ? index : 0).padStart(64, '0'),
-  }));
+const signal = () => new AbortController().signal;
+
+const manifestOf = (files: Array<{ path: string; bytes: number; sha256: string }>) => {
   const id = '00000000-0000-7000-8000-000000000001';
-  const manifest = analysisCheckpointSchema.parse({
+  return analysisCheckpointSchema.parse({
     protocol: 'evaluation_analysis_v1',
     org_id: id,
     evaluation_id: id,
@@ -65,20 +65,56 @@ test('publishes a large analysis several files at a time, each distinct content 
     status: 'completed',
     files,
   });
-  const { store, seen } = slowStore();
-  const grants: number[][] = [];
-  await publishAnalysisOutput({
+};
+
+/** Files whose content is `bodies.get(path)`; equal bodies have equal hashes. */
+const captured = (count: number, bodyOf = (index: number) => `body ${String(index)}`) =>
+  Array.from({ length: count }, (_, index) => {
+    const path = `file-${String(index)}.txt`;
+    const body = bodyOf(index);
+    bodies.set(path, body);
+    return { path, bytes: body.length, sha256: sha256(Buffer.from(body)) };
+  });
+
+const publish = (
+  store: ObjectStore,
+  files: ReturnType<typeof captured>,
+  grant: (bytes: number, operations: number) => Promise<void> = () => Promise.resolve(),
+) =>
+  publishAnalysisOutput({
     store,
     bucket: 'bucket',
     prefix: 'analysis',
-    output: { directory: '/output', manifest },
-    grant: (bytes, operations) => {
-      grants.push([bytes, operations]);
-      return Promise.resolve();
-    },
-    signal: new AbortController().signal,
+    output: { directory: '/output', manifest: manifestOf(files) },
+    grant,
+    signal: signal(),
+  });
+
+test('publishes a large analysis several files at a time, each distinct content once', async () => {
+  // 40 files of which the last two repeat the first content, as identical evidence does.
+  const files = captured(40, (index) => `body ${String(index < 38 ? index : 0)}`);
+  const { store, seen } = slowStore();
+  const grants: number[][] = [];
+  await publish(store, files, (bytes, operations) => {
+    grants.push([bytes, operations]);
+    return Promise.resolve();
   });
   expect(seen).toStrictEqual({ open: 0, most: 16, written: 38 });
   // One database grant per group of files, then one for the manifest.
   expect(grants.map(([, operations]) => operations)).toStrictEqual([80, 80, 30, 2]);
+});
+
+test('publications running at once share one bound on open uploads', async () => {
+  const { store, seen } = slowStore();
+  const files = captured(20);
+  await Promise.all(Array.from({ length: 8 }, () => publish(store, files)));
+  expect(seen).toStrictEqual({ open: 0, most: 16, written: 160 });
+});
+
+test('a file that repeats another hash is still checked before anything is sent', async () => {
+  const { store, seen } = slowStore();
+  const files = captured(2, () => 'same');
+  bodies.set('file-1.txt', 'lies');
+  await expect(publish(store, files)).rejects.toThrow('Captured file bytes changed.');
+  expect(seen.written).toBe(0);
 });

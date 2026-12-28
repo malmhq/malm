@@ -68,6 +68,7 @@ export const createObjectStore = (
       readVerified(context, input, { signal: caller }),
     close: () => {
       context.client.destroy();
+      context.sealWriter.destroy();
     },
   };
 };
