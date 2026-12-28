@@ -13,12 +13,11 @@ export const trialCapturePrefix = (manifest: z.infer<typeof controllerTrialCheck
     evaluation_id: manifest.evaluation_id,
     id: manifest.execution_id,
   });
+/** Where a capture's files wait to be sealed, under its execution's prefix, one per content hash. */
 export const trialCaptureStaging = (
   manifest: z.infer<typeof controllerTrialCheckpointSchema>,
   hash: string,
-  { index, transfer_id }: { index: number; transfer_id: string },
-) =>
-  `${trialCapturePrefix(manifest)}/staging/trials/${manifest.trial_id}/${String(manifest.attempt)}/${hash}/${String(index)}/${transfer_id}`;
+) => `trials/${manifest.trial_id}/${String(manifest.attempt)}/${hash}`;
 export const trialCaptureKey = (
   manifest: z.infer<typeof controllerTrialCheckpointSchema>,
   hash: string,
@@ -43,21 +42,14 @@ export const verifyTrialCapture = async ({
   uploaded: { index: number; transfer_id: string }[];
   signal: AbortSignal;
 }) => {
-  const prefix = trialCapturePrefix(manifest);
   const canonical = canonicalJson(toJsonValue(manifest));
   if (canonical.hash !== hash) {
     throw new ObjectStoreError('object_metadata_corrupt');
   }
-  for (const [index, file] of manifest.files.entries()) {
-    const completed = uploaded.find((entry) => entry.index === index);
-    if (!completed) {
-      throw new ObjectStoreError('object_metadata_corrupt');
-    }
-    await store.seal(
-      { bucket, key: `${prefix}/objects/${file.sha256}`, ...file },
-      trialCaptureStaging(manifest, hash, completed),
-      signal,
-    );
+  // A file is recorded as uploaded only once its bytes are checked and sealed.
+  const recorded = new Set(uploaded.map((entry) => entry.index));
+  if (manifest.files.some((_, index) => !recorded.has(index))) {
+    throw new ObjectStoreError('object_metadata_corrupt');
   }
   const { outcomes } = await verifyNativeFiles({
     store,

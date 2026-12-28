@@ -6,21 +6,21 @@ import { InvariantError, canonicalJson, toJsonValue } from '@malm/contracts';
 import type { ControllerScope } from '@malm/eval-contracts';
 import {
   planTrialCapture,
-  reserveTrialCaptureFile,
-  finishTrialCaptureFile,
+  reserveTrialCaptureFiles,
+  finishTrialCaptureFiles,
   reserveTrialCaptureVerification,
   finishTrialCaptureVerification,
 } from './plans.ts';
 import { applyTrialCapture } from './plans-apply.ts';
 import { readTrialFacts } from './facts.ts';
-import { verifyTrialCapture, trialCaptureStaging } from './verify.ts';
+import { verifyTrialCapture, trialCapturePrefix, trialCaptureStaging } from './verify.ts';
+import { copiesAtOnce, uploadCapturedFiles } from './transfers.ts';
 import type { ExecutionControllerConfig } from '../config.schema.ts';
 import { controllerLaunchFactSchema } from '../config.schema.ts';
 import { controllerAttemptDirectory } from '../runtime.ts';
 import { optionalControllerFact, readControllerFact, saveControllerFact } from '../state.ts';
 import { controllerVerifiedCaptureSchema } from './capture.schema.ts';
 import { collectControllerCapture } from './collect.ts';
-import { openCaptureFile } from './files.ts';
 import { readCaptureOutcome } from './outcome.ts';
 import { withControllerAttempt } from '../ownership.ts';
 import { holdTrialFinalization } from '../ownership-release.ts';
@@ -49,6 +49,7 @@ const readOutcomeUnknown = async ({ config, pool, scope, root }: CaptureAttempt)
   return outcome.result.status === 'unknown';
 };
 
+/** Upload and seal the captured files a group at a time, recording each group once it is sealed. */
 const uploadCaptureFiles = async ({
   config,
   pool,
@@ -58,48 +59,37 @@ const uploadCaptureFiles = async ({
   captured,
 }: CaptureAttempt) => {
   const hash = captured.sha256;
-  for (const [index] of captured.manifest.files.entries()) {
+  const { manifest } = captured;
+  const all = [...manifest.files.keys()];
+  for (let start = 0; start < all.length; start += copiesAtOnce) {
     signal.throwIfAborted();
-    const reserved = await reserveTrialCaptureFile(pool, scope, { hash, index });
+    const reserved = await reserveTrialCaptureFiles(pool, scope, {
+      hash,
+      indices: all.slice(start, start + copiesAtOnce),
+    });
     if (!reserved) {
       continue;
     }
+    const { files, indices, transfer } = reserved;
+    const finish = (success: boolean) =>
+      finishTrialCaptureFiles(pool, scope, { hash, indices, token: transfer.id, success });
     try {
-      const file = await openCaptureFile(
-        captured.directory,
-        'files/' + reserved.file.path,
-        reserved.file.bytes,
-      );
-      try {
-        await store.writeStaging(
-          {
-            bucket: config.S3_BUCKET,
-            key: trialCaptureStaging(captured.manifest, hash, {
-              index,
-              transfer_id: reserved.transfer.id,
-            }),
-            bytes: reserved.file.bytes,
-            sha256: reserved.file.sha256,
-          },
-          file.createReadStream({ autoClose: false }),
-          signal,
-        );
-      } finally {
-        await file.close();
-      }
-      await finishTrialCaptureFile(pool, scope, {
-        hash,
-        index,
-        token: reserved.transfer.id,
-        success: true,
+      await uploadCapturedFiles({
+        store,
+        bucket: config.S3_BUCKET,
+        transfer: {
+          prefix: trialCapturePrefix(manifest),
+          staging: trialCaptureStaging(manifest, hash),
+          // The reservation above already charged this group.
+          grant: () => Promise.resolve(),
+        },
+        directory: join(captured.directory, 'files'),
+        files,
+        signal,
       });
+      await finish(true);
     } catch (error) {
-      await finishTrialCaptureFile(pool, scope, {
-        hash,
-        index,
-        token: reserved.transfer.id,
-        success: false,
-      });
+      await finish(false);
       throw error;
     }
   }

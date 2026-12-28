@@ -3,7 +3,7 @@ import { mkdir } from 'node:fs/promises';
 import type { Database } from '../../../../database/connection.ts';
 import { InvariantError, canonicalJson, toJsonValue } from '@malm/contracts';
 import type { ObjectStore } from '@malm/object-storage';
-import { trialCaptureStaging } from './verify.ts';
+import { trialCapturePrefix, trialCaptureStaging } from './verify.ts';
 import { sandboxProofSchema } from '@malm/eval-contracts';
 import type { ControllerScope } from '@malm/eval-contracts';
 import { readAcknowledgedTrialCapture, releaseCapturedTrial } from './plans-release.ts';
@@ -69,11 +69,13 @@ const deleteCaptureStaging = async (
   if (capture.active || !capture.manifest || !capture.sha256) {
     throw new InvariantError('Staging cleanup requires a closed, acknowledged capture.');
   }
-  for (const file of capture.completed) {
-    await store.deleteStaging({
-      bucket: config.S3_BUCKET,
-      key: trialCaptureStaging(capture.manifest, capture.sha256, file),
-    });
+  const staging = `${trialCapturePrefix(capture.manifest)}/staging/${trialCaptureStaging(capture.manifest, capture.sha256)}`;
+  for (const { index } of capture.completed) {
+    const file = capture.manifest.files[index];
+    if (!file) {
+      throw new InvariantError('Staging cleanup requires a file of the sealed manifest.');
+    }
+    await store.deleteStaging({ bucket: config.S3_BUCKET, key: `${staging}/${file.sha256}` });
   }
 };
 
