@@ -4,7 +4,7 @@ import { errorCode } from '@malm/os-compat';
 import { writeFileAtomic } from '../files.ts';
 import { pathIsFile, serverDirectory } from './state.ts';
 
-/** The organization API key `up` saved for this CLI; the local server never uses the keychain. */
+/** The organization API key `up` saved for this CLI. */
 export const serverApiKeyPath = (): string => join(serverDirectory(), 'api-key');
 
 /** Saved user-only (0600) by the atomic writer. */

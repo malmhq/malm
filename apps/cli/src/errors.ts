@@ -46,12 +46,12 @@ export const cliErrors = {
       hint: 'Run malm --help or the relevant command --help for valid usage.',
       exitCode: 2,
     }),
-  credentialStoreUnavailable: (cause: string): CliError =>
+  credentialStoreUnavailable: (path: string, cause: string): CliError =>
     new CliError({
       code: 'CREDENTIAL_STORE_UNAVAILABLE',
-      message: 'The secure credential store is unavailable',
-      details: { cause },
-      hint: 'Check access to the system credential store and try again. On a headless host with no keychain, skip login: set MALM_API_KEY to an organization API key (and MALM_API_ORIGIN to your server).',
+      message: 'The sign-in file could not be used',
+      details: { path, cause },
+      hint: `Make '${path}' and its folder writable by this user, or set MALM_HOME to a folder that is. To skip login, set MALM_API_KEY to an organization API key (and MALM_API_ORIGIN to your server).`,
     }),
   internal: (): CliError =>
     new CliError({

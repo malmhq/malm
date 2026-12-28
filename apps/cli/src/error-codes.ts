@@ -30,7 +30,7 @@ export const cliErrorCodes = {
   CREDENTIAL_BUSY: 'Another malm process is already updating this sign-in.',
   CREDENTIAL_CHANGED: 'The saved sign-in changed while this command ran.',
   CREDENTIAL_INVALID: 'The selected secure credential is invalid.',
-  CREDENTIAL_STORE_UNAVAILABLE: 'The secure credential store is unavailable.',
+  CREDENTIAL_STORE_UNAVAILABLE: 'The saved sign-in file cannot be used.',
   CREDENTIAL_UNAVAILABLE: 'The selected secure credential is unavailable.',
   DEVICE_CODE_EXPIRED: 'The login code expired before it was approved.',
   DEVICE_LOGIN_DENIED: 'The login was denied in the browser.',

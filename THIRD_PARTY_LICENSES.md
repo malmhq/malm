@@ -451,7 +451,6 @@ Not covered yet: advisories for Python packages, unpinned transitive Python depe
 | pnpm workspace | @js-sdsl/ordered-map | 4.4.2 | MIT |
 | pnpm workspace | @lukeed/ms | 2.0.2 | MIT |
 | pnpm workspace | @malmhq/design-system | 0.7.0 | Apache-2.0 |
-| pnpm workspace | @napi-rs/keyring | 2.1.3 | MIT |
 | pnpm workspace | @noble/ciphers | 2.4.0 | MIT |
 | pnpm workspace | @noble/hashes | 2.4.0 | MIT |
 | pnpm workspace | @opentelemetry/api | 1.10.0 | Apache-2.0 |

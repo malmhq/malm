@@ -18,7 +18,7 @@ import {
 
 export type SavedAccount = z.infer<typeof savedAccountSchema>;
 
-/** The exact keyring entry for one origin-bound profile. */
+/** The exact entry for one origin-bound profile. */
 export const profileEntryName = (origin: string, profile: string) =>
   `account:${createHash('sha256').update(origin).digest('hex')}:${profile}`;
 export const assertOrganization = (expected: string | undefined, actual: string) => {
@@ -152,7 +152,7 @@ const savedAccountKey = async (
 };
 
 /**
- * The local server never uses the keychain: `malm server up` saved its organization
+ * The local server needs no saved login: `malm server up` saved its organization
  * API key in a user-only file. Undefined when `origin` is some other server.
  */
 const localServerKey = async (origin: string, organization: string | undefined) => {

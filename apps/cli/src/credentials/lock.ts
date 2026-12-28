@@ -7,7 +7,7 @@ import { acquirePidLock } from '../pid-lock.ts';
 
 const WAIT_LIMIT_MILLISECONDS = 30_000;
 /**
- * Well above a 30 s refresh plus a slow keychain prompt; an older lock outlived its
+ * Well above a 30 s refresh plus an older lock outlived its
  * holder even if its pid was reused.
  */
 const STALE_AFTER_MILLISECONDS = 300_000;

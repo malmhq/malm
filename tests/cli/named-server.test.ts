@@ -1,10 +1,9 @@
 /**
  * #870, through the built CLI: local servers stand in for a hosted and a staging server.
- * Each child has a temporary HOME, one file as the keychain every MALM_HOME shares and no
- * host name lookups.
+ * Each child has a temporary HOME and no host name lookups.
  */
 import { execFile } from 'node:child_process';
-import { copyFile, mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import { chmod, copyFile, mkdir, mkdtemp, rm, stat } from 'node:fs/promises';
 import { createServer, type Server } from 'node:http';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -71,7 +70,6 @@ const run = async (home: string, args: string[], env: Record<string, string> = {
         PATH: process.env['PATH'],
         HOME: scratch,
         MALM_HOME: join(scratch, home),
-        FAKE_KEYRING: join(scratch, 'keyring.json'),
         FIXTURE_KEY: 'fixture-only-key',
         ...env,
       },
@@ -163,7 +161,10 @@ test('a reused home keeps its own server after another home signs in elsewhere',
 
   // Logout elsewhere, even naming the other home's server, leaves this home's record.
   await logout('default', '--api-origin', staging.origin, '--allow-loopback-http');
-  expect(await malm('test', ['whoami'])).toMatchObject({ error: { code: 'NOT_SIGNED_IN' } });
+  expect(await malm('test', ['whoami'])).toMatchObject({
+    ok: true,
+    data: { origin: staging.origin },
+  });
   expect(await remove('default')).toMatchObject({ server: hosted.origin });
 
   // Logout here clears it.
@@ -171,33 +172,40 @@ test('a reused home keeps its own server after another home signs in elsewhere',
   expect(await remove('test')).toMatchObject(originRequired);
 }, 300_000);
 
-test('a login made before the home recorded its server is adopted once', async () => {
-  await login('old', staging);
-  const keyring = join(scratch, 'keyring.json');
-  const index = join(scratch, 'old/credentials/profiles.json');
-  const storeServer = async ({ origin }: typeof hosted) => {
-    const entries = jsonObjectSchema.parse(parseJson(await readFile(keyring, 'utf8')));
-    await writeFile(
-      keyring,
-      JSON.stringify({
-        ...entries,
-        'malm-cli-profile/server:default': JSON.stringify({
-          origin,
-          chosen_at: '2026-01-01T00:00:00.000Z',
-        }),
-      }),
-    );
-  };
-  // What the earlier CLI left: the entry in the shared store, listed in the home, no record.
-  await storeServer(staging);
-  const listed = parseJson(await readFile(index, 'utf8'));
-  expect.assert(Array.isArray(listed));
-  await writeFile(index, JSON.stringify([...listed, 'server:default']));
-  await rm(join(scratch, 'old/credentials/servers.json'));
+test('the login is one private file, gone at logout and refused when others can read it', async () => {
+  await login('file', hosted);
+  const folder = join(scratch, 'file/credentials');
+  const file = join(folder, 'logins.json');
+  expect((await stat(folder)).mode & 0o777).toBe(0o700);
+  expect((await stat(file)).mode & 0o777).toBe(0o600);
 
-  expect(await remove('old')).toMatchObject({ ok: true, server: staging.origin });
-  await storeServer(hosted);
-  expect(await remove('old')).toMatchObject({ ok: true, server: staging.origin });
-  await logout('old');
-  expect(await remove('old')).toMatchObject(originRequired);
+  await chmod(file, 0o644);
+  expect(await malm('file', ['whoami'])).toMatchObject({
+    ok: false,
+    error: { code: 'CREDENTIAL_STORE_UNAVAILABLE', hint: `Run chmod 600 '${file}', then retry.` },
+  });
+  await chmod(file, 0o600);
+  expect(await malm('file', ['whoami'])).toMatchObject({ ok: true });
+
+  expect(await logout('file')).toMatchObject({ ok: true, data: { signed_out: true } });
+  await expect(stat(file)).rejects.toMatchObject({ code: 'ENOENT' });
+}, 300_000);
+
+test('logins made at the same time are all kept', async () => {
+  const profiles = ['a', 'b', 'c', 'd'];
+  const signIn = (profile: string) =>
+    malm('race', [
+      '--api-origin',
+      hosted.origin,
+      '--allow-loopback-http',
+      '--profile',
+      profile,
+      'login',
+      '--api-key-env',
+      'FIXTURE_KEY',
+    ]);
+  await Promise.all(profiles.map(signIn));
+  for (const profile of profiles) {
+    expect(await malm('race', ['--profile', profile, 'whoami'])).toMatchObject({ ok: true });
+  }
 }, 300_000);
