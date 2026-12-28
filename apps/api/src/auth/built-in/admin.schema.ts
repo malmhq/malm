@@ -10,6 +10,8 @@ export const authAdminConfigSchema = z
     BETTER_AUTH_URL: z.url(),
     /** Where invitation links open when the web app has its own origin. */
     WEB_APP_ORIGIN: blankIsUnset(z.url()),
+    LOCAL_SIGN_IN: z.enum(['0', '1']).default('0'),
+    BILLING_TAB: z.enum(['0', '1']).default('0'),
     ...smtpShape,
   })
   .superRefine(checkSmtp);
@@ -55,7 +57,12 @@ const unlockArgsSchema = z
   .object({ command: z.literal('unlock'), email: operatorEmailSchema })
   .strict();
 
+const signInTokenArgsSchema = z
+  .object({ command: z.literal('sign-in-token'), org: z.uuid() })
+  .strict();
+
 export const adminCommandSchema = z.discriminatedUnion('command', [
+  signInTokenArgsSchema,
   createAdminArgsSchema,
   inviteArgsSchema,
   resetLinkArgsSchema,

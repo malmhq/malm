@@ -91,6 +91,14 @@ manage keys. The routes are in `api-key-routes.ts` and the rules in `api-key.ts`
 - Identity tables live in the `auth` schema (`database/schema.ts`). Other
   runtime roles get no access, and startup refuses an auth pool that is not
   `malm_auth` (`checkAuthRole` in `index.ts`).
+- One-time sign-in (`local-sign-in.ts`) is off unless `LOCAL_SIGN_IN=1`, which only `malm server up`
+  sets, and only with no public origin, publish address or `TRUSTED_PROXY`; a Billing tab (Malm
+  Cloud) keeps it off too. No request header can turn it on. The address must also be plain http on
+  loopback with no separate web app origin. Only the operator command `sign-in-token`, run inside
+  the API container, mints a token: single use, two minutes, stored hashed, for the organization's
+  owner. `/local-sign-in` requires the server's own `Origin`, leads only to the hand-off dialogs,
+  keeps a locked account locked, rate limits its own page's tries and makes the same session a
+  password does.
 
 ## Tests
 

@@ -40,4 +40,5 @@ test.skipIf(!dbUrl)('a protocol-relative or backslash path is not followed', asy
   };
   expect(await signInTo('//evil.test/x')).toBe(`${appOrigin}/evaluations`);
   expect(await signInTo('/\\evil.test/x')).toBe(`${appOrigin}/evaluations`);
+  expect(await signInTo('/.//evil.test/x')).toBe(`${appOrigin}/evaluations`);
 });

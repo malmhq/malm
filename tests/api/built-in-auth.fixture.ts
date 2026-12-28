@@ -43,7 +43,8 @@ export const secret = 'built-in-auth-integration-secret-32-chars';
 
 export const password = 'integration-test';
 
-export const usage = 'Usage: auth:admin <create-admin|invite|reset-link|unlock> [--flag value ...]';
+export const usage =
+  'Usage: auth:admin <create-admin|invite|reset-link|unlock|sign-in-token> [--flag value ...]';
 
 export const suffix = uuid().slice(0, 8);
 

@@ -12,6 +12,11 @@ import {
   type AuthContext,
   type CommandContext,
 } from './admin-shared.ts';
+import {
+  localSignInLifetimeSeconds,
+  localSignInPrefix,
+  newLocalSignInToken,
+} from './local-sign-in.ts';
 
 const findInviter = async (context: AuthContext, organizationId: string) => {
   const rows = await context.adapter.findMany({
@@ -141,4 +146,30 @@ export const unlock = async (
   }
   await instance.unlockAccount(email);
   return { command: 'unlock', email, unlocked: true };
+};
+
+/** The token `malm` hands to the person's browser to sign the local owner in once. */
+export const signInToken = async (
+  { instance }: CommandContext,
+  { org }: Extract<AdminCommand, { command: 'sign-in-token' }>,
+) => {
+  // The endpoint that would take the token decides.
+  if (!instance.auth.options.plugins.some(({ id }) => id === 'malm-local-sign-in')) {
+    throw new AdminError(
+      'LOCAL_SERVER_ONLY',
+      'A one-time sign-in exists only on a server no other machine can reach.',
+    );
+  }
+  const context = await instance.auth.$context;
+  const owner = await findInviter(context, org);
+  if (!owner || !rolesIn(owner.role).includes('owner')) {
+    throw new AdminError('USER_NOT_FOUND', 'The organization has no owner.');
+  }
+  const token = newLocalSignInToken();
+  await context.internalAdapter.createVerificationValue({
+    identifier: `${localSignInPrefix}${token}`,
+    value: owner.userId,
+    expiresAt: new Date(Date.now() + localSignInLifetimeSeconds * 1000),
+  });
+  return { command: 'sign-in-token', token, expiresInSeconds: localSignInLifetimeSeconds };
 };

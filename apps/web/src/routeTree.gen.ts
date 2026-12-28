@@ -13,6 +13,7 @@ import { Route as AuthenticatedRouteImport } from './routes/_authenticated'
 import { Route as AcceptInvitationRouteImport } from './routes/accept-invitation'
 import { Route as DeviceRouteImport } from './routes/device'
 import { Route as JoinOrganizationRouteImport } from './routes/join-organization'
+import { Route as LocalSignInRouteImport } from './routes/local-sign-in'
 import { Route as ResetPasswordRouteImport } from './routes/reset-password'
 import { Route as SignInRouteImport } from './routes/sign-in'
 import { Route as AuthenticatedIndexRouteImport } from './routes/_authenticated/index'
@@ -53,6 +54,11 @@ const DeviceRoute = DeviceRouteImport.update({
 const JoinOrganizationRoute = JoinOrganizationRouteImport.update({
   id: '/join-organization',
   path: '/join-organization',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const LocalSignInRoute = LocalSignInRouteImport.update({
+  id: '/local-sign-in',
+  path: '/local-sign-in',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ResetPasswordRoute = ResetPasswordRouteImport.update({
@@ -188,6 +194,7 @@ export interface FileRoutesByFullPath {
   '/accept-invitation': typeof AcceptInvitationRoute
   '/device': typeof DeviceRoute
   '/join-organization': typeof JoinOrganizationRoute
+  '/local-sign-in': typeof LocalSignInRoute
   '/reset-password': typeof ResetPasswordRoute
   '/sign-in': typeof SignInRoute
   '/$': typeof AuthenticatedSplatRoute
@@ -214,6 +221,7 @@ export interface FileRoutesByTo {
   '/accept-invitation': typeof AcceptInvitationRoute
   '/device': typeof DeviceRoute
   '/join-organization': typeof JoinOrganizationRoute
+  '/local-sign-in': typeof LocalSignInRoute
   '/reset-password': typeof ResetPasswordRoute
   '/sign-in': typeof SignInRoute
   '/$': typeof AuthenticatedSplatRoute
@@ -240,6 +248,7 @@ export interface FileRoutesById {
   '/accept-invitation': typeof AcceptInvitationRoute
   '/device': typeof DeviceRoute
   '/join-organization': typeof JoinOrganizationRoute
+  '/local-sign-in': typeof LocalSignInRoute
   '/reset-password': typeof ResetPasswordRoute
   '/sign-in': typeof SignInRoute
   '/_authenticated/$': typeof AuthenticatedSplatRoute
@@ -270,6 +279,7 @@ export interface FileRouteTypes {
     | '/accept-invitation'
     | '/device'
     | '/join-organization'
+    | '/local-sign-in'
     | '/reset-password'
     | '/sign-in'
     | '/$'
@@ -296,6 +306,7 @@ export interface FileRouteTypes {
     | '/accept-invitation'
     | '/device'
     | '/join-organization'
+    | '/local-sign-in'
     | '/reset-password'
     | '/sign-in'
     | '/$'
@@ -321,6 +332,7 @@ export interface FileRouteTypes {
     | '/accept-invitation'
     | '/device'
     | '/join-organization'
+    | '/local-sign-in'
     | '/reset-password'
     | '/sign-in'
     | '/_authenticated/$'
@@ -350,6 +362,7 @@ export interface RootRouteChildren {
   AcceptInvitationRoute: typeof AcceptInvitationRoute
   DeviceRoute: typeof DeviceRoute
   JoinOrganizationRoute: typeof JoinOrganizationRoute
+  LocalSignInRoute: typeof LocalSignInRoute
   ResetPasswordRoute: typeof ResetPasswordRoute
   SignInRoute: typeof SignInRoute
 }
@@ -382,6 +395,13 @@ declare module '@tanstack/react-router' {
       path: '/join-organization'
       fullPath: '/join-organization'
       preLoaderRoute: typeof JoinOrganizationRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/local-sign-in': {
+      id: '/local-sign-in'
+      path: '/local-sign-in'
+      fullPath: '/local-sign-in'
+      preLoaderRoute: typeof LocalSignInRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/reset-password': {
@@ -639,6 +659,7 @@ const rootRouteChildren: RootRouteChildren = {
   AcceptInvitationRoute: AcceptInvitationRoute,
   DeviceRoute: DeviceRoute,
   JoinOrganizationRoute: JoinOrganizationRoute,
+  LocalSignInRoute: LocalSignInRoute,
   ResetPasswordRoute: ResetPasswordRoute,
   SignInRoute: SignInRoute,
 }

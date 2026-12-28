@@ -1,12 +1,14 @@
 import { spawn } from 'node:child_process';
-import { mkdtemp, rm } from 'node:fs/promises';
+import { existsSync, readFileSync, statSync } from 'node:fs';
+import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { sql } from 'drizzle-orm';
-import { afterAll, beforeAll, expect, test, vi } from 'vitest';
+import { afterAll, beforeAll, expect, onTestFinished, test, vi } from 'vitest';
 import { savePlanLogin } from '../support/plan-login.fixture.ts';
 import { dbUrl } from '../support/disposable-postgres.fixture.ts';
+import { openedSchema } from './connect.schema.ts';
 import { fixture, headers, orgA, useSecretSuite } from './secret-suite.fixture.ts';
 
 useSecretSuite();
@@ -21,11 +23,13 @@ beforeAll(async () => {
 afterAll(() => rm(home, { recursive: true, force: true }));
 
 /** One run of the built CLI, as an agent sees it: every stdout line, the envelope last. */
-const malm = (...argv: string[]) => {
+const malm = (...argv: string[]) => run({ home, path: process.env['PATH'] }, argv);
+
+const run = ({ home, path }: { home: string; path: string | undefined }, argv: string[]) => {
   let printed = '';
   const child = spawn(process.execPath, [cli, '--json', ...argv], {
     env: {
-      PATH: process.env['PATH'],
+      PATH: path,
       HOME: home,
       MALM_HOME: home,
       MALM_API_ORIGIN: fixture().origin,
@@ -34,6 +38,10 @@ const malm = (...argv: string[]) => {
   });
   child.stdout.on('data', (chunk) => {
     printed += String(chunk);
+  });
+  let logged = '';
+  child.stderr.on('data', (chunk) => {
+    logged += String(chunk);
   });
   const ended = new Promise<number | null>((resolve) => {
     child.on('close', resolve);
@@ -45,7 +53,7 @@ const malm = (...argv: string[]) => {
       .map((line): unknown => JSON.parse(line));
     return { exitCode, lines, envelope: lines.at(-1) };
   });
-  return { ended, printed: () => printed };
+  return { ended, printed: () => printed, errors: () => logged, kill: child.kill.bind(child) };
 };
 
 /** What the web dialogs do: the person's own save, never through the CLI. */
@@ -218,4 +226,123 @@ test.skipIf(!dbUrl)('a disabled chosen key leaves the other one to choose', asyn
   expect((await malm('sandboxes', 'connect', 'slashinfra').ended).envelope).toMatchObject({
     data: { status: 'saved', next_action: { argv } },
   });
+});
+
+const token = 'one-time-sign-in-token-sentinel';
+
+/** A `malm server up` of this API, with a Docker and a browser opener that record their calls. */
+const localServer = async (recorded: object = {}, { openerExit = 0 } = {}) => {
+  const root = await mkdtemp(join(tmpdir(), 'malm-local-'));
+  onTestFinished(() => rm(root, { recursive: true, force: true }));
+  const bin = join(root, 'bin');
+  await mkdir(join(root, 'server'), { recursive: true });
+  await mkdir(bin);
+  const { origin } = fixture();
+  await writeFile(
+    join(root, 'server', 'state.json'),
+    JSON.stringify({
+      schema_version: 2,
+      runtime: 'compose',
+      status: 'ready',
+      port: Number(new URL(origin).port),
+      origin,
+      profile: 'local',
+      ...recorded,
+    }),
+  );
+  const script = async (name: string, body: string) =>
+    writeFile(join(bin, name), `#!${process.execPath}\nconst fs = require('node:fs');\n${body}`, {
+      mode: 0o755,
+    });
+  const calls = join(root, 'calls');
+  await script(
+    'docker',
+    `fs.appendFileSync(${JSON.stringify(calls)}, process.argv.slice(2).join(' ') + '\\n');
+     console.log(JSON.stringify({ command: 'sign-in-token', token: ${JSON.stringify(token)} }));`,
+  );
+  const opened = join(root, 'opened');
+  const open = `const file = process.argv[2];
+    fs.writeFileSync(${JSON.stringify(opened)}, JSON.stringify({
+      args: process.argv.slice(2), mode: fs.statSync(file).mode & 0o777, page: fs.readFileSync(file, 'utf8'),
+    }));
+    process.exit(${String(openerExit)});`;
+  await script('open', open);
+  await script('xdg-open', open);
+  return { env: { home: root, path: `${bin}:${process.env['PATH'] ?? ''}` }, calls, opened };
+};
+
+test.skipIf(!dbUrl)(
+  'on the local server --wait opens the browser signed in and prints the token nowhere',
+  async () => {
+    const { env, calls, opened } = await localServer();
+    const waiting = run(env, ['secrets', 'connect', 'local-api', '--wait', '30']);
+    await vi.waitFor(
+      () => {
+        expect(existsSync(opened)).toBe(true);
+        expect(statSync(opened).size).toBeGreaterThan(0);
+      },
+      { timeout: 15_000 },
+    );
+    const page = openedSchema.parse(JSON.parse(readFileSync(opened, 'utf8')));
+    const [file] = page.args;
+    expect(page.mode).toBe(0o600);
+    expect(page.args.join(' ')).not.toContain(token);
+    const target = `${fixture().origin}/local-sign-in#token=${token}&to=${encodeURIComponent('/settings/secrets?add=local-api')}`;
+    expect(page.page).toContain(JSON.stringify(target));
+    await personSaves('local-api', 'trial');
+    const done = await waiting.ended;
+    expect(done.exitCode).toBe(0);
+    expect(waiting.printed()).not.toContain(token);
+    expect(waiting.errors()).not.toContain(token);
+    expect(readFileSync(calls, 'utf8')).toContain('sign-in-token --org');
+    expect(readFileSync(calls, 'utf8')).not.toContain(token);
+    expect(existsSync(file)).toBe(false);
+  },
+  30_000,
+);
+
+test.skipIf(!dbUrl)('no browser is opened for a server others can reach', async () => {
+  const { env, calls, opened } = await localServer({ public_origin: 'https://malm.example.com' });
+  await run(env, ['secrets', 'connect', 'shared-api', '--wait', '1']).ended;
+  expect(existsSync(opened)).toBe(false);
+  expect(existsSync(calls)).toBe(false);
+});
+
+/** The file the browser opener was given, once the wait has started. */
+const openedFile = async (opened: string, waiting: { printed: () => string }) => {
+  await vi.waitFor(
+    () => {
+      expect(waiting.printed()).toContain('"event":"progress"');
+    },
+    { timeout: 15_000 },
+  );
+  return openedSchema.parse(JSON.parse(readFileSync(opened, 'utf8'))).args[0];
+};
+
+test.skipIf(!dbUrl)('closing the terminal removes the sign-in file', async () => {
+  const { env, opened } = await localServer();
+  const waiting = run(env, ['secrets', 'connect', 'hangup-api', '--wait', '30']);
+  const file = await openedFile(opened, waiting);
+  expect(existsSync(file)).toBe(true);
+  waiting.kill('SIGHUP');
+  await vi.waitFor(() => {
+    expect(existsSync(file)).toBe(false);
+  });
+});
+
+test.skipIf(!dbUrl)('it does not say a browser opened when the opener failed', async () => {
+  const { env, opened } = await localServer({}, { openerExit: 3 });
+  const waiting = run(env, ['secrets', 'connect', 'no-browser-api', '--wait', '1']);
+  const file = await openedFile(opened, waiting);
+  await waiting.ended.catch(() => null);
+  expect(waiting.printed()).not.toContain('signed in');
+  expect(existsSync(file)).toBe(false);
+});
+
+test.skipIf(!dbUrl)('a server record that cannot be read does not stop the wait', async () => {
+  const { env } = await localServer();
+  await writeFile(join(env.home, 'server', 'state.json'), 'not json');
+  const waiting = run(env, ['secrets', 'connect', 'bad-record-api', '--wait', '1']);
+  await waiting.ended.catch(() => null);
+  expect(waiting.printed()).toContain('CONNECT_WAIT_TIMED_OUT');
 });

@@ -1,10 +1,16 @@
 import { execFileSync } from 'node:child_process';
 import { readFileSync, existsSync, mkdtempSync, rmSync } from 'node:fs';
-import { request as httpRequest, type IncomingMessage, type ServerResponse } from 'node:http';
+import {
+  createServer as createPlainServer,
+  request as httpRequest,
+  type IncomingMessage,
+  type ServerResponse,
+} from 'node:http';
 import { createServer } from 'node:https';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { sql } from 'drizzle-orm';
+import { expect } from 'vitest';
 import type { Browser } from 'playwright';
 import { v4 as uuid } from 'uuid';
 import { adminResetOutputSchema } from '../api/built-in-auth.schema.ts';
@@ -171,12 +177,52 @@ const shapeExecution = async (
  */
 export type WebAppStack = Awaited<ReturnType<typeof startWebAppStack>>;
 
-/** `mail: false` is a server with no mail settings: no emailed codes, so people use passwords. */
+const freePort = async () => {
+  const probe = createPlainServer();
+  await new Promise<void>((done) => probe.listen(0, '127.0.0.1', done));
+  const address = probe.address();
+  await new Promise((done) => probe.close(done));
+  expect.assert(address && typeof address !== 'string');
+  return address.port;
+};
+
+/** Where the two stacks differ: the hosted one serves the app on an origin of its own. */
+const site = async (loopback?: boolean, published?: boolean) => {
+  if (!loopback) {
+    return {
+      port: 0,
+      baseUrl: apiOrigin,
+      auth: { webAppOrigin: appOrigin },
+      webApp: { origin: appOrigin },
+      files: {},
+      env: { WEB_APP_ORIGIN: appOrigin },
+    };
+  }
+  const port = await freePort();
+  return {
+    port,
+    baseUrl: `http://127.0.0.1:${String(port)}`,
+    auth: { localSignIn: !published },
+    webApp: {},
+    files: { webAppDirectory: dist },
+    env: { LOCAL_SIGN_IN: published ? '0' : '1' },
+  };
+};
+
+/**
+ * `mail: false` is a server with no mail settings: no emailed codes, so people use passwords.
+ * `loopback: true` is the local server's shape: the API serves the app on one plain-http address.
+ */
 export const startWebAppStack = async ({
   mail = true,
+  loopback,
+  published,
   ...server
 }: {
   mail?: boolean;
+  loopback?: boolean;
+  /** A loopback-addressed server that `server up` also published to the network. */
+  published?: boolean;
   billingTab?: boolean;
   claudeClient?: NonNullable<Parameters<typeof buildServers>[0]['claudeClient']>;
   logger?: Parameters<typeof buildServers>[0]['logger'];
@@ -210,11 +256,12 @@ export const startWebAppStack = async ({
   const bucket = 'web-app-fixture';
   const s3 = await startFakeS3(bucket);
   const smtp = await startFakeSmtp();
+  const { port, baseUrl, auth, webApp, files, env } = await site(loopback, published);
   const builtInAuth = await createBuiltInAuth({
     databaseUrl: roleUrl('malm_auth'),
     secret,
-    baseUrl: apiOrigin,
-    webAppOrigin: appOrigin,
+    baseUrl,
+    ...auth,
     ...(mail
       ? { mail: createMailer(smtp.settings, () => undefined, { rejectUnauthorized: false }) }
       : {}),
@@ -222,7 +269,12 @@ export const startWebAppStack = async ({
   const servers = await buildServers({
     pool: runtime,
     builtInAuth: { handler: builtInAuth.handler, emailCode: mail },
-    webApp: { origin: appOrigin, apiOrigin, verifySession: builtInAuth.verifySession },
+    webApp: {
+      ...webApp,
+      apiOrigin: baseUrl,
+      verifySession: builtInAuth.verifySession,
+    },
+    ...files,
     storage: { store: s3.store, bucket },
     secrets: secretCipher({ active: 'test', keys: { test: 'ab'.repeat(32) } }),
     ...server,
@@ -239,9 +291,7 @@ export const startWebAppStack = async ({
       requireAdmin: builtInAuth.requireCliAdmin,
     },
   });
-  const apiPort = Number(
-    new URL(await servers.publicApi.listen({ host: '127.0.0.1', port: 0 })).port,
-  );
+  const apiPort = Number(new URL(await servers.publicApi.listen({ host: '127.0.0.1', port })).port);
   const edge = createServer(selfSignedCert(certDirectory), (from, to) => {
     if (from.headers.host?.startsWith('api.')) {
       proxy(apiPort, from, to);
@@ -347,14 +397,17 @@ export const startWebAppStack = async ({
     };
   };
 
-  /** The operator's `reset-link`, run as on the server. */
-  const resetLink = async (email: string) => {
-    const result = await runAuthAdmin(['reset-link', '--email', email], {
+  /** One operator command, run as inside the API container. */
+  const operator = (argv: string[]) =>
+    runAuthAdmin(argv, {
       AUTH_DATABASE_URL: roleUrl('malm_auth'),
       BETTER_AUTH_SECRET: secret,
-      BETTER_AUTH_URL: apiOrigin,
-      WEB_APP_ORIGIN: appOrigin,
+      BETTER_AUTH_URL: baseUrl,
+      ...env,
     });
+
+  const resetLink = async (email: string) => {
+    const result = await operator(['reset-link', '--email', email]);
     if (!result.ok) {
       throw new Error(JSON.stringify(result));
     }
@@ -362,6 +415,19 @@ export const startWebAppStack = async ({
   };
 
   return {
+    operator,
+    /** Every one-time token row, as the database holds it. */
+    verificationRows: async () => {
+      const { rows } = await admin.execute(
+        sql`SELECT to_jsonb(v)::text AS row FROM auth.verification v`,
+      );
+      return rows.map((row) => String(row['row']));
+    },
+    expireVerifications: async () => {
+      await admin.execute(
+        sql`UPDATE auth.verification SET expires_at = now() - interval '1 second'`,
+      );
+    },
     admin,
     resetLink,
     /** Chromium flags that send both hosts to the one HTTPS listener. */

@@ -70,6 +70,12 @@ export const adminCreateResultSchema = z.looseObject({
   apiKey: apiKeySchema,
 });
 
+/** The one JSON line `sign-in-token` prints. */
+export const signInTokenResultSchema = z.looseObject({
+  command: z.literal('sign-in-token'),
+  token: z.string().regex(/^[A-Za-z0-9_-]+$/u),
+});
+
 /** The one JSON line `create-admin` prints on stderr when it fails. Never contains the link. */
 export const adminErrorSchema = z.looseObject({
   code: z.string().min(1),
