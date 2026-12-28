@@ -5,6 +5,7 @@ import type { controllerTrialCheckpointSchema } from '@malm/eval-contracts';
 import type { z } from 'zod';
 import type { controllerCaptureWork } from './work.ts';
 import { verifyNativeFiles } from '../../../execution-workers/evidence/native/files.ts';
+import { verifySealedFiles } from './transfers.ts';
 import { capturePrefix } from '../../../execution-workers/evidence/allocation.ts';
 
 export const trialCapturePrefix = (manifest: z.infer<typeof controllerTrialCheckpointSchema>) =>
@@ -31,7 +32,6 @@ export const verifyTrialCapture = async ({
   manifest,
   work,
   hash,
-  uploaded,
   signal,
 }: {
   store: ObjectStore;
@@ -39,18 +39,20 @@ export const verifyTrialCapture = async ({
   manifest: z.infer<typeof controllerTrialCheckpointSchema>;
   work: Awaited<ReturnType<typeof controllerCaptureWork>>;
   hash: string;
-  uploaded: { index: number; transfer_id: string }[];
   signal: AbortSignal;
 }) => {
   const canonical = canonicalJson(toJsonValue(manifest));
   if (canonical.hash !== hash) {
     throw new ObjectStoreError('object_metadata_corrupt');
   }
-  // A file is recorded as uploaded only once its bytes are checked and sealed.
-  const recorded = new Set(uploaded.map((entry) => entry.index));
-  if (manifest.files.some((_, index) => !recorded.has(index))) {
-    throw new ObjectStoreError('object_metadata_corrupt');
-  }
+  // Never trust the upload record: every listed file must be sealed, whole and unchanged.
+  await verifySealedFiles({
+    store,
+    bucket,
+    prefix: trialCapturePrefix(manifest),
+    files: manifest.files,
+    signal,
+  });
   const { outcomes } = await verifyNativeFiles({
     store,
     bucket,

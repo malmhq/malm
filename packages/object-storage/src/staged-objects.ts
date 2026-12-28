@@ -82,7 +82,7 @@ export const deleteStaging = async (
 ) => {
   const { bucket, key } = objectReferenceSchema.parse(input);
   if (
-    !/^orgs\/[A-Za-z0-9_-]+\/evaluations\/[A-Za-z0-9_-]+\/executions\/[A-Za-z0-9_-]+\/staging\/trials\/[A-Za-z0-9_-]+\/\d+\/[a-f0-9]{64}\/\d+\/[A-Za-z0-9_-]+$/u.test(
+    !/^orgs\/[A-Za-z0-9_-]+\/evaluations\/[A-Za-z0-9_-]+\/executions\/[A-Za-z0-9_-]+\/staging\/trials\/[A-Za-z0-9_-]+\/\d+\/[a-f0-9]{64}\/[a-f0-9]{64}$/u.test(
       key,
     )
   ) {

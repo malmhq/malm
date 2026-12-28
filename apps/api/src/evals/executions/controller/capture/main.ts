@@ -111,7 +111,6 @@ const verifyCaptureOnce = async (attempt: CaptureAttempt) => {
         manifest: captured.manifest,
         work: reserved.work,
         hash,
-        uploaded: reserved.state.completed,
         signal,
       }),
     scope,
