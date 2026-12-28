@@ -162,7 +162,7 @@ export const claimAutomaticReviewCandidate = (
       automatic_trial_id: trial,
       artifact_sha256: artifact,
       resources: automaticReviewResources,
-      saved: { active: false },
+      saved: { active: true },
     });
     await persistSavedAction(client, scope, {
       owner: { source: 'review', trial_id: trial, action },

@@ -3,6 +3,11 @@ import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 import { sql } from 'drizzle-orm';
 import { describe, expect, test, vi } from 'vitest';
+import { readControllerSavedWork } from '../../../apps/api/src/evals/executions/controller/actions/saved.ts';
+import { claimNewParentAction } from '../../../apps/api/src/evals/executions/controller/parent-claims.ts';
+import { runBoundedChild } from '../../../apps/api/src/evals/executions/controller/runtime/child.ts';
+import { publishSavedGrade } from '../../../apps/api/src/evals/executions/controller/saved/publish.ts';
+import { runSavedTrial } from '../../../apps/api/src/evals/executions/controller/saved/trial.ts';
 import { captureControllerAttempt } from '../../../apps/api/src/evals/executions/controller/capture/main.ts';
 import { controllerConfig } from '../../../apps/api/src/evals/executions/controller/config.fixture.ts';
 import { claimTrialWithinBudget } from '../../../apps/api/src/evals/executions/controller/execution-budget.ts';
@@ -18,6 +23,35 @@ import { controllerLoop } from './controller-loop.fixture.ts';
 /** A capture that never ends, as against object storage that stopped answering. */
 vi.mock('../../../apps/api/src/evals/executions/controller/capture/main.ts', () => ({
   captureControllerAttempt: vi.fn(() => new Promise(() => {})),
+}));
+// A review's files and child need a sealed release and a root-owned directory; its claim,
+// launch grant and slot are real.
+vi.mock('../../../apps/api/src/evals/executions/controller/saved/context.ts', async (original) => ({
+  ...(await original<object>()),
+  assertPrivateDirectory: vi.fn(),
+}));
+vi.mock('../../../apps/api/src/evals/executions/controller/saved/launch.ts', async (original) => ({
+  ...(await original<object>()),
+  readSavedInputs: vi.fn(() =>
+    Promise.resolve({ staged: [], invocation: {}, observe: () => Promise.resolve(null) }),
+  ),
+  planSavedLaunch: vi.fn(() => Promise.resolve({ model: null, fingerprint: 'f'.repeat(64) })),
+}));
+vi.mock('../../../apps/api/src/evals/executions/controller/saved/publish.ts', () => ({
+  publishSavedGrade: vi.fn(),
+}));
+vi.mock('../../../apps/api/src/evals/executions/controller/saved/files.ts', () => ({
+  stageControllerSavedFiles: vi.fn(),
+}));
+vi.mock(
+  '../../../apps/api/src/evals/executions/controller/runtime-directory.ts',
+  async (original) => ({
+    ...(await original<object>()),
+    reclaimTreeFromRuntime: vi.fn(),
+  }),
+);
+vi.mock('../../../apps/api/src/evals/executions/controller/runtime/child.ts', () => ({
+  runBoundedChild: vi.fn(() => Promise.resolve({ code: 0, stdout: '', stderr: '' })),
 }));
 vi.mock('../../../apps/api/src/evals/executions/controller/recovery.ts', () => ({
   recoverControllerAttempt: vi.fn(() => Promise.resolve('recovered')),
@@ -128,5 +162,84 @@ describe.skipIf(!dbUrl)('trial concurrency through PostgreSQL', () => {
     });
     expect(captureControllerAttempt).toHaveBeenCalledTimes(4);
     await rm(config.CONTROLLER_STATE_DIRECTORY, { recursive: true, force: true });
+  });
+
+  test('a review frees its slot once its reviewer exits, before its result is published', async () => {
+    const [first, second, third] = await queued(64, 3);
+    expect.assert(first && second && third);
+    await suite.admin.execute(
+      sql`UPDATE malm.executions SET config=jsonb_set(config,'{scenarios,0,expectations}','[{"id":"items","text":"It lists the items."}]'::jsonb) WHERE id=${first.execution_id}::uuid`,
+    );
+    const sealed = { key: 'captures/done.json', sha256: 'e'.repeat(64), bytes: 1 };
+    const checkpoint = JSON.stringify(sealed);
+    for (const claim of [first, second]) {
+      await suite.admin.execute(sql`UPDATE malm.attempts SET status='completed',
+        controller_id=${controller}::uuid,retention_state='released',released_at=now(),
+        checkpoint=${checkpoint}::jsonb
+        WHERE execution_id=${claim.execution_id}::uuid AND trial_id=${claim.trial_id}`);
+      await suite.admin.execute(sql`INSERT INTO malm.trial_actions
+        (execution_id,request_id,trial_id,org_id,attempt,kind,state,grade_id,native_checkpoint)
+        VALUES (${claim.execution_id}::uuid,${claim.request_id}::uuid,${claim.trial_id},
+          ${org}::uuid,1,'review','queued',uuidv7(),${checkpoint}::jsonb)`);
+    }
+    const root = await mkdtemp(join(tmpdir(), 'malm-publishing-'));
+    const config = controllerConfig({
+      CONTROLLER_ID: controller,
+      CONTROLLER_STATE_DIRECTORY: root,
+    });
+    const loop = controllerLoop({ config, pool: suite.controllerDb, store: suite.store });
+    /** The next review the controller's own pass would start, if it starts one. */
+    const claimReview = async () => {
+      const claimed = await claimNewParentAction(loop);
+      return claimed?.automatic_trial_id ? claimed : null;
+    };
+    const action = await claimReview();
+    expect.assert(action?.automatic_trial_id);
+    const reviewedTrial = action.automatic_trial_id;
+
+    // While the reviewer's sandbox may exist, nothing else starts.
+    vi.mocked(runBoundedChild).mockImplementationOnce(async () => {
+      expect(await claimReview()).toBeNull();
+      expect(await claimTrialWithinBudget(suite.controllerDb, third)).toBeNull();
+      return { code: 0, stdout: '', stderr: '' };
+    });
+    // Its result is still being published, and the other ready review starts.
+    vi.mocked(publishSavedGrade).mockImplementationOnce(async () => {
+      expect(await claimReview()).not.toBeNull();
+    });
+    const work = await readControllerSavedWork(suite.controllerDb, action.scope, reviewedTrial);
+    const [reviewed] = work.trials;
+    expect.assert(reviewed);
+    const { signal } = new AbortController();
+    await runSavedTrial(
+      {
+        config,
+        pool: suite.controllerDb,
+        store: suite.store,
+        action,
+        scope: action.scope,
+        runtime: config,
+        root,
+        reviewing: true,
+        parallel: false,
+        signal,
+        workSignal: signal,
+        trialUnit: () => 'unit',
+        failedTrials: new Set(),
+        sandboxMode: 'local',
+        sandboxProvider: null,
+        sandboxHeaderProxy: false,
+        confirm: (unit) => ({
+          kind: 'local',
+          protocol: 'controller_local_child_v1',
+          unit,
+          children_absent: true,
+          observed_at: new Date().toISOString(),
+        }),
+      },
+      reviewed,
+    );
+    expect(publishSavedGrade).toHaveBeenCalledTimes(1);
+    await rm(root, { recursive: true });
   });
 });
