@@ -9,6 +9,47 @@ breaks an existing setup. See [Versioning and stability](/project/versioning).
 
 New releases are added here automatically.
 
+## [0.9.0](https://github.com/malmhq/malm/compare/v0.8.0...v0.9.0) (2026-12-28)
+
+
+### ⚠ BREAKING CHANGES
+
+* **cli:** keep the login in a private file instead of the system keychain ([#986](https://github.com/malmhq/malm/issues/986))
+* **evals:** a blocked dry run fails with EXECUTION_BLOCKED instead of the first blocker's code.
+
+### Features
+
+* **auth:** open the local server signed in while connect --wait waits ([#973](https://github.com/malmhq/malm/issues/973)) ([474e6f2](https://github.com/malmhq/malm/commit/474e6f2780ed74f6ff2339f0dd154cdf03842367))
+* **cli:** describe one setup flow in the Skills and docs ([#954](https://github.com/malmhq/malm/issues/954)) ([f1a5c03](https://github.com/malmhq/malm/commit/f1a5c035ea09d00aa070ab2f64d8150bbc2ac655))
+* **cli:** keep the login in a private file instead of the system keychain ([#986](https://github.com/malmhq/malm/issues/986)) ([5376892](https://github.com/malmhq/malm/commit/5376892ffb7fedc9f2be1fbbc66a1464bb61496c))
+* **evals:** make the dry run say ready or list every blocker ([#968](https://github.com/malmhq/malm/issues/968)) ([75ca603](https://github.com/malmhq/malm/commit/75ca603b91736e8daebf11806240cc385ba5e8ce))
+* let the person give a key in the browser while the CLI waits ([#967](https://github.com/malmhq/malm/issues/967)) ([a746276](https://github.com/malmhq/malm/commit/a74627635260f315da0194c2934ba003eb21d715))
+* one-prompt setup and fixes after 0.8.0 (integration) ([d0e1530](https://github.com/malmhq/malm/commit/d0e1530e5cf3800df5189200b22401936e00062b))
+* **web:** add and renew a Claude plan login with a setup token ([#985](https://github.com/malmhq/malm/issues/985)) ([d05f4eb](https://github.com/malmhq/malm/commit/d05f4eb4357a5e5cb00d5dd9e907bce9f3b29894))
+* **web:** let a new person choose to join their company organization ([#953](https://github.com/malmhq/malm/issues/953)) ([d9abb73](https://github.com/malmhq/malm/commit/d9abb73700d959abd71ae9c652e2b225f6198ecf))
+
+
+### Bug Fixes
+
+* **auth:** claim an unowned company domain after a declined invitation ([#989](https://github.com/malmhq/malm/issues/989)) ([9fb07de](https://github.com/malmhq/malm/commit/9fb07de2b098cf3fbb54e16c2c024cd372867fdc))
+* **cli:** keep Docker's reason when it reports a stopped daemon with exit code 0 ([#981](https://github.com/malmhq/malm/issues/981)) ([d494a5d](https://github.com/malmhq/malm/commit/d494a5d16e2ebdcb306a95da5f961cdd7f4f750e))
+* **cli:** keep the sign-in folder private and hide it from the server containers ([#990](https://github.com/malmhq/malm/issues/990)) ([9db9768](https://github.com/malmhq/malm/commit/9db976825441f37a90c39046bbc22b7871376cd7))
+* **cli:** make status and setup --init say only what is true ([#962](https://github.com/malmhq/malm/issues/962)) ([16e8ceb](https://github.com/malmhq/malm/commit/16e8cebd87c757ff1157747f50001cc8c3f86f12))
+* **cli:** say why Docker did not answer server up ([#959](https://github.com/malmhq/malm/issues/959)) ([27b3f9e](https://github.com/malmhq/malm/commit/27b3f9e7e87600e8c90a5d804793cc4ae8b8a6a3))
+* **evals:** block a run whose plan login needs a new sign-in ([#970](https://github.com/malmhq/malm/issues/970)) ([000701f](https://github.com/malmhq/malm/commit/000701ff92a76d03f1c1a60bee466fc09c6029f8))
+* **evals:** check each part of an analyst reply by itself and keep the reply ([#972](https://github.com/malmhq/malm/issues/972)) ([35a42f4](https://github.com/malmhq/malm/commit/35a42f4c177fb88aebcefd95749fc51df9766fb1))
+* **evals:** grade Malm-on-Malm by today's connect flow and the first stop ([#983](https://github.com/malmhq/malm/issues/983)) ([8965ea5](https://github.com/malmhq/malm/commit/8965ea5b5ca18545d32f1a22f7fb6540173b5217))
+* **evals:** grade one-prompt setup by the plan with the sign-in or its error ([#984](https://github.com/malmhq/malm/issues/984)) ([2d56ee7](https://github.com/malmhq/malm/commit/2d56ee7f5afa923c322a20b576095c832915639d))
+* **evals:** hand off with connect, also for a login that stopped working ([#975](https://github.com/malmhq/malm/issues/975)) ([b55d1ee](https://github.com/malmhq/malm/commit/b55d1eefca3079b68dfe5f192f7a0af3c55a868f))
+* **evals:** keep the analysis when the analyst names something that does not exist ([#957](https://github.com/malmhq/malm/issues/957)) ([9676c63](https://github.com/malmhq/malm/commit/9676c6359f6310d6756a6e62d6f15eda615b48cd))
+* **evals:** mark a plan login only from the agent's own error events ([#977](https://github.com/malmhq/malm/issues/977)) ([c32b2e6](https://github.com/malmhq/malm/commit/c32b2e641c4371a3fbc698de1e2dd8ea642f5a48))
+* **evals:** one rule for a login that stopped working, and other review fixes ([#978](https://github.com/malmhq/malm/issues/978)) ([0c802b3](https://github.com/malmhq/malm/commit/0c802b3ccfd8816ce053059babee0dcb89321a23))
+* **evals:** record a killed agent as a failed trial with its cause ([#982](https://github.com/malmhq/malm/issues/982)) ([88f2e30](https://github.com/malmhq/malm/commit/88f2e30279cbeb6a0c946ecefaba3011afa407e9))
+* **evals:** start trials in an empty working directory ([#958](https://github.com/malmhq/malm/issues/958)) ([e86e377](https://github.com/malmhq/malm/commit/e86e377a6b7315bd62953ff89d84ba6ae0217629))
+* **evals:** tell people to save trial secrets with secrets connect; drop the one-prompt call limit ([#987](https://github.com/malmhq/malm/issues/987)) ([3b066e3](https://github.com/malmhq/malm/commit/3b066e35c51e6bd18258411fa43c831509d8c709))
+* show a plan login that no longer works as needing a new sign-in ([#966](https://github.com/malmhq/malm/issues/966)) ([0af6666](https://github.com/malmhq/malm/commit/0af66666a59cf5036cc3a21209036eac8f467e73))
+* **web:** keep a dead Claude plan row as before where the page cannot renew it ([#980](https://github.com/malmhq/malm/issues/980)) ([81d59fd](https://github.com/malmhq/malm/commit/81d59fd4bfdbe09f01728453a864844c95ee8e8b))
+
 ## [0.8.0](https://github.com/malmhq/malm/compare/v0.7.0...v0.8.0) (2026-12-27)
 
 

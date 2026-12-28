@@ -12,7 +12,7 @@
   "source": {
     "kind": "npm",
     "package": "@malmhq/malm",
-    "version": "0.8.0"
+    "version": "0.9.0"
   },
   "interface": {
     "kind": "cli",
@@ -124,8 +124,15 @@
           "match": {
             "any_of": [
               {
-                "prefix": ["malm", "--json", "eval", "setup"],
-                "flags": ["--init"]
+                "prefix": [
+                  "malm",
+                  "--json",
+                  "eval",
+                  "setup"
+                ],
+                "flags": [
+                  "--init"
+                ]
               },
               {
                 "prefix": [
