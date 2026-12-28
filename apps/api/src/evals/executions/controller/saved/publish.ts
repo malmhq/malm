@@ -25,6 +25,8 @@ import { verifyControllerObservation } from '../observation-grading.ts';
 import { controllerSavedStore, uploadControllerSavedFile } from './files.ts';
 import { closeSavedTrial, recordSavedGrade, savedOutput, type SavedTrialSite } from './context.ts';
 import { grantSavedTransfer, type SavedInputs } from './launch.ts';
+import { reviewerAgent } from './reviewer-plan.ts';
+import { recordReviewerLogin } from './reviewer-login.ts';
 
 type SavedManifest = z.infer<typeof controllerSavedTrialCheckpointSchema>;
 
@@ -125,11 +127,11 @@ const verifyGrade = async (site: SavedTrialSite, inputs: SavedInputs, manifest: 
   return { grade_sha256: outcome.grade_sha256, verdict: outcome.verdict };
 };
 
-export const hasErroredReview = (grade: { reviews: { grade: string }[] }) =>
-  grade.reviews.some((review) => review.grade === 'error');
+export const erroredReviews = <Review extends { grade: string }>(grade: { reviews: Review[] }) =>
+  grade.reviews.filter((review) => review.grade === 'error');
 
-/** Whether the saved grade holds a review that ended in an error rather than a verdict. */
-const reviewErrored = async (site: SavedTrialSite, manifest: SavedManifest, hash: string) => {
+/** The errored reviews of the saved grade, read from its verified file. */
+const readErroredReviews = async (site: SavedTrialSite, manifest: SavedManifest, hash: string) => {
   const entry = manifest.files.find((file) => file.path === manifest.attempt.grade);
   if (!entry || entry.sha256 !== hash) {
     throw new InvariantError('Saved grading lacks a verified grade.');
@@ -140,7 +142,7 @@ const reviewErrored = async (site: SavedTrialSite, manifest: SavedManifest, hash
     if (sha256(body) !== hash) {
       throw new InvariantError('Saved grade changed during publication.');
     }
-    return hasErroredReview(gradeSchema.parse(parseJson(body.toString('utf8'))));
+    return erroredReviews(gradeSchema.parse(parseJson(body.toString('utf8'))));
   } finally {
     await file.close();
   }
@@ -182,7 +184,15 @@ export const publishSavedGrade = async (site: SavedTrialSite, inputs: SavedInput
   await uploadNewFiles(site, inputs, manifest);
   const outcome = await verifyGrade(site, inputs, manifest);
   const checkpoint = await publishCheckpoint(site, manifest);
-  const errored = await reviewErrored(site, manifest, outcome.grade_sha256);
+  const errors = await readErroredReviews(site, manifest, outcome.grade_sha256);
+  const reviewer = run.reviewing ? reviewerAgent(site) : null;
+  if (reviewer) {
+    await recordReviewerLogin(
+      run.pool,
+      { ...run.scope, trial_id: trial.trial_id },
+      { agent: reviewer, errors },
+    );
+  }
   const head = controllerSavedStoredHeadSchema.parse({
     ...run.scope,
     protocol: 'controller_saved_trial_head_v1',
@@ -194,7 +204,7 @@ export const publishSavedGrade = async (site: SavedTrialSite, inputs: SavedInput
     grade_sha256: outcome.grade_sha256,
     verdict: outcome.verdict,
     ...(manifest.attempt.judge_state ? { judge_state: manifest.attempt.judge_state } : {}),
-    ...(errored ? { review_errored: true } : {}),
+    ...(errors.length > 0 ? { review_errored: true } : {}),
   });
   await recordSavedGrade(site, head);
 };

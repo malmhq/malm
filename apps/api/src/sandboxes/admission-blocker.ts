@@ -1,11 +1,15 @@
 import {
+  isLocalSandbox,
   isSandboxProvider,
   sandboxProfile,
   sandboxProviderList,
   sandboxProvidersWhere,
   type SandboxProvider,
 } from '@malm/contracts';
+import { and, eq } from 'drizzle-orm';
 import type { Transaction } from '../database/connection.ts';
+import { sandboxSelections } from '../evals/database/tables/sandbox-selections.ts';
+import { secrets } from '../evals/database/tables/secrets.ts';
 import { readSavedSandbox, refusedSandboxBlocker } from './service.ts';
 
 /** The blocker for an eval that asks for Docker on a provider that cannot run it. */
@@ -18,6 +22,29 @@ export const dockerSandboxBlocker = (provider: string) => {
     code: 'SANDBOX_DOCKER_UNSUPPORTED' as const,
     message: `The ${provider} sandbox cannot run Docker inside a trial. environment.docker works on ${sandboxProviderList(supported)}.`,
     hint: `Run malm sandboxes use <${supported.join('|')}> --secret <name>, or remove environment.docker from eval.json.`,
+    fix: { command: 'malm sandboxes list', actor: 'agent' as const },
+  };
+};
+
+/** A hosted sandbox cannot start once its secret is disabled or gone. */
+const missingSecretBlocker = async (client: Transaction, orgId: string) => {
+  const { provider } = await readSavedSandbox(client, orgId);
+  if (!isSandboxProvider(provider) || isLocalSandbox(provider)) {
+    return undefined;
+  }
+  const [row] = await client
+    .select({ status: secrets.status })
+    .from(sandboxSelections)
+    .innerJoin(secrets, eq(secrets.id, sandboxSelections.secret_id))
+    .where(and(eq(sandboxSelections.org_id, orgId), eq(secrets.org_id, orgId)));
+  if (row?.status === 'active') {
+    return undefined;
+  }
+  return {
+    code: 'SANDBOX_SECRET_REQUIRED' as const,
+    message: `The ${provider} sandbox has no active sandbox secret.`,
+    hint: `Run malm sandboxes connect ${provider} --wait, then run the evaluation again.`,
+    fix: { command: `malm sandboxes connect ${provider} --wait`, actor: 'user' as const },
   };
 };
 
@@ -30,6 +57,7 @@ export const sandboxAdmissionBlocker = async (
   const { provider } = await readSavedSandbox(client, orgId);
   return (
     refusedSandboxBlocker(provider, refused) ??
-    (docker ? dockerSandboxBlocker(provider) : undefined)
+    (docker ? dockerSandboxBlocker(provider) : undefined) ??
+    (await missingSecretBlocker(client, orgId))
   );
 };

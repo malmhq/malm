@@ -4,17 +4,14 @@ import { secretMetadataSchema, toJsonValue } from '@malm/contracts';
 import { CliError } from '../errors.ts';
 import { printResult, type OutputMode } from '../presentation.ts';
 import { planDisplayName, claudeOauthTokenPattern } from '@malm/eval-contracts';
-import type { z } from 'zod';
 import { accountCommand, loadAccount } from '../api-client/account.ts';
-import type { accountOptionsSchema } from '../api-client/account.schema.ts';
+import { requireAdmin, type AccountOptions } from '../api-client/connect.ts';
 import { ApiHttpError, requestApiJson } from '../api-client/client.ts';
 import { listSecrets, secretPath, type SecretAccount } from '../api-client/secrets/client.ts';
 import { readClaudeContainerToken } from './container-token.ts';
-import { registerListAndRemove } from './provider-commands.ts';
+import { registerProviderCommands } from './provider-commands.ts';
 import { runClaudeSetupToken } from './run-login-cli.ts';
 import { pollPlanSignIn, startPlanSignIn, type SignInPlan } from './sign-in.ts';
-
-type AccountOptions = () => z.infer<typeof accountOptionsSchema>;
 
 const tokenVariable = 'CLAUDE_CODE_OAUTH_TOKEN';
 /** A sign-in or a prompt only on a person's terminal; never with --json or a pipe. */
@@ -93,20 +90,6 @@ const readClaudeLogin = async (
     });
   }
   return token;
-};
-
-/** A member cannot write secrets; say so before any sign-in. A key carries no role and is left to the server. */
-const requireAdmin = (account: SecretAccount) => {
-  if (account.identity.role === 'org:member') {
-    throw new CliError(
-      {
-        code: 'ORG_ADMIN_REQUIRED',
-        message: 'An organization admin must perform this action.',
-        hint: 'Check the selected organization and its access status with an administrator.',
-      },
-      'external',
-    );
-  }
 };
 
 /** A revision that moved or a name that appeared since the list was read. */
@@ -228,7 +211,7 @@ export const registerPlanLoginCommands = (
   const providers = program
     .command('ai-providers')
     .description('See, add and remove the plan logins and model API keys that run agents');
-  registerListAndRemove(providers, accountOptions, mode);
+  registerProviderCommands(providers, accountOptions, mode);
   const add = providers.command('add').description('Add or replace a plan login');
   registerSignIn(add, 'claude-plan', { accountOptions, mode });
   registerSignIn(add, 'chatgpt-plan', { accountOptions, mode });

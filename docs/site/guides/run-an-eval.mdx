@@ -8,7 +8,7 @@ import { AgentPrompt } from '/snippets/agent-prompt.jsx';
 
 <AgentPrompt
   page="/guides/run-an-eval"
-  prompt="Run my Malm eval. If I have not agreed its plan, show me what it will test and the trial count, and wait for my yes. Preview it and fix any blockers. Then run it without asking again, watch it until every trial is graded, and tell me where to read the results."
+  prompt="Run my Malm eval. If I have not agreed its plan, show me what it will test and the trial count, and wait for my yes. Preview it with --dry-run: it says ready, or lists every blocker with a fix; work through them. Then run it without asking again, watch it until every trial is graded, and tell me where to read the results."
 />
 
 First [set up the eval](/guides/set-up-an-eval) and note its eval ID. An agent follows [the setup flow](/getting-started#let-your-agent-set-it-up).
@@ -19,12 +19,23 @@ First [set up the eval](/guides/set-up-an-eval) and note its eval ID. An agent f
     malm eval execute --evaluation EVAL_ID --dry-run
     ```
 
-    Shows the trial count, or stops at the first blocker. Starts nothing. A missing model secret for
-    an `api-key` agent (`SANDBOX_MODEL_SECRET_MISSING`) or a `from_env` value that is not an agent's
-    model key blocks the preview itself, so it fails before you submit.
+    Starts nothing. With no blocker it says ready, with the trial count and the command that starts
+    the run. Otherwise it fails with `EXECUTION_BLOCKED` and lists every blocker at once, each with a
+    fix and who runs it (`agent` or `user`); `--json` has them in `error.details`, with
+    `trial_count`. A missing model secret, plan login, trial secret or sandbox secret is each its own
+    blocker.
+
+    A model its host does not list is a blocker too (`EXECUTION_MODEL_UNKNOWN`), for the real run as
+    well, and names the closest listed models. `malm ai-providers models` shows them all. The list is
+    the public one at `models.dev` plus Malm's price table, so a model released today can be refused
+    until the list has it. When the server cannot read the list it blocks no model and says the name
+    was not checked.
+
+    A ready preview does not prove that your key or plan login offers the model, or that a sandbox
+    starts.
 
     An `api-key` agent needs the organization's `model` secret named after its `host` (the model's lab unless set); add it
-    with `malm secrets add <anthropic|openai|deepseek|opencode-go> --use model --from-env <VARIABLE>`. `opencode-go` takes
+    with `malm secrets add <anthropic|openai|deepseek|opencode-go> --use model --from-env <VARIABLE>`, or in your browser with `malm ai-providers connect <provider>`. `opencode-go` takes
     a key from the OpenCode console and bills your OpenCode Go subscription. The model itself is the
     one in `eval.json`, written as `lab/model`.
 
@@ -117,7 +128,9 @@ local Codex or OpenCode, and work whether the CLI signed in with `malm login` or
 for a sign-in you started. Both can also be connected in the web app under Settings, AI providers. Run
 `malm ai-providers list` to see what is saved and `malm ai-providers remove <name>` to remove one. A ChatGPT login
 lasts about 10 days and an OpenCode Go login about 30 days: run the add command again after that. The execution uses a
-plan only where its frozen config names one. A plan login is delivered into every sandbox, so the
+plan only where its frozen config names one.
+When a trial, review or analysis finds a plan login refused or unable to renew, `malm ai-providers list`
+shows that it needs a new sign-in, since when, and the command; signing in again clears it. A plan login is delivered into every sandbox, so the
 agent can read it, and `malm eval execute --dry-run` warns about it, naming the login and the
 sandbox. An API key stays outside a sandbox only with a header proxy (E2B, SlashInfra); every other sandbox delivers it. See
 [Sandboxes](/reference/sandboxes#plan-logins).

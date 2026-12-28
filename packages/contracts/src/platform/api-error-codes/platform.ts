@@ -73,6 +73,10 @@ export const platformErrorCodes = {
     status: 422,
     meaning: 'The run is too large for a PDF report. Download the JSON instead.',
   },
+  PLAN_SIGN_IN_REQUIRED: {
+    status: 409,
+    meaning: 'A plan login the evaluation names was refused or could not renew.',
+  },
   PLAN_SIGN_IN_UNAVAILABLE: {
     status: [501, 502],
     meaning:
@@ -209,7 +213,8 @@ export const platformErrorCodes = {
   },
   SECRET_VALUE_INVALID: {
     status: 400,
-    meaning: 'The secret value is missing, or was supplied for an OAuth secret that takes none.',
+    meaning:
+      'The secret value is missing, has the wrong form, or was supplied for an OAuth secret that takes none.',
   },
   SECRET_VALUE_UNAVAILABLE: {
     status: 409,

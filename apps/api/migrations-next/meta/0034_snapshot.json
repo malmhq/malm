@@ -1,5 +1,5 @@
 {
-  "id": "69edbe5b-72dc-475d-9fa9-65a77450b968",
+  "id": "ae2d314a-8fd2-46f3-ba8d-fd978d2b14da",
   "prevId": "a416b0e2-b973-44dc-b6b1-f08e7c57f87d",
   "version": "7",
   "dialect": "postgresql",
@@ -1387,13 +1387,6 @@
           "primaryKey": false,
           "notNull": false
         },
-        "domain_choice_pending": {
-          "name": "domain_choice_pending",
-          "type": "boolean",
-          "primaryKey": false,
-          "notNull": true,
-          "default": false
-        },
         "created_at": {
           "name": "created_at",
           "type": "timestamp (3) with time zone",
@@ -1681,6 +1674,12 @@
         },
         "expires_at": {
           "name": "expires_at",
+          "type": "timestamp (3) with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "sign_in_required_at": {
+          "name": "sign_in_required_at",
           "type": "timestamp (3) with time zone",
           "primaryKey": false,
           "notNull": false

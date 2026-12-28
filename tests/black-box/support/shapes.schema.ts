@@ -314,3 +314,20 @@ export const referencesSchema = z.looseObject({ references: z.array(z.looseObjec
 export const lockReferencesSchema = z.looseObject({
   entries: z.array(z.looseObject({ references: z.array(z.looseObject({})) })),
 });
+
+/** `execution results` with each failed trial's cause. */
+export const killedResultsSchema = z.looseObject({
+  status: z.string(),
+  trial_failures: z.array(z.looseObject({ message: z.string() })),
+  results: z.looseObject({
+    execution: z.looseObject({
+      trials: z.array(
+        z.looseObject({
+          scenario_id: z.string(),
+          execution_status: z.string(),
+          result: z.string(),
+        }),
+      ),
+    }),
+  }),
+});

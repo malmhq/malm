@@ -64,10 +64,14 @@ const ValueAndAddresses = () => (
   </>
 );
 
-export const AddSecretDialog = ({ store, onClose }: DialogProps) => {
+export const AddSecretDialog = ({
+  store,
+  onClose,
+  initialName = '',
+}: DialogProps & { initialName?: string | undefined }) => {
   const { create, secrets } = store;
   const form = useId();
-  const [name, setName] = useState('');
+  const [name, setName] = useState(initialName);
   const changeName = useCallback((event: ChangeEvent<HTMLInputElement>) => {
     setName(event.target.value);
   }, []);

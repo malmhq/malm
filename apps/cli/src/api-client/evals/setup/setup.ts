@@ -1,7 +1,7 @@
 import { CliError } from '../../../errors.ts';
 import { toJsonValue } from '@malm/contracts';
 import type { z } from 'zod';
-import type { accountOptionsSchema } from '../../account.schema.ts';
+import type { AccountOptions } from '../../account-guidance.ts';
 import { loadAccount, accountOptionArguments } from '../../account.ts';
 import { apiClientError } from '../../client.ts';
 import { optionalLocalJson, writeLocalJson } from '../../files/local.ts';
@@ -94,8 +94,6 @@ const recoveryArgv = (context: SetupContext) => {
       : []),
   ];
 };
-
-type AccountOptions = z.infer<typeof accountOptionsSchema>;
 
 const openSetupInputs = async (options: SetupOptions, source: SetupSource) => {
   const { paths, vetted, plugin, skipped } = await inputPaths(

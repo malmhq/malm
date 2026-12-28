@@ -118,3 +118,10 @@ export const analysisPacketSchema = z
     sources: savedAnalysisSchema.shape.sources.unwrap(),
   })
   .strict();
+
+/** Only the reply's outline; each item in it is checked on its own. */
+export const analystReplySchema = z.object({
+  findings: z.array(z.json()),
+  recommendations: z.array(z.json()),
+  patterns: z.array(z.json()).optional(),
+});

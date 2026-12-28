@@ -93,3 +93,13 @@ export const providers: Provider[] = [
     },
   },
 ];
+
+const keyOnly = ({ signIn: _, ...provider }: Provider): Provider => provider;
+
+/** A plan the server cannot sign in to is not offered. */
+export const offered = (claudeSignIn: boolean) =>
+  claudeSignIn
+    ? providers
+    : providers.map((provider) =>
+        provider.signIn?.plan === 'claude-plan' ? keyOnly(provider) : provider,
+      );

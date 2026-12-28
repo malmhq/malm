@@ -277,14 +277,14 @@ test.each<[string, Case]>([
     'a startup failure at another path',
     {
       edit: startup,
-      envelope: (e) => e.startup_failure && (e.startup_failure.path = 'other.json'),
+      envelope: (e) => e.recorded_failure && (e.recorded_failure.path = 'other.json'),
     },
   ],
   [
     'a startup failure with another digest',
     {
       edit: startup,
-      envelope: (e) => e.startup_failure && (e.startup_failure.sha256 = other),
+      envelope: (e) => e.recorded_failure && (e.recorded_failure.sha256 = other),
     },
   ],
   ['a startup failure of another pod', { edit: (w) => (startup(w), (w.startup.id = id(7))) }],

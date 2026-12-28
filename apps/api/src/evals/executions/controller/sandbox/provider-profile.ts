@@ -143,7 +143,7 @@ export const readSandboxCredentials = async ({
   const [row] = rows;
   if (!row) {
     throw sandboxProviderKeyRejected(
-      `The ${selection.provider} sandbox secret ${selection.secret} is missing, disabled or not a sandbox secret; add it with malm secrets add --use sandbox.`,
+      `The ${selection.provider} sandbox secret ${selection.secret} is missing, disabled or not a sandbox secret; run malm sandboxes connect ${selection.provider} --wait.`,
     );
   }
   const cipher = await loadSecretCipher(config.SECRET_KEYS_FILE);

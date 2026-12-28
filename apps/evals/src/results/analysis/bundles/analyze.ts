@@ -109,9 +109,16 @@ const callReviewer = async (context: AnalysisContext, record: SavedAnalysis) => 
   });
 };
 
+/** The analysis credential and plan-login values are not known to the prepared redactor. */
+const redactAll = (context: AnalysisContext, text: string) =>
+  createDiagnosticRedactor([context.credential, ...(context.options.secrets ?? [])])(
+    context.prepared.redact(text),
+  );
+
 const writeResponseFiles = async (context: AnalysisContext, response: ReviewResponse) => {
   const { prepared, directory } = context;
-  await writeAnalysisFile(join(directory, 'response.txt'), prepared.redact(response.output));
+  // Published with the analysis, so a bad reply can be read from its real text.
+  await writeAnalysisFile(join(directory, 'response.txt'), redactAll(context, response.output));
   await writeAnalysisFile(
     join(directory, 'reviewer.log'),
     prepared.redact(JSON.stringify({ logs: response.logs, error: response.error })),
@@ -127,12 +134,17 @@ const completedRecord = (
     throw new EvaluationError(resultsErrors.analystOutputOversized());
   }
   const finalized = finalizeAnalysis(parseJson(prepared.redact(response.output)), prepared.packet);
-  const output = finalized.output;
-  const measurements = validateMeasurementReferences(output, prepared.packet.observations);
+  const {
+    output,
+    measurements,
+    dropped: unmatched,
+  } = validateMeasurementReferences(finalized.output, prepared.packet.observations);
+  const dropped = [...finalized.dropped, ...unmatched];
   const cited = new Set(output.findings.flatMap((finding) => finding.evidence_ids));
   return {
     ...record,
     status: 'completed',
+    message: dropped.length ? `Left out of the report: ${dropped.join('; ')}`.slice(0, 2000) : null,
     output,
     facts: finalized.facts,
     measurements,
@@ -141,11 +153,8 @@ const completedRecord = (
 };
 
 /** The saved message carries the redacted cause so a failed row says why, not only that it failed. */
-const withCause = (context: AnalysisContext, summary: string, cause: string | null | undefined) => {
-  // The analysis credential and plan-login values are not known to the prepared redactor.
-  const redact = createDiagnosticRedactor([context.credential, ...(context.options.secrets ?? [])]);
-  return `${summary}${cause ? ` Cause: ${redact(context.prepared.redact(cause)).slice(0, 500)}` : ''}`;
-};
+const withCause = (context: AnalysisContext, summary: string, cause: string | null | undefined) =>
+  `${summary}${cause ? ` Cause: ${redactAll(context, cause).slice(0, 500)}` : ''}`;
 
 const runReview = async (context: AnalysisContext, attempt: Attempt) => {
   const { prepared, options } = context;

@@ -56,7 +56,7 @@ const checkpointMismatch = () =>
 
 /** Read the analysis checkpoint and prove it is the one its status names. */
 export const readAnalysisCheckpoint = async (
-  account: Account,
+  account: ReadAccount,
   status: Awaited<ReturnType<typeof readAnalysisReport>>,
   signal: AbortSignal,
 ) => {
@@ -95,18 +95,28 @@ type AnalysisDownload =
     })
   | null;
 
-/** The verified analysis report to save with the evidence; null when none completed. */
+const downloadAnalysisId = (analysis: Analysis | null | undefined) =>
+  reportAnalysisId(analysis) ?? (analysis?.state === 'error' ? analysis.id : null);
+
+/**
+ * The verified analysis to save with the evidence: the report, else a failed attempt's files, so
+ * its analyst reply can be read. Null when neither exists.
+ */
 export const loadAnalysisDownload = async (
-  account: Account,
-  execution: z.infer<typeof executionSchema>,
+  account: ReadAccount,
+  execution: Pick<z.infer<typeof executionSchema>, 'id' | 'analysis'>,
   signal: AbortSignal,
 ): Promise<AnalysisDownload> => {
-  const id = reportAnalysisId(execution.analysis);
+  const id = downloadAnalysisId(execution.analysis);
   if (!id) {
     return null;
   }
   try {
     const status = await readAnalysisReport(account, { execution: execution.id, id }, signal);
+    // An analysis that failed before its analyst saved anything has no files.
+    if (status.status === 'error' && !status.output) {
+      return null;
+    }
     return { status, ...(await readAnalysisCheckpoint(account, status, signal)) };
   } catch (error) {
     if (signal.aborted || !(error instanceof Error)) {

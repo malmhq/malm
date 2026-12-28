@@ -1,7 +1,6 @@
 import { readFile } from 'node:fs/promises';
 import type { Command } from 'commander';
 import type { z } from 'zod';
-import { aiProviderListSchema } from '@malm/eval-contracts';
 import type { accountOptionsSchema } from '../account.schema.ts';
 import { inspectSkills } from './lifecycle.ts';
 import {
@@ -13,7 +12,7 @@ import { managementOptionsSchema } from './lifecycle.schema.ts';
 import { printResult, shellArgument, type OutputMode } from '../../presentation.ts';
 import { hasStarterPlaceholders } from '../evals/setup/starter.ts';
 import { loadAccount, whoAmI } from '../account.ts';
-import { requestApiJson } from '../client.ts';
+import { listAiProviders } from '../ai-providers.ts';
 import { CliError } from '../../errors.ts';
 import { readServerState } from '../../server/state.ts';
 import { impliedServerOrigin, readyLocalServerOrigin } from '../origin.ts';
@@ -80,11 +79,7 @@ const upStep = (cwd: string) => ({
 
 /** Whether the server holds a plan login or model key that still works. */
 const hasModelLogin = async (account: z.infer<typeof accountOptionsSchema>) => {
-  const { origin, key, identity } = await loadAccount(account);
-  const { items } = await requestApiJson(
-    { origin, key, path: `/v1/orgs/${identity.organization.id}/ai-providers` },
-    aiProviderListSchema,
-  );
+  const { items } = await listAiProviders(await loadAccount(account));
   return items.some((provider) => provider.state === 'connected');
 };
 

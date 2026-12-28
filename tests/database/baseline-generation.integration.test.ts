@@ -117,7 +117,7 @@ describe('the baseline is generated from the next/ schemas', () => {
           )
           .replaceAll(/"secrets(_[a-z_]+)?"/gu, '"connections$1"')
           .replace('\t"domain" text,\n', '')
-          // Migration 0034 adds user.domain_choice_pending.
+          // Migration 0035 adds user.domain_choice_pending.
           .replace('\t"domain_choice_pending" boolean DEFAULT false NOT NULL,\n', '')
           // Migration 0032 adds organization.domain_join.
           .replace('\t"domain_join" boolean DEFAULT true NOT NULL,\n', '')
@@ -145,6 +145,8 @@ describe('the baseline is generated from the next/ schemas', () => {
           .replace('\t"git" jsonb,\n', '')
           // Migration 0033 adds executions.sealed_config_sha256.
           .replace('\t"sealed_config_sha256" text,\n', '')
+          // Migration 0034 adds secrets.sign_in_required_at.
+          .replace('\t"sign_in_required_at" timestamp (3) with time zone,\n', '')
           .replace('\t"reviewer_agent" jsonb NOT NULL,\n', '')
           .replace('\t"use" text NOT NULL,\n', '')
           .replace(

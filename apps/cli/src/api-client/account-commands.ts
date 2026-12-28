@@ -1,6 +1,5 @@
 import type { Command } from 'commander';
-import type { z } from 'zod';
-import type { accountOptionsSchema } from './account.schema.ts';
+import type { AccountOptions } from './connect.ts';
 import {
   accountIdentityLine,
   loginAccount,
@@ -10,8 +9,6 @@ import {
 } from './account.ts';
 import { CliError } from '../errors.ts';
 import { printResult, recordWrite, type OutputMode } from '../presentation.ts';
-
-type AccountOptions = () => z.infer<typeof accountOptionsSchema>;
 
 /** The organization API key in the named environment variable, or a usage error. */
 const environmentKey = (name: string) => {

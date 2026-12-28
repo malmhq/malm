@@ -52,7 +52,7 @@ malm sandboxes use e2b --secret e2b
 malm sandboxes list
 ```
 
-If the variable is not set, leave `--from-env E2B_API_KEY` out: the command asks for the key at a hidden prompt. `Selected` should say `e2b`. The other providers are on [Sandboxes](/reference/sandboxes).
+If the variable is not set, run `malm sandboxes connect e2b` instead: it prints a link where you type the key in your browser, and also chooses the sandbox. `Selected` should say `e2b`. The other providers are on [Sandboxes](/reference/sandboxes).
 
 ## 4. Add a model key or plan login
 
@@ -61,6 +61,8 @@ Get an API key from your model provider's website and put it in an environment v
 ```bash
 malm secrets add anthropic --use model --from-env ANTHROPIC_API_KEY
 ```
+
+To type the model key in your browser instead, run `malm ai-providers connect anthropic` ([how it works](/reference/secrets#hand-a-key-to-the-person)).
 
 Or pay with a Claude, ChatGPT or OpenCode Go plan: run `malm ai-providers add claude-plan` in your own terminal, or `malm ai-providers add chatgpt-plan` (or `opencode-go-plan`) and approve the code in your browser. See [Plan logins](/guides/run-an-eval#plan-logins).
 
@@ -87,7 +89,7 @@ malm execution show EXECUTION_ID --watch
 
 ## 6. Invite teammates
 
-An owner or admin opens `https://api.malmhq.com/members`, types the teammate's email, chooses `member` or `admin` and selects **Create invitation link**. Copy the link and send it to them yourself: Malm sends no email, and the page shows the link only once. It works for 48 hours. The same page lists the members and lets an admin remove one.
+An owner or admin opens `https://api.malmhq.com/members`, types the teammate's email, chooses `member` or `admin` and selects **Invite**. Malm emails the invitation. The page also shows the link, only once, so you can copy it and send it yourself. It works for 48 hours. The same page lists the members and lets an admin remove one.
 
 ## What your organization shares
 
