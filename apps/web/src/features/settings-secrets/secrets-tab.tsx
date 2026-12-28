@@ -12,7 +12,7 @@ import {
   Section,
 } from '@malmhq/design-system';
 import { DotsThreeIcon, LockKeyIcon, PlusIcon } from '@phosphor-icons/react';
-import { useRouteContext } from '@tanstack/react-router';
+import { getRouteApi, useRouteContext } from '@tanstack/react-router';
 import { useCallback, useMemo, useState } from 'react';
 
 import { ErrorScreen } from '#/components/error-screen';
@@ -134,9 +134,11 @@ const SecretsBody = ({
 
 const SecretDialog = ({
   open,
+  name,
   store,
   onClose,
 }: {
+  name: string | undefined;
   open: Open;
   store: ReturnType<typeof useSecrets>;
   onClose: () => void;
@@ -145,17 +147,24 @@ const SecretDialog = ({
     return null;
   }
   if (open.kind === 'add') {
-    return <AddSecretDialog onClose={onClose} store={store} />;
+    return <AddSecretDialog initialName={name} onClose={onClose} store={store} />;
   }
   const Dialog = open.kind === 'edit' ? EditSecretDialog : DeleteSecretDialog;
   return <Dialog onClose={onClose} secret={open.secret} store={store} />;
 };
 
+const routeApi = getRouteApi('/_authenticated/settings/secrets');
+
 /** The secrets trials get as environment variables. A value is written here and never read back. */
 export const SecretsTab = () => {
   const { canManage } = useRouteContext({ from: '/_authenticated/settings' });
   const store = useSecrets();
-  const [open, setOpen] = useState<Open>(null);
+  // A link from the CLI opens Add secret with its name filled in.
+  const { add: linked } = routeApi.useSearch();
+  const navigate = routeApi.useNavigate();
+  const [open, setOpen] = useState<Open>(() =>
+    canManage && linked !== undefined ? { kind: 'add' } : null,
+  );
   const add = useCallback(() => {
     setOpen({ kind: 'add' });
   }, []);
@@ -163,7 +172,8 @@ export const SecretsTab = () => {
     setOpen(null);
     store.create.reset();
     store.replace.reset();
-  }, [store.create, store.replace]);
+    void navigate({ search: {}, replace: true });
+  }, [store.create, store.replace, navigate]);
   return (
     <Section
       action={
@@ -179,7 +189,7 @@ export const SecretsTab = () => {
     >
       {store.remove.error === null ? null : <ErrorLine>{store.remove.error.message}</ErrorLine>}
       <SecretsBody canManage={canManage} onOpen={setOpen} query={store.secrets} />
-      <SecretDialog onClose={close} open={open} store={store} />
+      <SecretDialog name={linked} onClose={close} open={open} store={store} />
     </Section>
   );
 };

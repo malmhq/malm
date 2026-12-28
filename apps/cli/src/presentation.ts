@@ -51,7 +51,10 @@ const withActor = (key: string, value: unknown): unknown => {
     return value;
   }
   const words = commandWords(action.data.argv);
-  const user = personSteps.some((step) => words === step || words.startsWith(`${step} `));
+  // A `url` is a page the person opens and finishes; the argv then waits for them.
+  const user =
+    action.data['url'] !== undefined ||
+    personSteps.some((step) => words === step || words.startsWith(`${step} `));
   return { ...action.data, actor: user ? 'user' : 'agent' };
 };
 
@@ -138,7 +141,10 @@ export const printError = (error: Error | RuntimeValue, mode: OutputMode): void 
     if (server !== undefined) {
       log.message(`${'Server'.padEnd(16)} ${server}`, { output: process.stderr });
     }
-    const details = Object.entries(value.details ?? {}).filter(([key]) => key !== 'source');
+    const details = Object.entries(value.details ?? {}).filter(
+      // The message already lists the blockers with their fixes.
+      ([key]) => key !== 'source' && key !== 'blockers',
+    );
     if (details.length) {
       log.message(
         details.map(([key, item]) => `${key.padEnd(16)} ${detailText(key, item)}`).join('\n'),

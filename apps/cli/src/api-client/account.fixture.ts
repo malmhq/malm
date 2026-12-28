@@ -59,7 +59,7 @@ export const rotatedPair = {
   refresh_token: 'mcli_rt_rotated',
   access_expires_at: new Date(Date.now() + 3_600_000).toISOString(),
 };
-/** The credential-store entry name the CLI derives for the fixture origin and profile. */
+/** The saved entry name the CLI derives for the fixture origin and profile. */
 export const profileName = () =>
   `account:${createHash('sha256').update(builtInOrigin).digest('hex')}:${builtInOptions.profile}`;
 export const errorFields = ({ code, message, hint, details }: CliError) => ({

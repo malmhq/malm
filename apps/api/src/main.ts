@@ -38,6 +38,8 @@ const builtInAuth = await createBuiltInAuth({
   secret: config.BETTER_AUTH_SECRET,
   baseUrl: config.BETTER_AUTH_URL,
   ...(config.WEB_APP_ORIGIN ? { webAppOrigin: config.WEB_APP_ORIGIN } : {}),
+  // Never on Malm Cloud, which is the one deployment with a Billing tab.
+  localSignIn: config.LOCAL_SIGN_IN === '1' && config.BILLING_TAB !== '1',
   social,
   ...(smtp ? { mail: apiMailer(smtp) } : {}),
 });

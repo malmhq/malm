@@ -135,9 +135,7 @@ Linear observation tests use fixture tokens and never call Linear.
 
 ### Packaged CLI login
 
-Run from the repository root on Linux with `dbus-run-session` and
-`gnome-keyring-daemon` installed (`dbus` and `gnome-keyring` on Debian or Ubuntu).
-Export `MALM_TEST_DATABASE_URL` for a disposable PostgreSQL cluster on
+Run from the repository root. Export `MALM_TEST_DATABASE_URL` for a disposable PostgreSQL cluster on
 `127.0.0.1` with fixture credentials and an explicit port. Unset any `PG*`
 environment variables and leave loopback port 18426 free for the test API.
 
@@ -153,14 +151,7 @@ environment variables and leave loopback port 18426 free for the test API.
   pnpm --filter @malmhq/malm pack --pack-destination "$package_dir"
   tar -xzf "$package_dir"/*.tgz -C "$package_dir"
   export MALM_TEST_CLI_ENTRY="$package_dir/package/dist/index.js"
-  export HOME="$package_dir/home"
-  export XDG_DATA_HOME="$HOME/data" XDG_RUNTIME_DIR="$HOME/run"
-  mkdir -m 700 "$HOME" "$XDG_DATA_HOME" "$XDG_RUNTIME_DIR"
-  unset GNOME_KEYRING_CONTROL
-  dbus-run-session -- bash -ec '
-    printf "\n" | gnome-keyring-daemon --unlock --components=secrets >/dev/null
-    node node_modules/vitest/vitest.mjs run tests/api/cli-login.integration.test.ts
-  '
+  node node_modules/vitest/vitest.mjs run tests/api/cli-login.integration.test.ts
 )
 ```
 

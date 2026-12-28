@@ -154,6 +154,10 @@ const assertValuesPresent = (context: ComposeContext): void => {
   }
 };
 
+/** No public origin, published port or declared proxy: nothing else can reach the server. */
+const onlyThisMachine = ({ publicOrigin, publishAddress }: ComposeContext): boolean =>
+  !publicOrigin && !publishAddress && !process.env['TRUSTED_PROXY'];
+
 /**
  * Install or upgrade the local server: render the compose project, start it,
  * wait for its API, create the first admin, then record it as ready.
@@ -170,6 +174,7 @@ export const composeUp = async (
     templateDirectory: context.install.templateDirectory,
     env,
     publishAddress: context.publishAddress,
+    localSignIn: onlyThisMachine(context),
     firstInstall: context.existing === undefined,
   });
   await writeServerState(

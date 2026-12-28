@@ -73,6 +73,10 @@ export const platformErrorCodes = {
     status: 422,
     meaning: 'The run is too large for a PDF report. Download the JSON instead.',
   },
+  PLAN_SIGN_IN_REQUIRED: {
+    status: 409,
+    meaning: 'A plan login the evaluation names was refused or could not renew.',
+  },
   PLAN_SIGN_IN_UNAVAILABLE: {
     status: [501, 502],
     meaning:

@@ -11,6 +11,7 @@ import { ProviderRow } from '#/features/settings-sandboxes/provider-row';
 import { providers } from '#/features/settings-sandboxes/providers';
 import type { Provider, ProviderInfo } from '#/features/settings-sandboxes/providers';
 import { useChooseSandbox, useSandboxSettings } from '#/features/settings-sandboxes/use-provider';
+import type { components } from '#/lib/api-schema.gen';
 
 const routeApi = getRouteApi('/_authenticated/settings/sandboxes');
 
@@ -21,13 +22,34 @@ interface Asking {
   title: string;
 }
 
+type Settings = components['schemas']['sandboxSettings'];
+
 /** Chooses a saved key at once; otherwise, or to replace a rejected one, the dialog asks. */
-const useProviderChoice = (saved: string | null | undefined) => {
+const useProviderChoice = ({ selection, providers: offered, rejected }: Settings) => {
+  const saved = selection.secret;
+  const { canManage } = routeApi.useRouteContext();
+  const { connect } = routeApi.useSearch();
+  const navigate = routeApi.useNavigate();
   const choose = useChooseSandbox();
-  const [asking, setAsking] = useState<Asking>();
+  // The dialog a link asked for: only where a key is missing or was rejected.
+  const [asking, setAsking] = useState<Asking | null>(() => {
+    const provider = providers.find(({ name }) => name === connect);
+    const info = offered.find(({ name }) => name === connect);
+    if (!canManage || provider === undefined || info === undefined) {
+      return null;
+    }
+    if (rejected && selection.provider === connect) {
+      return { provider, info, secretName: saved ?? provider.name, title: 'Update key' };
+    }
+    if (info.secret === null) {
+      return { provider, info, secretName: provider.name, title: `Use ${provider.label}` };
+    }
+    return null;
+  });
   const close = useCallback(() => {
-    setAsking(undefined);
-  }, []);
+    setAsking(null);
+    void navigate({ search: {}, replace: true });
+  }, [navigate]);
   const { mutate } = choose;
   const use = useCallback(
     (provider: Provider, info: ProviderInfo) => {
@@ -50,22 +72,10 @@ const useProviderChoice = (saved: string | null | undefined) => {
   return { choose, asking, close, use, update };
 };
 
-export const SandboxesTab = () => {
+const SandboxList = ({ settings }: { settings: Settings }) => {
   const { canManage } = routeApi.useRouteContext();
-  const settings = useQuery(useSandboxSettings());
-  const saved = settings.data?.selection.secret;
-  const { choose, asking, close, use, update } = useProviderChoice(saved);
-  if (settings.isPending) {
-    return <PageLoading />;
-  }
-  if (settings.isError) {
-    return (
-      <Section title="Sandboxes">
-        <ErrorScreen error={settings.error} retry={settings.refetch} part="Sandboxes" />
-      </Section>
-    );
-  }
-  const { selection, providers: offered, rejected } = settings.data;
+  const { choose, asking, close, use, update } = useProviderChoice(settings);
+  const { selection, providers: offered, rejected } = settings;
   const rejectedProvider = rejected ? selection.provider : undefined;
   return (
     <Section title="Sandboxes" action={canManage ? undefined : <ViewOnlyChip />}>
@@ -87,7 +97,7 @@ export const SandboxesTab = () => {
         })}
       </Card>
       {choose.error === null ? null : <ErrorLine>{choose.error.message}</ErrorLine>}
-      {asking === undefined ? null : (
+      {asking === null ? null : (
         <KeyDialog
           info={asking.info}
           onClose={close}
@@ -98,4 +108,19 @@ export const SandboxesTab = () => {
       )}
     </Section>
   );
+};
+
+export const SandboxesTab = () => {
+  const settings = useQuery(useSandboxSettings());
+  if (settings.isPending) {
+    return <PageLoading />;
+  }
+  if (settings.isError) {
+    return (
+      <Section title="Sandboxes">
+        <ErrorScreen error={settings.error} retry={settings.refetch} part="Sandboxes" />
+      </Section>
+    );
+  }
+  return <SandboxList settings={settings.data} />;
 };

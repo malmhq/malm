@@ -352,7 +352,7 @@ test.skipIf(!dbUrl)(
 );
 
 test.skipIf(!dbUrl)(
-  'a provider sign-up follows the domain rule: company domains share an organization, Gmail does not',
+  'a provider sign-up follows the domain rule: the next person of a company domain waits for their choice, Gmail does not',
   async () => {
     const orgOf = async (email: string) => {
       const rows = await fixture().db.execute<{ organization_id: string; role: string }>(
@@ -364,9 +364,8 @@ test.skipIf(!dbUrl)(
     await signInWith('google', { email: `a@${company}` });
     await signInWith('github', { email: `b@${company}` });
     const [owner] = await orgOf(`a@${company}`);
-    expect(await orgOf(`b@${company}`)).toStrictEqual([
-      { organization_id: owner?.organization_id, role: 'member' },
-    ]);
+    // The second person chooses between joining and creating their own; until then, no access.
+    expect(await orgOf(`b@${company}`)).toStrictEqual([]);
     expect(owner?.role).toBe('owner');
 
     await signInWith('google', { email: `x-${suffix}@gmail.com` });

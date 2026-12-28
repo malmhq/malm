@@ -1,0 +1,11 @@
+{
+  "name": "acorn-jot",
+  "version": "1.0.0",
+  "description": "A to-do list in your terminal, by Acorn Labs.",
+  "private": true,
+  "author": "Acorn Labs",
+  "license": "Apache-2.0",
+  "bin": {
+    "jot": "./jot.sh"
+  }
+}

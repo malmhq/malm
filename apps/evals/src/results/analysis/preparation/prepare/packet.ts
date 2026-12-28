@@ -118,7 +118,7 @@ export const assertTransportCapacity = (
   );
   if (
     files.some((file) => Buffer.byteLength(file.text) > 32 * 1024 ** 2) ||
-    files.length + 2 > 512 ||
+    files.length + 3 > 512 ||
     total > 128 * 1024 ** 2
   ) {
     throw new EvaluationError(resultsErrors.evidenceExceedsTransport());

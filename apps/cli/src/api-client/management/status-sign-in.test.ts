@@ -11,12 +11,6 @@ vi.mock('../client.ts', async (original) => ({
   readIdentity: identity,
 }));
 
-vi.mock('@napi-rs/keyring', () => ({
-  AsyncEntry: class {
-    getPassword = () => Promise.resolve(null);
-  },
-}));
-
 const packageRoot = join(import.meta.dirname, '../../..');
 let project: string;
 beforeEach(async () => {

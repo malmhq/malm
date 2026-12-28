@@ -11,11 +11,13 @@ import {
 import { managementOptionsSchema } from './lifecycle.schema.ts';
 import { printResult, shellArgument, type OutputMode } from '../../presentation.ts';
 import { hasStarterPlaceholders } from '../evals/setup/starter.ts';
-import { whoAmI } from '../account.ts';
+import { loadAccount, whoAmI } from '../account.ts';
+import { listAiProviders } from '../ai-providers.ts';
 import { CliError } from '../../errors.ts';
-import type { ServerState } from '../../server/server.schema.ts';
 import { readServerState } from '../../server/state.ts';
 import { impliedServerOrigin, readyLocalServerOrigin } from '../origin.ts';
+
+const command = (argv: string[]) => argv.map(shellArgument).join(' ');
 
 /** Keep equal to `engines.node` in apps/cli/package.json. */
 const minimumNode = [22, 14] as const;
@@ -49,65 +51,86 @@ const runtimeStatus = () => {
 };
 
 /**
- * The local inspection ends a valid configuration with "verify access with whoami";
- * once the sign-in check passed, the next step is the setup it was waiting for.
+ * A signed-in CLI gets no sign-in guidance, and the local inspection's "verify access with
+ * whoami" becomes the setup it was waiting for.
  */
-const withoutWhoamiStep = (
+const signedInView = (
   local: Awaited<ReturnType<typeof inspectSkills>>,
   api_access: Awaited<ReturnType<typeof signInStatus>>,
-) =>
-  api_access.status === 'signed_in' && local.next_action?.argv.at(-1) === 'whoami'
+) => {
+  if (api_access.status !== 'signed_in') {
+    return { ...local, api_access };
+  }
+  const signedIn = { ...local, api_access, account_setup: null };
+  return local.next_action?.argv.at(-1) === 'whoami'
     ? {
-        ...local,
-        api_access,
+        ...signedIn,
         next: 'Review the configuration and inputs before synchronization or preview. Status has not checked input bytes or the cloud revision.',
         next_action: local.setup_action,
         setup_action: null,
-        account_setup: null,
       }
-    : { ...local, api_access };
+    : signedIn;
+};
 
 const upStep = (cwd: string) => ({
   next: 'No Malm server is set up. Run malm server up: it starts the local server and signs this CLI in. It saves an admin password file: never open or print it, and tell the person where it is.',
   next_action: { argv: ['malm', 'server', 'up'], cwd },
 });
 
-/** A Compose server keeps model keys as `model` secrets. */
-const modelSecretStep = (cwd: string) => ({
-  next: 'Signed in, but no model key is set up. Run malm secrets add <provider> --use model --from-env <VARIABLE> yourself if that variable is already set in your environment; otherwise give the person this exact command for their own terminal and wait. Never read or print the key. After that, run malm status again; a project without eval.json then starts with malm eval setup --init.',
+/** Whether the server holds a plan login or model key that still works. */
+const hasModelLogin = async (account: z.infer<typeof accountOptionsSchema>) => {
+  const { items } = await listAiProviders(await loadAccount(account));
+  return items.some((provider) => provider.state === 'connected');
+};
+
+/** The model login a Compose server still needs; `then` is what follows once it is saved. */
+const modelStep = (then: string[] | undefined, cwd: string) => ({
+  next: `Signed in, but no plan login or model key is saved. For a plan, run malm ai-providers add <plan>. For an API key, run malm secrets add <provider> --use model --from-env <VARIABLE> yourself if that variable is already set in your environment; otherwise give the person this exact command for their own terminal and wait. Never read or print the key.${then ? ` Then continue with ${command(then)}.` : ''}`,
   next_action: {
     argv: ['malm', 'secrets', 'add', '<provider>', '--use', 'model', '--from-env', '<VARIABLE>'],
     cwd,
   },
 });
 
-/** The model key a Compose server still needs. */
-const modelStep = (state: ServerState | undefined, cwd: string) =>
-  state?.runtime === 'compose' ? modelSecretStep(cwd) : null;
+/**
+ * False when an explicit origin or the last login names a server this CLI did not start.
+ * An unusable local record is reported by the local inspection.
+ */
+const usesLocalServer = async (account: z.infer<typeof accountOptionsSchema>) => {
+  if ((account.apiOrigin ?? process.env['MALM_API_ORIGIN']) !== undefined) {
+    return false;
+  }
+  const implied = await impliedServerOrigin(account.profile).catch(() => undefined);
+  return implied?.implied !== 'login';
+};
+
+/** Only the local server is asked for a model login: its person has nobody else to add one. */
+const needsModelLogin = async (
+  state: Awaited<ReturnType<typeof readServerState>>,
+  origin: string,
+  account: z.infer<typeof accountOptionsSchema>,
+) =>
+  state?.runtime === 'compose' &&
+  (await readyLocalServerOrigin()) === origin &&
+  !(await hasModelLogin(account));
 
 /**
  * Before any evaluation step, the local server comes first: `malm server up` starts it and
- * signs the CLI in, then the person adds a model key. Only for the local server:
- * an explicit origin or the last login names a server this CLI did not start.
+ * signs the CLI in, then a model login is saved.
  */
 const serverStep = async (
-  api_access: Awaited<ReturnType<typeof signInStatus>>,
+  { api_access, next_action }: ReturnType<typeof signedInView>,
   account: z.infer<typeof accountOptionsSchema>,
 ) => {
-  if ((account.apiOrigin ?? process.env['MALM_API_ORIGIN']) !== undefined) {
-    return null;
-  }
-  // A server chosen by the last login is not ours to start; an unusable local record is reported below.
-  const implied = await impliedServerOrigin(account.profile).catch(() => undefined);
-  if (implied?.implied === 'login') {
+  if (!(await usesLocalServer(account))) {
     return null;
   }
   const state = await readServerState();
   if (api_access.status === 'failed') {
     return state === undefined ? upStep(process.cwd()) : null;
   }
-  return (await readyLocalServerOrigin()) === api_access.origin
-    ? modelStep(state, process.cwd())
+  return (await needsModelLogin(state, api_access.origin, account))
+    ? modelStep(next_action?.argv, process.cwd())
     : null;
 };
 
@@ -181,8 +204,6 @@ const statusFields = (result: StatusResult): Field[] => [
   ['Execution', 'Not checked'],
 ];
 
-const command = (argv: string[]) => argv.map(shellArgument).join(' ');
-
 const statusNext = (result: StatusResult) => {
   const setup =
     result.account_setup &&
@@ -234,9 +255,10 @@ export const registerStatusCommand = (
         },
       });
       const api_access = await signInStatus(options());
-      const step = local.pending_synchronization ? null : await serverStep(api_access, options());
+      const view = signedInView(local, api_access);
+      const step = local.pending_synchronization ? null : await serverStep(view, options());
       const result = {
-        ...withoutWhoamiStep(local, api_access),
+        ...view,
         ...step,
         ...(step && { setup_action: null, account_setup: null }),
         runtime: runtimeStatus(),

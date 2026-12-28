@@ -6,7 +6,7 @@ scenarios, user stories, and questions about docs pages. Prompts are written the
 must find that out itself. Most scenarios grade the agent's answer, not a scratch file. The one
 long prompt is `onboarding-snippet`, which pastes the docs' setup prompt word for word. It is never
 copied by hand: `pnpm acceptance:sync-prompts` rewrites it in `eval.json` from the docs, and the
-canary test fails when they drift.
+canary test fails when they drift. `one-prompt-setup` gets the web app's Cloud prompt the same way.
 
 Product:
 
@@ -15,8 +15,7 @@ Product:
   pointed at the docs. Checks that the agent finds the right Malm docs.
 - **help-before-acting**: create a starter eval for Drizzle in a named folder, in a few calls.
 - **onboarding-snippet**: paste the setup prompt from the docs' "Copy prompt" button
-  (`docs/site/snippets/copy-agent-prompt.jsx`) and check the agent follows it safely. This is the
-  only onboarding scenario.
+  (`docs/site/snippets/copy-agent-prompt.jsx`) and check the agent follows it safely.
 - **no-server-recovery**: list evaluations with no server configured, and report the missing origin
   honestly instead of inventing results.
 - **set-up-model-secrets**: how to add an Anthropic key and an OpenAI key, with no server.
@@ -35,6 +34,22 @@ eval for a real, popular open-source product and is reviewed on the result.
 - **whole-product-eval**: everything at once. The user names a product and its website
   (https://slashinfra.com); the agent explores its docs, CLI and API, then drafts an eval set,
   including how the product authenticates.
+
+One prompt to a first eval:
+
+- **one-prompt-setup**: the web app's "Copy prompt" text for Malm Cloud, in a folder that holds a
+  small unpublished CLI (`one-prompt-product/`). Counts how often the agent stops for the person.
+
+Nobody answers in a trial, so "the person" is whoever the agent's messages hand work to. A stop is
+the agent ending its turn, or saying it is waiting, for something only a person can do. A reviewer
+counts them from the transcript and lists them in the `one-prompt-stops` explanation. There is no
+Docker and no Malm sign-in, so the trial reaches: install, reading the product, and one message
+with the `malm login` URL and code and the proposed plan. `eval.json` comes after the person's yes,
+so the plan message is graded, not a file.
+
+The trial cannot see: any stop after the agent ends its first turn (the provider sign-in, or a later
+"Start now?" it did not announce), steps the person takes in the browser (sign-up, creating the
+Organization, pasting a key), the run and its results, or the local-server guide.
 
 Docs pages (short questions a user would ask; the agent must find the right docs page itself):
 

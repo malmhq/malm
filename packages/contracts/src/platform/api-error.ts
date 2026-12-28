@@ -274,6 +274,10 @@ const codeHints: Readonly<Record<string, string>> = {
   ORIGIN_NOT_ALLOWED:
     'Send the request from the Malm web app, or use a CLI login or organization API key.',
   TRIAL_PLAN_SECRET_MISSING: 'Run malm ai-providers add <plan>, then run the evaluation again.',
+  PLAN_SIGN_IN_REQUIRED:
+    'Run malm ai-providers connect <provider> --wait, then run the evaluation again.',
+  EXECUTION_MODEL_UNKNOWN:
+    'Use a model name from malm ai-providers models in eval.json, then run malm eval setup.',
   PLAN_RATE_LIMITED:
     'The Claude plan limit was reached. Wait before retrying; do not switch credentials to bypass it.',
 };

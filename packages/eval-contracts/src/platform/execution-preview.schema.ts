@@ -3,6 +3,15 @@ import { taskEnforcementSchema } from './task-admission/resources/profile.schema
 import { trialSelectionManifestSchema } from './selection/manifest.schema.ts';
 import { executionResourcesSchema, trialSelectionSchema } from './execution.schema.ts';
 
+/** One thing that stops the run, with the command that fixes it and who runs it. */
+export const executionBlockerSchema = z.strictObject({
+  code: z.string(),
+  message: z.string(),
+  hint: z.string(),
+  fix: z.strictObject({ command: z.string(), actor: z.enum(['agent', 'user']) }),
+});
+export type ExecutionBlocker = z.infer<typeof executionBlockerSchema>;
+
 export const executionPreviewSchema = z
   .object({
     revision: z.number().int().positive(),
@@ -16,9 +25,9 @@ export const executionPreviewSchema = z
     resources: executionResourcesSchema,
     task_enforcement: taskEnforcementSchema.nullable(),
     preparation_timeout_seconds: z.number().int().nonnegative(),
-    blockers: z.array(
-      z.object({ code: z.string(), message: z.string(), hint: z.string() }).strict(),
-    ),
+    blockers: z.array(executionBlockerSchema),
+    /** Agents whose model name no public list covers, as `host/model`. */
+    models_not_checked: z.array(z.string()),
     credentials: z.array(
       z
         .object({

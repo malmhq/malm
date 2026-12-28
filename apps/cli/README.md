@@ -11,7 +11,7 @@ Full documentation: [docs.malmhq.com](https://docs.malmhq.com).
 You need Node.js 22.14+, Docker with Buildx (at least 6 GiB of memory), Git, and macOS or glibc Linux.
 
 ```bash
-npm install -g @malmhq/malm
+npm install -g @malmhq/malm@latest
 malm --version
 ```
 
@@ -25,9 +25,9 @@ Start a local server and preview an evaluation:
 
 ```bash
 malm server up
+malm secrets add anthropic --use model --from-env ANTHROPIC_API_KEY
 malm eval setup --config ./eval.json
 malm eval execute --evaluation EVALUATION_ID --dry-run
-malm secrets add anthropic --use model --from-env ANTHROPIC_API_KEY
 malm eval execute --evaluation EVALUATION_ID
 ```
 

@@ -117,6 +117,8 @@ export const secretMetadataSchema = secretScopeSchema.extend({
   expires_at: z.iso.datetime().optional(),
   /** The subscription a saved login names, such as `plus`; absent when it names none. */
   plan_type: z.string().max(64).optional(),
+  /** Since when a plan login has needed a new sign-in: a run found it refused or unable to renew. */
+  sign_in_required_since: z.iso.datetime().optional(),
 });
 /** The plan to sign in to; `claude-plan` fails while the server has no Claude client. */
 export const planSignInStartSchema = z.strictObject({

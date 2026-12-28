@@ -1,6 +1,7 @@
 import { chmod, copyFile, mkdir, readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { errorCode } from '@malm/os-compat';
+import { privateCredentialsFolder } from '../../credentials/lock.ts';
 import { writeFileAtomic } from '../../files.ts';
 import { CliError } from '../../errors.ts';
 import { redactToolOutput, serverError } from '../failures.ts';
@@ -105,6 +106,16 @@ const publishOn = async (address: string): Promise<void> => {
   );
 };
 
+/** The one-time sign-in stays off unless the server is reachable from this machine alone. */
+const allowLocalSignIn = async (): Promise<void> => {
+  const template = await readFile(composeFile(), 'utf8');
+  await writeFileAtomic(
+    composeFile(),
+    template.replace("LOCAL_SIGN_IN: '0'", "LOCAL_SIGN_IN: '1'"),
+    0o644,
+  );
+};
+
 /**
  * Render the project the daemon reads: the compose file and its SQL from the
  * package, the values the installer generated, and the API's key file.
@@ -113,13 +124,19 @@ export const writeComposeProject = async (options: {
   templateDirectory: string;
   env: ComposeEnv;
   publishAddress: string | undefined;
+  localSignIn: boolean;
   firstInstall: boolean;
 }): Promise<void> => {
   // The Postgres entrypoint lists this directory as the postgres user.
   await mkdir(composePostgresInitDirectory(), { recursive: true, mode: 0o755 });
+  // The containers cover this folder with a tmpfs. Made here first, so Docker does not make it as root.
+  await privateCredentialsFolder();
   await copyTemplate(options.templateDirectory);
   if (options.publishAddress) {
     await publishOn(options.publishAddress);
+  }
+  if (options.localSignIn) {
+    await allowLocalSignIn();
   }
   await prepareSecretKeys({ firstInstall: options.firstInstall });
   await writeComposeEnv(options.env);

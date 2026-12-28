@@ -1,5 +1,6 @@
 import { chmod, readFile, rm, stat } from 'node:fs/promises';
-import { describe, expect, test } from 'vitest';
+import { join } from 'node:path';
+import { describe, expect, onTestFinished, test, vi } from 'vitest';
 import {
   composeEnvFile,
   composeFile,
@@ -135,6 +136,12 @@ describe('server up on Docker Compose', () => {
     expect(env?.MALM_HOME).toBe(process.env['MALM_HOME']);
   });
 
+  test('makes the sign-in folder owner-only before the containers mount over it', async () => {
+    await up({ run: runner(respond()).run });
+    const folder = join(process.env['MALM_HOME'] ?? '', 'credentials');
+    expect((await stat(folder)).mode & 0o777).toBe(0o700);
+  });
+
   test('refuses compose values another user can read', async () => {
     await up({ run: runner(respond()).run });
     await chmod(composeEnvFile(), 0o644);
@@ -256,6 +263,20 @@ describe('server up on Docker Compose', () => {
   const published = async () =>
     (await readFile(composeFile(), 'utf8')).match(/- \S+:\$\{MALM_PORT\}:3100/gu);
   const loopback = '- 127.0.0.1:${MALM_PORT}:3100';
+
+  test('allows the one-time sign-in only where no other machine can reach', async () => {
+    const allowed = async (request: { publicOrigin?: string; publishAddress?: string }) => {
+      await upWith(request);
+      return /LOCAL_SIGN_IN: '(\d)'/u.exec(await readFile(composeFile(), 'utf8'))?.[1];
+    };
+    expect(await allowed({})).toBe('1');
+    expect(await allowed({ publishAddress: '192.168.1.20' })).toBe('0');
+    expect(await allowed({ publishAddress: '0.0.0.0' })).toBe('0');
+    expect(await allowed({ publishAddress: '127.0.0.1' })).toBe('1');
+    vi.stubEnv('TRUSTED_PROXY', '10.0.0.0/8');
+    onTestFinished(() => void vi.unstubAllEnvs());
+    expect(await allowed({})).toBe('0');
+  });
 
   test('publishes on loopback alone unless told otherwise, and keeps the choice', async () => {
     await upWith({});

@@ -18,6 +18,7 @@ export * from './platform/execution.schema.ts';
 export * from './platform/run-git.schema.ts';
 export * from './platform/execution-status.schema.ts';
 export * from './platform/execution-preview.schema.ts';
+export * from './platform/served-models.schema.ts';
 export * from './platform/controller/ownership.schema.ts';
 export * from './platform/controller/provider.schema.ts';
 export * from './platform/controller/assignment.schema.ts';
@@ -44,6 +45,7 @@ export {
 } from './platform/selection/manifest.ts';
 export * from './platform/worker.schema.ts';
 export * from './platform/checkpoint.schema.ts';
+export * from './platform/recorded-failure.schema.ts';
 export * from './platform/controller/capture.schema.ts';
 export * from './platform/controller/observation.schema.ts';
 export * from './platform/controller/observation-grading.schema.ts';

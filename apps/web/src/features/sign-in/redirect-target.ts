@@ -18,7 +18,8 @@ export const redirectTarget = (raw: string | undefined, apiAddress: string) => {
   }
   // The URL parser applies the browser's own rules, so `//host` and `/\host` resolve off-origin.
   const url = new URL(raw, PLACEHOLDER_ORIGIN);
-  if (url.origin !== PLACEHOLDER_ORIGIN) {
+  // `/.//host` stays on this origin here, but its path `//host` leaves it when followed.
+  if (url.origin !== PLACEHOLDER_ORIGIN || url.pathname.startsWith('//')) {
     return DEFAULT_TARGET;
   }
   return `${url.pathname}${url.search}${url.hash}`;

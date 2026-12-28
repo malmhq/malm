@@ -1,17 +1,11 @@
 import { afterEach, beforeEach, expect, onTestFinished, test, vi } from 'vitest';
-import { mkdtemp, rm } from 'node:fs/promises';
+import { mkdir, mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createCli } from '../cli.ts';
 import { CliError } from '../errors.ts';
 
-const store = vi.hoisted(() => ({ get: vi.fn() }));
-vi.mock('@napi-rs/keyring', () => ({
-  AsyncEntry: class {
-    getPassword = store.get;
-  },
-}));
-
+let logins: string;
 beforeEach(async () => {
   vi.stubGlobal('MALM_CLI_VERSION', 'fixture');
   vi.stubEnv('MALM_API_KEY', undefined);
@@ -19,6 +13,7 @@ beforeEach(async () => {
   const home = await mkdtemp(join(tmpdir(), 'malm-signed-out-'));
   onTestFinished(() => rm(home, { recursive: true, force: true }));
   vi.stubEnv('MALM_HOME', home);
+  logins = join(home, 'credentials/logins.json');
 });
 afterEach(() => {
   vi.unstubAllEnvs();
@@ -39,9 +34,8 @@ const whoami = async () => {
   return { code, message, hint, details };
 };
 
-test('whoami says not signed in for an empty store and names the cause of a failing one', async () => {
+test('whoami says not signed in with no saved login and names the cause when it cannot read one', async () => {
   const login = ['malm', '--api-origin', 'https://api.malmhq.com', '--profile', 'default', 'login'];
-  store.get.mockResolvedValueOnce(null);
   expect(await whoami()).toStrictEqual({
     code: 'NOT_SIGNED_IN',
     message: 'You are not signed in.',
@@ -52,10 +46,8 @@ test('whoami says not signed in for an empty store and names the cause of a fail
     },
   });
 
-  // The native message may carry secret data and must never reach the output.
-  store.get.mockRejectedValueOnce(
-    Object.assign(new Error('keychain says sk-secret-value'), { code: 'GenericFailure' }),
-  );
+  // A folder where the file should be cannot be read.
+  await mkdir(logins, { recursive: true, mode: 0o700 });
   const failed = await whoami();
   const cwd = process.cwd();
   const origin = ['--api-origin', 'https://api.malmhq.com', '--profile', 'default'];
@@ -68,7 +60,7 @@ test('whoami says not signed in for an empty store and names the cause of a fail
       next_action: { argv: ['malm', ...origin, 'login', '--api-key-env', 'MALM_API_KEY'], cwd },
       verification_action: { argv: ['malm', ...origin, 'whoami'], cwd },
       agent_credential_env: 'MALM_API_KEY',
-      cause: 'GenericFailure',
+      cause: 'EISDIR',
     },
   });
 });

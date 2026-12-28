@@ -1,5 +1,4 @@
 import type { Command } from 'commander';
-import type { z } from 'zod';
 import {
   isSandboxProvider,
   sandboxProviderList,
@@ -8,15 +7,13 @@ import {
   secretNameSchema,
 } from '@malm/contracts';
 import type { SandboxProviderInfo, SandboxSettings } from '@malm/contracts';
-import type { accountOptionsSchema } from '../account.schema.ts';
 import { loadAccount } from '../account.ts';
+import { registerConnect, type AccountOptions } from '../connect.ts';
 import type { OutputMode } from '../../presentation.ts';
 import { printResult } from '../../presentation.ts';
 import { CliError } from '../../errors.ts';
 import { chooseSandbox, listSandboxes } from './client.ts';
 import { sandboxFactWarnings } from './fact-warnings.ts';
-
-type AccountOptions = () => z.infer<typeof accountOptionsSchema>;
 
 /**
  * `--secret` names a secret; it never carries the key. The API decides provider
@@ -233,6 +230,56 @@ const registerUse = (command: Command, accountOptions: AccountOptions, mode: () 
     });
 };
 
+/** Whether the chosen secret is the usable one; a disabled one leaves another to choose. */
+const isChosen = (
+  selection: { provider: string; secret: string | null },
+  info: { name: string; secret: string | null },
+) => selection.provider === info.name && (info.secret === null || selection.secret === info.secret);
+
+const registerSandboxConnect = (
+  command: Command,
+  accountOptions: AccountOptions,
+  mode: () => OutputMode,
+) => {
+  // Local Docker takes no key, so it has no dialog.
+  const hosted: readonly string[] = sandboxProviderNames.filter((name) => name !== 'docker');
+  registerConnect(
+    command,
+    {
+      kind: 'sandbox',
+      words: ['sandboxes', 'connect'],
+      argument: 'provider',
+      description: `Have the person give a sandbox provider key in their browser, which also chooses the provider: ${hosted.join(', ')}. Prints the page; --wait blocks until it is chosen`,
+      checkName: (name) => {
+        if (!hosted.includes(name)) {
+          throw new CliError({
+            code: 'SANDBOX_INPUT_INVALID',
+            message: 'That sandbox provider takes no key here.',
+            hint: `Pass one of: ${hosted.join(', ')}. Local Docker needs no key: malm sandboxes use docker.`,
+            exitCode: 2,
+          });
+        }
+      },
+      page: (name) => `/settings/sandboxes?connect=${name}`,
+      state: async (account, name) => {
+        const settings = await listSandboxes(account);
+        const info = providerInfo(settings, name);
+        const lacking = missing(info);
+        if (lacking !== null && info.blocker === 'server_key_unavailable') {
+          throw new CliError({ code: 'SANDBOX_NOT_READY', ...lacking });
+        }
+        if (isChosen(settings.selection, info)) {
+          return { status: settings.rejected || lacking !== null ? 'pending' : 'connected' };
+        }
+        return info.secret === null
+          ? { status: 'pending' }
+          : { status: 'saved', next: ['sandboxes', 'use', name, '--secret', info.secret] };
+      },
+    },
+    { accountOptions, mode },
+  );
+};
+
 export const registerSandboxCommands = (
   program: Command,
   accountOptions: AccountOptions,
@@ -246,4 +293,5 @@ export const registerSandboxCommands = (
   registerList(command, accountOptions, mode);
   registerShow(command, accountOptions, mode);
   registerUse(command, accountOptions, mode);
+  registerSandboxConnect(command, accountOptions, mode);
 };

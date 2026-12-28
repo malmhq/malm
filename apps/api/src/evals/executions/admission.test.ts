@@ -274,7 +274,8 @@ test('an OpenCode Go agent needs the opencode-go model secret', async () => {
     {
       code: 'SANDBOX_MODEL_SECRET_MISSING',
       message: `The opencode agent on ${model} pays with an API key, but no active model secret named "opencode-go" is saved.`,
-      hint: 'Run malm secrets add opencode-go --use model --from-env OPENCODE_API_KEY, then run the evaluation again.',
+      hint: 'Run malm ai-providers connect opencode-go --wait, then run the evaluation again.',
+      fix: { command: 'malm ai-providers connect opencode-go --wait', actor: 'user' },
     },
   ]);
   expect((await modelSecretReadiness('deepseek', model)).blockers).toHaveLength(1);

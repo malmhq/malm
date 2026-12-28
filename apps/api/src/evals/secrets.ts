@@ -26,7 +26,7 @@ const requireTrialUse = (row: Pick<typeof secrets.$inferSelect, 'name' | 'use'> 
       status: 409,
       code: 'SECRET_USE_NOT_ALLOWED',
       message: `Secret ${row.name} has use ${row.use}. eval.json may reference only trial secrets.`,
-      hint: 'Add a trial secret with malm secrets add --use trial, reference it in eval.json, then rerun eval setup.',
+      hint: 'Add a trial secret with malm secrets connect <new-name>, reference it in eval.json, then rerun eval setup.',
     });
   }
 };

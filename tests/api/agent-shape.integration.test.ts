@@ -3,11 +3,15 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { randomUUID } from 'node:crypto';
 import { jsonObjectSchema, parseJson } from '@malm/contracts';
+import { sql } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, test } from 'vitest';
+import { blockedSchema, modelsEnvelopeSchema } from './agent-shape.schema.ts';
 import { buildServers } from '../../apps/api/src/server.ts';
 import { unusedBuiltIn } from '../../apps/api/src/auth/built-in/unused.fixture.ts';
+import { secretCipher } from '../../apps/api/src/secrets/encryption.ts';
 import { dbUrl, openDisposablePostgres, runCli } from '../support/disposable-postgres.fixture.ts';
 import { startFakeS3 } from '../support/object-storage.fixture.ts';
+import { savePlanLogin } from '../support/plan-login.fixture.ts';
 import { enrollOrganization } from '../support/organizations.fixture.ts';
 
 const key = (key_env: string) => ({ kind: 'api-key', key_env });
@@ -32,9 +36,10 @@ describe.skipIf(!dbUrl)('an eval that names a harness, model, host and auth', ()
   let origin: string;
   let directory: string;
 
-  const cli = (args: string[]) =>
+  const cli = (args: string[], extra: Record<string, string> = {}) =>
     runCli(origin, args, {
       env: {
+        ...extra,
         PATH: process.env['PATH'],
         HOME: directory,
         MALM_HOME: directory,
@@ -64,9 +69,20 @@ describe.skipIf(!dbUrl)('an eval that names a harness, model, host and auth', ()
     servers = await buildServers({
       storage: { store: storage.store, bucket: 'agent-shape' },
       ...unusedBuiltIn,
+      // No Claude browser sign-in, as on a default server.
+      secrets: secretCipher({ active: 'test', keys: { test: 'ab'.repeat(32) } }),
+      secretRedirectUri: 'https://api.example.com/v1/secrets/oauth/callback',
       pool: await database.connect('malm_api'),
       verifyBuiltInApiKey: () =>
         Promise.resolve({ actor: { kind: 'api-key', id: 'fixture-key' }, org_id: org }),
+      // A fixed list, so the test never reads the public one. opencode-go stays unlisted.
+      servedModels: () =>
+        Promise.resolve(
+          new Map([
+            ['anthropic', ['claude-haiku-5-5', 'claude-sonnet-5-6']],
+            ['openai', ['gpt-5.5']],
+          ]),
+        ),
     });
     origin = await servers.publicApi.listen({ host: '127.0.0.1', port: 0 });
     directory = await mkdtemp(join(tmpdir(), 'malm-agent-shape-'));
@@ -82,7 +98,169 @@ describe.skipIf(!dbUrl)('an eval that names a harness, model, host and auth', ()
     await rm(directory, { recursive: true, force: true });
   });
 
-  // The preview stops at the first credential the server lacks, named after the host.
+  const save = async (config: object) => {
+    const smoke = jsonObjectSchema.parse(
+      parseJson(await readFile('tests/support/context7-smoke.json', 'utf8')),
+    );
+    await writeFile(
+      join(directory, 'project', 'eval.json'),
+      JSON.stringify({ ...smoke, ...config }),
+    );
+    const setup = await cli(['eval', 'setup']);
+    expect(setup.code, setup.stdout).toBe(0);
+    const data = jsonObjectSchema.parse(jsonObjectSchema.parse(parseJson(setup.stdout))['data']);
+    return JSON.stringify(data['evaluation_id']).slice(1, -1);
+  };
+
+  const failure = (stdout: string) =>
+    jsonObjectSchema.parse(jsonObjectSchema.parse(parseJson(stdout))['error']);
+
+  test('the preview lists every blocker at once, each with a fix, and the trial count', async () => {
+    const id = await save({
+      agents: {
+        trials: [
+          { ...claude, model: 'anthropic/claude-nope', auth: { kind: 'claude-plan' } },
+          codex,
+          opencode,
+        ],
+      },
+      env: {
+        OPENAI_API_KEY: { kind: 'env', from_env: 'OPENAI_API_KEY' },
+        PRODUCT_TOKEN: { kind: 'env', from_env: 'PRODUCT_TOKEN' },
+      },
+    });
+    const preview = await cli(['eval', 'execute', '--evaluation', id, '--dry-run']);
+    expect(preview.code).not.toBe(0);
+    const error = failure(preview.stdout);
+    expect(error['code']).toBe('EXECUTION_BLOCKED');
+    const { blockers, trial_count, models_not_checked } = blockedSchema.parse(error['details']);
+    expect({
+      trial_count,
+      models_not_checked,
+      blockers: blockers.map(({ code, fix }) => [code, fix.actor]),
+    }).toStrictEqual({
+      trial_count: 3,
+      models_not_checked: ['opencode-go/glm-5'],
+      blockers: [
+        ['EXECUTION_MODEL_UNKNOWN', 'agent'],
+        ['TRIAL_PLAN_SECRET_MISSING', 'user'],
+        ['TRIAL_PLAN_SECRET_MISSING', 'agent'],
+        ['SANDBOX_MODEL_SECRET_MISSING', 'user'],
+        ['SECRET_REFERENCE_UNAVAILABLE', 'user'],
+      ],
+    });
+    expect(blockers[0]?.message).toContain('claude-sonnet-5-6');
+    // Each fix that needs the person is a connect command, never one that takes the value here.
+    expect(
+      blockers.slice(3).map(({ fix }) => fix.command.replace(/^.*--allow-loopback-http /u, '')),
+    ).toStrictEqual(['ai-providers connect openai --wait', 'secrets connect product-token --wait']);
+
+    // The real submit refuses the unknown model too.
+    const submit = await cli(['eval', 'execute', '--evaluation', id]);
+    expect(submit.code).not.toBe(0);
+    expect(submit.stdout).toContain('does not serve');
+  }, 60000);
+
+  test('an agent can list the served models before writing eval.json', async () => {
+    const listed = await cli(['ai-providers', 'models']);
+    expect(listed.code, listed.stdout).toBe(0);
+    const { data } = modelsEnvelopeSchema.parse(parseJson(listed.stdout));
+    expect(data.hosts.filter((host) => host.listed).map((host) => host.host)).toStrictEqual([
+      'anthropic',
+      'openai',
+    ]);
+  });
+
+  test('a plan login that needs a new sign-in blocks the preview and the run', async () => {
+    await savePlanLogin(database.admin, org, 'chatgpt-plan');
+    await database.admin.execute(
+      sql`UPDATE malm.secrets SET sign_in_required_at=now() WHERE org_id=${org}::uuid AND name='chatgpt-plan'`,
+    );
+    const id = await save({
+      agents: { trials: [{ ...codex, auth: { kind: 'chatgpt-plan' } }] },
+      env: {},
+    });
+
+    const preview = await cli(['eval', 'execute', '--evaluation', id, '--dry-run']);
+    const { blockers } = blockedSchema.parse(failure(preview.stdout)['details']);
+    expect(blockers.map(({ code, message, fix }) => [code, message, fix.actor])).toStrictEqual([
+      [
+        'PLAN_SIGN_IN_REQUIRED',
+        'The ChatGPT plan login needs a new sign-in: it was refused or could not renew.',
+        'user',
+      ],
+    ]);
+    expect(blockers[0]?.fix.command).toContain('ai-providers connect openai --wait');
+
+    const submit = await cli(['eval', 'execute', '--evaluation', id]);
+    expect(submit.code).not.toBe(0);
+    expect(submit.stdout).toContain('needs a new sign-in');
+  }, 60000);
+
+  test('the connect command for a dead Claude plan login opens the page on a default server', async () => {
+    const token = { CLAUDE_CODE_OAUTH_TOKEN: `sk-ant-oat01-${'a'.repeat(80)}` };
+    const saved = await cli(['ai-providers', 'add', 'claude-plan', '--from-env'], token);
+    expect(saved.code, saved.stdout).toBe(0);
+    await database.admin.execute(
+      sql`UPDATE malm.secrets SET sign_in_required_at=now() WHERE org_id=${org}::uuid AND name='claude-plan'`,
+    );
+    const id = await save({
+      agents: { trials: [{ ...claude, auth: { kind: 'claude-plan' } }] },
+      env: {},
+    });
+    const blockers = async () => {
+      const preview = await cli(['eval', 'execute', '--evaluation', id, '--dry-run']);
+      const error = jsonObjectSchema.safeParse(
+        jsonObjectSchema.parse(parseJson(preview.stdout))['error'],
+      );
+      return error.success ? blockedSchema.parse(error.data['details']).blockers : [];
+    };
+
+    const [blocker] = await blockers();
+    expect(blocker?.code).toBe('PLAN_SIGN_IN_REQUIRED');
+    // The page takes a new setup token, so the command is the one every plan prints.
+    expect(blocker?.fix.command).toContain('ai-providers connect anthropic --wait');
+    const asked = await cli(['ai-providers', 'connect', 'anthropic']);
+    expect(asked.stdout).toContain('/settings/ai-providers?connect=anthropic');
+    expect(asked.stdout).toContain('"status":"pending"');
+
+    // Stands for the person's save on that page.
+    expect((await cli(['ai-providers', 'add', 'claude-plan', '--from-env'], token)).code).toBe(0);
+    expect((await cli(['ai-providers', 'connect', 'anthropic'])).stdout).toContain(
+      '"status":"connected"',
+    );
+    expect((await blockers()).map(({ code }) => code)).not.toContain('PLAN_SIGN_IN_REQUIRED');
+  }, 60000);
+
+  test('a variable with no letters still gets a secret name to connect', async () => {
+    const id = await save({
+      agents: { trials: [codex] },
+      env: {
+        OPENAI_API_KEY: { kind: 'env', from_env: 'OPENAI_API_KEY' },
+        _: { kind: 'env', from_env: '_' },
+      },
+    });
+    const preview = await cli(['eval', 'execute', '--evaluation', id, '--dry-run']);
+    const { blockers } = blockedSchema.parse(failure(preview.stdout)['details']);
+    expect(blockers.map(({ fix }) => fix.command).join('\n')).toContain(
+      'secrets connect trial-secret --wait',
+    );
+  }, 60000);
+
+  test('a provider that holds only a plan login is given its key by command', async () => {
+    const id = await save({
+      agents: { trials: [codex] },
+      env: { OPENAI_API_KEY: { kind: 'env', from_env: 'OPENAI_API_KEY' } },
+    });
+    const preview = await cli(['eval', 'execute', '--evaluation', id, '--dry-run']);
+    const { blockers } = blockedSchema.parse(failure(preview.stdout)['details']);
+    // Connect would report the provider as connected already.
+    expect(blockers.map(({ fix }) => fix.command)).toStrictEqual([
+      expect.stringContaining('secrets add openai --use model'),
+    ]);
+  }, 60000);
+
+  // The preview names each credential the server lacks, named after the host.
   test.each([
     { agent: claude, asks: 'no active model secret named \\"anthropic\\"' },
     { agent: codex, asks: 'no active model secret named \\"openai\\"' },

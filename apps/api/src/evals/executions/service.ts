@@ -9,12 +9,11 @@ import {
   sealTrialSelection,
   trialSelectionBatch,
   type executionSelectionSchema,
+  type ExecutionBlocker,
 } from '@malm/eval-contracts';
-import {
-  requireSupportedProfile,
-  executionResourcesFor,
-  executionCredentialReadiness,
-} from './admission.ts';
+import { profileChecks, executionResourcesFor, executionCredentialReadiness } from './admission.ts';
+import { setupFix } from './credentials.ts';
+import type { ServedModels } from '../facts/live-prices.ts';
 import { applyExecutionBuild, readBuildUpload } from './execution-build.ts';
 import type { executionParamsSchema } from './records.schema.ts';
 
@@ -160,17 +159,15 @@ const sealPreviewSelection = (
   }
 };
 
-type PreviewBlocker = { code: string; message: string; hint: string };
-
 /** Runs one admission check; an ApiError becomes a preview blocker instead of failing the preview. */
-const recordApiErrorBlocker = <T>(blockers: PreviewBlocker[], check: () => T): T | null => {
+const recordApiErrorBlocker = <T>(blockers: ExecutionBlocker[], check: () => T): T | null => {
   try {
     return check();
   } catch (error) {
     if (!(error instanceof ApiError)) {
       throw error;
     }
-    blockers.push({ code: error.code, message: error.message, hint: error.hint });
+    blockers.push({ code: error.code, message: error.message, hint: error.hint, fix: setupFix });
     return null;
   }
 };
@@ -182,12 +179,13 @@ export const previewExecution = async (
     body: z.infer<typeof executionSelectionSchema>;
     evaluationId: string;
     refusedSandboxProviders: readonly SandboxProvider[];
+    served?: ServedModels;
   },
 ) => {
-  const { body, evaluationId, refusedSandboxProviders } = context;
+  const { body, evaluationId, refusedSandboxProviders, served } = context;
 
   const saved = await readEvaluationDefinition(client, org, evaluationId);
-  const blockers: PreviewBlocker[] = [];
+  const blockers: ExecutionBlocker[] = [];
   const uploaded = await readBuildUpload(client, { orgId: org.id, evaluationId }, body.build);
   const config =
     recordApiErrorBlocker(blockers, () =>
@@ -207,19 +205,23 @@ export const previewExecution = async (
     attempt,
   }));
   const trialCount = selection.count;
-  recordApiErrorBlocker(blockers, () => {
-    requireSupportedProfile(row.config);
-  });
+  for (const check of profileChecks) {
+    recordApiErrorBlocker(blockers, () => {
+      check(row.config);
+    });
+  }
   const inputsReady = row.input_manifest?.revision === row.revision;
   if (!inputsReady) {
     blockers.push({
       code: 'EVALUATION_INPUTS_STALE',
       message: 'Seal inputs for the current revision with eval setup.',
       hint: 'Run malm eval setup to seal the current inputs, then preview again.',
+      fix: setupFix,
     });
   }
   const readiness = await executionCredentialReadiness(client, row.config, {
     sandbox: { orgId: org.id, refused: refusedSandboxProviders },
+    ...(served ? { served } : {}),
   });
   const { credentials } = readiness;
   blockers.push(...readiness.blockers);
@@ -239,6 +241,7 @@ export const previewExecution = async (
     task_enforcement: taskEnforcement,
     preparation_timeout_seconds: preparationTimeoutSeconds,
     blockers,
+    models_not_checked: readiness.modelsNotChecked,
     credentials,
     model_access: 'not_checked' as const,
     provider_balance: 'not_checked' as const,

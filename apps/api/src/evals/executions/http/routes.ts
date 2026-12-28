@@ -7,7 +7,10 @@ import {
   executionTrendQuerySchema,
   executionTrendSchema,
   usageSchema,
+  modelProviderSchema,
+  servedModelsSchema,
 } from '@malm/eval-contracts';
+import type { ServedModels } from '../../facts/live-prices.ts';
 import { evaluationParamsSchema } from '../../definitions/definitions.schema.ts';
 import { listExecutions } from '../history/list.ts';
 import { readTrend } from '../history/trend.ts';
@@ -30,13 +33,37 @@ export type ExecutionRoutesContext = {
   bucket: string;
   traceparent?: (request: FastifyRequest) => string | undefined;
   refusedSandboxProviders: readonly SandboxProvider[];
+  servedModels: () => Promise<ServedModels>;
 };
 
 const root = '/v1/orgs/:orgId';
 
-const collectionRoutes = (
+const modelRoutes = (api: ZodApp, { servedModels }: ExecutionRoutesContext) => {
+  api.get(
+    `${root}/models`,
+    {
+      config: { access: 'organization' },
+      schema: {
+        summary: 'List the model names each host serves.',
+        response: { 200: servedModelsSchema },
+      },
+    },
+    async () => {
+      const served = await servedModels();
+      return {
+        hosts: modelProviderSchema.options.map((host) => ({
+          host,
+          listed: served.has(host),
+          models: [...(served.get(host) ?? [])],
+        })),
+      };
+    },
+  );
+};
+
+const previewRoute = (
   api: ZodApp,
-  { withTenant, store, bucket, traceparent, refusedSandboxProviders }: ExecutionRoutesContext,
+  { withTenant, refusedSandboxProviders, servedModels }: ExecutionRoutesContext,
 ) => {
   api.post(
     `${root}/evaluations/:evaluationId/executions/preview`,
@@ -46,15 +73,30 @@ const collectionRoutes = (
     },
     async (request) => {
       const { evaluationId } = evaluationParamsSchema.parse(request.params);
+      const served = await servedModels();
       return withTenant(request, (client, org) =>
         previewExecution(client, org, {
           body: request.body,
           evaluationId,
           refusedSandboxProviders,
+          served,
         }),
       );
     },
   );
+};
+
+const collectionRoutes = (
+  api: ZodApp,
+  {
+    withTenant,
+    store,
+    bucket,
+    traceparent,
+    refusedSandboxProviders,
+    servedModels,
+  }: ExecutionRoutesContext,
+) => {
   api.post(
     `${root}/executions`,
     {
@@ -76,6 +118,7 @@ const collectionRoutes = (
         body,
         acceptedTrace: traceparent?.(request),
         refusedSandboxProviders,
+        servedModels,
       });
       reply.code(202);
       return execution;
@@ -171,6 +214,8 @@ const readRoutes = (api: ZodApp, withTenant: WithTenant) => {
 };
 
 export const executionRoutes = (api: ZodApp, context: ExecutionRoutesContext) => {
+  modelRoutes(api, context);
+  previewRoute(api, context);
   collectionRoutes(api, context);
   trendRoute(api, context.withTenant);
   readRoutes(api, context.withTenant);

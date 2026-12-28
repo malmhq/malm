@@ -1,8 +1,8 @@
 import { randomBytes } from 'node:crypto';
-import { eq } from 'drizzle-orm';
+import { and, desc, eq, gt } from 'drizzle-orm';
 import { InvariantError, newId } from '@malm/contracts';
 import { slugify } from './admin-create.ts';
-import { type AuthDatabase, member, organization } from './database/schema.ts';
+import { type AuthDatabase, invitation, member, organization, user } from './database/schema.ts';
 
 /** Shared mail providers: a person here never joins another person's organization by domain. */
 const publicDomains = new Set([
@@ -75,23 +75,23 @@ const publicDomains = new Set([
   'libero.it',
 ]);
 
-type Transaction = Parameters<Parameters<AuthDatabase['transaction']>[0]>[0];
+export type Transaction = Parameters<Parameters<AuthDatabase['transaction']>[0]>[0];
 
-type Dependencies = {
+export type Dependencies = {
   database: AuthDatabase;
   linkOrganization: (organization: { id: string }) => Promise<void>;
 };
 
-const addMember = async (
+export const addMember = async (
   tx: Transaction,
   membership: { organization_id: string; user_id: string; role: 'owner' | 'member' },
 ) => {
   await tx.insert(member).values({ id: newId(), created_at: new Date(), ...membership });
 };
 
-const ownerOfDomain = async (tx: Transaction, domain: string) => {
+export const ownerOfDomain = async (tx: Transaction, domain: string) => {
   const [existing] = await tx
-    .select({ id: organization.id, joins: organization.domain_join })
+    .select({ id: organization.id, name: organization.name, joins: organization.domain_join })
     .from(organization)
     .where(eq(organization.domain, domain))
     .limit(1);
@@ -114,53 +114,108 @@ const insertOrganization = async (tx: Transaction, name: string, domain: string 
   return created;
 };
 
-/**
- * Makes the person the owner of a new organization and returns its id. When another first user
- * took `domain` meanwhile, joins that one instead and returns nothing.
- */
-const createOrJoin = async (
+/** The newest invitation still waiting for this address. */
+export const pendingInvitationFor = async (tx: Transaction, email: string) => {
+  const [pending] = await tx
+    .select({ id: invitation.id })
+    .from(invitation)
+    .where(
+      and(
+        eq(invitation.email, email.toLowerCase()),
+        eq(invitation.status, 'pending'),
+        gt(invitation.expires_at, new Date()),
+      ),
+    )
+    .orderBy(desc(invitation.created_at))
+    .limit(1);
+  return pending?.id;
+};
+
+/** Holds the person back from every organization until they choose (`domain-choice.ts`). */
+const askToChoose = async (tx: Transaction, userId: string) => {
+  await tx.update(user).set({ domain_choice_pending: true }).where(eq(user.id, userId));
+};
+
+/** A new organization owned by the person and its id, or nothing when `domain` was taken first. */
+const insertOwned = async (
   tx: Transaction,
   { userId, name, domain }: { userId: string; name: string; domain: string | null },
 ) => {
   const created = await insertOrganization(tx, name, domain);
   if (created) {
     await addMember(tx, { organization_id: created.id, user_id: userId, role: 'owner' });
-    return created.id;
   }
-  // Lost the race on `domain`: the winner's row is committed now.
-  const winner = domain === null ? undefined : await ownerOfDomain(tx, domain);
-  if (!winner) {
+  return created?.id;
+};
+
+/** The exact email domain, and whether it is a company one that organizations may own. */
+export const emailDomain = (email: string) => {
+  const lower = email.toLowerCase();
+  const at = lower.lastIndexOf('@');
+  const domain = lower.slice(at + 1);
+  return { local: lower.slice(0, at), domain, company: !publicDomains.has(domain) };
+};
+
+/** An organization of the person's own with no domain, named after their address. */
+export const createPrivateOrganization = async (
+  tx: Transaction,
+  person: { id: string; email: string },
+) => {
+  const id = await insertOwned(tx, {
+    userId: person.id,
+    name: emailDomain(person.email).local.slice(0, 120),
+    domain: null,
+  });
+  if (id === undefined) {
     throw new InvariantError('Could not create an organization for the new user.');
   }
-  await addMember(tx, { organization_id: winner.id, user_id: userId, role: 'member' });
-  return undefined;
+  return id;
+};
+
+/**
+ * The person's own organization. It claims a company domain that no organization owns (`owned`),
+ * and returns nothing when another one claimed it first.
+ */
+export const createOwnOrganization = async (
+  tx: Transaction,
+  person: { id: string; email: string },
+  owned: boolean,
+) => {
+  const { domain, company } = emailDomain(person.email);
+  return company && !owned
+    ? insertOwned(tx, { userId: person.id, name: domain.slice(0, 120), domain })
+    : createPrivateOrganization(tx, person);
 };
 
 /**
  * The domain rule for a person who just proved their email (code, Google or GitHub):
- * a company domain joins the organization that owns the exact domain as a member, or
- * creates it with the person as owner; a public domain, or an owner with joining off,
- * creates a private one. Two first users of a new domain race on the unique `domain`;
- * the loser joins the winner.
+ * a pending invitation wins and nothing is made for them; a company domain that an organization owns, with joining on, leaves the person to choose;
+ * an unowned company domain creates the organization with the person as owner; a public domain,
+ * or an owner with joining off, creates a private one. Two first users of a new domain race on
+ * the unique `domain`; the loser chooses.
  */
 export const joinDomainOrganization =
   ({ database, linkOrganization }: Dependencies) =>
   async (person: { id: string; email: string }) => {
-    const email = person.email.toLowerCase();
-    const at = email.lastIndexOf('@');
-    const domain = email.slice(at + 1);
-    const company = !publicDomains.has(domain);
+    const { domain, company } = emailDomain(person.email);
 
     const createdId = await database.transaction(async (tx) => {
+      if ((await pendingInvitationFor(tx, person.email)) !== undefined) {
+        await askToChoose(tx, person.id);
+        return undefined;
+      }
       const owner = company ? await ownerOfDomain(tx, domain) : undefined;
       if (owner?.joins) {
-        await addMember(tx, { organization_id: owner.id, user_id: person.id, role: 'member' });
+        await askToChoose(tx, person.id);
         return undefined;
       }
       // With joining off the person gets a private organization; the domain stays where it is.
-      const claims = company && !owner;
-      const name = (claims ? domain : email.slice(0, at)).slice(0, 120);
-      return createOrJoin(tx, { userId: person.id, name, domain: claims ? domain : null });
+      const claimed = await createOwnOrganization(tx, person, owner !== undefined);
+      // Lost the race on `domain`: the winner's row is committed now.
+      if (claimed === undefined) {
+        await askToChoose(tx, person.id);
+      }
+      return claimed;
     });
     if (createdId) {
       await linkOrganization({ id: createdId });

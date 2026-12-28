@@ -309,6 +309,10 @@ const server = createServer((request, response) => {
   request.on('end', () => {
     const path = (request.url ?? '').split('?')[0] ?? '';
     const text = Buffer.concat(chunks).toString('utf8');
+    // Never answered: the agent waits, having recorded nothing, until a test kills it.
+    if (text.includes('fake-hang')) {
+      return;
+    }
     if (request.method === 'POST' && path.endsWith('/responses')) {
       answerResponses(response, text);
     } else if (request.method === 'POST' && path.endsWith('/messages')) {

@@ -6,6 +6,10 @@ import { evaluationSchemaUrl } from '@malm/eval-contracts';
 const starterPromptLead = 'Replace this prompt';
 const starterTool = 'your-tool';
 
+/** The starters `--init` can write, named wherever it is offered. */
+export const starterChoices =
+  '--interface cli|mcp-stdio|mcp-http|plugin; cli, mcp-stdio and plugin need --source npm:<package>@<exact-version>, mcp-http takes --url';
+
 /** Whether eval.json text still carries the placeholders the starters write. */
 export const hasStarterPlaceholders = (text: string): boolean => {
   return text.includes(`"${starterPromptLead}`) || text.includes(`"${starterTool}"`);

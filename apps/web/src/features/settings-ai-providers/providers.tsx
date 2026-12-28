@@ -29,6 +29,8 @@ export interface Provider {
     label: string;
     planNote: string;
     keyNote: string;
+    /** No browser sign-in here: the plan takes a token from `claude setup-token` instead. */
+    setupToken?: boolean;
   };
   /** How its row names a saved plan login. */
   plan?: { label: string; icon: ReactNode };
@@ -93,3 +95,16 @@ export const providers: Provider[] = [
     },
   },
 ];
+
+/** Only a browser sign-in opens the provider's page: a key or setup token is pasted here. */
+export const opensProviderPage = ({ signIn }: Provider) =>
+  signIn !== undefined && signIn.setupToken !== true;
+
+const withSetupToken = (provider: Provider): Provider =>
+  provider.signIn?.plan === 'claude-plan'
+    ? { ...provider, signIn: { ...provider.signIn, setupToken: true } }
+    : provider;
+
+/** A plan the server cannot sign in to in the browser is saved with a pasted token. */
+export const offered = (claudeSignIn: boolean) =>
+  claudeSignIn ? providers : providers.map(withSetupToken);

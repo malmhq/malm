@@ -120,6 +120,15 @@ const lastCodexErrorEvent = (text: string): CodexErrorEvent | null => {
   return latest;
 };
 
+/** Whether Codex's final `turn.failed` event says the plan session no longer works. */
+export const planSessionEnded = (text: string, executionId: string): boolean => {
+  const event = lastCodexErrorEvent(text);
+  return (
+    !!event &&
+    classifyCodexEvent(event, executionId)?.code === evalErrors.planSessionInvalid(executionId).code
+  );
+};
+
 /** The plan model rejection in Codex's final `turn.failed` event of a captured output, if any. */
 export const readPlanModelRejection = (
   text: string,

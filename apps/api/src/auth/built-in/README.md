@@ -42,7 +42,7 @@ User-facing steps are in
   exchange that was already running re-checks afterwards that its password or
   login still exists, and gives up the new access if not (`access-recheck.ts`).
   Provider tokens are not stored, and the auth log drops error parameters
-  (`auth-logger.ts`). A new person with no invitation can sign up by a provider or an emailed code; a new user with a proven email joins the organization that owns the exact email domain, or gets one (`domain-organization.ts`, unique `organization.domain`; public domains get none, and with `organization.domain_join` off the person gets a private organization instead). A person can also create one more organization (`self-serve-organization.ts`, limited by the unique
+  (`auth-logger.ts`). A new person with no invitation can sign up by a provider or an emailed code; a new user with a proven email whose exact domain an organization owns chooses between joining it and having their own, and otherwise gets one (`domain-organization.ts`, `domain-choice.ts`, unique `organization.domain`; public domains get none, and with `organization.domain_join` off the person gets a private organization instead). Only the first proven sign-up sets `user.domain_choice_pending`, and any membership clears it (trigger `auth.end_domain_choice()`), so a removed member is never offered a rejoin. A pending invitation wins over the choice and over making an organization, whatever the domain; the web app keeps the `redirect` (such as `/device?user_code=…`) through both. A person can also create one more organization (`self-serve-organization.ts`, limited by the unique
   `organization.created_by_user_id`). `/members` adds the create-organization
   form in `social-page.ts`.
 - **Invitations.** Accepting creates the account for the invited email only
@@ -91,6 +91,14 @@ manage keys. The routes are in `api-key-routes.ts` and the rules in `api-key.ts`
 - Identity tables live in the `auth` schema (`database/schema.ts`). Other
   runtime roles get no access, and startup refuses an auth pool that is not
   `malm_auth` (`checkAuthRole` in `index.ts`).
+- One-time sign-in (`local-sign-in.ts`) is off unless `LOCAL_SIGN_IN=1`, which only `malm server up`
+  sets, and only with no public origin, publish address or `TRUSTED_PROXY`; a Billing tab (Malm
+  Cloud) keeps it off too. No request header can turn it on. The address must also be plain http on
+  loopback with no separate web app origin. Only the operator command `sign-in-token`, run inside
+  the API container, mints a token: single use, two minutes, stored hashed, for the organization's
+  owner. `/local-sign-in` requires the server's own `Origin`, leads only to the hand-off dialogs,
+  keeps a locked account locked, rate limits its own page's tries and makes the same session a
+  password does.
 
 ## Tests
 

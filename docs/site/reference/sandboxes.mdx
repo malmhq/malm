@@ -8,7 +8,7 @@ import { AgentPrompt } from '/snippets/agent-prompt.jsx';
 
 <AgentPrompt
   page="/reference/sandboxes"
-  prompt="Run malm sandboxes list to see which sandbox my organization uses and which providers are ready. Local Docker is the default. If I ask to move trials to a provider, run malm sandboxes show <name> and follow its commands in order. Ask me to run only the commands that handle the provider's keys, in my own terminal. Never handle the keys yourself."
+  prompt="Run malm sandboxes list to see which sandbox my organization uses and which providers are ready. Local Docker is the default. If I ask to move trials to a provider, run malm sandboxes show <name> and follow its commands in order. If a key's variable is already set, use --from-env; otherwise run malm sandboxes connect <name>, give me the link to open in my own browser, and run the --wait command it names. Never read or print the keys."
 />
 
 A sandbox is where one trial runs. The choice is one setting per organization,
@@ -172,8 +172,8 @@ fails, including the review of a trial that was already running. Add it again, t
   limit), trials, reviews and analysis wait and try again, for up to 15 minutes. The wait does not
   count against the agent's time limit, and a trial's duration leaves it out.
   After that they fail with `SANDBOX_PROVIDER_QUOTA_EXCEEDED` and the provider's message.
-- Each `api-key` agent needs a model secret. A run without one fails with
-  `SANDBOX_MODEL_SECRET_MISSING` and names the `malm secrets add` command to run.
-  `malm eval execute --dry-run` fails with the same code.
+- Each `api-key` agent needs a model secret. `malm eval execute --dry-run` lists a missing one as
+  a `SANDBOX_MODEL_SECRET_MISSING` blocker under `EXECUTION_BLOCKED`, with a `connect` or
+  `secrets add` command that fixes it, and the run is refused with `EXECUTION_REJECTED`.
 
 Every public error code, with its recovery step, is in [Error codes](/reference/error-codes).

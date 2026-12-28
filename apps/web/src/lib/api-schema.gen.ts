@@ -2644,6 +2644,53 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/orgs/{orgId}/models": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List the model names each host serves. */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    orgId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Default Response */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["servedModels"];
+                    };
+                };
+                /** @description Default Response */
+                default: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["apiErrorResponse"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/orgs/{orgId}/evaluations/{evaluationId}/executions/preview": {
         parameters: {
             query?: never;
@@ -3290,6 +3337,8 @@ export interface components {
             /** Format: date-time */
             expires_at?: string;
             plan_type?: string;
+            /** Format: date-time */
+            sign_in_required_since?: string;
         };
         secretCreateInput: {
             destinations: string[];
@@ -3349,6 +3398,8 @@ export interface components {
             /** Format: date-time */
             expires_at?: string;
             plan_type?: string;
+            /** Format: date-time */
+            sign_in_required_since?: string;
         };
         planSignInStartInput: {
             /** @enum {string} */
@@ -3614,7 +3665,7 @@ export interface components {
                         kind: "env";
                         from_env: string;
                     } | {
-                        /** @description Name of an organization trial secret whose value this variable receives. */
+                        /** @description Name of an organization trial secret whose value this variable receives. Its owner saves it in their browser, on the page malm secrets connect <name> prints. */
                         secret: string;
                         /**
                          * Format: uuid
@@ -4263,7 +4314,7 @@ export interface components {
                         kind: "env";
                         from_env: string;
                     } | {
-                        /** @description Name of an organization trial secret whose value this variable receives. */
+                        /** @description Name of an organization trial secret whose value this variable receives. Its owner saves it in their browser, on the page malm secrets connect <name> prints. */
                         secret: string;
                         /**
                          * Format: uuid
@@ -4919,7 +4970,7 @@ export interface components {
                         kind: "env";
                         from_env: string;
                     } | {
-                        /** @description Name of an organization trial secret whose value this variable receives. */
+                        /** @description Name of an organization trial secret whose value this variable receives. Its owner saves it in their browser, on the page malm secrets connect <name> prints. */
                         secret: string;
                         /**
                          * Format: uuid
@@ -6129,6 +6180,14 @@ export interface components {
                 sha256: string;
             }[];
         };
+        servedModelsInput: {
+            hosts: {
+                /** @enum {string} */
+                host: "anthropic" | "openai" | "deepseek" | "opencode-go";
+                listed: boolean;
+                models: string[];
+            }[];
+        };
         executionSelectionInput: {
             trials?: string[];
             build?: {
@@ -6558,7 +6617,7 @@ export interface components {
                         kind: "env";
                         from_env: string;
                     } | {
-                        /** @description Name of an organization trial secret whose value this variable receives. */
+                        /** @description Name of an organization trial secret whose value this variable receives. Its owner saves it in their browser, on the page malm secrets connect <name> prints. */
                         secret: string;
                         /**
                          * Format: uuid
@@ -7407,6 +7466,8 @@ export interface components {
             /** Format: date-time */
             expires_at?: string;
             plan_type?: string;
+            /** Format: date-time */
+            sign_in_required_since?: string;
         };
         secretCreate: {
             destinations: string[];
@@ -7466,6 +7527,8 @@ export interface components {
             /** Format: date-time */
             expires_at?: string;
             plan_type?: string;
+            /** Format: date-time */
+            sign_in_required_since?: string;
         };
         planSignInStart: {
             /** @enum {string} */
@@ -7789,7 +7852,7 @@ export interface components {
                         kind: "env";
                         from_env: string;
                     } | {
-                        /** @description Name of an organization trial secret whose value this variable receives. */
+                        /** @description Name of an organization trial secret whose value this variable receives. Its owner saves it in their browser, on the page malm secrets connect <name> prints. */
                         secret: string;
                         /**
                          * Format: uuid
@@ -9054,6 +9117,14 @@ export interface components {
                 sha256: string;
             }[];
         };
+        servedModels: {
+            hosts: {
+                /** @enum {string} */
+                host: "anthropic" | "openai" | "deepseek" | "opencode-go";
+                listed: boolean;
+                models: string[];
+            }[];
+        };
         executionSelection: {
             trials?: string[];
             build?: {
@@ -9483,7 +9554,7 @@ export interface components {
                         kind: "env";
                         from_env: string;
                     } | {
-                        /** @description Name of an organization trial secret whose value this variable receives. */
+                        /** @description Name of an organization trial secret whose value this variable receives. Its owner saves it in their browser, on the page malm secrets connect <name> prints. */
                         secret: string;
                         /**
                          * Format: uuid
