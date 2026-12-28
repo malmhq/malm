@@ -6,7 +6,8 @@
   "type": "module",
   "exports": {
     ".": "./dist/src/index.js",
-    "./model-label": "./src/platform/model/label.ts"
+    "./model-label": "./src/platform/model/label.ts",
+    "./plan": "./src/platform/plan.schema.ts"
   },
   "scripts": {
     "build": "tsc --project tsconfig.json",

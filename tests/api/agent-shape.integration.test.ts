@@ -197,7 +197,7 @@ describe.skipIf(!dbUrl)('an eval that names a harness, model, host and auth', ()
     expect(submit.stdout).toContain('needs a new sign-in');
   }, 60000);
 
-  test('the command printed for a dead Claude plan login works on a default server', async () => {
+  test('the connect command for a dead Claude plan login opens the page on a default server', async () => {
     const token = { CLAUDE_CODE_OAUTH_TOKEN: `sk-ant-oat01-${'a'.repeat(80)}` };
     const saved = await cli(['ai-providers', 'add', 'claude-plan', '--from-env'], token);
     expect(saved.code, saved.stdout).toBe(0);
@@ -218,11 +218,17 @@ describe.skipIf(!dbUrl)('an eval that names a harness, model, host and auth', ()
 
     const [blocker] = await blockers();
     expect(blocker?.code).toBe('PLAN_SIGN_IN_REQUIRED');
-    const command = blocker?.fix.command.replace(/^.*--allow-loopback-http /u, '') ?? '';
-    // An agent has no terminal, so `add` takes the token from the environment here.
-    const fromEnv = command.includes(' add ') ? ['--from-env'] : [];
-    const run = await cli([...command.split(' '), ...fromEnv], token);
-    expect(run.code, run.stdout).toBe(0);
+    // The page takes a new setup token, so the command is the one every plan prints.
+    expect(blocker?.fix.command).toContain('ai-providers connect anthropic --wait');
+    const asked = await cli(['ai-providers', 'connect', 'anthropic']);
+    expect(asked.stdout).toContain('/settings/ai-providers?connect=anthropic');
+    expect(asked.stdout).toContain('"status":"pending"');
+
+    // Stands for the person's save on that page.
+    expect((await cli(['ai-providers', 'add', 'claude-plan', '--from-env'], token)).code).toBe(0);
+    expect((await cli(['ai-providers', 'connect', 'anthropic'])).stdout).toContain(
+      '"status":"connected"',
+    );
     expect((await blockers()).map(({ code }) => code)).not.toContain('PLAN_SIGN_IN_REQUIRED');
   }, 60000);
 
