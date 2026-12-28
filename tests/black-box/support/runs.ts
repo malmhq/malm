@@ -406,8 +406,32 @@ export const leftoverContainers = async (): Promise<string[]> => {
   return names(trials.stdout, reviewers.stdout);
 };
 
-export const removeContainers = async (containers: string[]): Promise<void> => {
-  await docker('docker', ['rm', '--force', ...containers]);
+/** Containers of one execution on one server, so a test never touches anyone else's. */
+export const executionContainers = async (
+  project: string,
+  execution: string,
+): Promise<string[]> => {
+  const { stdout } = await docker('docker', [
+    'ps',
+    '--all',
+    '--format',
+    '{{.Names}}',
+    '--filter',
+    `label=com.malm.server=${project}`,
+    '--filter',
+    `label=com.malm.evaluation-run=${execution}`,
+  ]);
+  return names(stdout);
+};
+
+export const removeExecutionContainers = async (
+  project: string,
+  execution: string,
+): Promise<void> => {
+  const containers = await executionContainers(project, execution);
+  if (containers.length > 0) {
+    await docker('docker', ['rm', '--force', ...containers]);
+  }
 };
 
 /** Stop the server's controller container with no warning, then start it again, as a crash would. */
