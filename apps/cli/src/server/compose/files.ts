@@ -1,6 +1,7 @@
 import { chmod, copyFile, mkdir, readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { errorCode } from '@malm/os-compat';
+import { privateCredentialsFolder } from '../../credentials/lock.ts';
 import { writeFileAtomic } from '../../files.ts';
 import { CliError } from '../../errors.ts';
 import { redactToolOutput, serverError } from '../failures.ts';
@@ -128,6 +129,8 @@ export const writeComposeProject = async (options: {
 }): Promise<void> => {
   // The Postgres entrypoint lists this directory as the postgres user.
   await mkdir(composePostgresInitDirectory(), { recursive: true, mode: 0o755 });
+  // The containers cover this folder with a tmpfs. Made here first, so Docker does not make it as root.
+  await privateCredentialsFolder();
   await copyTemplate(options.templateDirectory);
   if (options.publishAddress) {
     await publishOn(options.publishAddress);

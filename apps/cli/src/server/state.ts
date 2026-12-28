@@ -9,7 +9,7 @@ import { parseJson } from '@malm/contracts';
 import { errorCode } from '@malm/os-compat';
 import { composeServerStateSchema, type ServerState } from './server.schema.ts';
 
-/** Same CLI state root as the credential profile index; no second store. */
+/** Same CLI state root as the sign-in file; no second store. */
 export const malmHome = (): string => resolve(process.env['MALM_HOME'] ?? join(homedir(), '.malm'));
 
 /**

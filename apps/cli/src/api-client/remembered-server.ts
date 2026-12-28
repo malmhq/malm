@@ -2,6 +2,7 @@ import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { parseJson } from '@malm/contracts';
 import type { z } from 'zod';
+import { privateCredentialsFolder } from '../credentials/lock.ts';
 import { writeFileAtomic } from '../files.ts';
 import { malmHome } from '../home.ts';
 import { formatJson } from '../json.ts';
@@ -22,6 +23,7 @@ const saveRecord = async (
 ) => {
   const { [profile]: previous, ...others } = await readRecords();
   if (record !== undefined || previous !== undefined) {
+    await privateCredentialsFolder();
     await writeFileAtomic(
       recordsPath(),
       formatJson(record === undefined ? others : { ...others, [profile]: record }),
