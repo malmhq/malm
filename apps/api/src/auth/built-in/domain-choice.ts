@@ -4,6 +4,7 @@ import type { BetterAuthPlugin } from 'better-auth';
 import { member, user } from './database/schema.ts';
 import {
   addMember,
+  createOwnOrganization,
   createPrivateOrganization,
   type Dependencies,
   emailDomain,
@@ -44,26 +45,42 @@ const joinable = async (tx: Transaction, email: string) => {
   return owner?.joins ? { id: owner.id, name: owner.name, domain } : undefined;
 };
 
-/** What the person sees next. Joining turned off meanwhile gives them their own organization. */
-const readChoice = async (tx: Transaction, person: Person) => {
-  if (!(await claimChoice(tx, person.id))) {
-    return { status: 'none' as const };
-  }
-  const invitationId = await pendingInvitationFor(tx, person.email);
-  if (invitationId !== undefined) {
-    return { status: 'invitation' as const, invitationId };
-  }
-  const owner = await joinable(tx, person.email);
-  if (!owner) {
-    return { status: 'created' as const, id: await createPrivateOrganization(tx, person) };
-  }
+const memberCount = async (tx: Transaction, organizationId: string) => {
   const [members] = await tx
     .select({ count: count() })
     .from(member)
-    .where(eq(member.organization_id, owner.id));
+    .where(eq(member.organization_id, organizationId));
+  return members?.count ?? 0;
+};
+
+type Choice =
+  | { status: 'none' }
+  | { status: 'invitation'; invitationId: string }
+  | { status: 'created'; id: string }
+  | { status: 'choice'; organization: { name: string; domain: string; memberCount: number } };
+
+/**
+ * What the person sees next. With no organization to join (none owns the domain, or joining was
+ * turned off meanwhile) they get their own.
+ */
+const readChoice = async (tx: Transaction, person: Person): Promise<Choice> => {
+  if (!(await claimChoice(tx, person.id))) {
+    return { status: 'none' };
+  }
+  const invitationId = await pendingInvitationFor(tx, person.email);
+  if (invitationId !== undefined) {
+    return { status: 'invitation', invitationId };
+  }
+  const { domain, company } = emailDomain(person.email);
+  const owner = company ? await ownerOfDomain(tx, domain) : undefined;
+  if (!owner?.joins) {
+    const id = await createOwnOrganization(tx, person, owner !== undefined);
+    // Lost the claim: the winner's organization is there to join now.
+    return id === undefined ? readChoice(tx, person) : { status: 'created', id };
+  }
   return {
-    status: 'choice' as const,
-    organization: { name: owner.name, domain: owner.domain, memberCount: members?.count ?? 0 },
+    status: 'choice',
+    organization: { name: owner.name, domain, memberCount: await memberCount(tx, owner.id) },
   };
 };
 
