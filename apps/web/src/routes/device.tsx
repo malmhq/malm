@@ -7,6 +7,7 @@ import { claimDeviceCode, listOrganizations, signInHref } from '#/features/devic
 import { normalizeCode } from '#/features/device/device-code';
 import { StatusCard } from '#/features/device/status-card';
 import { readSession } from '#/lib/auth-client';
+import { readDomainChoice } from '#/features/join-organization/domain-choice';
 
 const routeApi = getRouteApi('/device');
 
@@ -54,6 +55,12 @@ export const Route = createFileRoute('/device')({
       return { code, email, screen: organizations } as const;
     }
     if (organizations.length === 0) {
+      // The CLI login goes through the same choice as the web app, then comes back here.
+      const { status } = await readDomainChoice(context.authClient);
+      if (status !== 'none') {
+        const back = `/device?${new URLSearchParams({ user_code: code })}`;
+        throw redirect({ to: '/join-organization', search: { redirect: back } });
+      }
       return { code, email, screen: 'noOrganization' } as const;
     }
     return { code, email, screen: 'approve', organizations } as const;

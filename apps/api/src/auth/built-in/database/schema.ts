@@ -27,6 +27,8 @@ export const user = auth.table('user', {
   email: text('email').notNull().unique(),
   email_verified: boolean('email_verified').default(false).notNull(),
   image: text('image'),
+  /** Set at the first proven sign-up when a company organization can be joined; any membership clears it. */
+  domain_choice_pending: boolean('domain_choice_pending').default(false).notNull(),
   created_at: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
   updated_at: timestamp('updated_at', { withTimezone: true })
     .defaultNow()
