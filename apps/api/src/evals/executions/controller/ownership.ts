@@ -55,6 +55,13 @@ export const attemptKey = (scope: ControllerScope) =>
     eq(attempts.request_id, scope.request_id),
   );
 
+/**
+ * The attempts that count against `settings.concurrency`. One whose agent run is over is saving
+ * evidence and needs no sandbox; one of unknown outcome may still have one.
+ */
+export const heldAttempt = sql`a.controller_id IS NOT NULL AND a.released_at IS NULL
+  AND NOT (a.status='finalizing' AND a.failure->>'protocol' IS DISTINCT FROM 'controller_interrupted_runtime_v1')`;
+
 /** One database mark per job: a claim marks the attempt taken, and a held mark makes others skip it. */
 export const claimTrialAttempt = async (pool: Database, value: ControllerScope) => {
   const claim = controllerScopeSchema.parse(value);
@@ -71,7 +78,7 @@ export const claimTrialAttempt = async (pool: Database, value: ControllerScope) 
       (
         await client.execute(sql`SELECT
       (r.resources->>'concurrency')::numeric AS execution_capacity,
-      (SELECT count(*) FROM malm.attempts a WHERE a.org_id=e.org_id AND a.execution_id=e.id AND a.controller_id IS NOT NULL AND a.released_at IS NULL) AS execution_held
+      (SELECT count(*) FROM malm.attempts a WHERE a.org_id=e.org_id AND a.execution_id=e.id AND ${heldAttempt}) AS execution_held
       FROM malm.executions e JOIN malm.execution_requests r ON r.org_id=e.org_id AND r.id=e.current_request_id WHERE e.org_id=${claim.org_id}::uuid AND e.id=${claim.execution_id}::uuid`)
       ).rows[0],
     );
