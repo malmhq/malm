@@ -96,7 +96,7 @@ test.each(['model', 'sandbox'])('eval setup refuses a pinned %s secret', async (
       status: 409,
       code: 'SECRET_USE_NOT_ALLOWED',
       message: `Secret example has use ${use}. eval.json may reference only trial secrets.`,
-      hint: 'Add a trial secret with malm secrets add --use trial, reference it in eval.json, then rerun eval setup.',
+      hint: 'Add a trial secret with malm secrets connect <new-name>, reference it in eval.json, then rerun eval setup.',
     }),
   );
 });

@@ -79,7 +79,7 @@ export const registerFormatCommand = (program: Command, mode: () => OutputMode):
       const next =
         secrets.length === 0
           ? `R${save.slice(1)}`
-          : `The files name trial secrets (${secrets.join(', ')}). For each one malm secrets list does not show, the user runs malm secrets add <name> --use trial --destination <product origin> in their own terminal and types the value there; when you hand the file over, give them that command. Then ${save}`;
+          : `The files name trial secrets (${secrets.join(', ')}). For each one malm secrets list does not show, the user saves it on the page malm secrets connect <name> prints; give them that link, or that command if you are not signed in. Then ${save}`;
       printResult({ files, valid: true, ...(check ? {} : { formatted: true }) }, mode(), {
         title: check ? 'Workflow JSON is valid' : 'Workflow JSON validated and formatted',
         fields: files.map((file) => ['File', file]),
