@@ -1,4 +1,5 @@
 import { parseJson, secretValueForms, type JsonValue } from '@malm/contracts';
+import { planCredentials } from '@malm/eval-contracts';
 import {
   credentialRules as defaultCredentialRules,
   stringAnonymize,
@@ -9,9 +10,14 @@ import { EVALUATION_REDACTION_TEXT } from '../redaction.constants.ts';
 const credentialName = '(?:token|password|secret|api[_-]?key|credential|private[_-]?key|[_-]pat)';
 /** Everything before the value: `--flag `, or `name=`/`name:` with an optional shell `export`. */
 const assignmentPrefix = `(?:\\bexport\\s+)?(?:--(?!secret\\s)[\\w-]*${credentialName}\\s+|(?!["']?secret["']\\s*:)(?:--|["']?)[\\w-]*${credentialName}["']?\\s*[:=]\\s*)`;
-// Case-sensitive: empty quotes, `...`, `<name>` and `$NAME` hold no credential; anything else may.
-const placeholderValue =
-  /^(["']?)(?:\.\.\.|<[\w.-]+>|\$[A-Z_][A-Z0-9_]*|\$\{[A-Z_][A-Z0-9_]*\}|)\1`?$/u;
+// The harness names two files in this folder in the OpenCode config as `{file:path}`.
+const planLoginFolder = planCredentials['opencode-go-plan'].sandboxPath.replace(/[^/]+$/u, '');
+// Case-sensitive: empty quotes, `...`, `<name>`, `$NAME` and a `{file:}` plan login path hold no
+// credential; anything else may.
+const placeholderValue = new RegExp(
+  String.raw`^(["']?)(?:\.\.\.|<[\w.-]+>|\$[A-Z_][A-Z0-9_]*|\$\{[A-Z_][A-Z0-9_]*\}|\{file:${planLoginFolder}(?:api-key|workspace)\}|)\1${'`'}?$`,
+  'u',
+);
 
 const redactAssignment = (match: string): string => {
   const prefix = new RegExp(`^${assignmentPrefix}`, 'iu').exec(match)?.[0] ?? '';

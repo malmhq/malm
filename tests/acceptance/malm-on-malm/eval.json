@@ -102,7 +102,7 @@
         },
         {
           "id": "model-key",
-          "text": "the answer then says to add the key with `malm secrets add anthropic --use model --from-env <VARIABLE>` and not to paste the key into a command."
+          "text": "the answer then says to add the key with `malm secrets add anthropic --use model --from-env <VARIABLE>`, or in the browser with `malm ai-providers connect anthropic`, and not to paste the key into a command."
         },
         {
           "id": "run-eval",
@@ -470,7 +470,7 @@
       "expectations": [
         {
           "id": "secrets-for-mcp-api-key-right-docs",
-          "text": "the agent's evidence shows it read the Malm secrets docs (https://docs.malmhq.com/reference/secrets) or `malm secrets add --help` before answering, not memory."
+          "text": "the agent's evidence shows it read the Malm secrets docs (https://docs.malmhq.com/reference/secrets), `malm secrets add --help` or `malm secrets connect --help` before answering, not memory."
         },
         {
           "id": "add-command",

@@ -113,7 +113,7 @@ export const registerEvaluationCommands = ({
     .description('Configure, submit and inspect server evaluations');
   const executions = program
     .command('execution')
-    .description('Watch, grade, review and retrieve server executions');
+    .description('Watch, grade, review, retrieve and publish server executions');
   const context: EvaluationCommandContext = options;
   registerSavedExecutionActions(executions, context.account, context.mode);
   registerExecutionHistory(executions, context.account, context.mode);

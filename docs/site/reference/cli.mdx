@@ -234,7 +234,7 @@ Options:
 
 ## `malm execution`
 
-Watch, grade, review and retrieve server executions
+Watch, grade, review, retrieve and publish server executions
 
 Subcommands: `malm execution attempts`, `malm execution cancel`, `malm execution download`, `malm execution grade`, `malm execution grades`, `malm execution list`, `malm execution publish`, `malm execution render`, `malm execution rerun`, `malm execution results`, `malm execution review`, `malm execution show`, `malm execution trials`, `malm execution unpublish`.
 
@@ -315,7 +315,7 @@ Options:
 
 ### `malm execution list`
 
-List execution summaries with their visibility (private or public), newest first; filter to one evaluation with --evaluation
+List execution summaries with their visibility (private by default, or public), newest first; filter to one evaluation with --evaluation
 
 Options:
 
@@ -412,7 +412,7 @@ Options:
 
 ### `malm execution show`
 
-Read one execution’s status: its stages, verdict, visibility (private or public) and any failure; --watch follows it until it is done
+Read one execution’s status: its stages, verdict, visibility (private by default, or public) and any failure; --watch follows it until it is done
 
 Arguments:
 
