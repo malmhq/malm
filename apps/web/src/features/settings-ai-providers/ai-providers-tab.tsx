@@ -17,7 +17,7 @@ import { PageLoading } from '#/components/page-container';
 import { ViewOnlyChip } from '#/components/settings/settings-group';
 import { ConnectDialog } from '#/features/settings-ai-providers/connect-dialog';
 import { closeSignInTab, openSignInTab } from '#/features/settings-ai-providers/plan-sign-in';
-import { offered } from '#/features/settings-ai-providers/providers';
+import { offered, opensProviderPage } from '#/features/settings-ai-providers/providers';
 import { useConnecting } from '#/features/settings-ai-providers/use-connecting';
 import type { Provider } from '#/features/settings-ai-providers/providers';
 import { aiProvidersQuery, createFetchApiClient } from '#/lib/api-client';
@@ -140,8 +140,7 @@ const ProviderRow = ({
     onConnect({ provider, reconnect: false });
   }, [onConnect, provider]);
   const reconnect = useCallback(() => {
-    // With no sign-in on offer, reconnecting opens the key form and needs no tab.
-    (provider.signIn === undefined ? closeSignInTab : openSignInTab)();
+    (opensProviderPage(provider) ? openSignInTab : closeSignInTab)();
     onConnect({ provider, reconnect: true });
   }, [onConnect, provider]);
   const disconnect = useCallback(() => {
@@ -263,22 +262,6 @@ const ProviderList = ({ data, canManage }: { data: Listed; canManage: boolean })
   );
 };
 
-/**
- * Without the Claude browser sign-in this page cannot renew a Claude plan login (only the CLI
- * can), so a refused one is shown as saved.
- */
-const shown = (data: Listed): Listed =>
-  data.claude_sign_in
-    ? data
-    : {
-        ...data,
-        items: data.items.map((item) =>
-          item.id === 'anthropic' && 'sign_in_required_since' in item
-            ? { ...item, state: 'connected' as const }
-            : item,
-        ),
-      };
-
 export const AiProvidersTab = () => {
   const { canManage } = useRouteContext({ from: '/_authenticated/settings' });
   const list = useList();
@@ -293,5 +276,5 @@ export const AiProvidersTab = () => {
       </Section>
     );
   }
-  return <ProviderList data={shown(list.data)} canManage={canManage} />;
+  return <ProviderList data={list.data} canManage={canManage} />;
 };

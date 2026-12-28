@@ -230,7 +230,7 @@ test.skipIf(!dbUrl)(
 );
 
 test.skipIf(!dbUrl)(
-  'with no Claude client configured, Anthropic takes an API key only',
+  'with no Claude client configured, there is no Claude browser sign-in to start',
   async () => {
     const { page, organizationId } = await owner();
     const list = await api(page, `/v1/orgs/${organizationId}/ai-providers`, { method: 'GET' });
@@ -245,9 +245,11 @@ test.skipIf(!dbUrl)(
     await page.goto(`${appOrigin}/settings/ai-providers`);
     await page.getByRole('button', { name: 'Connect', exact: true }).first().click();
     const dialog = page.getByRole('dialog', { name: 'Connect Anthropic' });
-    await dialog.getByLabel('API key').waitFor();
-    expect(await dialog.getByRole('button', { name: 'Back' }).count()).toBe(0);
-    expect(await dialog.getByText('Pro or Max. No API bill.').count()).toBe(0);
+    await dialog.getByRole('button', { name: 'Continue' }).click();
+    // The plan step asks for a setup token: no code, and no tab for a provider page.
+    await dialog.getByLabel('Setup token').waitFor();
+    expect(await dialog.getByText('Your code').count()).toBe(0);
+    expect(page.context().pages()).toHaveLength(1);
     await page.context().close();
   },
 );
