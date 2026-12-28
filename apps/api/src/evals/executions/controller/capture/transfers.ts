@@ -117,7 +117,8 @@ const copyFile = async (request: Request, file: CheckpointFile) => {
   await writePending({ ...request, file }, pending, target);
 };
 
-export const copiesAtOnce = 4;
+/** Each transfer takes several round trips to storage, so a group moves together. */
+export const copiesAtOnce = 16;
 
 /**
  * Copy one group at once under a single grant, so transfers still use one database connection.
@@ -172,4 +173,30 @@ export const uploadCapturedFile = async (request: Request & { file: CheckpointFi
   }
   await transfer.grant(file.bytes * 3, 3);
   await store.seal({ bucket, key: `${prefix}/objects/${file.sha256}`, ...file }, staging, signal);
+};
+
+/**
+ * Upload many files several at once, since each takes several round trips to storage. One grant
+ * covers a group, so the database is asked once per group. Identical contents share one object, so
+ * each is sent once. Every started upload settles before the first failure is thrown.
+ */
+export const uploadCapturedFiles = async (request: Request & { files: CheckpointFile[] }) => {
+  const files = [...new Map(request.files.map((file) => [file.sha256, file])).values()];
+  const granted = { ...request.transfer, grant: () => Promise.resolve() };
+  for (let start = 0; start < files.length; start += copiesAtOnce) {
+    request.signal.throwIfAborted();
+    const group = files.slice(start, start + copiesAtOnce);
+    // Staging moves a file twice and sealing three times.
+    await request.transfer.grant(
+      group.reduce((bytes, file) => bytes + file.bytes * 5, 0),
+      group.length * 5,
+    );
+    const uploads = await Promise.allSettled(
+      group.map((file) => uploadCapturedFile({ ...request, transfer: granted, file })),
+    );
+    const failed = uploads.find((upload) => upload.status === 'rejected');
+    if (failed) {
+      throw failed.reason;
+    }
+  }
 };

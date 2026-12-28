@@ -3,7 +3,7 @@ import type { ObjectStore } from '@malm/object-storage';
 import { analysisArtifactLimits } from '@malm/eval-contracts';
 import type { z } from 'zod';
 import type { analysisOutputSchema } from './controller.schema.ts';
-import { uploadCapturedFile } from '../../executions/controller/capture/transfers.ts';
+import { uploadCapturedFiles } from '../../executions/controller/capture/transfers.ts';
 
 type AnalysisPublication = {
   store: ObjectStore;
@@ -26,17 +26,14 @@ export const publishAnalysisOutput = async ({
   if (encoded.bytes.length > analysisArtifactLimits.metadata) {
     throw new InvariantError('Analysis checkpoint metadata exceeds its publication bound.');
   }
-  for (const file of output.manifest.files) {
-    signal.throwIfAborted();
-    await uploadCapturedFile({
-      store,
-      bucket,
-      transfer: { prefix, staging: output.manifest.analysis_id, grant },
-      directory: output.directory,
-      file,
-      signal,
-    });
-  }
+  await uploadCapturedFiles({
+    store,
+    bucket,
+    transfer: { prefix, staging: output.manifest.analysis_id, grant },
+    directory: output.directory,
+    files: output.manifest.files,
+    signal,
+  });
   signal.throwIfAborted();
   const ref = {
     key: `${prefix}/manifests/${encoded.hash}`,
