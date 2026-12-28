@@ -31,13 +31,26 @@ export const uncheckedStartMark = (root: string) => `${root}.unchecked-start`;
 /**
  * Rerun, never resume: stop whatever sandbox carries the attempt's labels, delete its work
  * directory and put the attempt back in the queue from the start. Its controller mark is cleared,
- * so a late write from the old run no longer matches. Terminal and released attempts are left alone.
+ * so a late write from the old run no longer matches. Terminal and released attempts are left alone,
+ * and so is this controller's applied capture, which only waits for its release.
  */
 export const requeueAttempt = async (
   config: ExecutionControllerConfig,
   pool: Database,
   scope: Pick<ControllerScope, 'org_id' | 'execution_id' | 'trial_id' | 'attempt'>,
 ) => {
+  // Release still reads this folder, so decide before deleting anything.
+  const kept = await pool.transaction(async (client) => {
+    await scopeControllerSecrets(client, scope.org_id);
+    return client.execute(sql`SELECT 1 FROM malm.attempts WHERE org_id=${scope.org_id}::uuid
+      AND execution_id=${scope.execution_id}::uuid AND trial_id=${scope.trial_id}
+      AND attempt=${scope.attempt} AND (released_at IS NOT NULL
+        OR status IN ('completed','failed','cancelled')
+        OR (capture->>'state'='applied' AND controller_id=${config.CONTROLLER_ID}::uuid))`);
+  });
+  if (kept.rows.length) {
+    return;
+  }
   const root = controllerAttemptDirectory(config, scope);
   const fact = await optionalControllerFact(
     root + '/launch-intent.json',

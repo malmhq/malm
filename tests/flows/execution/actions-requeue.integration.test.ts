@@ -143,6 +143,43 @@ describe.skipIf(!dbUrl)('stale job requeue through PostgreSQL', () => {
   );
 
   test.each([
+    { status: 'completed', capture: null, number: 44 },
+    { status: 'unknown', capture: '{"state":"applied"}', number: 45 },
+  ])(
+    'a restart keeps the folder of a $status attempt that waits for its release',
+    async ({ status, capture, number }) => {
+      const execution = id(number),
+        request = id(number + 100);
+      await insertExecution({ execution, request, status: 'queued', queuedAttempt: true });
+      const claim = {
+        org_id: org,
+        execution_id: execution,
+        trial_id: trial.trial_id,
+        attempt: 1,
+        request_id: request,
+        controller_id: controller,
+      };
+      expect(await claimTrialAttempt(suite.controllerDb, claim)).toStrictEqual(claim);
+      await suite.admin.execute(sql`UPDATE malm.attempts SET status=${status},
+        capture=${capture}::jsonb WHERE execution_id=${execution}::uuid`);
+      const directory = await mkdtemp(join(await realpath(tmpdir()), 'malm-applied-'));
+      const config = controllerConfig({
+        CONTROLLER_ID: controller,
+        CONTROLLER_STATE_DIRECTORY: directory,
+      });
+      const root = controllerAttemptDirectory(config, claim);
+      await mkdir(root, { recursive: true });
+      await writeFile(join(root, 'launch-intent.json'), '{}');
+      try {
+        await requeueAttempt(config, suite.controllerDb, claim);
+        expect(await readdir(root)).toStrictEqual(['launch-intent.json']);
+      } finally {
+        await rm(directory, { recursive: true, force: true });
+      }
+    },
+  );
+
+  test.each([
     { code: 'TRIAL_PLAN_SECRET_MISSING', starts: 1, number: 41 },
     { code: 'SANDBOX_START_TIMEOUT', starts: 3, number: 42 },
   ])('a trial failing with $code ends after $starts start(s)', async ({ code, starts, number }) => {
