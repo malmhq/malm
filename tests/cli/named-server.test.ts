@@ -3,7 +3,17 @@
  * Each child has a temporary HOME and no host name lookups.
  */
 import { execFile } from 'node:child_process';
-import { chmod, copyFile, mkdir, mkdtemp, rm, stat } from 'node:fs/promises';
+import {
+  chmod,
+  copyFile,
+  mkdir,
+  mkdtemp,
+  readdir,
+  rename,
+  rm,
+  stat,
+  symlink,
+} from 'node:fs/promises';
 import { createServer, type Server } from 'node:http';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -189,6 +199,38 @@ test('the login is one private file, gone at logout and refused when others can 
 
   expect(await logout('file')).toMatchObject({ ok: true, data: { signed_out: true } });
   await expect(stat(file)).rejects.toMatchObject({ code: 'ENOENT' });
+}, 300_000);
+
+test('the sign-in folder is made private before a write, and a link is refused', async () => {
+  const folder = join(scratch, 'loose/credentials');
+  await mkdir(folder, { recursive: true });
+  await chmod(folder, 0o777);
+  expect(await login('loose', hosted)).toMatchObject({ ok: true });
+  expect((await stat(folder)).mode & 0o777).toBe(0o700);
+
+  const elsewhere = join(scratch, 'elsewhere');
+  await mkdir(elsewhere);
+  await chmod(elsewhere, 0o777);
+  await mkdir(join(scratch, 'linked'));
+  await symlink(elsewhere, join(scratch, 'linked/credentials'));
+  expect(await login('linked', hosted)).toMatchObject({
+    ok: false,
+    error: { code: 'CREDENTIAL_STORE_UNAVAILABLE' },
+  });
+  expect(await readdir(elsewhere)).toStrictEqual([]);
+
+  // A linked file is named as one: chmod would follow the link and fix nothing.
+  await login('filelink', hosted);
+  const file = join(scratch, 'filelink/credentials/logins.json');
+  await rename(file, `${file}.real`);
+  await symlink(`${file}.real`, file);
+  expect(await malm('filelink', ['whoami'])).toMatchObject({
+    ok: false,
+    error: {
+      code: 'CREDENTIAL_STORE_UNAVAILABLE',
+      hint: `Delete the link '${file}', then run malm login.`,
+    },
+  });
 }, 300_000);
 
 test('logins made at the same time are all kept', async () => {

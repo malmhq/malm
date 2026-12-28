@@ -58,6 +58,10 @@ describe('the compose project the CLI renders', () => {
       '${MALM_DOCKER_SOCKET}:/var/run/docker.sock',
     );
     expect(parsed.services.controller.volumes).toContain('${MALM_HOME}:${MALM_HOME}');
+    // Both services that mount MALM_HOME hide the CLI's sign-ins.
+    expect(
+      (await composeSource()).match(/- \$\{MALM_HOME\}\/credentials:mode=0700/gu),
+    ).toHaveLength(2);
     // Local preparation stages and bind-mounts its install check here, so the
     // one-shot controller-state service creates the fixed work root.
     expect(parsed.services.controller.volumes).toContain(

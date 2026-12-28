@@ -13,7 +13,7 @@ import { writeFileAtomic } from '../files.ts';
 import { malmHome } from '../home.ts';
 import { formatJson } from '../json.ts';
 import { loginsSchema, type codingClientCredentialSchema } from './credentials.schema.ts';
-import { withCredentialProfileLock } from './lock.ts';
+import { privateCredentialsFolder, withCredentialProfileLock } from './lock.ts';
 
 const loginsPath = () => join(malmHome(), 'credentials/logins.json');
 
@@ -32,8 +32,16 @@ const readLogins = async (): Promise<z.infer<typeof loginsSchema>> => {
   const path = loginsPath();
   let text: string;
   try {
+    const info = await lstat(path);
+    if (info.isSymbolicLink()) {
+      throw unusable(
+        path,
+        'The saved sign-in file is a symbolic link.',
+        `Delete the link '${path}', then run malm login.`,
+      );
+    }
     // Windows has no permission bits to check.
-    if (process.platform !== 'win32' && ((await lstat(path)).mode & 0o077) !== 0) {
+    if (process.platform !== 'win32' && (info.mode & 0o077) !== 0) {
       throw unusable(
         path,
         'The saved sign-in file is readable by other users.',
@@ -119,6 +127,7 @@ export const assertCredentialStoreUsable = async (): Promise<void> => {
   const path = loginsPath();
   const probe = `${path}.probe`;
   try {
+    await privateCredentialsFolder();
     await readLogins();
     await writeFileAtomic(probe, '');
     await rm(probe);

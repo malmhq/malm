@@ -237,6 +237,9 @@ services:
       CONTROLLER_ID: ${MALM_CONTROLLER_ID}
     volumes:
       - ${MALM_HOME}:${MALM_HOME}
+    # Hides the CLI's sign-ins from the processes in here.
+    tmpfs:
+      - ${MALM_HOME}/credentials:mode=0700
     depends_on:
       database-roles:
         condition: service_completed_successfully
@@ -282,6 +285,9 @@ services:
       # work root; the one-shot controller-state service created it 0700.
       - ${MALM_HOME}/server/controller/work:/var/lib/malm/work
       - ./secret-keys.json:/run/malm/secret-keys.json:ro
+    # Hides the CLI's sign-ins from the controller and the processes it starts.
+    tmpfs:
+      - ${MALM_HOME}/credentials:mode=0700
     healthcheck:
       test: ['CMD', 'node', 'dist/operations/readiness.js', 'controller']
       interval: 10s

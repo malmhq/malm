@@ -1,4 +1,5 @@
 import { chmod, readFile, rm, stat } from 'node:fs/promises';
+import { join } from 'node:path';
 import { describe, expect, onTestFinished, test, vi } from 'vitest';
 import {
   composeEnvFile,
@@ -133,6 +134,12 @@ describe('server up on Docker Compose', () => {
     expect((await stat(composeSecretKeysFile())).mode & 0o777).toBe(0o600);
     const env = await readComposeEnv();
     expect(env?.MALM_HOME).toBe(process.env['MALM_HOME']);
+  });
+
+  test('makes the sign-in folder owner-only before the containers mount over it', async () => {
+    await up({ run: runner(respond()).run });
+    const folder = join(process.env['MALM_HOME'] ?? '', 'credentials');
+    expect((await stat(folder)).mode & 0o777).toBe(0o700);
   });
 
   test('refuses compose values another user can read', async () => {
