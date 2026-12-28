@@ -41,7 +41,7 @@ export const saveAccount = async (
   }
   assertOrganization(options.org, identity.organization.id);
   const profile = await originProfile(origin, options.profile);
-  // The local server never uses the keychain; the CLI reads only its key file.
+  // The local server keeps no saved login; the CLI reads only its key file.
   if ((await localServerProfile(origin)) !== undefined) {
     await writeServerApiKey(key);
     await forgetServer(options.profile);

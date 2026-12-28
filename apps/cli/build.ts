@@ -41,7 +41,7 @@ export const buildCliArtifact = async (outputDirectory: string) => {
     platform: 'node',
     format: 'esm',
     target: 'node22',
-    external: ['@napi-rs/keyring', '@puppeteer/browsers', 'puppeteer-core'],
+    external: ['@puppeteer/browsers', 'puppeteer-core'],
     banner: {
       js: "import { createRequire as nodeRequire } from 'node:module'; const require = nodeRequire(import.meta.url);",
     },

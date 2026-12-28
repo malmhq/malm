@@ -43,7 +43,6 @@
     "node": ">=22.14"
   },
   "dependencies": {
-    "@napi-rs/keyring": "2.1.3",
     "@puppeteer/browsers": "3.3.3",
     "puppeteer-core": "25.19.0",
     "zod": "4.6.7"

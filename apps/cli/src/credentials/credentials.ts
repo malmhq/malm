@@ -1,31 +1,24 @@
-import type { AsyncEntry } from '@napi-rs/keyring';
-import { randomUUID } from 'node:crypto';
+/**
+ * The CLI's logins, one private file under MALM_HOME: `{ "<entry>": "<value>" }`. It holds tokens,
+ * so it is written only for this user and never read when others can reach it.
+ */
+import { lstat, readFile, rm } from 'node:fs/promises';
+import { join } from 'node:path';
 import type { z } from 'zod';
+import { parseJson } from '@malm/contracts';
 import { errorCode } from '@malm/os-compat';
 
-import { cliErrors } from '../errors.ts';
-import type { codingClientCredentialSchema } from './credentials.schema.ts';
-import { profileNames, saveProfileNames } from './profile-index.ts';
+import { CliError, cliErrors } from '../errors.ts';
+import { writeFileAtomic } from '../files.ts';
+import { malmHome } from '../home.ts';
+import { formatJson } from '../json.ts';
+import { loginsSchema, type codingClientCredentialSchema } from './credentials.schema.ts';
+import { withCredentialProfileLock } from './lock.ts';
 
-const profileEntry = async (profile: string): Promise<AsyncEntry> => {
-  if (!profile) {
-    throw cliErrors.invalidArguments('Credential profile name is invalid.');
-  }
-  const { AsyncEntry } = await import('@napi-rs/keyring');
-  return new AsyncEntry('malm-cli-profile', profile);
-};
+const loginsPath = () => join(malmHome(), 'credentials/logins.json');
 
-const boundedStore = async <T>(operation: (signal: AbortSignal) => Promise<T>): Promise<T> => {
-  const controller = new AbortController();
-  const timeout = setTimeout(() => {
-    controller.abort();
-  }, 2_000);
-  try {
-    return await operation(controller.signal);
-  } finally {
-    clearTimeout(timeout);
-  }
-};
+const unusable = (path: string, message: string, hint: string) =>
+  new CliError({ code: 'CREDENTIAL_STORE_UNAVAILABLE', message, hint, details: { path } });
 
 /** The native error's code or name only; its message could carry secret data. */
 const causeOf = (error: unknown): string => {
@@ -35,67 +28,118 @@ const causeOf = (error: unknown): string => {
   return errorCode(error) ?? error.name;
 };
 
-/** Read one explicitly named profile with a finite native-store deadline. */
-export const readCredentialProfile = async (profile: string): Promise<CodingClientCredential> => {
+const readLogins = async (): Promise<z.infer<typeof loginsSchema>> => {
+  const path = loginsPath();
+  let text: string;
   try {
-    const value = await boundedStore(async (signal) =>
-      (await profileEntry(profile)).getPassword(signal),
+    // Windows has no permission bits to check.
+    if (process.platform !== 'win32' && ((await lstat(path)).mode & 0o077) !== 0) {
+      throw unusable(
+        path,
+        'The saved sign-in file is readable by other users.',
+        `Run chmod 600 '${path}', then retry.`,
+      );
+    }
+    text = await readFile(path, 'utf8');
+  } catch (error) {
+    if (error instanceof CliError) {
+      throw error;
+    }
+    if (errorCode(error) === 'ENOENT') {
+      return {};
+    }
+    throw error;
+  }
+  try {
+    return loginsSchema.parse(parseJson(text));
+  } catch {
+    throw unusable(
+      path,
+      'The saved sign-in file cannot be read.',
+      `Delete '${path}', then run malm login.`,
     );
+  }
+};
+
+/** One change at a time, so two commands cannot drop each other's entry. */
+const changeLogins = async (
+  change: (logins: z.infer<typeof loginsSchema>) => z.infer<typeof loginsSchema>,
+): Promise<void> => {
+  const path = loginsPath();
+  try {
+    await withCredentialProfileLock(path, async () => {
+      const next = change(await readLogins());
+      if (Object.keys(next).length === 0) {
+        await rm(path, { force: true });
+        return;
+      }
+      await writeFileAtomic(path, formatJson(next));
+    });
+  } catch (error) {
+    if (error instanceof CliError) {
+      throw error;
+    }
+    throw cliErrors.credentialStoreUnavailable(path, causeOf(error));
+  }
+};
+
+const assertName = (profile: string) => {
+  if (!profile) {
+    throw cliErrors.invalidArguments('Credential profile name is invalid.');
+  }
+};
+
+/** Read one explicitly named profile. */
+export const readCredentialProfile = async (profile: string): Promise<CodingClientCredential> => {
+  assertName(profile);
+  try {
+    const value = (await readLogins())[profile];
     return value
       ? { status: 'available', source: 'credential_store', value }
       : { status: 'missing' };
   } catch (error) {
+    if (error instanceof CliError) {
+      throw error;
+    }
     return { status: 'unavailable', cause: causeOf(error) };
   }
 };
 
 /** Save one named profile only after a command has explicitly requested persistence. */
 export const writeCredentialProfile = async (profile: string, value: string): Promise<void> => {
+  assertName(profile);
   if (!value.trim()) {
     throw cliErrors.invalidArguments('Credential cannot be empty.');
   }
-  try {
-    const entry = await profileEntry(profile);
-    const previous = await boundedStore((signal) => entry.getPassword(signal));
-    await boundedStore((signal) => entry.setPassword(value, signal));
-    try {
-      await saveProfileNames([...(await profileNames()), profile]);
-    } catch (error) {
-      if (previous === null) {
-        await boundedStore((signal) => entry.deletePassword(signal));
-      } else {
-        await boundedStore((signal) => entry.setPassword(previous, signal));
-      }
-      throw error;
-    }
-  } catch (error) {
-    throw cliErrors.credentialStoreUnavailable(causeOf(error));
-  }
+  await changeLogins((logins) => ({ ...logins, [profile]: value }));
 };
 
-/** Prove the native store works with a harmless entry, so login fails before the browser step. */
+/** Read the file and write beside it, so login fails before the browser step. */
 export const assertCredentialStoreUsable = async (): Promise<void> => {
+  const path = loginsPath();
+  const probe = `${path}.probe`;
   try {
-    // A unique name never touches a real profile and cannot race another login.
-    const entry = await profileEntry(`login-probe-${randomUUID()}`);
-    await boundedStore((signal) => entry.setPassword('probe', signal));
-    await boundedStore((signal) => entry.deletePassword(signal));
+    await readLogins();
+    await writeFileAtomic(probe, '');
+    await rm(probe);
   } catch (error) {
-    throw cliErrors.credentialStoreUnavailable(causeOf(error));
+    if (error instanceof CliError) {
+      throw error;
+    }
+    throw cliErrors.credentialStoreUnavailable(path, causeOf(error));
   }
 };
 
 /** Remove one exact named profile without affecting any other account. */
 export const removeCredentialProfile = async (profile: string): Promise<boolean> => {
-  try {
-    const removed = await boundedStore(async (signal) =>
-      (await profileEntry(profile)).deletePassword(signal),
-    );
-    await saveProfileNames((await profileNames()).filter((name) => name !== profile));
-    return removed;
-  } catch (error) {
-    throw cliErrors.credentialStoreUnavailable(causeOf(error));
-  }
+  assertName(profile);
+  let removed = false;
+  await changeLogins((logins) => {
+    const { [profile]: previous, ...others } = logins;
+    removed = previous !== undefined;
+    return others;
+  });
+  return removed;
 };
 
 export type CodingClientCredential = z.infer<typeof codingClientCredentialSchema>;

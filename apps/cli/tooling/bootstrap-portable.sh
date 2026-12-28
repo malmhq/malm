@@ -23,7 +23,7 @@
 #      platform optional binding is integrity-pinned — no floating re-resolution
 #      on the host). Lifecycle scripts are skipped.
 #   4. Validates `malm --version` and `malm --help` in a synthetic HOME, proving
-#      the binary runs without the host keyring or any auth storage. The
+#      the binary runs without any auth storage. The
 #      previous working install is preserved until the replacement verifies.
 #
 # Usage:
@@ -43,9 +43,7 @@
 #   PATH="$MALM_PORTABLE_ROOT/cli/bin:$MALM_PORTABLE_ROOT/node/bin:$PATH" malm --version
 #
 # Supported hosts: macOS (darwin) arm64/x64, Linux glibc x64/arm64. musl/Alpine
-# is NOT supported (the pinned Node binaries are glibc). Linux keyring (login
-# credential persistence through Secret Service/DBus) is a separate acceptance
-# and is not configured by this script; `--version`/`--help` need no keyring.
+# is NOT supported (the pinned Node binaries are glibc).
 #
 # Scope and boundaries: this script never writes outside $MALM_PORTABLE_ROOT, its
 # mktemp staging dirs and a synthetic HOME inside staging. It refuses to run as
@@ -188,7 +186,7 @@ staging=$(mktemp -d "${TMPDIR:-/tmp}/malm-bootstrap.XXXXXX") \
   || die "cannot create staging dir"
 trap 'rm -rf -- "$staging"' EXIT
 # Isolated HOME for the downloader, npm and the smoke run (no ~/.curlrc,
-# ~/.wgetrc, ~/.netrc, ~/.npmrc, keyrings or auth storage).
+# ~/.wgetrc, ~/.netrc, ~/.npmrc or auth storage).
 home="$staging/home"; mkdir -p -- "$home"
 
 # Refuse symlink escapes for the paths we replace.
@@ -369,5 +367,3 @@ echo "Run it (works from any directory, e.g. an eval project):"
 echo "  \"$cli_dir/bin/malm\" --version"
 echo "or on PATH:"
 echo "  PATH=\"$cli_dir/bin:$node_dir/bin:\$PATH\" malm --version"
-echo "Linux keyring (login credential persistence) is a separate acceptance and is"
-echo "not configured by this script."
