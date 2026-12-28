@@ -13,7 +13,7 @@ import { localChildHostProof } from '../runtime/host-proof.ts';
 import { runBoundedChild } from '../runtime/child.ts';
 import { reclaimTreeFromRuntime } from '../runtime-directory.ts';
 import { openCaptureFile } from '../capture/files.ts';
-import { uploadCapturedFile } from '../capture/transfers.ts';
+import { uploadCapturedFiles } from '../capture/transfers.ts';
 import {
   controllerReportTransfer,
   reportResultsSkipped,
@@ -89,16 +89,14 @@ const uploadInteractiveFiles = async (
   if (!output.interactive || !output.results || !output.traces) {
     throw new InvariantError('The runtime did not return the interactive report.');
   }
-  for (const file of [output.interactive, output.results, ...output.traces]) {
-    await uploadCapturedFile({
-      store,
-      bucket: config.S3_BUCKET,
-      transfer: controllerReportTransfer(pool, action.scope),
-      directory,
-      file,
-      signal,
-    });
-  }
+  await uploadCapturedFiles({
+    store,
+    bucket: config.S3_BUCKET,
+    transfer: controllerReportTransfer(pool, action.scope),
+    directory,
+    files: [output.interactive, output.results, ...output.traces],
+    signal,
+  });
 };
 
 export const renderReport = async (context: ReportContext, request: ReportRequest) => {

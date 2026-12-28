@@ -13,6 +13,11 @@ import {
 /** One store's S3 client, operation deadline and telemetry, shared by every operation. */
 export type ObjectContext = {
   client: S3Client;
+  /**
+   * Writes a seal. A seal reads on `client` while it writes, so its write must never queue for a
+   * connection: seals holding every read connection would wait on each other for good.
+   */
+  sealWriter: S3Client;
   operationTimeoutMs?: number | undefined;
   observations?: OperationTelemetry | undefined;
 };
@@ -22,15 +27,24 @@ export const createObjectContext = (
   observations?: OperationTelemetry,
 ): ObjectContext => {
   const config = objectStoreConfigSchema.parse(input);
-  const client = new S3Client({
+  const options = {
     endpoint: config.endpoint,
     region: config.region,
     forcePathStyle: config.forcePathStyle,
     credentials: { accessKeyId: config.accessKeyId, secretAccessKey: config.secretAccessKey },
     maxAttempts: 1,
-    requestChecksumCalculation: 'WHEN_REQUIRED',
-  });
-  return { client, operationTimeoutMs: config.operationTimeoutMs, observations };
+    requestChecksumCalculation: 'WHEN_REQUIRED' as const,
+  };
+  const unqueued = { maxSockets: Number.POSITIVE_INFINITY };
+  return {
+    client: new S3Client(options),
+    sealWriter: new S3Client({
+      ...options,
+      requestHandler: { httpAgent: unqueued, httpsAgent: unqueued },
+    }),
+    operationTimeoutMs: config.operationTimeoutMs,
+    observations,
+  };
 };
 
 export const scope = (context: ObjectContext, signal?: AbortSignal): AbortSignal => {

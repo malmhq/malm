@@ -87,7 +87,7 @@ test('a retry over a tree an earlier attempt handed over reclaims it before writ
   expect(host.at('/rt/target/files/second.txt')?.kind).toBe('file');
 });
 
-test('copies four at once under one grant and starts no group after a failure', async () => {
+test('copies sixteen at once under one grant and starts no group after a failure', async () => {
   let open = 0;
   let most = 0;
   let reads = 0;
@@ -112,10 +112,10 @@ test('copies four at once under one grant and starts no group after a failure', 
       bucket: 'bucket',
       transfer: granted,
       directory: '/rt/target',
-      files: ['a', 'b', 'c', 'd', 'e'].flatMap((name) => files(name)),
+      files: Array.from({ length: 17 }, (_, index) => files(String(index))).flat(),
       signal: new AbortController().signal,
     }),
   ).rejects.toThrow('lost object');
-  expect(granted.grant.mock.calls).toStrictEqual([[20, 4]]);
-  expect({ most, reads, open }).toStrictEqual({ most: 4, reads: 4, open: 0 });
+  expect(granted.grant.mock.calls).toStrictEqual([[80, 16]]);
+  expect({ most, reads, open }).toStrictEqual({ most: 16, reads: 16, open: 0 });
 });

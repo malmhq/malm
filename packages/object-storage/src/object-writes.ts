@@ -125,5 +125,5 @@ export const seal = async (
     throw new ObjectStoreError('object_conflict');
   }
   const body = await readVerified(context, { ...ref, key: stagingKey }, { signal });
-  return put(context, ref, { source: body, signal });
+  return put({ ...context, client: context.sealWriter }, ref, { source: body, signal });
 };

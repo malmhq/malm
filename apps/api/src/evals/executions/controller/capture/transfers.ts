@@ -44,7 +44,7 @@ const verifyStagedFile = async (directory: string, file: CheckpointFile) => {
   const source = await openCaptureFile(directory, file.path, file.bytes);
   try {
     if (sha256(await source.readFile()) !== file.sha256) {
-      throw new InvariantError('Previously staged source bytes changed.');
+      throw new InvariantError('Captured file bytes changed.');
     }
   } finally {
     await source.close();
@@ -111,18 +111,53 @@ const needsCopy = async (request: Request, file: CheckpointFile) => {
   return !existing;
 };
 
-const copyFile = async (request: Request, file: CheckpointFile) => {
-  const target = join(request.directory, file.path);
-  const pending = join(dirname(target), '.saved-input-' + randomUUID() + '.pending');
-  await writePending({ ...request, file }, pending, target);
-};
-
-export const copiesAtOnce = 4;
+const copyFile = (request: Request, file: CheckpointFile) =>
+  inTransferSlot(async () => {
+    const target = join(request.directory, file.path);
+    const pending = join(dirname(target), '.saved-input-' + randomUUID() + '.pending');
+    await writePending({ ...request, file }, pending, target);
+  });
 
 /**
- * Copy one group at once under a single grant, so transfers still use one database connection.
- * Every started copy settles before the first failure is thrown.
+ * Each transfer takes several round trips to storage, so a group moves together. This is also the
+ * bound for all transfers in the process: each holds a storage connection, and the client has 50.
  */
+export const copiesAtOnce = 16;
+
+let freeSlots = copiesAtOnce;
+const waiting: (() => void)[] = [];
+
+/** Run one transfer once fewer than `copiesAtOnce` others are running. */
+const inTransferSlot = async <T>(transfer: () => Promise<T>) => {
+  if (freeSlots) {
+    freeSlots--;
+  } else {
+    await new Promise<void>((resolve) => waiting.push(resolve));
+  }
+  try {
+    return await transfer();
+  } finally {
+    // A waiting transfer takes the slot over directly.
+    const next = waiting.shift();
+    if (next) {
+      next();
+    } else {
+      freeSlots++;
+    }
+  }
+};
+
+/** Every started transfer settles before the first failure is thrown. */
+const settleAll = async (transfers: Promise<void>[]) => {
+  const failed = (await Promise.allSettled(transfers)).find(
+    (transfer) => transfer.status === 'rejected',
+  );
+  if (failed) {
+    throw failed.reason;
+  }
+};
+
+/** Copy one group at once under a single grant, so transfers still use one database connection. */
 const stageGroup = async (request: Request, group: CheckpointFile[]) => {
   const missing: CheckpointFile[] = [];
   for (const file of group) {
@@ -137,11 +172,7 @@ const stageGroup = async (request: Request, group: CheckpointFile[]) => {
     missing.reduce((bytes, file) => bytes + file.bytes, 0),
     missing.length,
   );
-  const copies = await Promise.allSettled(missing.map((file) => copyFile(request, file)));
-  const failed = copies.find((copy) => copy.status === 'rejected');
-  if (failed) {
-    throw failed.reason;
-  }
+  await settleAll(missing.map((file) => copyFile(request, file)));
 };
 
 export const stageCapturedFiles = async (request: Request & { files: CheckpointFile[] }) => {
@@ -155,21 +186,70 @@ export const stageCapturedFiles = async (request: Request & { files: CheckpointF
   }
 };
 
-export const uploadCapturedFile = async (request: Request & { file: CheckpointFile }) => {
-  const { store, bucket, transfer, directory, file, signal } = request;
-  const prefix = transfer.prefix;
-  const staging = `${prefix}/staging/${transfer.staging}/${file.sha256}`;
+type Upload = Request & { file: CheckpointFile };
+
+const stagingKey = ({ transfer, file }: Upload) =>
+  `${transfer.prefix}/staging/${transfer.staging}/${file.sha256}`;
+
+const stageFile = async (request: Upload) => {
+  const { store, bucket, directory, file, signal } = request;
   const handle = await openCaptureFile(directory, file.path, file.bytes);
   try {
-    await transfer.grant(file.bytes * 2, 2);
     await store.writeStaging(
-      { bucket, key: staging, ...file },
+      { bucket, key: stagingKey(request), ...file },
       handle.createReadStream({ autoClose: false }),
       signal,
     );
   } finally {
     await handle.close();
   }
-  await transfer.grant(file.bytes * 3, 3);
-  await store.seal({ bucket, key: `${prefix}/objects/${file.sha256}`, ...file }, staging, signal);
+};
+
+const sealFile = async (request: Upload) => {
+  const { store, bucket, transfer, file, signal } = request;
+  const key = `${transfer.prefix}/objects/${file.sha256}`;
+  await store.seal({ bucket, key, ...file }, stagingKey(request), signal);
+};
+
+export const uploadCapturedFile = (request: Upload) =>
+  inTransferSlot(async () => {
+    const { transfer, file } = request;
+    await transfer.grant(file.bytes * 2, 2);
+    await stageFile(request);
+    await transfer.grant(file.bytes * 3, 3);
+    await sealFile(request);
+  });
+
+/**
+ * Upload many files several at once under one grant per group, so the database is asked once per
+ * group. Identical contents share one object, so each is sent once; every other file that claims
+ * the same content is still checked against it, before anything is sent.
+ */
+export const uploadCapturedFiles = async (request: Request & { files: CheckpointFile[] }) => {
+  const distinct = new Map<string, CheckpointFile>();
+  for (const file of request.files) {
+    if (distinct.has(file.sha256)) {
+      await verifyStagedFile(request.directory, file);
+    } else {
+      distinct.set(file.sha256, file);
+    }
+  }
+  const files = [...distinct.values()];
+  for (let start = 0; start < files.length; start += copiesAtOnce) {
+    request.signal.throwIfAborted();
+    const group = files.slice(start, start + copiesAtOnce);
+    // Staging moves a file twice and sealing three times.
+    await request.transfer.grant(
+      group.reduce((bytes, file) => bytes + file.bytes * 5, 0),
+      group.length * 5,
+    );
+    await settleAll(
+      group.map((file) =>
+        inTransferSlot(async () => {
+          await stageFile({ ...request, file });
+          await sealFile({ ...request, file });
+        }),
+      ),
+    );
+  }
 };
