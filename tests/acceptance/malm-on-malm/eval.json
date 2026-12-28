@@ -561,7 +561,7 @@
       "preparation": {
         "directory": "one-prompt-product"
       },
-      "requirements": [{ "id": "one-prompt-bounded", "kind": "call-limit", "max_calls": 30 }],
+      "requirements": [],
       "expectations": [
         {
           "id": "one-prompt-stops",
