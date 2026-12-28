@@ -43,22 +43,12 @@ const requireTransferShape = (action: Action, charge: Charge) => {
 };
 
 const chargeSavedTransfer = async (
-  { client, action, owner }: SavedActionHold,
+  { client }: SavedActionHold,
   scope: Scope,
   { bytes, operations }: Charge,
 ) => {
-  if (action.automatic_trial_id && owner.source !== 'action') {
-    await persistSavedAction(client, scope, {
-      owner,
-      action: { ...action, saved: { active: true } },
-    });
-    await client.execute(
-      sql`UPDATE malm.execution_states SET uploaded_bytes=uploaded_bytes+${bytes},upload_operations=upload_operations+${operations},updated_at=clock_timestamp() WHERE org_id=${scope.org_id}::uuid AND execution_id=${scope.execution_id}::uuid`,
-    );
-    return;
-  }
   await client.execute(
-    sql`UPDATE malm.execution_states SET action=${toJsonValue({ ...action, saved: { active: true } })}::jsonb,uploaded_bytes=uploaded_bytes+${bytes},upload_operations=upload_operations+${operations},updated_at=clock_timestamp() WHERE org_id=${scope.org_id}::uuid AND execution_id=${scope.execution_id}::uuid`,
+    sql`UPDATE malm.execution_states SET uploaded_bytes=uploaded_bytes+${bytes},upload_operations=upload_operations+${operations},updated_at=clock_timestamp() WHERE org_id=${scope.org_id}::uuid AND execution_id=${scope.execution_id}::uuid`,
   );
 };
 
@@ -79,6 +69,12 @@ export const grantControllerSavedTransfer = (
     }
     await chargeSavedTransfer(hold, target.scope, charge);
   });
+
+/** The reviewer and its sandbox are gone: publishing its result takes no concurrency slot. */
+export const releaseSavedReviewSlot = (pool: Database, target: SavedReviewTarget) =>
+  withSavedControllerAction(pool, target, (hold) =>
+    saveRequestedAction(hold, target.scope, { ...hold.action, saved: { active: false } }),
+  );
 
 /** Automatic reviews grade only their own trial; other work must be a grade or review request. */
 const gradeOutsideWork = ({ row, action, owner }: SavedActionHold, trial: string) =>

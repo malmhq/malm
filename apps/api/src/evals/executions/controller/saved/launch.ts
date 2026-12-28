@@ -8,7 +8,11 @@ import {
   evalAgentDelivery,
   controllerSavedReviewInvocationSchema,
 } from '@malm/eval-contracts';
-import { grantControllerSavedTransfer, grantControllerSavedGrade } from '../actions/saved-grade.ts';
+import {
+  grantControllerSavedTransfer,
+  grantControllerSavedGrade,
+  releaseSavedReviewSlot,
+} from '../actions/saved-grade.ts';
 import { readControllerSavedMetadata } from '../../../results/controller-saved.ts';
 import { runBoundedChild } from '../runtime/child.ts';
 import { reclaimTreeFromRuntime } from '../runtime-directory.ts';
@@ -299,5 +303,8 @@ export const launchQueuedTrial = async (
     await cleanup();
   }
   run.confirm(site.unit);
+  if (run.action.automatic_trial_id) {
+    await releaseSavedReviewSlot(run.pool, { scope: run.scope, trial: trial.trial_id });
+  }
   return true;
 };
