@@ -107,15 +107,15 @@ Cloud and works on a small `jot` evaluation there.
 
 It is a separate file because the sign-in would otherwise reach every trial above, and several of
 those need no server. Trials run one at a time, since they share the evaluation. The release
-workflow does not run it. `tests/black-box/real-use.test.ts` proves the setup against a local
-server with no model.
+workflow does not run it. `tests/black-box/real-use.test.ts` proves the sign-in and the seed against
+a local server with no model.
 
 The sign-in is an organization API key of a **throwaway Organization**, stored as the trial secret
 `malm-test-org`. The setup command runs `malm login` with it. A trial's agent can read the key, and
 the key can do all an admin can in that Organization except manage API keys: run and delete
 evaluations, publish runs, and change secrets and sandboxes. It can also spend that Organization's
 model access. So give that Organization nothing you would not give the agent. Malm redacts the key
-from logs, transcripts and evidence.
+from logs, transcripts and evidence, but it misses an encoded or split copy of the key.
 
 Prepare it once:
 
@@ -139,7 +139,8 @@ Prepare it once:
 5. There, run `malm eval setup --config tests/acceptance/malm-on-malm/real-use/eval.json`, then
    `malm eval execute --evaluation <eval-id>`.
 
-Each share trial leaves a run public; `malm execution unpublish <execution-id>` undoes it.
+Before `share-run`, `real-use/unpublish.sh` makes every run private again. The run the last share trial
+published stays public; `malm execution unpublish <execution-id>` undoes it.
 
 ## Done means
 

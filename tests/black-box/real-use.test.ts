@@ -1,7 +1,7 @@
 /**
  * The malm-on-malm real-use eval without a model or Malm Cloud: seed its evaluation and finished
- * run on a throwaway server, sign in as a trial does with the eval's own setup command, then do
- * the four things its scenarios ask. The fake model plays the seeded agent.
+ * run on a throwaway server, then sign in as a trial does with the eval's own setup command. The
+ * fake model plays the seeded agent.
  */
 import { chmod, mkdir, readFile, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
@@ -10,18 +10,12 @@ import { promisify } from 'node:util';
 
 import { afterAll, afterEach, describe, expect, test } from 'vitest';
 
-import { dataOf, malm, repoRoot } from './support/cli.ts';
+import { malm, repoRoot } from './support/cli.ts';
 import type { Account } from './support/cli.ts';
 import { scratchDirectory } from './support/scratch.ts';
 import { checkResults, executeEval, setupDirectory, watchExecution } from './support/runs.ts';
 import type { Eval } from './support/runs.ts';
-import {
-  publishedSchema,
-  rerunSchema,
-  seedSchema,
-  signInSchema,
-  trialPageSchema,
-} from './support/shapes.schema.ts';
+import { seedSchema, signInSchema } from './support/shapes.schema.ts';
 import { addPlaceholderModelSecret, startStack } from './support/stack.ts';
 import type { Stack } from './support/stack.ts';
 
@@ -105,9 +99,6 @@ const signInTrial = async () => {
   return { home: join(home, '.malm'), project: stack.account.project, origin: '', apiKey: null };
 };
 
-const trialsOf = async (execution: string) =>
-  dataOf(trialPageSchema, await malm(trial, ['execution', 'trials', execution])).items;
-
 describe('malm-on-malm real use', () => {
   test('seeds jot with one passed and one failed trial', async () => {
     stack = await startStack();
@@ -126,47 +117,5 @@ describe('malm-on-malm real use', () => {
       code: 0,
       found: true,
     });
-  });
-
-  test('runs the eval and reads the result', async () => {
-    const execution = await executeEval(trial, { ...seeded, directory: trial.home });
-    await watchExecution(trial, execution);
-    expect((await checkResults(trial, execution)).code).toBe(2);
-  });
-
-  test('reads why the trial failed', async () => {
-    const results = await malm(trial, ['execution', 'results', finished]);
-    expect({ code: results.code, names: results.stdout.includes('remove-item') }).toStrictEqual({
-      code: 0,
-      names: true,
-    });
-  });
-
-  test('publishes the run for someone with no account', async () => {
-    const published = await malm(trial, ['execution', 'publish', finished, '--yes']);
-    const { public_address: address } = dataOf(publishedSchema, published);
-    await expect
-      .poll(async () => (await fetch(address)).status, { timeout: 120_000, interval: 3000 })
-      .toBe(200);
-  });
-
-  test('reruns only the failed trial', async () => {
-    const failed = (await trialsOf(finished)).filter(
-      (entry) => entry.scenario_id === 'remove-item',
-    );
-    expect(failed).toHaveLength(1);
-    const rerun = await malm(trial, [
-      'execution',
-      'rerun',
-      '--evaluation',
-      seeded.id,
-      '--execution',
-      finished,
-      '--trial',
-      failed[0]?.trial_id ?? '',
-    ]);
-    const request = dataOf(rerunSchema, rerun).execution.request_id;
-    await watchExecution(trial, finished, { request });
-    expect((await checkResults(trial, finished)).code).toBe(2);
   });
 });

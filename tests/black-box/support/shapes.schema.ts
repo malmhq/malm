@@ -352,7 +352,7 @@ export const killedResultsSchema = z.looseObject({
   }),
 });
 
-/** The real-use eval files and what a simulated trial reads back. */
+/** The real-use eval files the black-box case reads. */
 export const seedSchema = z.looseObject({
   scenarios: z.array(z.looseObject({ id: z.string(), prompt: z.string() })),
 });
@@ -360,7 +360,3 @@ export const signInSchema = z.looseObject({
   setup: z.tuple([z.string()]),
   env: z.record(z.string(), z.unknown()),
 });
-export const trialPageSchema = z.looseObject({
-  items: z.array(z.looseObject({ trial_id: z.string(), scenario_id: z.string() })),
-});
-export const publishedSchema = z.looseObject({ public_address: z.url() });
