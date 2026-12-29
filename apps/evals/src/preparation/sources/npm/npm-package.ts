@@ -1,15 +1,26 @@
 import { EvaluationError } from '../../../execution/errors.ts';
 import { sourceErrors } from '../../source-errors.ts';
-import { InvariantError, parseJson } from '@malm/contracts';
+import { InvariantError, parseJson, tryParseJson } from '@malm/contracts';
 import { execFile } from 'node:child_process';
 import { rename } from 'node:fs/promises';
 import { join } from 'node:path';
 import { promisify } from 'node:util';
-import { packResultSchema } from './npm-package.schema.ts';
+import { execFailureStreamsSchema } from '../../install/install-check.schema.ts';
+import { npmFailureSchema, packResultSchema } from './npm-package.schema.ts';
 import type { EvalConfig } from '@malm/eval-contracts';
-import { isWindows, npmCommand } from '@malm/os-compat';
+import { errorCode, isWindows, npmCommand } from '@malm/os-compat';
 
 const execute = promisify(execFile);
+
+/** npm's own summary, or that npm itself is missing. */
+const npmFailure = (error: unknown) => {
+  if (errorCode(error) === 'ENOENT') {
+    return 'npm is not installed where Malm prepares the eval.';
+  }
+  const streams = execFailureStreamsSchema.safeParse(error).data;
+  const reply = npmFailureSchema.safeParse(tryParseJson(String(streams?.stdout ?? '')));
+  return reply.success ? reply.data.error.summary : 'npm gave no reason.';
+};
 
 /** Download a public npm package's exact published tarball into `candidate.tgz`. */
 export const packNpmPackage = async (input: {
@@ -42,8 +53,10 @@ export const packNpmPackage = async (input: {
       { cwd: input.preparationDirectory },
     );
     output = result.stdout;
-  } catch {
-    throw new EvaluationError(sourceErrors.npmDownloadFailed(source.package, source.version));
+  } catch (error) {
+    throw new EvaluationError(
+      sourceErrors.npmDownloadFailed(source.package, source.version, npmFailure(error)),
+    );
   }
   let filename: string;
   try {
