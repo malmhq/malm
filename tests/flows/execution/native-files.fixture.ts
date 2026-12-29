@@ -1,4 +1,5 @@
 import { createHash } from 'node:crypto';
+import { Readable } from 'node:stream';
 import type { z } from 'zod';
 import { canonicalJson, toJsonValue } from '@malm/contracts';
 import type { ObjectStore } from '@malm/object-storage';
@@ -330,7 +331,14 @@ export const storeOf = (files: Map<string, Buffer>, reads: string[]): ObjectStor
   seal: unused,
   deleteStaging: unused,
   putJson: unused,
-  readVerified: unused,
+  readVerified: ({ key }) => {
+    const entry = [...files].find(([, body]) => key.endsWith(`/objects/${sha(body)}`));
+    if (!entry) {
+      return Promise.reject(new Error(`Unexpected read ${key}.`));
+    }
+    reads.push(entry[0]);
+    return Promise.resolve(Readable.from([entry[1]]));
+  },
   close: () => undefined,
   readJson: (ref, schema) => {
     const entry = [...files].find(([, body]) => ref.key.endsWith(`/objects/${sha(body)}`));

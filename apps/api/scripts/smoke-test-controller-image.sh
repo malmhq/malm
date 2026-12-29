@@ -42,6 +42,13 @@ if [ "$node_version" != "v22.23.5" ]; then
 fi
 echo "  node ${node_version}"
 
+echo "Checking npm..." >&2
+npm_version=$(run npm --version) || {
+  echo "error: npm must be on the PATH: preparation downloads npm plugin sources with it." >&2
+  exit 1
+}
+echo "  npm ${npm_version}"
+
 echo "Checking Harbor's Python environment..." >&2
 run /opt/malm/runtime/harbor-0.22.0/.venv/bin/python -c 'import harbor'
 echo "  harbor imported"
