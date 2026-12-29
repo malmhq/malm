@@ -1,0 +1,78 @@
+{
+  "name": "jot",
+  "company": {
+    "id": "acorn-labs",
+    "name": "Acorn Labs",
+    "product": {
+      "id": "jot",
+      "name": "jot"
+    }
+  },
+  "source": {
+    "kind": "package",
+    "path": "acorn-jot-1.0.0.tgz",
+    "version": "1.0.0"
+  },
+  "interface": {
+    "kind": "cli",
+    "command": "jot",
+    "readiness_args": ["--version"]
+  },
+  "agents": {
+    "trials": [
+      {
+        "harness": "claude",
+        "model": "anthropic/claude-haiku-5-5",
+        "auth": {
+          "kind": "claude-plan"
+        }
+      }
+    ]
+  },
+  "settings": {
+    "concurrency": 2,
+    "repetitions": 1
+  },
+  "scenarios": [
+    {
+      "id": "add-item",
+      "prompt": "Add \"Buy milk\" to my jot to-do list, then show me the list.",
+      "requirements": [
+        {
+          "id": "add-item-ran",
+          "kind": "cli",
+          "match": {
+            "any_of": [
+              {
+                "prefix": ["jot", "add"]
+              }
+            ]
+          },
+          "expect": {
+            "exit_code": 0
+          }
+        }
+      ]
+    },
+    {
+      "id": "remove-item",
+      "prompt": "Add \"Buy milk\" to my jot to-do list, then delete it again with jot.",
+      "requirements": [
+        {
+          "id": "remove-item-ran",
+          "kind": "cli",
+          "match": {
+            "any_of": [
+              {
+                "prefix": ["jot", "remove"]
+              }
+            ]
+          },
+          "expect": {
+            "exit_code": 0
+          }
+        }
+      ]
+    }
+  ]
+}
