@@ -96,8 +96,10 @@ test.skipIf(!dbUrl)(
     const status = async () => dataOf(await malm(['status']));
     const signInTalk = /MALM_API_KEY|browser|[Vv]erify access|access is verified/u;
 
-    // Fresh install: the server comes first.
-    expect(words(argvOf((await status())['next_action']))).toBe('server up');
+    // Fresh install: the server comes first, and which one is the user's choice.
+    const fresh = await malm(['status']);
+    expect(dataOf(fresh)['next_action']).toBeNull();
+    expect(fresh['next']).toMatch(/malm login --api-origin <origin>.*malm server up/u);
     await mkdir(join(home, 'server'), { recursive: true });
     await writeFile(
       join(home, 'server', 'state.json'),

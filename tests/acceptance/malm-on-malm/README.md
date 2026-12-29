@@ -58,8 +58,8 @@ Docs pages (short questions a user would ask; the agent must find the right docs
   since the error text already names the fix.
 - **share-run-publicly**: how to share a run's results with someone outside the team. Graded on
   `malm execution publish`, that only an admin can publish, and how to make the run private again.
-- **public-vs-private-runs**: who can see a run's results. Graded on members by default, anyone once
-  published, and how to check a run's visibility.
+- **public-vs-private-runs**: who can see a run's results. Graded on members by default and anyone
+  once published.
 
 It installs `@malmhq/malm` from npm at the version in `apps/cli/package.json` (release-please bumps
 both), so it runs only once that version is published.

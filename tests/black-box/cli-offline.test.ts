@@ -230,6 +230,21 @@ describe('malm format on several files, folders and globs', () => {
     expect(run.envelope.next).toContain('malm server up');
   });
 
+  test('3.7b with a trial secret, --check says to tell the user about the account, the key and the command', async () => {
+    const { directory, original } = await indentedEval();
+    const evaluation = jsonObjectSchema.parse(parseJson(original));
+    const env = {
+      ...jsonObjectSchema.parse(evaluation['env']),
+      API_KEY: { secret: 'example-api' },
+    };
+    await writeFile(join(directory, 'eval.json'), JSON.stringify({ ...evaluation, env }));
+    const run = await malm(account, ['format', '--check'], { cwd: directory });
+    expect(run.code).toBe(0);
+    expect(run.envelope.next).toMatch(
+      /^The files need a key .* account with the product\. Say so in your final answer.*: malm secrets connect example-api\./u,
+    );
+  });
+
   test('3.8 every bad file is named, and the good ones are still formatted', async () => {
     const directory = await evalTree();
     const before = await readFile(join(directory, 'evals/a/eval.json'), 'utf8');

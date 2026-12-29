@@ -183,7 +183,7 @@ test('with no record and no --api-origin the error says how to choose a server',
   expect(await rejection(resolveApiOrigin({ allowLoopbackHttp: false }))).toStrictEqual({
     code: 'ORIGIN_REQUIRED',
     message: 'No API origin was chosen and no local server is recorded.',
-    hint: 'Run malm server up to start a local server, or run malm login --api-origin <origin> to sign in to another server.',
+    hint: 'Choose a server, or ask the user which one: malm login --api-origin <origin> signs in to a server that already exists, and malm server up starts a new local server, with no evaluations on it.',
   });
 });
 
