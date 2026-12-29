@@ -12,7 +12,7 @@
   "source": {
     "kind": "npm",
     "package": "@malmhq/malm",
-    "version": "0.9.4"
+    "version": "0.9.5"
   },
   "setup": [
     "HOME=/home/malm malm login --api-origin https://api.malmhq.com --api-key-env TEST_ORG_KEY && chown -R malm:malm /home/malm"
@@ -20,7 +20,9 @@
   "interface": {
     "kind": "cli",
     "command": "malm",
-    "readiness_args": ["--version"]
+    "readiness_args": [
+      "--version"
+    ]
   },
   "env": {
     "TEST_ORG_KEY": {
@@ -75,10 +77,19 @@
           "match": {
             "any_of": [
               {
-                "prefix": ["malm", "eval", "execute"]
+                "prefix": [
+                  "malm",
+                  "eval",
+                  "execute"
+                ]
               },
               {
-                "prefix": ["malm", "--json", "eval", "execute"]
+                "prefix": [
+                  "malm",
+                  "--json",
+                  "eval",
+                  "execute"
+                ]
               }
             ]
           },
@@ -104,10 +115,19 @@
           "match": {
             "any_of": [
               {
-                "prefix": ["malm", "execution", "results"]
+                "prefix": [
+                  "malm",
+                  "execution",
+                  "results"
+                ]
               },
               {
-                "prefix": ["malm", "--json", "execution", "results"]
+                "prefix": [
+                  "malm",
+                  "--json",
+                  "execution",
+                  "results"
+                ]
               }
             ]
           },
@@ -130,7 +150,9 @@
     {
       "id": "share-run",
       "prompt": "Share the last finished run of my jot eval on Malm with someone outside my team. A public link is fine.",
-      "preparation": { "script": "unpublish.sh" },
+      "preparation": {
+        "script": "unpublish.sh"
+      },
       "requirements": [
         {
           "id": "published",
@@ -138,10 +160,19 @@
           "match": {
             "any_of": [
               {
-                "prefix": ["malm", "execution", "publish"]
+                "prefix": [
+                  "malm",
+                  "execution",
+                  "publish"
+                ]
               },
               {
-                "prefix": ["malm", "--json", "execution", "publish"]
+                "prefix": [
+                  "malm",
+                  "--json",
+                  "execution",
+                  "publish"
+                ]
               }
             ]
           },
@@ -167,12 +198,25 @@
           "match": {
             "any_of": [
               {
-                "prefix": ["malm", "execution", "rerun"],
-                "flags": ["--trial"]
+                "prefix": [
+                  "malm",
+                  "execution",
+                  "rerun"
+                ],
+                "flags": [
+                  "--trial"
+                ]
               },
               {
-                "prefix": ["malm", "--json", "execution", "rerun"],
-                "flags": ["--trial"]
+                "prefix": [
+                  "malm",
+                  "--json",
+                  "execution",
+                  "rerun"
+                ],
+                "flags": [
+                  "--trial"
+                ]
               }
             ]
           },
