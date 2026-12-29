@@ -9,7 +9,7 @@ test('interrupted native exports retain pending tool calls without inventing the
       '-B',
       '-c',
       `import asyncio, copy, importlib.util, json, sys, types, tempfile, pathlib, os, shlex, shutil
-for name, symbol in [('opencode', 'OpenCode'), ('codex', 'Codex'), ('claude_code', 'ClaudeCode')]:
+for name, symbol in [('base', 'NonZeroAgentExitCodeError'), ('opencode', 'OpenCode'), ('codex', 'Codex'), ('claude_code', 'ClaudeCode')]:
     module = types.ModuleType('harbor.agents.installed.' + name)
     setattr(module, symbol, type(symbol, (), {}))
     sys.modules[module.__name__] = module
