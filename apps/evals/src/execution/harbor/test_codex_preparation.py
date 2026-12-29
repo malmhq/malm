@@ -24,11 +24,11 @@ class CodexSetupTest(unittest.IsolatedAsyncioTestCase):
                     raise ValueError('Trial commands cannot switch users.')
                 if 'codex --version' not in command:
                     raise AssertionError(command)
-                return SimpleNamespace(return_code=0, stdout='codex-cli 0.164.0')
+                return SimpleNamespace(return_code=0, stdout='codex-cli 0.180.0')
 
         with TemporaryDirectory() as directory:
             logs = Path(directory)
-            agent = module.PreparedCodex(logs_dir=logs, model_name='gpt-6-luna', version='0.164.0')
+            agent = module.PreparedCodex(logs_dir=logs, model_name='gpt-6-luna', version='0.180.0')
             await agent.setup(TrialEnvironment())
             self.assertTrue((logs / 'setup').is_dir())
 
