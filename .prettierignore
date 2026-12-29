@@ -16,8 +16,9 @@ malm-runs
 plugins/malm/skills
 # Written by release-please.
 docs/site/project/changelog.mdx
-# Release Please rewrites its version and reflows its arrays on every release.
+# Release Please rewrites their version and reflows their arrays on every release.
 tests/acceptance/malm-on-malm/eval.json
+tests/acceptance/malm-on-malm/real-use/eval.json
 # Generated from the route schemas by apps/api/src/openapi; the test rewrites it with OPENAPI_WRITE=1.
 docs/site/reference/openapi.json
 # NDJSON written by `alint baseline`.

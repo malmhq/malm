@@ -20,9 +20,7 @@
   "interface": {
     "kind": "cli",
     "command": "malm",
-    "readiness_args": [
-      "--version"
-    ]
+    "readiness_args": ["--version"]
   },
   "env": {
     "TEST_ORG_KEY": {
@@ -77,19 +75,10 @@
           "match": {
             "any_of": [
               {
-                "prefix": [
-                  "malm",
-                  "eval",
-                  "execute"
-                ]
+                "prefix": ["malm", "eval", "execute"]
               },
               {
-                "prefix": [
-                  "malm",
-                  "--json",
-                  "eval",
-                  "execute"
-                ]
+                "prefix": ["malm", "--json", "eval", "execute"]
               }
             ]
           },
@@ -115,19 +104,10 @@
           "match": {
             "any_of": [
               {
-                "prefix": [
-                  "malm",
-                  "execution",
-                  "results"
-                ]
+                "prefix": ["malm", "execution", "results"]
               },
               {
-                "prefix": [
-                  "malm",
-                  "--json",
-                  "execution",
-                  "results"
-                ]
+                "prefix": ["malm", "--json", "execution", "results"]
               }
             ]
           },
@@ -160,19 +140,10 @@
           "match": {
             "any_of": [
               {
-                "prefix": [
-                  "malm",
-                  "execution",
-                  "publish"
-                ]
+                "prefix": ["malm", "execution", "publish"]
               },
               {
-                "prefix": [
-                  "malm",
-                  "--json",
-                  "execution",
-                  "publish"
-                ]
+                "prefix": ["malm", "--json", "execution", "publish"]
               }
             ]
           },
@@ -198,25 +169,12 @@
           "match": {
             "any_of": [
               {
-                "prefix": [
-                  "malm",
-                  "execution",
-                  "rerun"
-                ],
-                "flags": [
-                  "--trial"
-                ]
+                "prefix": ["malm", "execution", "rerun"],
+                "flags": ["--trial"]
               },
               {
-                "prefix": [
-                  "malm",
-                  "--json",
-                  "execution",
-                  "rerun"
-                ],
-                "flags": [
-                  "--trial"
-                ]
+                "prefix": ["malm", "--json", "execution", "rerun"],
+                "flags": ["--trial"]
               }
             ]
           },
