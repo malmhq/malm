@@ -207,18 +207,25 @@ class ModelKeyRuleTest(unittest.IsolatedAsyncioTestCase):
 class FakeTemplates:
     """E2B's template builds as a live account behaved: one name, and the newest build wins."""
 
-    def __init__(self, *, stuck=False, broken=False):
+    def __init__(self, *, stuck=False, broken=False, errors=(), build_sec=0.05):
         self.builds = 0
+        self.errors = list(errors)
+        self.build_sec = build_sec
         self.claimed = stuck
         self.ready = self.failed = False
         self.broken = broken
 
     async def get_info(self, _name):
+        if self.claimed and self.errors:
+            raise self.errors.pop(0)
         if not self.claimed:
             raise module.TemplateNotFoundException('404')
         status = 'error' if self.failed else 'ready' if self.ready else 'building'
         return SimpleNamespace(
-            build_status=module.TemplateBuildStatus(status), default_build=object() if self.ready else None
+            template_id='template-1',
+            build_count=self.builds,
+            build_status=module.TemplateBuildStatus(status),
+            default_build=object() if self.ready else None,
         )
 
     async def alias_exists(self, _name):
@@ -236,7 +243,7 @@ class FakeTemplates:
         self.builds += 1
         build = self.builds
         for _ in range(5):
-            await asyncio.sleep(0.01)
+            await asyncio.sleep(self.build_sec / 5)
             if build != self.builds:
                 raise module.BuildException('The build was canceled because it was superseded by a newer one.')
         if self.broken:
@@ -267,7 +274,7 @@ class SharedTemplateTest(unittest.IsolatedAsyncioTestCase):
             patch.object(module, 'AsyncTemplate', templates),
             patch.object(harbor, 'AsyncTemplate', templates),
             patch.object(module, 'TEMPLATE_POLL_SEC', 0.01, create=True),
-            patch.object(module, 'TEMPLATE_BUILD_WAIT_SEC', 0.2, create=True),
+            patch.object(module, 'TEMPLATE_BUILD_WAIT_SEC', 0.4, create=True),
             patch.object(module.E2BEnvironment, '_effective_cpus', None),
             patch.object(module.E2BEnvironment, '_effective_memory_mb', None),
             patch.object(module.Environment, '_create_sandbox', create_sandbox),
@@ -286,7 +293,20 @@ class SharedTemplateTest(unittest.IsolatedAsyncioTestCase):
                 self.assertEqual(templates.builds, 1)
 
     async def test_a_build_nobody_finishes_is_replaced(self):
-        self.assertEqual(await self.starts(FakeTemplates(stuck=True), 0), ['started'])
+        # The later starts give the replacement its full time instead of cancelling it in turn.
+        templates = FakeTemplates(stuck=True, build_sec=0.3)
+        self.assertEqual(await self.starts(templates, 0, 0.1, 0.2), ['started'] * 3)
+        self.assertEqual(templates.builds, 1)
+
+    async def test_a_failed_look_at_a_build_is_repeated(self):
+        errors = [module.RateLimitException('429'), ConnectionError('reset')]
+        templates = FakeTemplates(errors=errors)
+        self.assertEqual(await self.starts(templates, 0, 0.02), ['started', 'started'])
+        self.assertEqual((templates.builds, templates.errors), (1, []))
+
+    async def test_a_rejected_key_ends_the_wait(self):
+        templates = FakeTemplates(stuck=True, errors=[module.AuthenticationException('401')])
+        self.assertEqual(await self.starts(templates, 0), ['E2B rejected the sandbox key.'])
 
     async def test_a_failed_build_keeps_its_reason(self):
         self.assertEqual(await self.starts(FakeTemplates(broken=True), 0), ['step 3 failed'])

@@ -175,20 +175,32 @@ class Environment(E2BEnvironment):
         E2B claims the name when a build begins, and a second build would cancel the first.
         """
         deadline = time.monotonic() + TEMPLATE_BUILD_WAIT_SEC
+        waited_for = None
         while True:
             try:
                 info = await AsyncTemplate.get_info(self._template_name)
             except TemplateNotFoundException:
                 return False
-            if info.build_status == TemplateBuildStatus.ERROR:
-                self.logger.warning(f'Template {self._template_name} failed to build; rebuilding it')
-                await AsyncTemplate.delete(self._template_name)
-                return False
-            if info.default_build is not None:
-                return True
-            if time.monotonic() >= deadline:
-                self.logger.warning(f'Template {self._template_name} is still building; replacing that build')
-                return False
+            except AuthenticationException as error:
+                raise typed_errors(error) from error
+            except Exception as error:
+                # One failed look says nothing about the build, so look again.
+                if time.monotonic() >= deadline:
+                    raise typed_errors(error) from error
+            else:
+                if info.build_status == TemplateBuildStatus.ERROR:
+                    self.logger.warning(f'Template {self._template_name} failed to build; rebuilding it')
+                    await AsyncTemplate.delete(self._template_name)
+                    return False
+                if info.default_build is not None:
+                    return True
+                build = (info.template_id, info.build_count)
+                if build != waited_for:
+                    # A newer build gets the full time, or each waiter would cancel the last one's.
+                    waited_for, deadline = build, time.monotonic() + TEMPLATE_BUILD_WAIT_SEC
+                elif time.monotonic() >= deadline:
+                    self.logger.warning(f'Template {self._template_name} is still building; replacing that build')
+                    return False
             await asyncio.sleep(TEMPLATE_POLL_SEC)
 
     @retry(stop=stop_after_attempt(2), wait=wait_exponential(multiplier=1, min=1, max=10), reraise=True)
