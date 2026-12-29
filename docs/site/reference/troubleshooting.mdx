@@ -64,6 +64,7 @@ import { AgentPrompt } from '/snippets/agent-prompt.jsx';
   </Accordion>
   <Accordion title="SERVER_IMAGES_INVALID: the image list bundled with the CLI">
     The image list is unreadable or is for another release. Reinstall with `npm install -g @malmhq/malm` and run `malm server up` again.
+    A release candidate carries no server images and reports this code too.
   </Accordion>
   <Accordion title="up stops before it starts: Docker, memory, ports, credentials">
     - `DOCKER_UNAVAILABLE`: the message carries Docker's own reason. Install Docker, start it and check that your user may use it, then run `up` again.

@@ -170,7 +170,7 @@ export const cliErrorCodes = {
   SECRET_STDIN_REQUIRED:
     'Secret credentials must come from an approved stdin pipe or hidden prompt.',
   SERVER_IMAGES_INVALID:
-    'The release image manifest bundled with the CLI is unreadable or is for another release.',
+    'The image manifest bundled with the CLI is unreadable, for another release, or absent from a release candidate.',
   SERVER_IMAGE_PULL_FAILED: "The Docker engine's platform has no release images.",
   SERVER_MUTATION_BUSY: 'Another local server command is already running.',
   SERVER_NOT_READY: 'The local server record is not ready.',

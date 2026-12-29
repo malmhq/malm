@@ -43,6 +43,18 @@ const respond =
     dockerInfo(argv) ?? (argv.join(' ').includes('create-admin') ? { stdout: adminLine } : {});
 
 describe('server up on Docker Compose', () => {
+  test('reports missing Docker before it refuses a release candidate', async () => {
+    await rm(join(packageRoot, 'server-images.json'));
+    vi.stubGlobal('MALM_CLI_VERSION', '0.1.1-rc.1');
+    const without = runner(() => ({ code: 1, stderr: 'Cannot connect to the Docker daemon' }));
+    await expect(up({ run: without.run })).rejects.toMatchObject({ code: 'DOCKER_UNAVAILABLE' });
+
+    await expect(up({ run: runner(respond()).run })).rejects.toMatchObject({
+      code: 'SERVER_IMAGES_INVALID',
+      message: 'Release candidate 0.1.1-rc.1 has no server images.',
+    });
+  });
+
   test('renders the project, starts it and records a ready server', async () => {
     const { calls, run } = runner(respond());
     const result = await up({ run });

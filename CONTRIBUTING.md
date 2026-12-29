@@ -206,9 +206,13 @@ builds and pushes the images, writes the image manifest, then publishes to npm.
 2. Merge the release PR. Release Please creates the `vX.Y.Z` tag and a draft release,
    and starts the run.
 3. Approve the `publish-rc` job to run the release check, or reject it to skip the check.
-   It publishes `X.Y.Z-rc.N` to npm under the `rc` tag. `release-check` then runs Malm on Malm
+   You can approve while the images still build. It publishes `X.Y.Z-rc.N` to npm under the
+   `rc` tag. The candidate has no server images, so `malm server up` refuses to run from it, and
+   it can exist for a release whose image build later fails. `release-check` then runs Malm on Malm
    against it and writes the numbers next to the previous run's in the job summary. It only
-   informs. A re-run after `X.Y.Z` is on npm skips the candidate and the check.
+   informs. A re-run after `X.Y.Z` is on npm skips the candidate and the check. If the image build fails, `publish`
+   is skipped and any rc already published stays under `rc`; the run stays open until `publish-rc`
+   is approved or rejected and the check ends, so cancel the run to end it sooner.
 4. Approve the `publish` job when it asks, after the release check ends (about 1 to 1.5
    hours). Read the numbers in the job summary first. A failed or skipped check does not block
    `publish`. It never starts, and the run shows no npm

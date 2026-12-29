@@ -142,7 +142,8 @@ const releaseCheckEval = {
 interface ReleaseInput {
   contractPath: string;
   outputDirectory: string;
-  serverImagesPath: string;
+  /** Absent only for a release candidate, which ships no image manifest. */
+  serverImagesPath: string | undefined;
   commit: string | undefined;
   tag: string | undefined;
 }
@@ -167,7 +168,11 @@ const planRelease = async (root: string, input: ReleaseInput): Promise<ReleasePl
   if (input.tag !== undefined && input.tag !== expectedTag) {
     throw new Error(`Tag ${input.tag} does not match package version; expected ${expectedTag}`);
   }
-  checkServerImages(await readJson(input.serverImagesPath), version, input.commit);
+  if (input.serverImagesPath !== undefined) {
+    checkServerImages(await readJson(input.serverImagesPath), version, input.commit);
+  } else if (!/-rc\.\d+$/u.test(version)) {
+    throw new Error(`Only a release candidate may omit server images; ${version} is not one`);
+  }
   return { releasePackage, packageDirectory, version, expectedTag };
 };
 
@@ -176,7 +181,9 @@ const packTarball = async (plan: ReleasePlan, input: ReleaseInput): Promise<stri
   const { outputDirectory, serverImagesPath } = input;
   // `files` in package.json ships this copy; it is gitignored.
   const bundledServerImages = join(plan.packageDirectory, 'server-images.json');
-  await copyFile(serverImagesPath, bundledServerImages);
+  if (serverImagesPath !== undefined) {
+    await copyFile(serverImagesPath, bundledServerImages);
+  }
   const { stdout } = await exec(
     'npm',
     ['pack', '--json', '--ignore-scripts', '--pack-destination', outputDirectory],
@@ -184,7 +191,9 @@ const packTarball = async (plan: ReleasePlan, input: ReleaseInput): Promise<stri
   ).finally(async () => {
     await rm(bundledServerImages, { force: true });
   });
-  await copyFile(serverImagesPath, join(outputDirectory, 'server-images.json'));
+  if (serverImagesPath !== undefined) {
+    await copyFile(serverImagesPath, join(outputDirectory, 'server-images.json'));
+  }
   const packed = packedTarballsSchema.safeParse(await parseJsonText(stdout));
   if (!packed.success) {
     throw new Error('npm pack did not produce exactly one tarball');
@@ -293,13 +302,15 @@ const main = async (): Promise<void> => {
   const outputDirectory = resolve(get('--output-dir', join('dist', 'release')) ?? '');
   const tag = get('--tag', process.env['GITHUB_REF_NAME']);
   const serverImagesPath = get('--server-images', undefined);
-  if (serverImagesPath === undefined) {
-    throw new Error('Pass --server-images <path to server-images.json>.');
+  if ((serverImagesPath === undefined) !== args.includes('--without-server-images')) {
+    throw new Error(
+      'Pass --server-images <path to server-images.json>, or --without-server-images for a release candidate.',
+    );
   }
   const result = await runRelease({
     contractPath,
     outputDirectory,
-    serverImagesPath: resolve(serverImagesPath),
+    serverImagesPath: serverImagesPath === undefined ? undefined : resolve(serverImagesPath),
     commit: get('--commit', undefined),
     tag,
   });
