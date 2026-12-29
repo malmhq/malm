@@ -84,13 +84,9 @@ const hasModelLogin = async (account: z.infer<typeof accountOptionsSchema>) => {
   return items.some((provider) => provider.state === 'connected');
 };
 
-/** The model login a Compose server still needs; `then` is what follows once it is saved. */
-const modelStep = (then: string[] | undefined, cwd: string) => ({
-  next: `Signed in, but no plan login or model key is saved. For a plan, run malm ai-providers add <plan>. For an API key, run malm secrets add <provider> --use model --from-env <VARIABLE> yourself if that variable is already set in your environment; otherwise give the person this exact command for their own terminal and wait. Never read or print the key.${then ? ` Then continue with ${command(then)}.` : ''}`,
-  next_action: {
-    argv: ['malm', 'secrets', 'add', '<provider>', '--use', 'model', '--from-env', '<VARIABLE>'],
-    cwd,
-  },
+/** A Compose server with no model login: said here, but nothing to add before the plan. */
+const modelStep = (next: string) => ({
+  next: `Signed in. No plan login or model key is saved yet: nothing to add until the plan names what is needed. ${next}`,
 });
 
 /**
@@ -117,10 +113,10 @@ const needsModelLogin = async (
 
 /**
  * Before any evaluation step, the local server comes first: `malm server up` starts it and
- * signs the CLI in, then a model login is saved.
+ * signs the CLI in. A missing model login is only named: the plan says which is needed.
  */
 const serverStep = async (
-  { api_access, next_action }: ReturnType<typeof signedInView>,
+  { api_access, next }: ReturnType<typeof signedInView>,
   account: z.infer<typeof accountOptionsSchema>,
 ) => {
   if (!(await usesLocalServer(account))) {
@@ -130,9 +126,7 @@ const serverStep = async (
   if (api_access.status === 'failed') {
     return state === undefined ? upStep : null;
   }
-  return (await needsModelLogin(state, api_access.origin, account))
-    ? modelStep(next_action?.argv, process.cwd())
-    : null;
+  return (await needsModelLogin(state, api_access.origin, account)) ? modelStep(next) : null;
 };
 
 type StatusResult = Omit<Awaited<ReturnType<typeof inspectSkills>>, 'api_access'> & {

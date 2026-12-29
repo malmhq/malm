@@ -35,7 +35,7 @@ export const registerSkillsCommands = (
       if (await ensureAccountSkills(packageRoot)) {
         printProgress(
           mode(),
-          'Installed the Malm Skills for your account. Restart your agent to load them.',
+          'Installed the Malm Skills for your account. Read their SKILL.md files under ~/.agents/skills and go on.',
         );
       }
     } catch {
@@ -64,7 +64,7 @@ export const registerSkillsCommands = (
           ['Skill version', result.skills.package_version],
           ...destinations.map((destination) => ['Location', destination.location] as const),
         ],
-        next: 'Restart your agent so it loads the Skills.',
+        next: 'Read the SKILL.md files under the printed locations and go on; a new agent session loads them by itself.',
       });
     });
 };

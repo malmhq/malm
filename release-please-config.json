@@ -42,6 +42,11 @@
           "type": "json",
           "path": "tests/acceptance/malm-on-malm/eval.json",
           "jsonpath": "$.source.version"
+        },
+        {
+          "type": "json",
+          "path": "tests/acceptance/malm-on-malm/real-use/eval.json",
+          "jsonpath": "$.source.version"
         }
       ]
     }
