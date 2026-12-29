@@ -26,7 +26,8 @@ export const checkpointRecoveryTraceSchema = z.discriminatedUnion('kind', [
   publicRecoveryTraceSchema,
   frozenRecoveryTraceSchema,
 ]);
-export const checkpointRecoveryJsonLimit = 1024 ** 2;
+/** The largest trace recovery reads: the most evidence packaging retains for one file. */
+export const checkpointRecoveryTraceLimit = 64 * 1024 ** 2;
 export const checkpointRecoveryEnvelopeSchema = z
   .object({
     schema_version: z.literal(1),

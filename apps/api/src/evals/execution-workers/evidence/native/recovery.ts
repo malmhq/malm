@@ -1,6 +1,7 @@
 import type { z } from 'zod';
+import { buffer } from 'node:stream/consumers';
 import { isDeepStrictEqual } from 'node:util';
-import { resourceIdSchema } from '@malm/contracts';
+import { parseJson, resourceIdSchema } from '@malm/contracts';
 import {
   checkpointAttemptStarted,
   checkpointRecoveryEnvelopeSchema,
@@ -12,11 +13,12 @@ import {
   evaluationTraceArtifactSchema,
   reviewEvidenceManifestSchema,
   automaticReviewStateSchema,
-  checkpointRecoveryJsonLimit,
+  checkpointRecoveryTraceLimit,
   checkpointRecordedFailureSchema,
   checkpointRecordedFailureMatches,
 } from '@malm/eval-contracts';
 import type {
+  checkpointFileSchema,
   workerCheckpointSchema,
   runRecordSchema,
   trialRecordSchema,
@@ -58,6 +60,17 @@ const publicTraceDiffers = (
   publicTrace.attempt !== trial.attempt ||
   publicTrace.scenario_id !== trial.scenario_id;
 
+/** A long trial's trace is larger than the metadata `readJson` accepts, so it is streamed. */
+const readTrace = async <T extends z.ZodType>(
+  { store, bucket, prefix, signal }: NativeFiles,
+  file: z.infer<typeof checkpointFileSchema>,
+  schema: T,
+) => {
+  const key = `${prefix}/objects/${file.sha256}`;
+  const body = await buffer(await store.readVerified({ bucket, ...file, key }, signal));
+  return schema.parse(parseJson(body.toString('utf8')));
+};
+
 const verifyPublicTrace = async (
   recovery: Recovery,
   trace: Extract<Trace, { kind: 'public_trace' }>,
@@ -71,8 +84,8 @@ const verifyPublicTrace = async (
     throw invalidMinimum();
   }
   const publicTrace =
-    file.bytes <= checkpointRecoveryJsonLimit
-      ? await readNativeFile(native, trace.file.path, evaluationTraceArtifactSchema)
+    file.bytes <= checkpointRecoveryTraceLimit
+      ? await readTrace(native, file, evaluationTraceArtifactSchema)
       : null;
   if (publicTrace && publicTraceDiffers(recovery, publicTrace)) {
     throw invalidMinimum();
@@ -143,10 +156,8 @@ const verifyFrozenTrace = async (
     throw invalidMinimum();
   }
   return (
-    file.bytes <= checkpointRecoveryJsonLimit &&
-    checkpointFrozenTraceUsable(
-      await readNativeFile(native, trace.file.path, checkpointRecoveryTrajectorySchema),
-    )
+    file.bytes <= checkpointRecoveryTraceLimit &&
+    checkpointFrozenTraceUsable(await readTrace(native, file, checkpointRecoveryTrajectorySchema))
   );
 };
 
