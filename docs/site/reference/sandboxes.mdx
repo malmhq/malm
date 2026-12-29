@@ -157,6 +157,14 @@ fails, including the review of a trial that was already running. Add it again, t
 - A hosted provider isolates the sandbox, so local Docker's access to your machine does not
   apply there.
 - Evidence is still collected into the controller's disk and sealed, as in local Docker.
+- On SlashInfra, an eval whose setup can read no trial secret installs once: the installed disk is
+  saved in a snapshot, and trials start from it for up to 7 days. A setup that installs "latest"
+  keeps the version of that first build until the snapshot expires; change anything in `setup`, even
+  a shell comment, to build again. A snapshot keeps no running processes, so an eval with
+  `environment.docker`, or whose install leaves a process running, installs in every trial. So does
+  one whose setup can read a trial secret. A server started by setup still runs in those trials.
+  Each cached eval holds one snapshot of your SlashInfra plan's limit; at the limit, trials
+  install as before.
 - At the start of each run, Malm fetches a pinned Git source and runs the install check in a
   provider sandbox. Reviews and analysis run in one too. Malm doesn't list an HTTP MCP server's
   tools until the first trial runs.

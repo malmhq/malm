@@ -15,6 +15,7 @@ import { harborEvaluationJobSchema } from './schemas/harbor-evaluation-job.schem
 import { configureEvaluationAgent } from '../../agents/configure-agent.ts';
 import { httpMcpForwarderSchema } from '../proxies/http-mcp-forwarder-route.schema.ts';
 import { setupEnvironmentCarriers } from '../../preparation/install/install-plan.ts';
+import { addInstall, cachesInstall } from './cached-install.ts';
 import { requireCliRecorderRuntime } from '../../preparation/runtime/cli-recorder.ts';
 import { sandboxEnvironmentDefinition } from '../../preparation/runtime/build-image.ts';
 import { configureEvaluationPlugin } from '../../agents/configure-plugin.ts';
@@ -229,7 +230,13 @@ const writeProviderTaskEnvironment = async (input: WriteJobInput) => {
   for (const task of input.taskDirectories) {
     const environment = join(task, 'environment');
     await mkdir(environment, { recursive: true, mode: 0o700 });
-    await writeFile(join(environment, 'Dockerfile'), definition.dockerfile, { mode: 0o600 });
+    const install =
+      cachesInstall(input) && input.candidate.install
+        ? await addInstall(environment, input.candidate.install)
+        : '';
+    await writeFile(join(environment, 'Dockerfile'), definition.dockerfile + install, {
+      mode: 0o600,
+    });
     const readiness = join(environment, 'mcp-readiness-check');
     await cp(definition.readiness, readiness, { recursive: true });
     // The sealed runtime ships this directory read-only; the controller must be

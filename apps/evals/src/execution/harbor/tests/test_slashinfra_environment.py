@@ -551,6 +551,66 @@ class SlashInfraTest(unittest.IsolatedAsyncioTestCase):
         self.assertGreater(self.fake.creates, 2)
         self.assertEqual(self.fake.created, [])
 
+    async def start_with_install(self, install, snapshots_full=False):
+        """A cold start of a task whose Dockerfile carries `install` as its candidate install."""
+        listing = self.tmp / 'processes'
+        listing.write_text('1:init\n')
+        begin, marker = f'mkdir -p {self.tmp / "install"}', self.tmp / 'cached'
+        run = install.format(listing=listing)
+        for name, value in [('INSTALL_BEGIN', begin), ('INSTALL_RUN', run), ('INSTALL_CACHED', str(marker)),
+                            ('PROCESSES', f'cat {listing}'), ('PROCESS_SETTLE_SEC', 0.1)]:
+            patcher = patch.object(module, name, value)
+            patcher.start()
+            self.addCleanup(patcher.stop)
+        environment = self.environment(module.Environment)
+        # As cached-install.ts writes it: the runtime, then the marked install and its files.
+        dockerfile = environment.environment_dir / 'Dockerfile'
+        dockerfile.write_text('FROM debian\n')
+        runtime_name = environment._snapshot_name
+        with dockerfile.open('a') as handle:
+            handle.write(f'{module.INSTALL_MARKER.decode()}RUN {begin}\nRUN {run}\n')
+        files = environment.environment_dir / module.INSTALL_FILES
+        files.mkdir()
+        (files / 'install.sh').write_text('#!/bin/sh\n')
+        environment._steps = module._read_dockerfile(dockerfile)
+        environment._staging_ready = True  # left by an earlier VM; a new one must stage again
+        if snapshots_full:  # only the shared runtime is stored already
+            self.fake.snapshots[runtime_name] = ['ready']
+            self.fake.capture_code = 'snapshot_limit'
+
+        async def report(record, session_id):
+            pass
+
+        with patch.object(settings, 'SANDBOX_REPORTER', report):
+            await environment.start(force_build=False)
+        self.assertFalse(environment._staging_ready)
+        if snapshots_full:
+            return self.fake.created[-1]['snapshot'] == runtime_name
+        # The runtime every eval shares is captured once, and the install builds on it.
+        self.assertEqual(
+            [capture['name'] for capture in self.fake.captures], [runtime_name, environment._snapshot_name]
+        )
+        self.assertEqual([vm.get('snapshot') for vm in self.fake.created if vm.get('snapshot')][0], runtime_name)
+        return environment.install_cached, marker.exists(), self.fake.captures[-1]['ttl_s']
+
+    async def test_an_install_is_cached_in_the_snapshot(self):
+        self.assertEqual(await self.start_with_install('true'), (True, True, module.SNAPSHOT_TTL_SEC))
+
+    async def test_an_install_that_leaves_a_process_running_is_not_cached(self):
+        self.assertEqual(
+            await self.start_with_install('echo 2:redis-server >>{listing}'),
+            (False, False, module.SNAPSHOT_TTL_SEC),
+        )
+
+    async def test_a_full_snapshot_store_still_starts_the_trial_on_the_runtime(self):
+        # The fake's VMs share one disk, so only the snapshot the trial starts from tells them apart.
+        self.assertTrue(await self.start_with_install('true', snapshots_full=True))
+
+    async def test_a_failed_install_is_left_to_the_trial(self):
+        self.assertEqual(
+            await self.start_with_install('exit 3'), (False, False, module.FAILED_INSTALL_TTL_SEC)
+        )
+
     async def test_cancel_ends_the_wait_at_once(self):
         self.short_room_wait(limit=60)
         self.fake.full = True
@@ -726,7 +786,7 @@ class SlashInfraTest(unittest.IsolatedAsyncioTestCase):
         self.fake.capture_code = 'name_taken'
         name = environment._snapshot_name
 
-        async def captured_meanwhile():
+        async def captured_meanwhile(done):
             self.fake.snapshots[name] = ['ready']
 
         with patch.object(environment, '_replay_dockerfile', captured_meanwhile):
