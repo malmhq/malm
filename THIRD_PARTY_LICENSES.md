@@ -365,7 +365,7 @@ Not covered yet: advisories for Python packages, unpinned transitive Python depe
 | apps/evals/deployment | string-width | 7.2.0 | MIT |
 | apps/evals/deployment | string-width | 8.3.0 | MIT |
 | apps/evals/deployment | strip-ansi | 7.2.0 | MIT |
-| apps/evals/deployment | tar | 8.0.4 | BlueOak-1.0.0 |
+| apps/evals/deployment | tar | 8.2.1 | BlueOak-1.0.0 |
 | apps/evals/deployment | tree-sitter-bash | 0.25.1 | MIT |
 | apps/evals/deployment | typed-query-selector | 2.12.3 | MIT |
 | apps/evals/deployment | uc.micro | 3.0.0 | MIT |
@@ -989,7 +989,7 @@ Not covered yet: advisories for Python packages, unpinned transitive Python depe
 | pnpm workspace | supports-color | 10.2.2 | MIT |
 | pnpm workspace | svg-arc-to-cubic-bezier | 3.2.0 | ISC |
 | pnpm workspace | tailwind-merge | 3.5.0 | MIT |
-| pnpm workspace | tar | 8.0.4 | BlueOak-1.0.0 |
+| pnpm workspace | tar | 8.2.1 | BlueOak-1.0.0 |
 | pnpm workspace | thread-stream | 4.2.0 | MIT |
 | pnpm workspace | tinybench | 6.2.5 | MIT |
 | pnpm workspace | tinyexec | 1.3.1 | MIT |
