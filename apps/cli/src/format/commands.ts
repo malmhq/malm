@@ -79,7 +79,7 @@ export const registerFormatCommand = (program: Command, mode: () => OutputMode):
       const next =
         secrets.length === 0
           ? `R${save.slice(1)}`
-          : `The files name trial secrets (${secrets.join(', ')}). For each one malm secrets list does not show, the user saves it on the page malm secrets connect <name> prints; give them that link, or that command if you are not signed in. Then ${save}`;
+          : `The files need a key or token from the user's account with the product. Say so in your final answer, and that the user saves it themselves on the page this prints: ${secrets.map((name) => `malm secrets connect ${name}`).join(', ')}. Signed in to a Malm server, run it for them and give them the link; skip a secret malm secrets list shows. Then ${save}`;
       printResult({ files, valid: true, ...(check ? {} : { formatted: true }) }, mode(), {
         title: check ? 'Workflow JSON is valid' : 'Workflow JSON validated and formatted',
         fields: files.map((file) => ['File', file]),

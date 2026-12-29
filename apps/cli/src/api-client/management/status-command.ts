@@ -73,7 +73,7 @@ const signedInView = (
 };
 
 const upStep = (cwd: string) => ({
-  next: 'No Malm server is set up. Run malm server up: it starts the local server and signs this CLI in. It saves an admin password file: never open or print it, and tell the person where it is.',
+  next: 'No Malm server is set up. If the user already has one, run malm login --api-origin <origin>. Otherwise run malm server up: it starts a new local server, with no evaluations on it, and signs this CLI in. It saves an admin password file: never open or print it, and tell the person where it is.',
   next_action: { argv: ['malm', 'server', 'up'], cwd },
 });
 
