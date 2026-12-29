@@ -8,11 +8,14 @@ E2B's secret rule so the provider's proxy adds the model key for the model
 provider's host.
 """
 
+import asyncio
 import sys
+import time
 
 from e2b import (
     AsyncTemplate,
     AuthenticationException,
+    BuildException,
     RateLimitException,
     Secret,
     SecretException,
@@ -29,6 +32,9 @@ shared = sys.modules['malm_provider_settings']
 
 KIND = 'e2b'
 key_env = ('E2B_API_KEY',)
+# A build whose own run died never finishes, so the wait ends and this run builds instead.
+TEMPLATE_BUILD_WAIT_SEC = 600
+TEMPLATE_POLL_SEC = 3
 
 
 def typed_errors(error):
@@ -164,18 +170,36 @@ class Environment(E2BEnvironment):
         self._sandbox = await shared.RoomWait(self.session_id)(create)
 
     async def _does_template_exist(self):
-        """An alias whose build errored is no template: remove it so this run rebuilds it."""
-        if not await super()._does_template_exist():
-            return False
+        """Whether a sandbox can start from the template, after waiting for a build another run started.
+
+        E2B claims the name when a build begins, and a second build would cancel the first.
+        """
+        deadline = time.monotonic() + TEMPLATE_BUILD_WAIT_SEC
+        while True:
+            try:
+                info = await AsyncTemplate.get_info(self._template_name)
+            except TemplateNotFoundException:
+                return False
+            if info.build_status == TemplateBuildStatus.ERROR:
+                self.logger.warning(f'Template {self._template_name} failed to build; rebuilding it')
+                await AsyncTemplate.delete(self._template_name)
+                return False
+            if info.default_build is not None:
+                return True
+            if time.monotonic() >= deadline:
+                self.logger.warning(f'Template {self._template_name} is still building; replacing that build')
+                return False
+            await asyncio.sleep(TEMPLATE_POLL_SEC)
+
+    @retry(stop=stop_after_attempt(2), wait=wait_exponential(multiplier=1, min=1, max=10), reraise=True)
+    async def _create_template(self):
         try:
-            info = await AsyncTemplate.get_info(self._template_name)
-        except TemplateNotFoundException:
-            return False
-        if info.build_status == TemplateBuildStatus.ERROR:
-            self.logger.warning(f'Template {self._template_name} failed to build; rebuilding it')
-            await AsyncTemplate.delete(self._template_name)
-            return False
-        return True
+            # Harbor's own retry, moved out here: inside, it would cancel the other run's build.
+            await E2BEnvironment._create_template.__wrapped__(self)
+        except BuildException:
+            # Another run claimed the name first, or its build replaced this one: use its template.
+            if not await self._does_template_exist():
+                raise
 
     async def start(self, force_build):
         """Create the sandbox, then report its identity before the agent may run."""

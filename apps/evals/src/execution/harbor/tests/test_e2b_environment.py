@@ -1,5 +1,7 @@
 """The E2B adapter caps the sandbox lifetime, labels it and adds the model-key rule."""
 
+import asyncio
+import logging
 import sys
 import unittest
 from importlib.util import module_from_spec, spec_from_file_location
@@ -200,6 +202,94 @@ class ModelKeyRuleTest(unittest.IsolatedAsyncioTestCase):
                 ]
             },
         )
+
+
+class FakeTemplates:
+    """E2B's template builds as a live account behaved: one name, and the newest build wins."""
+
+    def __init__(self, *, stuck=False, broken=False):
+        self.builds = 0
+        self.claimed = stuck
+        self.ready = self.failed = False
+        self.broken = broken
+
+    async def get_info(self, _name):
+        if not self.claimed:
+            raise module.TemplateNotFoundException('404')
+        status = 'error' if self.failed else 'ready' if self.ready else 'building'
+        return SimpleNamespace(
+            build_status=module.TemplateBuildStatus(status), default_build=object() if self.ready else None
+        )
+
+    async def alias_exists(self, _name):
+        return self.claimed
+
+    async def delete(self, _name):
+        self.claimed = self.failed = False
+
+    async def build(self, **_):
+        unclaimed = not self.claimed
+        await asyncio.sleep(0)
+        if unclaimed and self.claimed:
+            raise module.BuildException("403: Alias 'malm-task__abc' already used")
+        self.claimed = True
+        self.builds += 1
+        build = self.builds
+        for _ in range(5):
+            await asyncio.sleep(0.01)
+            if build != self.builds:
+                raise module.BuildException('The build was canceled because it was superseded by a newer one.')
+        if self.broken:
+            self.failed = True
+            raise module.BuildException('step 3 failed')
+        self.ready = True
+
+
+class SharedTemplateTest(unittest.IsolatedAsyncioTestCase):
+    async def starts(self, templates, *delays):
+        """Start one sandbox per delay, all from the same template; each is 'started' or its error."""
+
+        async def create_sandbox(_self):
+            if not templates.ready:
+                raise RuntimeError("404: tag 'default' does not exist for template 'malm-task__abc'")
+
+        async def start(delay):
+            await asyncio.sleep(delay)
+            environment = synthetic_environment()
+            environment.logger = logging.getLogger('silent')
+            environment._sandbox = SimpleNamespace(sandbox_id='sandbox')
+            environment.task_env_config = SimpleNamespace(docker_image='image', env={})
+            await environment.start(False)
+            return 'started'
+
+        harbor = sys.modules[module.E2BEnvironment.__module__]
+        with (
+            patch.object(module, 'AsyncTemplate', templates),
+            patch.object(harbor, 'AsyncTemplate', templates),
+            patch.object(module, 'TEMPLATE_POLL_SEC', 0.01, create=True),
+            patch.object(module, 'TEMPLATE_BUILD_WAIT_SEC', 0.2, create=True),
+            patch.object(module.E2BEnvironment, '_effective_cpus', None),
+            patch.object(module.E2BEnvironment, '_effective_memory_mb', None),
+            patch.object(module.Environment, '_create_sandbox', create_sandbox),
+            patch.object(module.E2BEnvironment, '_mount_targets', lambda *_, **__: []),
+            patch.object(module.E2BEnvironment, 'ensure_dirs', AsyncMock()),
+            patch.object(module.E2BEnvironment, '_upload_environment_dir_after_start', AsyncMock()),
+        ):
+            results = await asyncio.gather(*map(start, delays), return_exceptions=True)
+        return [str(result) for result in results]
+
+    async def test_starts_that_share_a_new_template_all_get_a_sandbox(self):
+        for name, delays in (('in the same moment', (0, 0)), ('while the first one builds', (0, 0.02))):
+            with self.subTest(name):
+                templates = FakeTemplates()
+                self.assertEqual(await self.starts(templates, *delays), ['started', 'started'])
+                self.assertEqual(templates.builds, 1)
+
+    async def test_a_build_nobody_finishes_is_replaced(self):
+        self.assertEqual(await self.starts(FakeTemplates(stuck=True), 0), ['started'])
+
+    async def test_a_failed_build_keeps_its_reason(self):
+        self.assertEqual(await self.starts(FakeTemplates(broken=True), 0), ['step 3 failed'])
 
 
 class SandboxIdentityTest(unittest.IsolatedAsyncioTestCase):
