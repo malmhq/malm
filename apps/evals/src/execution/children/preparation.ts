@@ -3,6 +3,7 @@ import { EvaluationError } from '../errors.ts';
 import { childFailures } from './errors.ts';
 import { controllerPreparationInvocationSchema } from '@malm/eval-contracts';
 import { readBoundedStdin } from '../../runtime/bounded-stdin.ts';
+import { PreparationPodError } from '../../preparation/pod-mode.ts';
 import { prepareEvaluation } from '../../preparation/prepare.ts';
 
 /**
@@ -39,7 +40,7 @@ try {
 } catch (error) {
   process.stderr.write(
     JSON.stringify({
-      error: 'PREPARATION_FAILED',
+      error: error instanceof PreparationPodError ? error.code : 'PREPARATION_FAILED',
       // Keep the actionable cause (a checksum mismatch, a missing source file); the CLI shows it.
       ...(error instanceof Error ? { message: error.message } : {}),
     }) + '\n',
