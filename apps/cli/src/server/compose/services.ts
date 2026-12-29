@@ -3,8 +3,9 @@ import { createHttpClient } from '@malm/http-client';
 import type { runProcess } from '../process.ts';
 import type { ComposeService } from './compose.schema.ts';
 import { composeServiceSchema } from './compose.schema.ts';
-import { composeArgv } from './project.ts';
+import { composeArgv, composeDirectory, composeProject } from './project.ts';
 import { serverError } from '../failures.ts';
+import { CliError } from '../../errors.ts';
 
 type Run = typeof runProcess;
 
@@ -45,6 +46,34 @@ const serviceObjects = (text: string): unknown[] => {
     throw unreadable();
   }
   return parsed;
+};
+
+/**
+ * Refuse a project whose containers another `MALM_HOME` created: `up` would give them new passwords
+ * and paths, and `down` would delete their data. The containers name the directory that made them.
+ */
+export const assertProjectOwned = async (run: Run): Promise<void> => {
+  const listed = await composeProcess(run, [
+    'docker',
+    'ps',
+    '--all',
+    '--filter',
+    `label=com.docker.compose.project=${composeProject}`,
+    '--format',
+    '{{.Label "com.docker.compose.project.working_dir"}}',
+  ]);
+  if (listed.code !== 0) {
+    throw dockerUnavailable();
+  }
+  const owner = listed.stdout.split('\n').find((line) => line && line !== composeDirectory());
+  if (owner !== undefined) {
+    throw new CliError({
+      code: 'PROJECT_IN_USE',
+      message: `The Compose project ${composeProject} already has containers that this MALM_HOME did not create.`,
+      hint: `Run the command with the MALM_HOME that owns them (their compose directory is ${owner}), or set MALM_COMPOSE_PROJECT to another name.`,
+      details: { project: composeProject, compose_directory: owner },
+    });
+  }
 };
 
 /** The services of the `malm-server` compose project; empty when it is not created. */

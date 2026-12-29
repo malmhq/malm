@@ -12,7 +12,7 @@ import { dataOf, malm, repoRoot } from './cli.ts';
 import { waitFor } from './runs.ts';
 import { scratchDirectory } from './scratch.ts';
 import { serverStateSchema } from './shapes.schema.ts';
-import { uniqueProject } from './stack.ts';
+import { freePort, uniqueProject } from './stack.ts';
 import type { Account } from './cli.ts';
 
 const docker = promisify(execFile);
@@ -55,6 +55,39 @@ export const serviceContainer = async (project: string, service: string): Promis
     throw new Error(`No running ${service} container in ${project}.`);
   }
   return id;
+};
+
+/** Every container of a Compose project, running or not, as `service id` lines. */
+export const projectContainers = async (project: string) =>
+  (
+    await dockerOutput([
+      'ps',
+      '--all',
+      ...serviceFilter(project),
+      '--format',
+      '{{.Label "com.docker.compose.service"}} {{.ID}}',
+    ])
+  )
+    .trim()
+    .split('\n')
+    .sort((a, b) => a.localeCompare(b));
+
+/**
+ * The same Compose project with another `MALM_HOME` and a free port, as a new user profile or a
+ * temporary HOME would run it: the error codes of `server up`, then `down`, then `reset`.
+ */
+export const secondHomeTries = async (account: Account, env: NodeJS.ProcessEnv) => {
+  const second = {
+    ...account,
+    home: await scratchDirectory('malm-black-box-second-home-'),
+    apiKey: null,
+  };
+  const run = async (...args: string[]) =>
+    malm(second, ['server', ...args], { cwd: repoRoot, env, timeoutMs: 1_500_000 });
+  const up = await run('up', '--port', String(await freePort()));
+  const down = await run('down');
+  const reset = await run('reset', '--yes');
+  return new Set([up, down, reset].map((result) => result.envelope.error?.code));
 };
 
 /** The permission bits of a file, for "owner-only" checks. */

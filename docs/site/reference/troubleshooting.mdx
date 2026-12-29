@@ -69,6 +69,7 @@ import { AgentPrompt } from '/snippets/agent-prompt.jsx';
     - `DOCKER_UNAVAILABLE`: the message carries Docker's own reason. Install Docker, start it and check that your user may use it, then run `up` again.
     - `DOCKER_SOCKET_UNSUPPORTED`: `DOCKER_HOST` names a TCP address, which the controller cannot mount. Unset it, or point it at a `unix://` socket.
     - `LOW_MEMORY`: give Docker at least 6 GiB of memory.
+    - `PROJECT_IN_USE`: a server set up with another `MALM_HOME` runs under the same Compose project name. Use that `MALM_HOME`, or set `MALM_COMPOSE_PROJECT` to another name.
     - `PORT_IN_USE`: another program uses the port the API needs. Stop it or pass `--port`. `PORT_MISMATCH`: the running server uses a different port, so run `malm server down` (this deletes all data) and then `up` with the new port.
     - `SERVER_SECRETS_PERMISSIONS`: another user can read the generated values under `~/.malm/server/compose/`. Run `chmod 600` on the file the error names.
     - `SERVER_SECRETS_INVALID`: the generated values are unreadable. Restore them from a copy, or run `malm server down` (this deletes all data) and `malm server up` to start again.

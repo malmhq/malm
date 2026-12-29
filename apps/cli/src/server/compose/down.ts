@@ -16,7 +16,7 @@ import {
 import { composeArgv, composeDirectory, composeFile, composeProject } from './project.ts';
 import { executionContainersSchema } from './down.schema.ts';
 import type { ExecutionContainer } from './down.schema.ts';
-import { composeProcess } from './services.ts';
+import { assertProjectOwned, composeProcess } from './services.ts';
 
 type Run = typeof runProcessType;
 
@@ -207,6 +207,7 @@ const removeComposeServer = async (
   options: { removeImages?: boolean },
   run: Run,
 ): Promise<ComposeDownResult> => {
+  await assertProjectOwned(run);
   const state = await readServerState();
   const record = state?.runtime === 'compose' ? state : undefined;
   const warnings: string[] = [];
