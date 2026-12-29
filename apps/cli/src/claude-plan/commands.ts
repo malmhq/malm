@@ -73,7 +73,7 @@ const readToken = async (
   if (!canPrompt) {
     throw invalidArguments(
       `${noSignIn} No token was given, and this is not an interactive terminal.`,
-      connectHint({ connect, command }),
+      `If ${tokenVariable} is already set (check with test -n), run ${command} --from-env. Otherwise: ${connectHint({ connect, command })}`,
     );
   }
   process.stderr.write(`${noSignIn}\n`);
