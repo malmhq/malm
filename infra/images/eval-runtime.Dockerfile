@@ -3,14 +3,17 @@ FROM mirror.gcr.io/library/node:22.23.5-bookworm-slim@sha256:be979e5523c76fa4d5c
 FROM mirror.gcr.io/library/python:3.12.16-slim-bookworm@sha256:44cf1793efa7c7a476bb0f2cff81443f4a072c90c1cb127e2924933daa3e8c64
 
 COPY --from=node /usr/local/bin/node /usr/local/bin/node
+# Preparation runs `npm pack` for a plugin with an npm source, so npm stays on the PATH.
 COPY --from=node /usr/local/lib/node_modules/npm /usr/local/lib/node_modules/npm
+RUN ln -s ../lib/node_modules/npm/bin/npm-cli.js /usr/local/bin/npm \
+    && rm -f /usr/local/lib/node_modules/npm/.npmrc
 ENV MALM_HOME=/opt/malm HOME=/tmp PYTHONDONTWRITEBYTECODE=1
 WORKDIR /opt/malm/eval
 RUN apt-get update && apt-get install -y --no-install-recommends tini=0.19.0-1+b3 \
     && rm -rf /var/lib/apt/lists/*
 COPY package.json package-lock.json ./
-RUN node /usr/local/lib/node_modules/npm/bin/npm-cli.js ci --omit=dev --ignore-scripts --no-audit --no-fund \
-    && rm -rf /tmp/.npm /usr/local/lib/node_modules/npm \
+RUN npm ci --omit=dev --ignore-scripts --no-audit --no-fund \
+    && rm -rf /tmp/.npm \
     && python -m venv /opt/malm/runtime/harbor-0.22.0/.venv \
     && /opt/malm/runtime/harbor-0.22.0/.venv/bin/pip install --no-cache-dir 'harbor[modal]==0.22.0' e2b==2.67.1 dockerfile-parse==2.0.1 \
     && find /opt/malm/runtime/harbor-0.22.0/.venv -type f -name '.env*' -delete

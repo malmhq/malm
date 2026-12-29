@@ -10,7 +10,7 @@ import {
   checkpointPublicTraceUsable,
   checkpointFrozenTraceUsable,
   reviewEvidenceManifestSchema,
-  checkpointRecoveryJsonLimit,
+  checkpointRecoveryTraceLimit,
   checkpointRecordedFailureSchema,
   checkpointRecordedFailureMatches,
   type TrialRecord,
@@ -51,7 +51,7 @@ const findPublicTrace = (files: Files, execution: EvalExecutionRecord, trial: Tr
     ) {
       continue;
     }
-    if (body.length > checkpointRecoveryJsonLimit) {
+    if (body.length > checkpointRecoveryTraceLimit) {
       continue;
     }
     const publicTrace = evaluationTraceArtifactSchema.parse(parseJson(body.toString('utf8')));
@@ -73,7 +73,7 @@ const findFrozenTrajectory = async (
     }
     const sourcePath = `${manifest.path.slice(0, -'manifest.json'.length)}${source.path}`;
     const trajectoryBody = await files.required(sourcePath, source.sha256);
-    if (trajectoryBody.length > checkpointRecoveryJsonLimit) {
+    if (trajectoryBody.length > checkpointRecoveryTraceLimit) {
       continue;
     }
     const parsed = checkpointRecoveryTrajectorySchema.safeParse(
