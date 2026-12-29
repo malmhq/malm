@@ -67,3 +67,14 @@ test.each([
 ] as const)('%s keeps the generic cause', async (_name, message, authKind) => {
   expect((await failure(message, authKind))?.code).toBe('TRIAL_TASK_EXECUTION_FAILED');
 });
+
+test.each([
+  ['143', 'The agent was stopped by a signal before it finished (exit code 143).'],
+  ['-1', 'The agent was stopped by a signal before it finished (exit code -1).'],
+  ['137', 'The agent was killed, likely out of memory (exit code 137).'],
+])('an agent a signal ended with exit %s says so, not its last output', async (exit, message) => {
+  const output = '{"type":"tool_progress","heartbeat":true}';
+  expect(
+    (await failure(`Command failed (exit ${exit}): claude\nstdout: ${output}`, 'api-key'))?.message,
+  ).toBe(message);
+});
