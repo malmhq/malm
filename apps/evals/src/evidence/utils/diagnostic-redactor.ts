@@ -28,6 +28,14 @@ const redactAssignment = (match: string): string => {
   return (/^export\s+[\w-]+=/u.exec(match)?.[0] ?? '') + EVALUATION_REDACTION_TEXT;
 };
 
+/**
+ * The one header kept: `Authorization: Bearer <key>` (or `...`) in inline code, then `, add ` or
+ * another word of up to four letters, on a line with no run of 16 token characters. Every other
+ * header loses the rest of its line, since a value can follow a closing backtick.
+ */
+const placeholderHeaderProse =
+  '(?<=`)authorization: (?:bearer )?(?:<[a-z _-]+>|\\.\\.\\.)`, [a-z]{1,4} (?![^\\r\\n]*[\\w+/=.~-]{16})';
+
 const credentialRules: Rules = [
   {
     key: 'oauth-token',
@@ -40,9 +48,10 @@ const credentialRules: Rules = [
   ),
   {
     key: 'credential-header',
-    // In inline code the value ends at the closing backtick, so the sentence after it survives.
-    pattern:
-      /(?<=`)(?:authorization|proxy-authorization|cookie|set-cookie)\s*[:=]\s*[^`\r\n]+(?=`(?!\w))|\b(?:authorization|proxy-authorization|cookie|set-cookie)\s*[:=]\s*[^\r\n]+/giu,
+    pattern: new RegExp(
+      String.raw`\b(?!${placeholderHeaderProse})(?:authorization|proxy-authorization|cookie|set-cookie)\s*[:=]\s*[^\r\n]+`,
+      'giu',
+    ),
     replacement: EVALUATION_REDACTION_TEXT,
   },
   {

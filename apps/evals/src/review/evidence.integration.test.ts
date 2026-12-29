@@ -50,15 +50,38 @@ test('snapshot inventory preserves capture gaps, sanitizes path metadata and ref
         setup: 'export API_KEY=<your-key>\nexport API_TOKEN=local-temporary-value',
       }),
     );
-    // A header named in inline code ends at its closing backtick, not at the end of the answer.
+    // Only a placeholder header in inline code may keep the sentence after it.
     const answer = {
-      text: 'Send `Authorization: Bearer <key>` or `Cookie: session=local-temporary-value`, then add `"prefix": "Bearer "`.',
+      text: 'If the server expects `Authorization: Bearer <key>`, add `"prefix": "Bearer "`.',
     };
     await writeFile(join(task, 'agent/answer.jsonl'), `${JSON.stringify(answer)}\n`);
     await writeFile(join(task, 'agent/stdout.txt'), JSON.stringify(answer));
+    // Each is [text kept before the header, the rest of the line, which must all go].
+    const headers = [
+      ['`', 'Authorization: Basic` dXNlcjpGQUtF'],
+      ['`', 'Authorization: Bearer` `FAKEvalue`'],
+      ['`', 'Authorization: ` FAKEvalue'],
+      ['`', 'Cookie: session=` FAKEvalue'],
+      ['`', 'Authorization: Bearer x` FAKEvalue'],
+      ['set the header `', 'Authorization: token` to FAKEvalue'],
+      ['`', 'Cookie: a=x`;session=FAKEvalue'],
+      ['`', 'Set-Cookie: id=`.FAKEvalue'],
+      ['echo `', 'Cookie: `"session=FAKEvalue"'],
+      ['const h = `', 'Cookie: ` + "FAKEvalue";'],
+      ['`', 'Authorization: Bearer <key>` FAKEvalue'],
+      ['`', 'Authorization: Bearer <key>`;session=FAKEvalue'],
+      ['`', 'Authorization: Bearer <k3y>`, then FAKEvalue'],
+      ['`', 'Cookie: <name>`, then FAKEvalue'],
+      ['`', 'authorization: bearer <key>` FAKEvalue then'],
+      ['`', 'AUTHORIZATION: Bearer <key>`, FAKEvalue then'],
+      ['', 'Authorization: Bearer <key>, add FAKEvalue'],
+      ['`', 'Authorization: Bearer <key>`, add FAKEvalueFAKEvalue'],
+      ['`', 'Proxy-Authorization: <key>`, then FAKEvalue'],
+      ['`', 'Authorization: Bearer <key>`, add `Cookie: a=FAKEvalue`'],
+    ];
     await writeFile(
-      join(task, 'agent/header.jsonl'),
-      `${JSON.stringify({ text: 'Cookie: a=local-temporary-value; b=local-temporary-value' })}\n`,
+      join(task, 'agent/headers.json'),
+      JSON.stringify(headers.map((parts) => parts.join(''))),
     );
     await writeFile(join(task, 'artifacts/oversized.bin'), '');
     await truncate(join(task, 'artifacts/oversized.bin'), 64 * 1024 * 1024 + 1);
@@ -137,7 +160,7 @@ test('snapshot inventory preserves capture gaps, sanitizes path metadata and ref
       setup: 'export API_KEY=<your-key>\nexport API_TOKEN=[REDACTED]',
     });
     const saved = await Promise.all(
-      ['/answer.jsonl', '/stdout.txt', '/header.jsonl'].map(async (name) => {
+      ['/answer.jsonl', '/stdout.txt', '/headers.json'].map(async (name) => {
         const source = snapshot.manifest.sources.find((entry) =>
           entry.original.path.endsWith(name),
         );
@@ -145,8 +168,10 @@ test('snapshot inventory preserves capture gaps, sanitizes path metadata and ref
         return parseJson(await readFile(join(snapshot.directory, source.path), 'utf8'));
       }),
     );
-    const kept = { text: 'Send `[REDACTED]` or `[REDACTED]`, then add `"prefix": "Bearer "`.' };
-    expect(saved).toStrictEqual([kept, kept, { text: '[REDACTED]' }]);
+    const redactedHeaders = headers.map(([before]) => `${String(before)}[REDACTED]`);
+    // The last one keeps its placeholder and loses the real header after it.
+    redactedHeaders[headers.length - 1] = '`Authorization: Bearer <key>`, add `[REDACTED]';
+    expect(saved).toStrictEqual([answer, answer, redactedHeaders]);
     expect.assert(redactedSource?.status === 'available');
     expect(
       (await readFile(join(snapshot.directory, redactedSource.path), 'utf8')).includes(
