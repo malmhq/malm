@@ -163,8 +163,9 @@ fails, including the review of a trial that was already running. Add it again, t
   a shell comment, to build again. A snapshot keeps no running processes, so an eval with
   `environment.docker`, or whose install leaves a process running, installs in every trial. So does
   one whose setup can read a trial secret. A server started by setup still runs in those trials.
-  Each cached eval holds one snapshot of your SlashInfra plan's limit; at the limit, trials
-  install as before.
+  Each install version takes one snapshot of your SlashInfra plan's limit. Malm keeps the 10
+  newest of these in your default project and deletes older ones, sooner when the plan is full. If
+  the plan is still full, trials install as before.
 - At the start of each run, Malm fetches a pinned Git source and runs the install check in a
   provider sandbox. Reviews and analysis run in one too. Malm doesn't list an HTTP MCP server's
   tools until the first trial runs.

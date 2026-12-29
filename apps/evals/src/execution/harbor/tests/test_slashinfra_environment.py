@@ -70,6 +70,8 @@ class Fake(ThreadingHTTPServer):
         self.creates = 0
         self.snapshots = {}  # name -> the states successive reads report; the last one stays
         self.capture_code = None
+        self.snapshot_limit = None  # refuse a capture once this many are stored
+        self.root = None  # stands in for the VM's /opt/malm and /workspace
         self.captures = []  # the body of each snapshot create
         self.failures = []  # (method, path part, status); status None drops the connection
         self.origin = f'http://127.0.0.1:{self.server_address[1]}'
@@ -95,6 +97,13 @@ class Handler(BaseHTTPRequestHandler):
         length = int(self.headers.get('Content-Length') or 0)
         body = self.rfile.read(length)
         server = self.server
+        if server.root and url.path in ('/usr/bin/job', '/bin/bash'):
+            for prefix in ('/opt/malm', '/workspace'):
+                body = body.replace(prefix.encode(), f'{server.root}{prefix}'.encode())
+                query = {
+                    key: [value.replace(prefix, f'{server.root}{prefix}') for value in values]
+                    for key, values in query.items()
+                }
         if url.path == '/oauth2/token':
             basic = self.headers.get('Authorization', '')
             expected = 'Basic ' + base64.b64encode(b'id:pw').decode()
@@ -115,6 +124,11 @@ class Handler(BaseHTTPRequestHandler):
                 return self.reply(status, {'code': 'svm_unreachable'}, {'Retry-After': '0'})
         parts = url.path.strip('/').split('/')
         if parts[0] == 'snapshots':
+            if len(parts) == 1:  # newest first, as documented
+                return self.reply(200, [{'name': name, 'state': 'ready', 'used_by': []} for name in reversed(server.snapshots)])
+            if self.command == 'DELETE':
+                server.snapshots.pop(parts[1], None)
+                return self.reply(204)
             states = server.snapshots.get(parts[1])
             if states is None:
                 return self.reply(404, {'code': 'snapshot_not_found'})
@@ -176,6 +190,8 @@ class Handler(BaseHTTPRequestHandler):
         if parts[2:] == ['snapshots']:
             if server.capture_code:
                 return self.reply(409, {'code': server.capture_code})
+            if server.snapshot_limit is not None and len(server.snapshots) >= server.snapshot_limit:
+                return self.reply(409, {'code': 'snapshot_limit'})
             server.captures.append(json.loads(body))
             server.snapshots[json.loads(body)['name']] = ['ready']
             return self.reply(200, {})
@@ -266,10 +282,11 @@ class SlashInfraTest(unittest.IsolatedAsyncioTestCase):
         staging.start()
         self.addCleanup(staging.stop)
 
-    def environment(self, cls=module.SlashInfraEnvironment, network=None, **kwargs):
-        directory = self.tmp / 'environment'
-        directory.mkdir(exist_ok=True)
-        (directory / 'Dockerfile').write_text('FROM debian\nENV A=1\nWORKDIR /w\n')
+    def environment(self, cls=module.SlashInfraEnvironment, network=None, directory=None, **kwargs):
+        if directory is None:
+            directory = self.tmp / 'environment'
+            directory.mkdir(exist_ok=True)
+            (directory / 'Dockerfile').write_text('FROM debian\nENV A=1\nWORKDIR /w\n')
         environment = cls(
             environment_dir=directory,
             environment_name='task',
@@ -551,7 +568,7 @@ class SlashInfraTest(unittest.IsolatedAsyncioTestCase):
         self.assertGreater(self.fake.creates, 2)
         self.assertEqual(self.fake.created, [])
 
-    async def start_with_install(self, install, snapshots_full=False):
+    async def start_with_install(self, install, snapshots_full=False, stored=(), limit=None):
         """A cold start of a task whose Dockerfile carries `install` as its candidate install."""
         listing = self.tmp / 'processes'
         listing.write_text('1:init\n')
@@ -577,6 +594,8 @@ class SlashInfraTest(unittest.IsolatedAsyncioTestCase):
         if snapshots_full:  # only the shared runtime is stored already
             self.fake.snapshots[runtime_name] = ['ready']
             self.fake.capture_code = 'snapshot_limit'
+        self.fake.snapshots.update({name: ['ready'] for name in stored})
+        self.fake.snapshot_limit = limit
 
         async def report(record, session_id):
             pass
@@ -605,6 +624,91 @@ class SlashInfraTest(unittest.IsolatedAsyncioTestCase):
     async def test_a_full_snapshot_store_still_starts_the_trial_on_the_runtime(self):
         # The fake's VMs share one disk, so only the snapshot the trial starts from tells them apart.
         self.assertTrue(await self.start_with_install('true', snapshots_full=True))
+
+    async def test_old_install_snapshots_are_deleted_past_the_bound(self):
+        old = [f'{module.INSTALL_PREFIX}{number:02d}' for number in range(12)]
+        await self.start_with_install('true', stored=['mine', *old])
+        kept = list(self.fake.snapshots)
+        new = self.fake.captures[-1]['name']
+        self.assertTrue(new.startswith(module.INSTALL_PREFIX) and len(new) <= 31, new)
+        # The newest ten, the new one among them; other snapshots are never touched.
+        runtime = self.fake.captures[0]['name']
+        self.assertEqual(kept, ['mine', *old[3:], runtime, new])
+
+    async def test_a_full_account_gives_up_old_install_snapshots(self):
+        old = [f'{module.INSTALL_PREFIX}{number:02d}' for number in range(2)]
+        # Neither the runtime nor the install is stored, and both need a slot.
+        self.assertEqual(
+            await self.start_with_install('true', stored=['mine', *old], limit=3),
+            (True, True, module.SNAPSHOT_TTL_SEC),
+        )
+        self.assertEqual(list(self.fake.snapshots), ['mine', *[capture['name'] for capture in self.fake.captures]])
+
+    async def test_a_snapshot_deleted_before_the_start_is_built_again(self):
+        environment = self.environment(module.Environment)
+        environment._steps = []  # nothing to replay
+        create, refused = environment._create_vm, []
+
+        async def create_once_gone(**kwargs):
+            if kwargs['snapshot'] and not refused:
+                refused.append(kwargs['snapshot'])
+                self.fake.snapshots.clear()
+                raise settings.ProviderError('SlashInfra answered 404 snapshot_not_found')
+            return await create(**kwargs)
+
+        async def report(record, session_id):
+            pass
+
+        with patch.object(environment, '_create_vm', create_once_gone), \
+                patch.object(settings, 'SANDBOX_REPORTER', report):
+            await environment.start(force_build=False)
+        self.assertEqual([capture['name'] for capture in self.fake.captures], refused * 2)
+
+    async def test_the_snapshot_name_follows_modes_links_and_empty_directories(self):
+        environment = self.environment(module.Environment)
+        directory = environment.environment_dir
+        (directory / 'tool').write_text('#!/bin/sh\n')
+        (directory / 'tool').chmod(0o644)
+        (directory / 'link').symlink_to('missing')
+        names = [environment._snapshot_name]
+        (directory / 'tool').chmod(0o755)
+        names.append(environment._snapshot_name)
+        (directory / 'link').unlink()
+        (directory / 'link').symlink_to('elsewhere')
+        names.append(environment._snapshot_name)
+        (directory / 'empty').mkdir()
+        names.append(environment._snapshot_name)
+        (directory / 'empty').chmod(0o700)
+        names.append(environment._snapshot_name)
+        self.assertEqual(len(set(names)), 5, names)
+
+    @unittest.skipUnless(os.environ.get('MALM_TEST_CACHED_TASKS'), 'write-job-config.test.ts runs this')
+    async def test_the_install_that_typescript_writes_is_cached(self):
+        tasks = Path(os.environ['MALM_TEST_CACHED_TASKS'])
+        self.fake.root = self.tmp / 'vm'
+        (self.fake.root / 'workspace').mkdir(parents=True)
+        original = module.Environment._replay_run
+
+        async def replay(environment, args, state):
+            # The runtime's own steps need its real image; only the install's run here.
+            if '/opt/malm/install' in args:
+                await original(environment, args, dict(state, env={}, workdir=None))
+
+        async def report(record, session_id):
+            pass
+
+        plain = self.environment(module.Environment, directory=tasks / 'secret/environment')
+        environment = self.environment(module.Environment, directory=tasks / 'cached/environment')
+        with patch.object(module.Environment, '_replay_run', replay), \
+                patch.object(module, 'PROCESSES', 'echo 1:init'), \
+                patch.object(settings, 'SANDBOX_REPORTER', report):
+            await environment.start(force_build=False)
+        self.assertTrue(environment.install_cached)
+        self.assertEqual((self.fake.root / 'opt/malm/install/installed').read_text(), 'binary')
+        # The runtime it builds on is the one an eval without the install would use.
+        self.assertEqual(
+            [capture['name'] for capture in self.fake.captures], [plain._snapshot_name, environment._snapshot_name]
+        )
 
     async def test_a_failed_install_is_left_to_the_trial(self):
         self.assertEqual(

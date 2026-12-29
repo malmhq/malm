@@ -1,8 +1,10 @@
+import { execFile } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { mkdir, mkdtemp, readFile, readlink, rm, symlink, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { promisify } from 'node:util';
 import { enumerateTrials, evalConfigSchema } from '@malm/eval-contracts';
 import { expect, test, vi } from 'vitest';
 import { candidate, config } from '../rerun.fixture.ts';
@@ -19,10 +21,20 @@ test('only an install that reads no trial secret goes into the SlashInfra enviro
     const project = join(directory, 'project');
     await mkdir(project);
     await symlink('missing', join(project, 'link'));
+    await writeFile(join(project, 'tool'), '', { mode: 0o755 });
+    const script = [
+      '#!/bin/sh',
+      'set -e',
+      'here=$(dirname "$0")',
+      'test -x "$here/upload/project/tool"',
+      'test -L "$here/upload/project/link"',
+      'cat "$here/upload/candidate.bin" >"$here/installed"',
+      '',
+    ].join('\n');
     await writeFile(join(directory, 'candidate.bin'), 'binary');
     const install = {
-      script: '#!/bin/sh\n',
-      sha256: createHash('sha256').update('#!/bin/sh\n').digest('hex'),
+      script,
+      sha256: createHash('sha256').update(script).digest('hex'),
       checked: true,
       commands: [],
       uploads: [
@@ -72,6 +84,21 @@ test('only an install that reads no trial secret goes into the SlashInfra enviro
     const secret = await environmentOf('secret', { APP_TOKEN: { secret: 'app-token' } });
     expect(await readFile(join(secret, 'Dockerfile'), 'utf8')).not.toContain('# candidate install');
     await expect(readFile(join(secret, 'malm-install', 'install.sh'))).rejects.toThrow('ENOENT');
+
+    // The other half: the SlashInfra driver reads what was just written. CI's Harbor job sets this.
+    const python = process.env['MALM_TEST_HARBOR_PYTHON'];
+    if (python) {
+      const driver = 'test_slashinfra_environment.SlashInfraTest';
+      const { stderr } = await promisify(execFile)(
+        python,
+        ['-m', 'unittest', `${driver}.test_the_install_that_typescript_writes_is_cached`],
+        {
+          cwd: fileURLToPath(new URL('tests', import.meta.url)),
+          env: { ...process.env, MALM_TEST_CACHED_TASKS: directory },
+        },
+      );
+      expect(stderr).toMatch(/Ran 1 test.*\n\nOK\n$/su);
+    }
   } finally {
     await rm(directory, { recursive: true, force: true });
   }

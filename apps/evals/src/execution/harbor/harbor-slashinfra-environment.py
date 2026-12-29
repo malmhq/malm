@@ -20,6 +20,7 @@ import os
 import posixpath
 import re
 import shlex
+import stat
 import sys
 import tarfile
 import tempfile
@@ -282,11 +283,16 @@ class SlashInfraEnvironment(BaseEnvironment):
     def _snapshot_name(self):
         digest = hashlib.sha256()
         for path in sorted(self.environment_dir.rglob('*')):
-            if path.is_file():
-                relative = path.relative_to(self.environment_dir).as_posix()
-                content = self._hashed(relative, path.read_bytes())
-                if content is not None:
-                    digest.update(relative.encode() + b'\0' + content + b'\0')
+            # Everything an upload carries: modes, link targets and empty directories too.
+            relative = path.relative_to(self.environment_dir).as_posix()
+            mode = path.lstat().st_mode
+            if stat.S_ISLNK(mode):
+                content = os.readlink(path).encode()
+            else:
+                content = path.read_bytes() if stat.S_ISREG(mode) else b''
+            content = self._hashed(relative, content)
+            if content is not None:
+                digest.update(f'{relative}\0{mode:o}\0{len(content)}\0'.encode() + content)
         return f'harbor-{digest.hexdigest()[:24]}'
 
     def _hashed(self, relative, content):
@@ -355,12 +361,17 @@ class SlashInfraEnvironment(BaseEnvironment):
             await self._wait_ready()
             await self._replay_dockerfile(done)
             # Another start may have captured the same name meanwhile: reuse that one.
-            captured = await self._api.request(
-                'POST', f'/svms/{build["id"]}/snapshots', json={'name': name, 'ttl_s': self.snapshot_ttl_sec}, ok=(409,)
-            )
+            while True:
+                captured = await self._api.request(
+                    'POST', f'/svms/{build["id"]}/snapshots', json={'name': name, 'ttl_s': self.snapshot_ttl_sec}, ok=(409,)
+                )
+                full = captured.status_code == 409 and _error(captured)[0] == 'snapshot_limit'
+                if not (full and await self._make_room()):
+                    break
             if captured.status_code == 409 and _error(captured)[0] != 'name_taken':
                 _fail(captured)
             await self._wait_snapshot(name)
+            await self._after_capture(name)
         finally:
             self._vm = None
             try:
@@ -368,6 +379,13 @@ class SlashInfraEnvironment(BaseEnvironment):
             except Exception as error:
                 self.logger.error(f'Could not delete build VM {build["id"]}: {type(error).__name__}')
         return name
+
+    async def _make_room(self):
+        """Free one snapshot slot when the account is full; False when nothing may go."""
+        return False
+
+    async def _after_capture(self, name):
+        pass
 
     async def _wait_snapshot(self, name):
         deadline = time.monotonic() + SNAPSHOT_TIMEOUT_SEC
@@ -416,14 +434,22 @@ class SlashInfraEnvironment(BaseEnvironment):
 
     async def start(self, force_build):
         self._api = _Api()
-        snapshot = await self._ensure_snapshot(force_build)
-        self._vm = await self._create_vm(
-            snapshot=snapshot,
-            labels=self._vm_labels(),
-            ttl_sec=self._vm_ttl_sec(),
-            egress=self._egress(),
-            injections=self._injections,
-        )
+        for again in (True, False):
+            snapshot = await self._ensure_snapshot(force_build)
+            try:
+                self._vm = await self._create_vm(
+                    snapshot=snapshot,
+                    labels=self._vm_labels(),
+                    ttl_sec=self._vm_ttl_sec(),
+                    egress=self._egress(),
+                    injections=self._injections,
+                )
+                break
+            except settings.ProviderError as error:
+                # Another trial may have deleted the snapshot for room since it was found.
+                if not again or 'snapshot_not_found' not in str(error):
+                    raise
+                force_build = False
         await self._wait_ready()
 
     async def stop(self, delete):
@@ -658,6 +684,10 @@ INSTALL_FILES = 'malm-install/'
 INSTALL_BEGIN = 'mkdir -p /opt/malm/install/upload'
 INSTALL_RUN = 'sh /opt/malm/install/install.sh 2>&1'
 INSTALL_CACHED = '/opt/malm/install-cached'  # marks a snapshot that holds the install
+# Snapshots named from a Dockerfile with an install; runtime names are hex, so never match.
+INSTALL_PREFIX = 'harbor-i-'
+# A plan holds 50 or 200 snapshots, and every new install version takes one.
+INSTALL_SNAPSHOT_LIMIT = 10
 # A failed install may be a passing fault, so its plain snapshot is retried soon.
 FAILED_INSTALL_TTL_SEC = 3600
 # Every process but kernel threads, this listing's own, and sshd, which SlashInfra starts on demand.
@@ -720,9 +750,47 @@ class Environment(SlashInfraEnvironment):
         # Without the install, the name is the one every eval's runtime snapshot has.
         if not self._runtime_only:
             return content
-        if relative.startswith(INSTALL_FILES):
+        if f'{relative}/'.startswith(INSTALL_FILES):
             return None
         return content.split(INSTALL_MARKER)[0] if relative == 'Dockerfile' else content
+
+    @property
+    def _snapshot_name(self):
+        name = super()._snapshot_name
+        if ('RUN', INSTALL_RUN) not in self._steps:
+            return name
+        return INSTALL_PREFIX + name.removeprefix('harbor-')[: 31 - len(INSTALL_PREFIX)]
+
+    async def _install_snapshots(self):
+        """Names of the install snapshots that may be deleted, newest first."""
+        listed = (await self._api.request('GET', '/snapshots')).json()
+        return [
+            item['name']
+            for item in listed
+            if item['name'].startswith(INSTALL_PREFIX) and item['state'] != 'creating' and not item.get('used_by')
+        ]
+
+    async def _delete_snapshot(self, name):
+        response = await self._api.request('DELETE', f'/snapshots/{name}', ok=(404, 409))
+        return response.status_code != 409
+
+    async def _make_room(self):
+        try:
+            for name in reversed(await self._install_snapshots()):
+                if await self._delete_snapshot(name):
+                    return True
+        except (httpx.HTTPError, settings.ProviderError) as error:
+            self.logger.warning(f'Could not delete an install snapshot: {error}')
+        return False
+
+    async def _after_capture(self, name):
+        if not name.startswith(INSTALL_PREFIX):
+            return
+        try:
+            for old in (await self._install_snapshots())[INSTALL_SNAPSHOT_LIMIT:]:
+                await self._delete_snapshot(old)
+        except (httpx.HTTPError, settings.ProviderError) as error:
+            self.logger.warning(f'Could not delete old install snapshots: {error}')
 
     async def _build_base(self):
         """An install builds on the runtime snapshot the evals share, not from nothing."""
