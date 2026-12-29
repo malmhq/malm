@@ -60,7 +60,6 @@ test('a completed graded attempt verifies and grades through retained grading', 
   });
 });
 
-const missingMetadata = incomplete('Required checkpoint metadata is missing or oversized.');
 const executionDiffers = scopeInvalid('Execution record differs from its frozen inputs.');
 const trialDiffers = scopeInvalid('Trial record differs from its assigned identity.');
 const gradeDiffers = scopeInvalid('Grade differs from accepted grading requirements.');
@@ -68,7 +67,7 @@ test.each<[string, Case, object]>([
   [
     'a missing record',
     { tamper: (m) => (m.files = m.files.filter((f) => f.path !== 'execution.json')) },
-    missingMetadata,
+    incomplete('Required checkpoint file execution.json is missing.'),
   ],
   [
     'an oversized record',
@@ -78,7 +77,7 @@ test.each<[string, Case, object]>([
           f.path === 'execution.json' ? { ...f, bytes: 1024 ** 2 + 1 } : f,
         )),
     },
-    missingMetadata,
+    incomplete('Required checkpoint file execution.json is 1048577 bytes; the limit is 1048576.'),
   ],
   ['another execution id', { edit: (w) => (w.execution.execution_id = id(7)) }, executionDiffers],
   ['another evaluation', { edit: (w) => (w.execution.evaluation_id = id(7)) }, executionDiffers],
