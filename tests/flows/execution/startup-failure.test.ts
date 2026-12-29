@@ -1,3 +1,4 @@
+import { Readable } from 'node:stream';
 import { expect, test } from 'vitest';
 import { canonicalJson, toJsonValue } from '@malm/contracts';
 import type { ObjectStore } from '@malm/object-storage';
@@ -134,7 +135,11 @@ const verify = ({ files, recovery }: Awaited<ReturnType<typeof collect>>) => {
     seal: unused,
     deleteStaging: unused,
     putJson: unused,
-    readVerified: unused,
+    readVerified: ({ key }) => {
+      const entry = [...files.files.values()].find((body) => key.endsWith(digest(body)));
+      expect.assert(entry);
+      return Promise.resolve(Readable.from([entry]));
+    },
     close: () => undefined,
     readJson: (ref, schema) => {
       const entry = [...files.files.values()].find((body) => ref.key.endsWith(digest(body)));
@@ -250,5 +255,22 @@ test('an agent that exited keeps its truncated trace beside the recorded failure
   });
   await expect(verify(collected)).resolves.toMatchObject({
     outcomes: [{ verdict: 'incomplete' }],
+  });
+});
+
+test('a trace over 1 MiB is kept as usable evidence, not reported missing', async () => {
+  const publicTrace = publicTraceOf();
+  const [step] = publicTrace.steps;
+  expect.assert(step?.message);
+  step.message.value = 'row 12 ok, '.repeat(200_000);
+  // No recorded failure matches, so only the trace can complete the recovery.
+  const { files, recovery } = await collect({ ...native, step_results: [] }, publicTrace);
+  expect(recovery).toStrictEqual({
+    status: 'complete',
+    envelope: record.replace('trial.json', 'recovery.json'),
+    missing: [],
+  });
+  await expect(verify({ files, recovery })).resolves.toMatchObject({
+    outcomes: [{ trial_id: trial.trial_id }],
   });
 });

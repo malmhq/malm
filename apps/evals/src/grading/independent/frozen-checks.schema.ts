@@ -11,3 +11,17 @@ export const frozenChecksSchema = z
     limitations: z.array(z.string()),
   })
   .strict();
+
+/** The graded attempts a call requirement records; other observations have none. */
+export const gradedAttemptsSchema = z
+  .object({
+    attempts: z.array(
+      z
+        .object({
+          verdict: z.string(),
+          observation: z.object({ output: z.json().optional() }).catchall(z.json()),
+        })
+        .catchall(z.json()),
+    ),
+  })
+  .catchall(z.json());

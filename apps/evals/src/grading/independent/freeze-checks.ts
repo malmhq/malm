@@ -5,14 +5,16 @@ import { mkdir, mkdtemp, readFile, rename, rm, writeFile } from 'node:fs/promise
 import { tmpdir } from 'node:os';
 import { dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
 import type { EvalExecutionRecord, TrialRecord, CheckFinding } from '@malm/eval-contracts';
-import { parseJson } from '@malm/contracts';
-import { taskEvidenceHandoffSchema } from '@malm/eval-contracts';
+import { parseJson, type JsonValue } from '@malm/contracts';
+import { taskEvidenceHandoffSchema, TRIAL_CHECK_TEXT_MAX_CHARS } from '@malm/eval-contracts';
 import { verifyReviewEvidence } from '../review/validate-review.ts';
 import { resolveEvidencePath } from '../../evidence/utils/read-evidence-file.ts';
 import { readGradingEvidence } from '../../evidence/read-grade-evidence.ts';
 import { gradeTrial } from '../grade-trial.ts';
 import { evidenceDigest } from '../../evidence/review/package-evidence.ts';
-import { frozenChecksSchema } from './frozen-checks.schema.ts';
+import { createTraceValueRedactor } from '../../results/trace/redact-trace-value.ts';
+import { shownAttempt } from '../shared/attempt-trace.ts';
+import { frozenChecksSchema, gradedAttemptsSchema } from './frozen-checks.schema.ts';
 
 type FreezeInput = {
   directory: string;
@@ -155,6 +157,35 @@ const gradeFrozen = (
   });
 };
 
+const boundOutput = (output: JsonValue) => {
+  const text = createTraceValueRedactor([])(output);
+  return text.length > TRIAL_CHECK_TEXT_MAX_CHARS
+    ? `${text.slice(0, TRIAL_CHECK_TEXT_MAX_CHARS)}\n[Cut here. The full output is in the retained trace.]`
+    : output;
+};
+
+/** The snapshot holds every full output, and a grade over 1 MiB is refused. So the grade
+ * keeps output only for the attempt a reader is shown, cut to what the report displays. */
+const boundOutputs = (observation: JsonValue): JsonValue => {
+  const graded = gradedAttemptsSchema.safeParse(observation);
+  if (!graded.success) {
+    return observation;
+  }
+  const { attempts } = graded.data;
+  const shown = shownAttempt(attempts);
+  return {
+    ...graded.data,
+    attempts: attempts.map((attempt, index) => {
+      const { output, ...rest } = attempt.observation;
+      return {
+        ...attempt,
+        observation:
+          index === shown && output !== undefined ? { ...rest, output: boundOutput(output) } : rest,
+      };
+    }),
+  };
+};
+
 /** Requirements and check identifiers are compared with the saved scenario
  * after freezing, so only the free text a credential can reach is redacted. */
 const redactFrozen = (frozen: ReturnType<typeof gradeFrozen>, redact: FreezeInput['redact']) =>
@@ -164,7 +195,7 @@ const redactFrozen = (frozen: ReturnType<typeof gradeFrozen>, redact: FreezeInpu
       ...frozen.checks,
       findings: frozen.checks.findings.map((finding) => ({
         ...finding,
-        observation: parseJson(redact(JSON.stringify(finding.observation))),
+        observation: boundOutputs(parseJson(redact(JSON.stringify(finding.observation)))),
         explanation: redact(finding.explanation),
         ...('error' in finding
           ? {

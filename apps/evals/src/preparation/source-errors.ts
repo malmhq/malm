@@ -231,10 +231,10 @@ export const sourceErrors = {
       `This executable requires loader ${JSON.stringify(interpreter)}. The evaluation runtime supports ${supportedLoader}. Supply a glibc-compatible or statically linked Linux binary; custom loaders such as dynamic musl are not supported yet.`,
       'Supply a glibc-compatible or statically linked Linux binary, then retry setup.',
     ),
-  npmDownloadFailed: (name: string, version: string) =>
+  npmDownloadFailed: (name: string, version: string, cause: string) =>
     failure(
       'PREPARE_NPM_DOWNLOAD_FAILED',
-      `Could not download public npm package ${name}@${version}. Check the package name, exact published version and network access, then retry setup. Private registries are not supported by this source handler.`,
+      `Could not download public npm package ${name}@${version}. Cause: ${cause} Check the package name, exact published version and network access, then retry setup. Private registries are not supported by this source handler.`,
       'Check the package name, exact version and network access, then retry setup.',
     ),
   npmPackInvalid: () =>

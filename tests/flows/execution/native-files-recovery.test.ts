@@ -1,4 +1,5 @@
 import { beforeEach, expect, test, vi } from 'vitest';
+import { checkpointRecoveryTraceLimit } from '@malm/eval-contracts';
 import {
   envelopePath,
   reviewDirectory,
@@ -49,6 +50,7 @@ const reviewed = (path: string): Case => ({
     w.manifestPath = path;
   },
 });
+const longMessage = 'row 12 ok, '.repeat(200_000);
 const unrecovered = { status: 'not_started' as const, envelope: null, missing: [] };
 const verdictOf = async (edits: Case) => {
   const { result } = run(edits);
@@ -59,6 +61,16 @@ const verdictOf = async (edits: Case) => {
 test.each<[string, Case, string]>([
   ['a usable public trace', {}, 'passed'],
   ['a usable frozen trajectory', { edit: frozen }, 'passed'],
+  [
+    'a frozen trajectory over 1 MiB',
+    {
+      edit: (w) => {
+        frozen(w);
+        w.trajectory.steps = [{ source: 'agent', message: longMessage }];
+      },
+    },
+    'passed',
+  ],
   ['a matching startup failure', { edit: startup }, 'incomplete'],
   [
     'an attempt that never started',
@@ -93,8 +105,8 @@ test.each<[string, Case, string]>([
   expect(await verdictOf(edits)).toStrictEqual([{ trial_id: trialId, attempt: 1, verdict }]);
 });
 
-test('does not read a frozen trajectory over the recovery JSON limit', async () => {
-  const size = 1024 ** 2 + 1;
+test('does not read a frozen trajectory over the recovery trace limit', async () => {
+  const size = checkpointRecoveryTraceLimit + 1;
   const { result, reads } = run({
     edit: (w) => {
       frozen(w);
@@ -117,11 +129,13 @@ test('a startup failure outcome carries no grade', async () => {
   });
 });
 
-test('does not read a public trace over the recovery JSON limit', async () => {
+test('does not read a public trace over the recovery trace limit', async () => {
   const { result, reads } = run({
     edit: (w) => (w.missing = ['trace']),
     tamper: (m) =>
-      (m.files = m.files.map((f) => (f.path === publicPath ? { ...f, bytes: 1024 ** 2 + 1 } : f))),
+      (m.files = m.files.map((f) =>
+        f.path === publicPath ? { ...f, bytes: checkpointRecoveryTraceLimit + 1 } : f,
+      )),
   });
   await expect(result).resolves.toMatchObject({ outcomes: [{ verdict: 'incomplete' }] });
   expect(reads).not.toContain(publicPath);
