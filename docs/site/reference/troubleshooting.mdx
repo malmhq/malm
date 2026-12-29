@@ -69,12 +69,17 @@ import { AgentPrompt } from '/snippets/agent-prompt.jsx';
     - `DOCKER_UNAVAILABLE`: the message carries Docker's own reason. Install Docker, start it and check that your user may use it, then run `up` again.
     - `DOCKER_SOCKET_UNSUPPORTED`: `DOCKER_HOST` names a TCP address, which the controller cannot mount. Unset it, or point it at a `unix://` socket.
     - `LOW_MEMORY`: give Docker at least 6 GiB of memory.
-    - `PROJECT_IN_USE`: a server set up with another `MALM_HOME` runs under the same Compose project name. Use that `MALM_HOME`, or set `MALM_COMPOSE_PROJECT` to another name.
     - `PORT_IN_USE`: another program uses the port the API needs. Stop it or pass `--port`. `PORT_MISMATCH`: the running server uses a different port, so run `malm server down` (this deletes all data) and then `up` with the new port.
     - `SERVER_SECRETS_PERMISSIONS`: another user can read the generated values under `~/.malm/server/compose/`. Run `chmod 600` on the file the error names.
     - `SERVER_SECRETS_INVALID`: the generated values are unreadable. Restore them from a copy, or run `malm server down` (this deletes all data) and `malm server up` to start again.
     - `SERVER_MUTATION_BUSY`: another `malm server` command is running. Wait for it, then retry.
     - `SERVER_STATE_INVALID`: the local server record is unreadable. The error names the file to inspect.
+  </Accordion>
+  <Accordion title="PROJECT_IN_USE: up, down or reset refuses another home's server">
+    The containers or data volumes of this Compose project belong to a server set up with another `MALM_HOME`. Nothing was changed.
+    - Run the command with that `MALM_HOME`. If you moved or renamed the folder, move it back first.
+    - To run a second server, set `MALM_COMPOSE_PROJECT` to another name and pass `--port` with a free port.
+    - To delete the old server and its data, run `docker compose --project-name malm-server down --volumes` with the project name from the error.
   </Accordion>
   <Accordion title="up fails while starting: compose, images, admin">
     - `COMPOSE_UP_FAILED`: Docker Compose could not start the services. The message carries Docker's own lines; if it names an image, check the network connection and that Docker can pull from `ghcr.io`, `mirror.gcr.io` and Docker Hub.

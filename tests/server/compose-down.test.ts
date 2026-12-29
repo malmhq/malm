@@ -126,7 +126,8 @@ describe('server down on Docker Compose', () => {
     const { calls, run } = runner(() => ({}));
     const result = await serverDown({}, { run });
     expect(result).toMatchObject({ runtime: 'compose', removed: false });
-    expect(calls.map((argv) => argv[1])).toStrictEqual(['ps']);
+    // Only the two ownership questions.
+    expect(calls.map((argv) => argv[1])).toStrictEqual(['ps', 'volume']);
   });
 
   test('stops a project whose values file is gone', async () => {

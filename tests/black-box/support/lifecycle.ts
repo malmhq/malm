@@ -57,24 +57,39 @@ export const serviceContainer = async (project: string, service: string): Promis
   return id;
 };
 
-/** Every container of a Compose project, running or not, as `service id` lines. */
-export const projectContainers = async (project: string) =>
-  (
-    await dockerOutput([
-      'ps',
-      '--all',
-      ...serviceFilter(project),
-      '--format',
-      '{{.Label "com.docker.compose.service"}} {{.ID}}',
-    ])
-  )
-    .trim()
-    .split('\n')
-    .sort((a, b) => a.localeCompare(b));
+/** The containers and volumes of a Compose project; a recreated one reads differently. */
+const projectResources = async (project: string) => {
+  const containers = await dockerOutput([
+    'ps',
+    '--all',
+    ...serviceFilter(project),
+    '--format',
+    '{{.Label "com.docker.compose.service"}} {{.ID}}',
+  ]);
+  const names = (await dockerOutput(['volume', 'ls', '--quiet', ...serviceFilter(project)])).trim();
+  const volumes = names
+    ? await dockerOutput([
+        'volume',
+        'inspect',
+        '--format',
+        '{{.Name}} {{.CreatedAt}}',
+        ...names.split('\n'),
+      ])
+    : '';
+  return `${containers}${volumes}`.split('\n').filter(Boolean);
+};
+
+/** What `docker compose down` without `--volumes` leaves: the data and no containers. */
+const removeContainers = async (project: string) => {
+  const ids = await dockerOutput(['ps', '--all', '--quiet', ...serviceFilter(project)]);
+  await dockerOutput(['rm', '--force', ...ids.trim().split('\n')]);
+};
 
 /**
  * The same Compose project with another `MALM_HOME` and a free port, as a new user profile or a
- * temporary HOME would run it: the error codes of `server up`, then `down`, then `reset`.
+ * temporary HOME would run it: `server up`, then `down`, then `reset`, first beside the running
+ * server and then beside the volumes it leaves. Returns the error codes and every container or
+ * volume those commands removed or made. The project ends with volumes only.
  */
 export const secondHomeTries = async (account: Account, env: NodeJS.ProcessEnv) => {
   const second = {
@@ -84,10 +99,26 @@ export const secondHomeTries = async (account: Account, env: NodeJS.ProcessEnv) 
   };
   const run = async (...args: string[]) =>
     malm(second, ['server', ...args], { cwd: repoRoot, env, timeoutMs: 1_500_000 });
-  const up = await run('up', '--port', String(await freePort()));
-  const down = await run('down');
-  const reset = await run('reset', '--yes');
-  return new Set([up, down, reset].map((result) => result.envelope.error?.code));
+  const codes = new Set<string | undefined>();
+  const changed: string[] = [];
+  const tryAll = async () => {
+    const before = await projectResources(account.project);
+    const up = await run('up', '--port', String(await freePort()));
+    const down = await run('down');
+    const reset = await run('reset', '--yes');
+    for (const result of [up, down, reset]) {
+      codes.add(result.envelope.error?.code);
+    }
+    const after = await projectResources(account.project);
+    changed.push(
+      ...before.filter((line) => !after.includes(line)),
+      ...after.filter((line) => !before.includes(line)),
+    );
+  };
+  await tryAll();
+  await removeContainers(account.project);
+  await tryAll();
+  return { codes, changed };
 };
 
 /** The permission bits of a file, for "owner-only" checks. */
