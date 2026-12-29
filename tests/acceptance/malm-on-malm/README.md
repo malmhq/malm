@@ -95,6 +95,52 @@ Every scenario runs once per agent, so the trial count is scenarios x 3 agents.
 
 Setup writes `.malm/` and `.agents/` here; they belong to your server, so do not commit them.
 
+## Real use
+
+`real-use/eval.json` is a second eval for what needs a server: each trial starts signed in to Malm
+Cloud and works on a small `jot` evaluation there.
+
+- **run-and-report**: run the eval and tell the result.
+- **why-failed**: read the failed trial's evidence and say what to fix.
+- **share-run**: publish a finished run and give the address.
+- **rerun-failed**: rerun only the failed trials.
+
+It is a separate file because the sign-in would otherwise reach every trial above, and several of
+those need no server. Trials run one at a time, since they share the evaluation. The release
+workflow does not run it. `tests/black-box/real-use.test.ts` proves the setup against a local
+server with no model.
+
+The sign-in is an organization API key of a **throwaway Organization**, stored as the trial secret
+`malm-test-org`. The setup command runs `malm login` with it. A trial's agent can read the key, and
+the key can do all an admin can in that Organization except manage API keys: run and delete
+evaluations, publish runs, and change secrets and sandboxes. It can also spend that Organization's
+model access. So give that Organization nothing you would not give the agent. Malm redacts the key
+from logs, transcripts and evidence.
+
+Prepare it once:
+
+1. Create a throwaway Organization on Malm Cloud. Connect a sandbox provider and the Claude plan
+   there (`malm sandboxes connect e2b`, `malm ai-providers add claude-plan`).
+2. Seed it, signed in to that Organization, from `real-use/seed`:
+
+   ```bash
+   npm pack ../../one-prompt-product
+   malm eval setup --config ./eval.json
+   malm eval execute --evaluation <eval-id>
+   ```
+
+   Wait for the run to end with `add-item` passed and `remove-item` failed. Keep this as the only
+   evaluation in the Organization.
+
+3. There, run `malm api-keys create malm-on-malm --expires-in-days 90`.
+4. Sign in to your own Organization (the one that runs Malm on Malm). Run
+   `malm secrets connect malm-test-org`, paste the key in the browser, and allow only
+   `https://api.malmhq.com`.
+5. There, run `malm eval setup --config tests/acceptance/malm-on-malm/real-use/eval.json`, then
+   `malm eval execute --evaluation <eval-id>`.
+
+Each share trial leaves a run public; `malm execution unpublish <execution-id>` undoes it.
+
 ## Done means
 
 The run passes the gate only when `malm execution show <id> --json` reports `"analysis":{"state":"completed"}`
