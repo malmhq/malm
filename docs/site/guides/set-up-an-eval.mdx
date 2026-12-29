@@ -461,7 +461,7 @@ Every value a trial needs, by name. Never a raw secret.
 
 For a CLI or an MCP server, `{ "secret": "..." }` passes a stored token. See [Secrets](/reference/secrets). A plugin eval can't use trial secrets.
 
-Create each secret before you run the eval, in the web app or your own terminal (`malm secrets add <name> --use trial --destination <product origin>`), never in a chat. An agent that writes `eval.json` for you should run [`malm secrets connect <name>`](/reference/secrets#hand-a-key-to-the-person) for every secret the file names and give you the link. With no Malm server yet, it should tell you that the product needs an account and a key, and give you that command.
+Create each secret before you run the eval, in the web app or your own terminal (`malm secrets add <name> --use trial --destination <product origin>`), never in a chat. An agent that writes `eval.json` for you should run [`malm secrets connect <name>`](/reference/secrets#hand-a-key-to-the-person) for every secret the file names and give you the link. With no Malm server yet, it should tell you that the product needs an account and a key, and give you that command to run once a server is set up.
 
 ## settings
 

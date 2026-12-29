@@ -72,10 +72,11 @@ const signedInView = (
     : signedIn;
 };
 
-const upStep = (cwd: string) => ({
+// Which server to use is the user's choice, so no next_action picks one.
+const upStep = {
   next: 'No Malm server is set up. If the user already has one, run malm login --api-origin <origin>. Otherwise run malm server up: it starts a new local server, with no evaluations on it, and signs this CLI in. It saves an admin password file: never open or print it, and tell the person where it is.',
-  next_action: { argv: ['malm', 'server', 'up'], cwd },
-});
+  next_action: null,
+};
 
 /** Whether the server holds a plan login or model key that still works. */
 const hasModelLogin = async (account: z.infer<typeof accountOptionsSchema>) => {
@@ -127,7 +128,7 @@ const serverStep = async (
   }
   const state = await readServerState();
   if (api_access.status === 'failed') {
-    return state === undefined ? upStep(process.cwd()) : null;
+    return state === undefined ? upStep : null;
   }
   return (await needsModelLogin(state, api_access.origin, account))
     ? modelStep(next_action?.argv, process.cwd())

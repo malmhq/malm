@@ -9,7 +9,7 @@
 
 ## When it fails
 
-- `ORIGIN_REQUIRED`: no server chosen. Ask which one: `malm login --api-origin <origin>` for a server the user already has, `malm server up` for a new local one, which has no evaluations yet.
+- `ORIGIN_REQUIRED`: no server chosen. When setting Malm up, follow Install and start in `malm-get-started`. Otherwise start nothing and tell the user the two fixes: `malm login --api-origin <origin>` for a server the user already has, `malm server up` for a new local one, which has no evaluations yet.
 - `ORG_ADMIN_REQUIRED`: the user is a `member`; an admin must run the command. Organization API keys are `malm api-keys create <name>` (shown once; never read or store it), `list` and `delete <api_key_id>`.
 - `ACCOUNT_LOCKED`, invites and password resets need admin commands, and an invite or a reset prints a secret link, so the user runs them in their own terminal: https://docs.malmhq.com/self-host/users-and-passwords.
 - `malm server down` deletes the server and all its data (accounts, evals, evidence). Run it only when the user asks, and never to fix an error.
