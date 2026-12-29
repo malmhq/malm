@@ -79,7 +79,6 @@ import { AgentPrompt } from '/snippets/agent-prompt.jsx';
     The containers or data volumes of this Compose project belong to a server set up with another `MALM_HOME`. Nothing was changed.
     - Run the command with that `MALM_HOME`. If you moved or renamed the folder, move it back first.
     - To run a second server, set `MALM_COMPOSE_PROJECT` to another name and pass `--port` with a free port.
-    - To delete the old server and its data, run `docker compose --project-name malm-server down --volumes` with the project name from the error.
   </Accordion>
   <Accordion title="up fails while starting: compose, images, admin">
     - `COMPOSE_UP_FAILED`: Docker Compose could not start the services. The message carries Docker's own lines; if it names an image, check the network connection and that Docker can pull from `ghcr.io`, `mirror.gcr.io` and Docker Hub.

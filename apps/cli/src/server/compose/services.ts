@@ -84,7 +84,7 @@ const projectInUse = (found: string, wayOut: string, details: Record<string, str
   new CliError({
     code: 'PROJECT_IN_USE',
     message: `The Compose project ${composeProject} already has ${found}.`,
-    hint: `${wayOut}, or set MALM_COMPOSE_PROJECT to another name. To delete the old server and its data instead, run docker compose --project-name ${composeProject} down --volumes.`,
+    hint: `${wayOut}, or set MALM_COMPOSE_PROJECT to another name.`,
     details: { project: composeProject, ...details },
   });
 
@@ -104,7 +104,7 @@ export const assertProjectOwned = async (run: Run): Promise<void> => {
       const home = dirname(dirname(owner));
       throw projectInUse(
         'containers that this MALM_HOME did not create',
-        `Run the command with MALM_HOME=${home} (if that folder was moved or renamed, move it back first)`,
+        `Run the command with MALM_HOME=${home}`,
         { compose_directory: owner },
       );
     }
