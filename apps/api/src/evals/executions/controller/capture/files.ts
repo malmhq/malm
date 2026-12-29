@@ -3,6 +3,7 @@ import { open, readdir } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
 import { inputPathSchema } from '@malm/eval-contracts';
 import { InvariantError } from '@malm/contracts';
+import { errorCode } from '@malm/os-compat';
 
 const directoryFlags = constants.O_RDONLY | constants.O_DIRECTORY | constants.O_NOFOLLOW;
 
@@ -48,18 +49,25 @@ export const openCaptureFile = async (directory: string, path: string, bytes: nu
   }
 };
 
-/** Makes a staged capture tree read-only and durable before it takes custody. */
-export const sealCaptureTree = async (path: string): Promise<void> => {
-  for (const entry of await readdir(path, { withFileTypes: true })) {
-    if (entry.isDirectory()) {
-      await sealCaptureTree(join(path, entry.name));
+/** Makes a sealed capture's read-only folders writable again, so that it can be deleted. */
+export const unsealCaptureTree = async (path: string): Promise<void> => {
+  const handle = await open(path, directoryFlags).catch((error: unknown) => {
+    if (errorCode(error) === 'ENOENT') {
+      return null;
     }
+    throw error;
+  });
+  if (!handle) {
+    return;
   }
-  const handle = await open(path, directoryFlags);
   try {
-    await handle.chmod(0o500);
-    await handle.sync();
+    await handle.chmod(0o700);
   } finally {
     await handle.close();
+  }
+  for (const entry of await readdir(path, { withFileTypes: true })) {
+    if (entry.isDirectory()) {
+      await unsealCaptureTree(join(path, entry.name));
+    }
   }
 };

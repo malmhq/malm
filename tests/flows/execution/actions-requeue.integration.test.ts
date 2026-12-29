@@ -1,12 +1,16 @@
 import type * as Files from 'node:fs/promises';
-import { mkdir, mkdtemp, readdir, realpath, rm, writeFile } from 'node:fs/promises';
+import { chmod, mkdir, mkdtemp, readdir, realpath, rm, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 import { describe, expect, test, vi } from 'vitest';
 import { sql } from 'drizzle-orm';
 import { withDatabaseSession } from '../../../apps/api/src/database/connection.ts';
+import { holdTrialFinalization } from '../../../apps/api/src/evals/executions/controller/ownership-release.ts';
 import { claimTrialAttempt } from '../../../apps/api/src/evals/executions/controller/ownership.ts';
-import { requeueAttempt } from '../../../apps/api/src/evals/executions/controller/requeue.ts';
+import {
+  requeueAttempt,
+  requeueOwnAttempts,
+} from '../../../apps/api/src/evals/executions/controller/requeue.ts';
 import { ControllerOperationError } from '../../../apps/api/src/evals/executions/controller/diagnostics.ts';
 import { recordControllerLaunchFailure } from '../../../apps/api/src/evals/executions/controller/launch-failure.ts';
 import { recoverControllerAttempt } from '../../../apps/api/src/evals/executions/controller/recovery.ts';
@@ -90,6 +94,90 @@ describe.skipIf(!dbUrl)('stale job requeue through PostgreSQL', () => {
     // It is offered again and the next claim takes it for a new controller.
     expect(await claimTrialAttempt(suite.controllerDb, claim)).toStrictEqual(claimed);
   });
+
+  // Root may delete inside a read-only folder, so only another user shows the failure.
+  test.skipIf(process.getuid?.() === 0)(
+    'a restart during evidence saving deletes the sealed capture and runs the trial again',
+    async () => {
+      const execution = id(43),
+        request = id(143);
+      await insertExecution({ execution, request, status: 'queued', queuedAttempt: true });
+      const claim = {
+        org_id: org,
+        execution_id: execution,
+        trial_id: trial.trial_id,
+        attempt: 1,
+        request_id: request,
+        controller_id: controller,
+      };
+      expect(await claimTrialAttempt(suite.controllerDb, claim)).toStrictEqual(claim);
+      await holdTrialFinalization(suite.controllerDb, claim, { uncertain: false });
+      const directory = await mkdtemp(join(await realpath(tmpdir()), 'malm-sealed-'));
+      const config = controllerConfig({
+        CONTROLLER_ID: controller,
+        CONTROLLER_STATE_DIRECTORY: directory,
+      });
+      const root = controllerAttemptDirectory(config, claim);
+      const sealed = join(root, 'capture', 'sealed');
+      const folders = [join(sealed, 'files'), sealed];
+      await mkdir(join(sealed, 'files'), { recursive: true });
+      await writeFile(join(sealed, 'files', 'trace.json'), '{}', { mode: 0o400 });
+      for (const folder of folders) {
+        await chmod(folder, 0o500);
+      }
+      try {
+        await requeueOwnAttempts(config, suite.controllerDb);
+        await expect(readdir(root)).rejects.toMatchObject({ code: 'ENOENT' });
+        const run = await suite.admin.execute(
+          sql`SELECT status FROM malm.executions WHERE id=${execution}::uuid`,
+        );
+        expect(run.rows).toStrictEqual([{ status: 'queued' }]);
+        expect(await claimTrialAttempt(suite.controllerDb, claim)).toStrictEqual(claim);
+      } finally {
+        for (const folder of folders.toReversed()) {
+          await chmod(folder, 0o700).catch(() => {});
+        }
+        await rm(directory, { recursive: true, force: true });
+      }
+    },
+  );
+
+  test.each([
+    { status: 'completed', capture: null, number: 44 },
+    { status: 'unknown', capture: '{"state":"applied"}', number: 45 },
+  ])(
+    'a restart keeps the folder of a $status attempt that waits for its release',
+    async ({ status, capture, number }) => {
+      const execution = id(number),
+        request = id(number + 100);
+      await insertExecution({ execution, request, status: 'queued', queuedAttempt: true });
+      const claim = {
+        org_id: org,
+        execution_id: execution,
+        trial_id: trial.trial_id,
+        attempt: 1,
+        request_id: request,
+        controller_id: controller,
+      };
+      expect(await claimTrialAttempt(suite.controllerDb, claim)).toStrictEqual(claim);
+      await suite.admin.execute(sql`UPDATE malm.attempts SET status=${status},
+        capture=${capture}::jsonb WHERE execution_id=${execution}::uuid`);
+      const directory = await mkdtemp(join(await realpath(tmpdir()), 'malm-applied-'));
+      const config = controllerConfig({
+        CONTROLLER_ID: controller,
+        CONTROLLER_STATE_DIRECTORY: directory,
+      });
+      const root = controllerAttemptDirectory(config, claim);
+      await mkdir(root, { recursive: true });
+      await writeFile(join(root, 'launch-intent.json'), '{}');
+      try {
+        await requeueAttempt(config, suite.controllerDb, claim);
+        expect(await readdir(root)).toStrictEqual(['launch-intent.json']);
+      } finally {
+        await rm(directory, { recursive: true, force: true });
+      }
+    },
+  );
 
   test.each([
     { code: 'TRIAL_PLAN_SECRET_MISSING', starts: 1, number: 41 },

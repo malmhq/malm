@@ -41,7 +41,7 @@ const scope = controllerScopeSchema.parse({
   controller_id: '60000000-0000-4000-8000-000000000001',
 });
 const pool = openDatabase('postgresql://fixture@127.0.0.1:1/malm');
-vi.spyOn(pool, 'transaction').mockResolvedValue(undefined);
+vi.spyOn(pool, 'transaction').mockResolvedValue({ rows: [] });
 
 const setup = async () => {
   const config = providerControllerConfig({

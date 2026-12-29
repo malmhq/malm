@@ -19,6 +19,7 @@ import type { ExecutionControllerConfig } from './config.schema.ts';
 import type { Database, Transaction } from '../../../database/connection.ts';
 import { scopeControllerSecrets } from './credential-gates.ts';
 import { controllerAttemptDirectory } from './runtime.ts';
+import { unsealCaptureTree } from './capture/files.ts';
 import { stopSandboxesByLabel } from './sandbox/provider.ts';
 import { optionalControllerFact } from './state.ts';
 import { pendingControllerRecoveries } from './work.ts';
@@ -30,19 +31,34 @@ export const uncheckedStartMark = (root: string) => `${root}.unchecked-start`;
 /**
  * Rerun, never resume: stop whatever sandbox carries the attempt's labels, delete its work
  * directory and put the attempt back in the queue from the start. Its controller mark is cleared,
- * so a late write from the old run no longer matches. Terminal and released attempts are left alone.
+ * so a late write from the old run no longer matches. Terminal and released attempts are left alone,
+ * and so is this controller's applied capture, which only waits for its release.
  */
 export const requeueAttempt = async (
   config: ExecutionControllerConfig,
   pool: Database,
   scope: Pick<ControllerScope, 'org_id' | 'execution_id' | 'trial_id' | 'attempt'>,
 ) => {
+  // Release still reads this folder, so decide before deleting anything.
+  const kept = await pool.transaction(async (client) => {
+    await scopeControllerSecrets(client, scope.org_id);
+    return client.execute(sql`SELECT 1 FROM malm.attempts WHERE org_id=${scope.org_id}::uuid
+      AND execution_id=${scope.execution_id}::uuid AND trial_id=${scope.trial_id}
+      AND attempt=${scope.attempt} AND (released_at IS NOT NULL
+        OR status IN ('completed','failed','cancelled')
+        OR (capture->>'state'='applied' AND controller_id=${config.CONTROLLER_ID}::uuid))`);
+  });
+  if (kept.rows.length) {
+    return;
+  }
   const root = controllerAttemptDirectory(config, scope);
   const fact = await optionalControllerFact(
     root + '/launch-intent.json',
     controllerLaunchFactSchema,
   );
   const checked = fact ? await stopSandboxesByLabel(config, fact.operation) : true;
+  // rm cannot empty the capture's read-only folders.
+  await unsealCaptureTree(join(root, 'capture'));
   await rm(root, { recursive: true, force: true });
   if (!checked) {
     await writeFile(uncheckedStartMark(root), '');
@@ -50,6 +66,10 @@ export const requeueAttempt = async (
   await pool.transaction(async (client) => {
     await scopeControllerSecrets(client, scope.org_id);
     const key = sql`org_id=${scope.org_id}::uuid AND execution_id=${scope.execution_id}::uuid AND trial_id=${scope.trial_id} AND attempt=${scope.attempt}`;
+    // Lock the run before its attempt, as every attempt write does.
+    await client.execute(
+      sql`SELECT id FROM malm.executions WHERE org_id=${scope.org_id}::uuid AND id=${scope.execution_id}::uuid FOR UPDATE`,
+    );
     // Return the capture reservation the old run held before its row is reset.
     await client.execute(sql`UPDATE malm.execution_states SET
       reserved_bytes=reserved_bytes-r.bytes,reserved_operations=reserved_operations-r.operations,updated_at=clock_timestamp()
@@ -70,6 +90,10 @@ export const requeueAttempt = async (
       AND released_at IS NULL AND EXISTS(SELECT 1 FROM malm.executions e
         WHERE e.org_id=${scope.org_id}::uuid AND e.id=${scope.execution_id}::uuid
         AND e.cancel_requested_at IS NOT NULL)`);
+    // Saving the last trial's evidence left the run `finalizing`, which is offered no work.
+    await client.execute(sql`UPDATE malm.executions SET status='queued',updated_at=clock_timestamp()
+      WHERE org_id=${scope.org_id}::uuid AND id=${scope.execution_id}::uuid AND status='finalizing'
+        AND EXISTS(SELECT 1 FROM malm.attempts WHERE ${key} AND status='queued' AND released_at IS NULL)`);
   });
 };
 
