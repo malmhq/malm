@@ -1,4 +1,5 @@
 """Reuse Harbor's OpenCode execution; preparation already installed its exact version."""
+from harbor.agents.installed.base import NonZeroAgentExitCodeError
 from harbor.agents.installed.opencode import OpenCode
 from harbor.agents.installed.codex import Codex
 from harbor.agents.installed.claude_code import ClaudeCode
@@ -10,6 +11,7 @@ import re
 import stat
 import tempfile
 from pathlib import Path
+from types import SimpleNamespace
 from harbor.models.trajectories.trajectory import Trajectory
 
 
@@ -238,6 +240,25 @@ class DirectModelCredential:
         result = await environment.exec(f'chmod 600 {shlex.quote(remote_path)}', user=default_user)
         if result.return_code != 0:
             raise RuntimeError('Could not protect the prepared agent configuration.')
+
+    def _classify_exec_error(self, command, result):
+        """Harbor names the error after any matching text in the agent's whole output.
+
+        Claude Code reports its plan's state in routine `rate_limit_event` lines, so
+        those never name the error. And when a signal ended the agent, nothing it
+        printed did.
+        """
+        output = '\n'.join(
+            line for line in (result.stdout or '').splitlines() if '"type":"rate_limit_event"' not in line
+        )
+        error = super()._classify_exec_error(
+            command,
+            SimpleNamespace(return_code=result.return_code, stdout=output, stderr=result.stderr),
+        )
+        # A shell reports a signal as 128 plus its number; some sandboxes report a negative code.
+        if result.return_code < 0 or 128 < result.return_code <= 192:
+            return NonZeroAgentExitCodeError(str(error))
+        return error
 
     async def _exec(self, environment, command, user=None, env=None, cwd=None, timeout_sec=None):
         # A plugin candidate needs its root even on a plan execution, which has no
