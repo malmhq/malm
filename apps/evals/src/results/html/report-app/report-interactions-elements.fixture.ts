@@ -28,7 +28,8 @@ export const createAttempt = (attempt: number, addEventListener: AddEventListene
         focused = name;
       },
       closest(selector: string): object | null {
-        return selector.includes('[data-tab]') ? this : selector === '.trial-detail' ? scope : null;
+        const parent = selector === '.trial-detail' ? scope : null;
+        return selector.includes('[data-tab]') ? this : parent;
       },
     };
   });
@@ -42,19 +43,20 @@ export const createAttempt = (attempt: number, addEventListener: AddEventListene
     hidden: false,
     addEventListener,
     contains: () => true,
-    querySelectorAll: (selector: string) =>
-      selector.includes('data-tab') ? tabs : selector.includes('data-panel') ? panels : [],
+    querySelectorAll: (selector: string) => {
+      if (selector.includes('data-tab')) {
+        return tabs;
+      }
+      return selector.includes('data-panel') ? panels : [];
+    },
     querySelector: (selector: string) =>
       panels.find((panel) => selector.includes(panel.id)) ?? null,
   };
   const support = {
     dataset: { showTrace: '' },
     closest(selector: string): object | null {
-      return selector.includes('[data-show-trace]')
-        ? this
-        : selector === '.trial-detail'
-          ? scope
-          : null;
+      const parent = selector === '.trial-detail' ? scope : null;
+      return selector.includes('[data-show-trace]') ? this : parent;
     },
   };
   return { tabs, panels, scope, support, focused: () => focused };

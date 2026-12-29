@@ -32,24 +32,26 @@ export const buildAnalysisFacts = (trials: AnalysisTrial[]): AnalysisFact[] => {
   });
 };
 
-/** A useful summary remains available without running an analyst. */
-export const buildAnalysisTakeaway = (trials: AnalysisTrial[]): EvaluationTakeaway => {
-  const summary = summarizeScenarioResults(trials);
-  return {
-    text:
-      summary.total === 0
-        ? 'No trials recorded.'
-        : summary.graded !== summary.total
-          ? `${String(summary.graded)} of ${String(summary.total)} trials graded; ${String(summary.total - summary.graded)} unresolved.`
-          : summary.failed
-            ? `${String(summary.failed)} of ${String(summary.graded)} graded trials failed.`
-            : `All ${String(summary.graded)} graded trials passed.`,
-    outcome:
-      !summary.total || summary.graded !== summary.total
-        ? 'incomplete'
-        : summary.failed
-          ? 'failed'
-          : 'passed',
-    trial_ids: trials.map((trial) => trial.trial_id).sort(),
-  };
+const describeSummary = (
+  summary: ReturnType<typeof summarizeScenarioResults>,
+): Pick<EvaluationTakeaway, 'text' | 'outcome'> => {
+  const { total, graded, failed } = summary;
+  if (total === 0) {
+    return { text: 'No trials recorded.', outcome: 'incomplete' };
+  }
+  if (graded !== total) {
+    return {
+      text: `${String(graded)} of ${String(total)} trials graded; ${String(total - graded)} unresolved.`,
+      outcome: 'incomplete',
+    };
+  }
+  return failed
+    ? { text: `${String(failed)} of ${String(graded)} graded trials failed.`, outcome: 'failed' }
+    : { text: `All ${String(graded)} graded trials passed.`, outcome: 'passed' };
 };
+
+/** A useful summary remains available without running an analyst. */
+export const buildAnalysisTakeaway = (trials: AnalysisTrial[]): EvaluationTakeaway => ({
+  ...describeSummary(summarizeScenarioResults(trials)),
+  trial_ids: trials.map((trial) => trial.trial_id).sort(),
+});

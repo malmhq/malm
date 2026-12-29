@@ -57,7 +57,7 @@ export const tooLarge = () =>
 const derivedReportHtml = (file: File) =>
   /^results\/revisions\/[^/]+\/report\.html$/u.test(file.path);
 
-const codePointOrder = (left: string, right: string) => (left < right ? -1 : left > right ? 1 : 0);
+const codePointOrder = (left: string, right: string) => Number(left > right) - Number(left < right);
 
 const orderedFiles = (files: readonly File[]) =>
   files

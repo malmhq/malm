@@ -32,8 +32,7 @@ const encode = (value: unknown) => Buffer.from(JSON.stringify(value)).toString('
 
 beforeAll(() => {
   globalThis.fetch = (input, init) => {
-    const target =
-      typeof input === 'string' ? input : input instanceof URL ? input.href : input.url;
+    const target = input instanceof Request ? input.url : String(input);
     if (target.startsWith('https://oauth2.googleapis.com/token')) {
       const claims = {
         sub: `google-${profile.email}`,

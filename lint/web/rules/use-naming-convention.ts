@@ -61,9 +61,12 @@ function bindings(
     case 'ArrayPattern':
       return pattern.elements.flatMap(bindings);
     case 'ObjectPattern':
-      return pattern.properties.flatMap((p) =>
-        p.type === 'Property' ? (p.shorthand ? [] : bindings(p.value)) : bindings(p),
-      );
+      return pattern.properties.flatMap((p) => {
+        if (p.type !== 'Property') {
+          return bindings(p);
+        }
+        return p.shorthand ? [] : bindings(p.value);
+      });
     case 'TSParameterProperty':
       return bindings(pattern.parameter);
     default:
@@ -190,11 +193,8 @@ export default defineRule({
           return;
         }
         const constant = global && (node.kind === 'const' || node.kind === 'var');
-        const formats = constant
-          ? CAMEL_PASCAL_CONSTANT
-          : node.kind.includes('using')
-            ? CAMEL
-            : CAMEL_PASCAL;
+        const plain = node.kind.includes('using') ? CAMEL : CAMEL_PASCAL;
+        const formats = constant ? CAMEL_PASCAL_CONSTANT : plain;
         const kind = constant ? `global ${node.kind}` : node.kind;
         for (const declarator of node.declarations) {
           for (const id of bindings(declarator.id)) {

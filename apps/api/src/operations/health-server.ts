@@ -1,18 +1,24 @@
 import { createServer } from 'node:http';
 
+const healthBody = (method: string | undefined, url: string | undefined, ready: () => boolean) => {
+  if (method !== 'GET') {
+    return undefined;
+  }
+  if (url === '/health/live') {
+    return { status: 200, json: { status: 'alive' } };
+  }
+  if (url !== '/health/ready') {
+    return undefined;
+  }
+  return ready()
+    ? { status: 200, json: { status: 'ready' } }
+    : { status: 503, json: { status: 'not_ready' } };
+};
+
 /** Serve GET /health/live and /health/ready on loopback for a process with no HTTP API. */
 export const startHealthServer = async (port: number, ready: () => boolean) => {
   const server = createServer((request, response) => {
-    const body =
-      request.method !== 'GET'
-        ? undefined
-        : request.url === '/health/live'
-          ? { status: 200, json: { status: 'alive' } }
-          : request.url === '/health/ready'
-            ? ready()
-              ? { status: 200, json: { status: 'ready' } }
-              : { status: 503, json: { status: 'not_ready' } }
-            : undefined;
+    const body = healthBody(request.method, request.url, ready);
     response.writeHead(body?.status ?? 404, { 'content-type': 'application/json' });
     response.end(body ? JSON.stringify(body.json) : undefined);
   });

@@ -163,12 +163,15 @@ export const launchParentAction = (loop: ControllerLoop, action: ParentAction) =
       signal: shutdown.signal,
       concurrency: Math.max(1, action.resources.concurrency),
     });
-  const run = () =>
-    action.phase === 'preparation'
-      ? runControllerPreparation({ config, pool, store, action, signal: shutdown.signal })
-      : action.phase === 'saved'
-        ? runSaved()
-        : runControllerReport({ config, pool, store, action, signal: shutdown.signal });
+  const run = () => {
+    if (action.phase === 'preparation') {
+      return runControllerPreparation({ config, pool, store, action, signal: shutdown.signal });
+    }
+    if (action.phase === 'saved') {
+      return runSaved();
+    }
+    return runControllerReport({ config, pool, store, action, signal: shutdown.signal });
+  };
   const job = run()
     .then(() => {
       automaticReviewFailures.delete(key);

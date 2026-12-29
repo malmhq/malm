@@ -97,6 +97,8 @@ export const sandboxSettings = async (
   const candidates = cipher ? await sandboxSecretTexts(db, orgId, cipher) : [];
   // A secret records no provider, so one that cannot be decrypted may be any unready provider's.
   const keyUnavailable = !cipher || candidates.some(({ undecryptable }) => undecryptable);
+  const missing = candidates.length === 0 ? 'secret_missing' : 'variables_missing';
+  const blocker = keyUnavailable ? 'server_key_unavailable' : missing;
   const providers = sandboxProviderNames.map((provider): SandboxProviderInfo => {
     const profile = sandboxProfile(provider);
     const { credentials } = profile;
@@ -116,13 +118,7 @@ export const sandboxSettings = async (
       })),
       ready,
       secret: holder?.name ?? null,
-      blocker: ready
-        ? null
-        : keyUnavailable
-          ? 'server_key_unavailable'
-          : candidates.length === 0
-            ? 'secret_missing'
-            : 'variables_missing',
+      blocker: ready ? null : blocker,
     };
   });
   const rejected = await keyRejected(db, orgId);

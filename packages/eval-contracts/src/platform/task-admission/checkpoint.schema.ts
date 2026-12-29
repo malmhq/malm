@@ -23,6 +23,11 @@ export const workerTaskAdmissionFailureSchema = z
   .object({ kind: z.literal('task_admission'), outcome: workerTaskAdmissionOutcomeSchema })
   .strict();
 
+const byteLimits = new Map([
+  ['controller/diagnostic.json', 65536],
+  ['controller/task-stop.json', 524288],
+]);
+
 export const workerTaskAdmissionCheckpointSchema = z
   .object({
     ...workerControllerCheckpointSchema.shape,
@@ -53,12 +58,7 @@ export const workerTaskAdmissionCheckpointSchema = z
       value.files.some(
         (file) =>
           expected.get(file.path) !== file.sha256 ||
-          file.bytes >
-            (file.path === 'controller/diagnostic.json'
-              ? 65536
-              : file.path === 'controller/task-stop.json'
-                ? 524288
-                : 262144),
+          file.bytes > (byteLimits.get(file.path) ?? 262144),
       )
     ) {
       context.addIssue({

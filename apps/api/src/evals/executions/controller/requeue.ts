@@ -254,6 +254,17 @@ const analysisDirectory = (config: ExecutionControllerConfig, row: AnalysisRow) 
     ),
   );
 
+const settledAnalysis = (row: AnalysisRow) => {
+  if (row.output) {
+    return sql`released_at=clock_timestamp()`;
+  }
+  if (row.cancel_requested_at) {
+    return sql`status='cancelled',message=${analysisReadyCancelledMessage},finished_at=clock_timestamp(),released_at=clock_timestamp()`;
+  }
+  return sql`status='queued',controller_id=NULL,artifact_sha256=NULL,claimed_at=NULL,launch_granted_at=NULL,
+    anchor=NULL,input_sha256=NULL,message=NULL,bytes=0,operations=0`;
+};
+
 /**
  * Rerun, never resume, for an analysis: delete its work directory and queue it again. A
  * published output stays; a cancelled one ends cancelled.
@@ -277,12 +288,7 @@ export const requeueAnalysis = async (
   const directory = analysisDirectory(config, row);
   await stopProviderReviews(config, directory);
   await rm(directory, { recursive: true, force: true });
-  const settled = row.output
-    ? sql`released_at=clock_timestamp()`
-    : row.cancel_requested_at
-      ? sql`status='cancelled',message=${analysisReadyCancelledMessage},finished_at=clock_timestamp(),released_at=clock_timestamp()`
-      : sql`status='queued',controller_id=NULL,artifact_sha256=NULL,claimed_at=NULL,launch_granted_at=NULL,
-          anchor=NULL,input_sha256=NULL,message=NULL,bytes=0,operations=0`;
+  const settled = settledAnalysis(row);
   const reset = await pool.transaction(async (client) => {
     await scopeControllerSecrets(client, org_id);
     return client.execute(sql`UPDATE malm.analyses SET ${settled},reserved_bytes=0,reserved_operations=0,

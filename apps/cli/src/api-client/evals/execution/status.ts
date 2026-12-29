@@ -46,12 +46,12 @@ const reviewCounts = (status: StatusDetail): string | null => {
 const waitText = (wait: NonNullable<StatusDetail['wait']>): string =>
   `${wait.message} (${String(wait.trials)} trials)`;
 
-const reportState = (report: StatusDetail['report']): string =>
-  !report.ready
-    ? 'Not ready'
-    : report.status && report.status !== 'completed'
-      ? `Ready · ${report.status}`
-      : 'Ready';
+const reportState = (report: StatusDetail['report']): string => {
+  if (!report.ready) {
+    return 'Not ready';
+  }
+  return report.status && report.status !== 'completed' ? `Ready · ${report.status}` : 'Ready';
+};
 
 export const statusProgressLine = (status: StatusDetail): string => {
   return [
@@ -93,12 +93,15 @@ type StatusObject = {
 };
 type StageProgress = NonNullable<Status['stages']>['trials'];
 
-const stageText = ({ state, done, total, failed, reason }: StageProgress): string =>
-  state === 'not_started'
-    ? 'not started'
-    : state === 'not_run'
-      ? `not run · ${reason ?? 'the stage did not run'}`
-      : `${state} · ${String(done)}/${String(total)} done${failed ? ` · ${String(failed)} failed` : ''}`;
+const stageText = ({ state, done, total, failed, reason }: StageProgress): string => {
+  if (state === 'not_started') {
+    return 'not started';
+  }
+  if (state === 'not_run') {
+    return `not run · ${reason ?? 'the stage did not run'}`;
+  }
+  return `${state} · ${String(done)}/${String(total)} done${failed ? ` · ${String(failed)} failed` : ''}`;
+};
 
 const analysisFields = (analysis: StatusObject['analysis']): Array<readonly [string, string]> =>
   analysis

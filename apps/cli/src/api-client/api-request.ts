@@ -104,7 +104,7 @@ const requestBodyInit = ({ options, body }: PreparedRequest) => {
 };
 
 const requestTimeoutMs = ({ options }: PreparedRequest) =>
-  options.timeoutMs === undefined ? (options.stream ? 60000 : 10000) : options.timeoutMs;
+  options.timeoutMs ?? (options.stream ? 60000 : 10000);
 
 export const requestInit = (
   request: PreparedRequest,

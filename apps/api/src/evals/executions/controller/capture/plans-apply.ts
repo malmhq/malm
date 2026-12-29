@@ -35,14 +35,12 @@ const captureUnsettled = (row: AttemptRow, manifest: Manifest, native: NativeAtt
   manifest.status === 'unknown' ||
   ['queued', 'running'].includes(native.status);
 
-const appliedAttemptStatus = (unsettled: boolean, cancelled: number, native: NativeAttempt) =>
-  unsettled
-    ? cancelled
-      ? 'cancelled'
-      : 'unknown'
-    : native.status === 'not_started'
-      ? 'cancelled'
-      : native.status;
+const appliedAttemptStatus = (unsettled: boolean, cancelled: number, native: NativeAttempt) => {
+  if (unsettled) {
+    return cancelled ? 'cancelled' : 'unknown';
+  }
+  return native.status === 'not_started' ? 'cancelled' : native.status;
+};
 
 // A started attempt that ended failed keeps the cause the capture derived
 // from its task handoff. An earlier interruption cause is never replaced.

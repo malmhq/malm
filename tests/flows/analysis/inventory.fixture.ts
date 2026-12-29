@@ -108,7 +108,7 @@ export const withPage = (
 };
 
 export const orderByCodePoint = (left: string, right: string) =>
-  left < right ? -1 : left > right ? 1 : 0;
+  Number(left > right) - Number(left < right);
 
 export const unavailableEntry = (ordinal: number, attempt: number) =>
   controllerResultEntrySchema.parse({

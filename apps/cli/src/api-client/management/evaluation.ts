@@ -221,12 +221,15 @@ const describeConfiguration = (
   config: Config | null,
   validation: Validation | null,
   path: string,
-) => ({
-  status: config ? 'valid' : validation?.code === 'LOCAL_FILE_MISSING' ? 'missing' : 'invalid',
-  path,
-  error_code: validation?.code ?? null,
-  validation,
-});
+) => {
+  const problem = validation?.code === 'LOCAL_FILE_MISSING' ? 'missing' : 'invalid';
+  return {
+    status: config ? 'valid' : problem,
+    path,
+    error_code: validation?.code ?? null,
+    validation,
+  };
+};
 
 const describeEntry = (entry: LockEntry | undefined, matches: boolean) =>
   entry

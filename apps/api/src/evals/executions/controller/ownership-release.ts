@@ -25,11 +25,11 @@ export const holdTrialFinalization = (
 ) =>
   withControllerAttempt(pool, scope, async (client, row) => {
     const uncertain = finalization.uncertain ?? false;
+    const appliedStatus = uncertain ? 'unknown' : row.status;
     await client
       .update(attempts)
       .set({
-        status:
-          row.capture?.state === 'applied' ? (uncertain ? 'unknown' : row.status) : 'finalizing',
+        status: row.capture?.state === 'applied' ? appliedStatus : 'finalizing',
         ...(uncertain && !controllerInterruptionSchema.safeParse(row.safe_failure).success
           ? {
               failure: {

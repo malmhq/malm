@@ -49,7 +49,12 @@ test.skipIf(!image)(
           timeout_seconds: 45,
         }),
       );
-      for (const status of ['startup-timeout', 'completed', 'error', 'cancelled']) {
+      for (const [status, error] of [
+        ['startup-timeout', 'TimeoutError during backend startup: no exception message'],
+        ['completed', null],
+        ['error', 'RuntimeError during model execution: Controlled backend error'],
+        ['cancelled', 'Reviewer was cancelled'],
+      ] as const) {
         const work = join(root, status);
         await mkdir(join(work, 'review'), { recursive: true });
         const { stdout }: { stdout: string } = await execute('docker', [
@@ -86,14 +91,7 @@ test.skipIf(!image)(
           output: status === 'completed' ? '{}' : '',
           usage: {},
           logs: [],
-          error:
-            status === 'startup-timeout'
-              ? 'TimeoutError during backend startup: no exception message'
-              : status === 'completed'
-                ? null
-                : status === 'error'
-                  ? 'RuntimeError during model execution: Controlled backend error'
-                  : 'Reviewer was cancelled',
+          error,
         });
         expect(stdout.includes('fixture-only-key')).toStrictEqual(false);
         if (status === 'startup-timeout') {

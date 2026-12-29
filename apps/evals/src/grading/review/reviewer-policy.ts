@@ -15,6 +15,11 @@ const defaults = {
   opencode: 'deepseek/deepseek-v4-pro',
 };
 
+const nativeClients = new Map<unknown, 'codex' | 'claude'>([
+  ['openai', 'codex'],
+  ['anthropic', 'claude'],
+]);
+
 /** OpenCode credentials for OpenAI or Anthropic also give the native client access. */
 const reviewAccess = (configured: EvalAgent[]): EvalAgent[] => {
   const access = [...configured];
@@ -22,7 +27,7 @@ const reviewAccess = (configured: EvalAgent[]): EvalAgent[] => {
     if (entry.harness !== 'opencode') {
       continue;
     }
-    const client = entry.host === 'openai' ? 'codex' : entry.host === 'anthropic' ? 'claude' : null;
+    const client = nativeClients.get(entry.host);
     if (client && !configured.some((item) => item.harness === client)) {
       access.push(evalAgentSchema.parse({ harness: client, model: entry.model, auth: entry.auth }));
     }

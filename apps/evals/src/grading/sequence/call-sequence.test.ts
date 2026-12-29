@@ -43,6 +43,21 @@ const call = (
   };
 };
 
+const explanations = new Map([
+  [
+    'pass',
+    'Successful calls satisfy init → execute; each finishes before the next starts. Intervening calls and retries are allowed.',
+  ],
+  [
+    'fail',
+    'No successful chain satisfies init → execute in the complete retained evidence. Step execute could not follow the proven prefix; it is missing, failed, or ran out of order.',
+  ],
+  [
+    'ungradable',
+    'Cannot establish init → execute. Call results or ordering evidence are missing, ambiguous, overlapping in a trace batch, or belong to different sources.',
+  ],
+]);
+
 test('grades complete sequences, retries, reverse order and ambiguous evidence', () => {
   const cases = [
     {
@@ -166,12 +181,7 @@ test('grades complete sequences, retries, reverse order and ambiguous evidence',
     expect(finding, entry.name).toStrictEqual({
       requirement_id: 'onboarding',
       verdict: entry.verdict,
-      explanation:
-        entry.verdict === 'pass'
-          ? 'Successful calls satisfy init → execute; each finishes before the next starts. Intervening calls and retries are allowed.'
-          : entry.verdict === 'fail'
-            ? 'No successful chain satisfies init → execute in the complete retained evidence. Step execute could not follow the proven prefix; it is missing, failed, or ran out of order.'
-            : 'Cannot establish init → execute. Call results or ordering evidence are missing, ambiguous, overlapping in a trace batch, or belong to different sources.',
+      explanation: explanations.get(entry.verdict),
       observation: {
         steps: ['init', 'execute'],
         matched_calls: entry.matched.map((id, index) => ({

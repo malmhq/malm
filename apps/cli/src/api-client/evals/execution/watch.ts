@@ -45,26 +45,30 @@ const resourceRelease = (execution: Execution) => {
   }
   const { verified, not_started, pending_receipt, unreleased, unverified, released_unverified } =
     status.release;
-  return !status.wait &&
+  const released =
+    !status.wait &&
     verified + not_started + released_unverified === status.total &&
-    pending_receipt + unreleased + unverified === 0
-    ? released_unverified > 0
-      ? 'released_unverified'
-      : 'acknowledged'
-    : 'unverified';
+    pending_receipt + unreleased + unverified === 0;
+  if (!released) {
+    return 'unverified';
+  }
+  return released_unverified > 0 ? 'released_unverified' : 'acknowledged';
 };
 
 const releasedUnverifiedNote =
   'Harbor released the sandboxes, but the provider could not confirm the delete, so a sandbox may still be running there. Check the provider dashboard for sandboxes created during the run and delete any left over.';
 
-const observationMessage = (reason: WatchReason, grading: string) =>
-  reason === 'timeout'
-    ? 'Observation timed out; execution may still be running. This command did not cancel or resubmit work.'
-    : reason === 'interrupted'
-      ? 'Observation interrupted; cloud work was not cancelled.'
-      : reason === 'terminal' && grading === 'incomplete'
-        ? 'Execution finished with incomplete grading. Read the saved results for details.'
-        : 'Observation ended; execution outcome and grade remain separate.';
+const observationMessage = (reason: WatchReason, grading: string) => {
+  if (reason === 'timeout') {
+    return 'Observation timed out; execution may still be running. This command did not cancel or resubmit work.';
+  }
+  if (reason === 'interrupted') {
+    return 'Observation interrupted; cloud work was not cancelled.';
+  }
+  return reason === 'terminal' && grading === 'incomplete'
+    ? 'Execution finished with incomplete grading. Read the saved results for details.'
+    : 'Observation ended; execution outcome and grade remain separate.';
+};
 
 const continuationAction = (state: WatchState, reason: WatchReason) => {
   const finished = reason === 'terminal';

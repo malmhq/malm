@@ -7,12 +7,9 @@ import type { EvalConfig, PreparedEvalCandidate } from '@malm/eval-contracts';
 import { evaluationRuntimeFile } from '../../runtime-file.ts';
 
 export const recorderCommandsFor = (config: EvalConfig, candidate: PreparedEvalCandidate) => {
-  const commands =
-    candidate.kind === 'cli'
-      ? [candidate.command]
-      : config.interface.kind === 'plugin'
-        ? (config.interface.commands ?? [])
-        : [];
+  const pluginCommands =
+    config.interface.kind === 'plugin' ? (config.interface.commands ?? []) : [];
+  const commands = candidate.kind === 'cli' ? [candidate.command] : pluginCommands;
   if (new Set(commands).size !== commands.length) {
     throw new EvaluationError(preparationErrors.recorderCommandsNotUnique());
   }

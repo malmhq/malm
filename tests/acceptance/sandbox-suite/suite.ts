@@ -278,8 +278,9 @@ export const suiteChecks = (sandbox: Sandbox): readonly SuiteCheck[] => [
 /** `skipped` is neither pass nor fail: the check could not be made. */
 export type Verdict = 'ok' | 'bad' | 'skipped';
 
-export const verdictLabel = (verdict: Verdict): string =>
-  verdict === 'ok' ? 'ok' : verdict === 'bad' ? 'FAIL' : 'not checked';
+const verdictLabels: Record<Verdict, string> = { ok: 'ok', bad: 'FAIL', skipped: 'not checked' };
+
+export const verdictLabel = (verdict: Verdict): string => verdictLabels[verdict];
 
 /** What one check observed; `null` means the suite could not observe it. */
 export type Observation = {

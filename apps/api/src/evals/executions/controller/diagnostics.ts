@@ -172,14 +172,15 @@ const nextStepFallbacks: [string, string][] = [
 ];
 
 /** An ApiError or a controller error may carry its own recovery hint; otherwise the code's stable one applies. */
-const failureHint = (error: unknown, code: string) =>
-  boundedControllerText(
-    error instanceof ApiError
-      ? error.hint
-      : error instanceof ControllerOperationError && error.hint
-        ? error.hint
-        : nextStep(code),
-  );
+const failureHint = (error: unknown, code: string) => {
+  if (error instanceof ApiError) {
+    return boundedControllerText(error.hint);
+  }
+  if (error instanceof ControllerOperationError && error.hint) {
+    return boundedControllerText(error.hint);
+  }
+  return boundedControllerText(nextStep(code));
+};
 
 const nextStep = (code: string) =>
   nextSteps[code] ??
@@ -226,12 +227,12 @@ export type ControllerErrorReport = {
   secretValues?: readonly string[] | undefined;
 };
 
-const defaultEvent = (scope: ReportScope | undefined) =>
-  scope
-    ? 'trial_id' in scope
-      ? 'controller_attempt_failed'
-      : 'controller_action_failed'
-    : 'controller_iteration_failed';
+const defaultEvent = (scope: ReportScope | undefined) => {
+  if (!scope) {
+    return 'controller_iteration_failed';
+  }
+  return 'trial_id' in scope ? 'controller_attempt_failed' : 'controller_action_failed';
+};
 
 const stableReportCode = (error: unknown) => {
   if (error instanceof ApiError || error instanceof ControllerOperationError) {
