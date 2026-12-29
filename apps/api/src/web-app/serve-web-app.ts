@@ -13,16 +13,12 @@ const appHeaders = {
   'x-content-type-options': 'nosniff',
 };
 
-/** Serves the built web app: files by path, `index.html` for any other page route, and `/config.json`. */
+/** Serves the built web app: files by path and `index.html` for any other page route. */
 export const serveWebApp = async (publicApi: FastifyInstance, root: string | undefined) => {
   if (root === undefined) {
     return;
   }
   await publicApi.register(fastifyStatic, { root, serve: false });
-  // The API address is the same origin; the web app reads a missing address that way.
-  publicApi.get('/config.json', { config: { access: 'web_app' } }, (_request, reply) =>
-    reply.headers(appHeaders).send({}),
-  );
   publicApi.get<{ Params: { '*': string } }>(
     '/*',
     { config: { access: 'web_app' } },

@@ -91,6 +91,7 @@ jobs:
           .github/scripts/test-layer-compression-guard.sh
           .github/scripts/test-select-code-changes.sh
           .github/scripts/test-verify-release-environment.sh
+          .github/scripts/test-deploy-web.sh
           .github/scripts/test-release-check.sh
           .github/scripts/test-github-action.sh
       # rhysd/actionlint 1.7.12 via mirror.gcr.io (Docker Hub rate-limits CI), pinned by digest.

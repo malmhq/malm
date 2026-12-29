@@ -303,6 +303,7 @@ jobs:
         run: |
           pnpm --filter @malm/api... build
           pnpm --filter @malm/web... build
+          VITE_API_ADDRESS=https://api.malm-web.test pnpm --filter @malm/web build --outDir .local/dist
       - name: Install Chromium
         run: pnpm exec playwright install --with-deps chromium
       - name: Verify the web app against a real API with PostgreSQL
