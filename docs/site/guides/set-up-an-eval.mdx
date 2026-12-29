@@ -198,12 +198,13 @@ The sections below explain the main fields. Every field is in the [eval.json ref
 
 What Malm installs. Always an exact version or a full Git commit ID: ranges, branches and tags are rejected.
 
-| `kind`     | For                                      | Fields                          |
-| ---------- | ---------------------------------------- | ------------------------------- |
-| `npm`      | npm package                              | `package`, `version`            |
-| `pypi`     | PyPI package                             | `package`, `version`            |
-| `download` | File at an HTTPS URL, checked by SHA-256 | `url`, `sha256`                 |
-| `local`    | A 64-bit Linux executable you upload     | `path`, relative to `eval.json` |
+| `kind`     | For                                                             | Fields                          |
+| ---------- | --------------------------------------------------------------- | ------------------------------- |
+| `npm`      | npm package                                                     | `package`, `version`            |
+| `pypi`     | PyPI package                                                    | `package`, `version`            |
+| `download` | File at an HTTPS URL, checked by SHA-256                        | `url`, `sha256`                 |
+| `local`    | A 64-bit Linux executable you upload                            | `path`, relative to `eval.json` |
+| `package`  | Packed npm package (`.tgz`) or Python wheel (`.whl`) you upload | `path`, `version`               |
 
 A `local` file must be a raw 64-bit Linux ELF executable for the sandbox's platform: the server's own on local Docker, x86-64 on a sandbox provider. Scripts, ZIP or tar archives and macOS binaries are rejected with `PREPARATION_FAILED`.
 

@@ -21,8 +21,15 @@ const interactive = (mode: OutputMode) =>
 const invalidArguments = (message: string, hint: string) =>
   new CliError({ code: 'INVALID_ARGUMENTS', message, hint, exitCode: 2 });
 
+/** For a caller with no terminal, such as an agent: the person types the token on a web page. */
+const connectHint = ({ connect, command }: { connect: string; command: string }) =>
+  `Run ${connect}, give the person the address it prints to open in their own browser, then run it with --wait. If it answers that the provider is already saved and prints no address, ask the person to run ${command} in their own terminal.`;
+
 /** The token from a named variable; errors name the variable, never its value. */
-const readTokenFromEnv = (fromEnv: string | true, command: string): string => {
+const readTokenFromEnv = (
+  fromEnv: string | true,
+  account: { connect: string; command: string },
+): string => {
   const name = fromEnv === true ? tokenVariable : fromEnv;
   // A token pasted in place of a name must not be echoed back in an error.
   if (!/^[A-Za-z_][A-Za-z0-9_]*$/u.test(name)) {
@@ -35,7 +42,7 @@ const readTokenFromEnv = (fromEnv: string | true, command: string): string => {
   if (!value) {
     throw invalidArguments(
       `The ${fromEnv === true ? name : '--from-env'} environment variable is unset or empty.`,
-      `Run claude setup-token, export the token as ${tokenVariable}, then run ${command} --from-env.`,
+      connectHint(account),
     );
   }
   return value;
@@ -58,15 +65,15 @@ const noSignIn = 'This server has no Claude browser sign-in, so a setup token is
 /** The token from --from-env, or from claude setup-token and a hidden paste; no flag takes the value. */
 const readToken = async (
   fromEnv: string | true | undefined,
-  { canPrompt, command }: { canPrompt: boolean; command: string },
+  { canPrompt, command, connect }: { canPrompt: boolean; command: string; connect: string },
 ): Promise<string> => {
   if (fromEnv !== undefined) {
-    return readTokenFromEnv(fromEnv, command);
+    return readTokenFromEnv(fromEnv, { connect, command });
   }
   if (!canPrompt) {
     throw invalidArguments(
       `${noSignIn} No token was given, and this is not an interactive terminal.`,
-      `Run claude setup-token, export the token as ${tokenVariable}, then run ${command} --from-env.`,
+      `If ${tokenVariable} is already set (check with test -n), run ${command} --from-env. Otherwise: ${connectHint({ connect, command })}`,
     );
   }
   process.stderr.write(`${noSignIn}\n`);
@@ -79,14 +86,17 @@ const readToken = async (
 
 const readClaudeLogin = async (
   fromEnv: string | true | undefined,
-  prompt: { canPrompt: boolean; command: string },
+  prompt: { canPrompt: boolean; command: string; connect: string },
 ): Promise<string> => {
   const token = (await readToken(fromEnv, prompt)).trim();
   if (!claudeOauthTokenPattern.test(token)) {
     throw new CliError({
       code: 'AI_PROVIDER_TOKEN_INVALID',
       message: 'The Claude setup token is not valid.',
-      hint: 'Run claude setup-token again and use the value it prints; it starts with sk-ant-oat.',
+      hint:
+        fromEnv === undefined
+          ? 'Run claude setup-token again and use the value it prints; it starts with sk-ant-oat.'
+          : connectHint(prompt),
     });
   }
   return token;
@@ -153,6 +163,7 @@ const uploadClaudeToken = async (
   const value = await readClaudeLogin(fromEnv, {
     canPrompt: interactive(mode),
     command: accountCommand(account, 'ai-providers', 'add', 'claude-plan'),
+    connect: accountCommand(account, 'ai-providers', 'connect', 'anthropic'),
   });
   const result = await uploadPlanLogin(account, { plan: 'claude-plan', value }, listed);
   const why = fromEnv === undefined ? `${noSignIn} ` : '';
