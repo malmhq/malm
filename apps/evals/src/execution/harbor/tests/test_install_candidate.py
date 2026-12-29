@@ -65,6 +65,12 @@ class InstallCandidateTest(unittest.IsolatedAsyncioTestCase):
             await self.install(environment, [])
         self.assertIn(module.MALM_SETUP_FAILED, str(raised.exception))
 
+    async def test_an_install_already_in_the_sandbox_is_not_run_again(self):
+        environment = FakeEnvironment()
+        environment.install_cached = True
+        await self.install(environment, [])
+        self.assertEqual(environment.calls, [])
+
     async def test_the_agent_config_is_made_private_as_the_sandbox_user(self):
         # E2B names users, so a hardcoded numeric id would fail its exec.
         environment = FakeEnvironment()

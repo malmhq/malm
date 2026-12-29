@@ -150,7 +150,8 @@ class DirectModelCredential:
         failure with the install log instead of a graded run.
         """
         install = self._malm_install
-        if not install:
+        # A sandbox started from a snapshot that already holds the install skips it.
+        if not install or getattr(environment, 'install_cached', False):
             return
         script = install.get('script')
         uploads = install.get('uploads') or []

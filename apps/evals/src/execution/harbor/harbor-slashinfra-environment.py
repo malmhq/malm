@@ -20,6 +20,7 @@ import os
 import posixpath
 import re
 import shlex
+import stat
 import sys
 import tarfile
 import tempfile
@@ -232,6 +233,8 @@ def _walk_state(steps):
 
 
 class SlashInfraEnvironment(BaseEnvironment):
+    snapshot_ttl_sec = SNAPSHOT_TTL_SEC
+
     @staticmethod
     def type():
         return 'slashinfra'
@@ -280,10 +283,25 @@ class SlashInfraEnvironment(BaseEnvironment):
     def _snapshot_name(self):
         digest = hashlib.sha256()
         for path in sorted(self.environment_dir.rglob('*')):
-            if path.is_file():
-                relative = path.relative_to(self.environment_dir).as_posix()
-                digest.update(relative.encode() + b'\0' + path.read_bytes() + b'\0')
+            # Everything an upload carries: modes, link targets and empty directories too.
+            relative = path.relative_to(self.environment_dir).as_posix()
+            mode = path.lstat().st_mode
+            if stat.S_ISLNK(mode):
+                content = os.readlink(path).encode()
+            else:
+                content = path.read_bytes() if stat.S_ISREG(mode) else b''
+            content = self._hashed(relative, content)
+            if content is not None:
+                digest.update(f'{relative}\0{mode:o}\0{len(content)}\0'.encode() + content)
         return f'harbor-{digest.hexdigest()[:24]}'
+
+    def _hashed(self, relative, content):
+        """What one file adds to the snapshot name; None leaves it out."""
+        return content
+
+    async def _build_base(self):
+        """The snapshot a build VM starts from, and how many steps it already holds."""
+        return None, 0
 
     def _egress(self):
         mode = self.network_policy.network_mode
@@ -309,6 +327,7 @@ class SlashInfraEnvironment(BaseEnvironment):
         response = await self._wait_for_room(lambda: self._api.request('POST', '/svms', json=body))
         created = response.json()
         origin = urlsplit(created['url'])
+        self._staging_ready = False  # a new VM may not have the staging folder yet
         return {'id': created['id'], 'origin': f'{origin.scheme}://{origin.netloc}'}
 
     async def _delete_vm(self, vm):
@@ -333,20 +352,26 @@ class SlashInfraEnvironment(BaseEnvironment):
             return name
         if existing.status_code == 200:
             await self._api.request('DELETE', f'/snapshots/{name}', ok=(404,))
+        base, done = await self._build_base()
         build = await self._create_vm(
-            snapshot=None, labels=self._build_labels(), ttl_sec=BUILD_TTL_SEC, egress=None, injections=[]
+            snapshot=base, labels=self._build_labels(), ttl_sec=BUILD_TTL_SEC, egress=None, injections=[]
         )
         self._vm = build
         try:
             await self._wait_ready()
-            await self._replay_dockerfile()
+            await self._replay_dockerfile(done)
             # Another start may have captured the same name meanwhile: reuse that one.
-            captured = await self._api.request(
-                'POST', f'/svms/{build["id"]}/snapshots', json={'name': name, 'ttl_s': SNAPSHOT_TTL_SEC}, ok=(409,)
-            )
+            while True:
+                captured = await self._api.request(
+                    'POST', f'/svms/{build["id"]}/snapshots', json={'name': name, 'ttl_s': self.snapshot_ttl_sec}, ok=(409,)
+                )
+                full = captured.status_code == 409 and _error(captured)[0] == 'snapshot_limit'
+                if not (full and await self._make_room()):
+                    break
             if captured.status_code == 409 and _error(captured)[0] != 'name_taken':
                 _fail(captured)
             await self._wait_snapshot(name)
+            await self._after_capture(name)
         finally:
             self._vm = None
             try:
@@ -354,6 +379,13 @@ class SlashInfraEnvironment(BaseEnvironment):
             except Exception as error:
                 self.logger.error(f'Could not delete build VM {build["id"]}: {type(error).__name__}')
         return name
+
+    async def _make_room(self):
+        """Free one snapshot slot when the account is full; False when nothing may go."""
+        return False
+
+    async def _after_capture(self, name):
+        pass
 
     async def _wait_snapshot(self, name):
         deadline = time.monotonic() + SNAPSHOT_TIMEOUT_SEC
@@ -365,23 +397,26 @@ class SlashInfraEnvironment(BaseEnvironment):
                 raise settings.ProviderError(f'SlashInfra snapshot {name} did not become ready ({state}).')
             await asyncio.sleep(1)
 
-    async def _replay_dockerfile(self):
-        for instruction, args, state in _walk_state(self._steps):
+    async def _replay_dockerfile(self, done):
+        for instruction, args, state in list(_walk_state(self._steps))[done:]:
             if instruction == 'RUN':
-                if args.startswith('['):
-                    args = shlex.join(json.loads(args))
-                await self._run_ok(
-                    args,
-                    user=state['user'],
-                    cwd=state['workdir'],
-                    env=state['env'],
-                    timeout_sec=BUILD_STEP_TIMEOUT_SEC,
-                )
+                await self._replay_run(args, state)
             elif instruction == 'WORKDIR':
                 path = os.path.normpath(os.path.join(state['workdir'] or '/', args))
                 await self._run_short(f'mkdir -p {shlex.quote(path)}')
             elif instruction == 'COPY':
                 await self._replay_copy(args, state['workdir'])
+
+    async def _replay_run(self, args, state):
+        if args.startswith('['):
+            args = shlex.join(json.loads(args))
+        await self._run_ok(
+            args,
+            user=state['user'],
+            cwd=state['workdir'],
+            env=state['env'],
+            timeout_sec=BUILD_STEP_TIMEOUT_SEC,
+        )
 
     async def _replay_copy(self, args, workdir):
         *sources, destination = shlex.split(args)
@@ -399,14 +434,22 @@ class SlashInfraEnvironment(BaseEnvironment):
 
     async def start(self, force_build):
         self._api = _Api()
-        snapshot = await self._ensure_snapshot(force_build)
-        self._vm = await self._create_vm(
-            snapshot=snapshot,
-            labels=self._vm_labels(),
-            ttl_sec=self._vm_ttl_sec(),
-            egress=self._egress(),
-            injections=self._injections,
-        )
+        for again in (True, False):
+            try:
+                snapshot = await self._ensure_snapshot(force_build)
+                self._vm = await self._create_vm(
+                    snapshot=snapshot,
+                    labels=self._vm_labels(),
+                    ttl_sec=self._vm_ttl_sec(),
+                    egress=self._egress(),
+                    injections=self._injections,
+                )
+                break
+            except settings.ProviderError as error:
+                # Another trial may have deleted the snapshot for room since it was found.
+                if not again or 'snapshot_not_found' not in str(error):
+                    raise
+                force_build = False
         await self._wait_ready()
 
     async def stop(self, delete):
@@ -500,7 +543,7 @@ class SlashInfraEnvironment(BaseEnvironment):
         return stdout
 
     async def _run_short(self, command, **variables):
-        """Run one of the driver's own commands as root in a single request.
+        """Run one of the driver's own commands as root in a single request and return its output.
 
         Only for commands that end well within 30 seconds: SlashInfra kills a direct
         one there, and merges its stderr into stdout. Everything else runs as a job.
@@ -510,6 +553,7 @@ class SlashInfraEnvironment(BaseEnvironment):
         code = int(response.headers.get('X-Exit-Code', 1))
         if code != 0:
             raise settings.ProviderError(f'SlashInfra command failed with exit code {code}: {response.text[-500:]}')
+        return response.text
 
     async def exec(self, command, cwd=None, env=None, timeout_sec=None, user=None):
         user = self._resolve_user(user)
@@ -632,6 +676,35 @@ SLASHINFRA_METADATA = {**settings.MALM_METADATA, 'malm_sandbox_provider': 'slash
 
 SECRET_NAME = re.compile(r'[a-z][a-z0-9-]{0,31}')
 
+# The candidate install, when cached-install.ts appends it to the task's Dockerfile: the text
+# from INSTALL_MARKER on, with its files in INSTALL_FILES. Its steps run from INSTALL_BEGIN
+# to INSTALL_RUN.
+INSTALL_MARKER = b'# candidate install\n'
+INSTALL_FILES = 'malm-install/'
+INSTALL_BEGIN = 'mkdir -p /opt/malm/install/upload'
+INSTALL_RUN = 'sh /opt/malm/install/install.sh 2>&1'
+INSTALL_CACHED = '/opt/malm/install-cached'  # marks a snapshot that holds the install
+# Snapshots named from a Dockerfile with an install; runtime names are hex, so never match.
+INSTALL_PREFIX = 'harbor-i-'
+# A plan holds 50 or 200 snapshots, and every new install version takes one.
+INSTALL_SNAPSHOT_LIMIT = 10
+# A failed install may be a passing fault, so its plain snapshot is retried soon.
+FAILED_INSTALL_TTL_SEC = 3600
+# Every process but kernel threads, this listing's own, and sshd, which SlashInfra starts on demand.
+PROCESSES = (
+    "ps -eo pid=,ppid=,stat=,comm= | awk -v me=$$ "
+    "'$1!=2 && $2!=0 && $2!=2 && $2!=me && $3!~/^Z/ && $4!=\"sshd\" {print $1\":\"$4}'"
+)
+PROCESS_SETTLE_SEC = 10
+
+
+class _InstallNotCached(Exception):
+    """This install cannot live in a snapshot, so the trial runs it itself."""
+
+    def __init__(self, reason, ttl_sec):
+        super().__init__(reason)
+        self.ttl_sec = ttl_sec
+
 
 def secret_name(name):
     """Malm's secret name is used as is; SlashInfra takes 32 lowercase letters, digits and hyphens."""
@@ -645,6 +718,10 @@ def secret_name(name):
 class Environment(SlashInfraEnvironment):
     # Provider VMs run Malm's one runtime image, which already carries the agent.
     prepared_agent_image = True
+    # True once this VM started with the candidate install already applied.
+    install_cached = False
+    _runtime_only = _skip_install = _force_build = False
+    _runtime_snapshot = None
 
     def __init__(self, *args, malm_provider=None, **kwargs):
         provider = settings.read_provider_settings(malm_provider)
@@ -668,6 +745,104 @@ class Environment(SlashInfraEnvironment):
     def _build_labels(self):
         # With the attempt's labels, recovery finds a build VM left by a killed process.
         return {**self._labels, **super()._build_labels(), **SLASHINFRA_METADATA}
+
+    def _hashed(self, relative, content):
+        # Without the install, the name is the one every eval's runtime snapshot has.
+        if not self._runtime_only:
+            return content
+        if f'{relative}/'.startswith(INSTALL_FILES):
+            return None
+        return content.split(INSTALL_MARKER)[0] if relative == 'Dockerfile' else content
+
+    @property
+    def _snapshot_name(self):
+        name = super()._snapshot_name
+        if ('RUN', INSTALL_RUN) not in self._steps:
+            return name
+        return INSTALL_PREFIX + name.removeprefix('harbor-')[: 31 - len(INSTALL_PREFIX)]
+
+    async def _install_snapshots(self):
+        """Names of the install snapshots that may be deleted, newest first."""
+        listed = (await self._api.request('GET', '/snapshots')).json()
+        return [
+            item['name']
+            for item in listed
+            if item['name'].startswith(INSTALL_PREFIX) and item['state'] != 'creating' and not item.get('used_by')
+        ]
+
+    async def _delete_snapshot(self, name):
+        response = await self._api.request('DELETE', f'/snapshots/{name}', ok=(404, 409))
+        return response.status_code != 409
+
+    async def _make_room(self):
+        try:
+            for name in reversed(await self._install_snapshots()):
+                if await self._delete_snapshot(name):
+                    return True
+        except (httpx.HTTPError, settings.ProviderError) as error:
+            self.logger.warning(f'Could not delete an install snapshot: {error}')
+        return False
+
+    async def _after_capture(self, name):
+        if not name.startswith(INSTALL_PREFIX):
+            return
+        try:
+            for old in (await self._install_snapshots())[INSTALL_SNAPSHOT_LIMIT:]:
+                await self._delete_snapshot(old)
+        except (httpx.HTTPError, settings.ProviderError) as error:
+            self.logger.warning(f'Could not delete old install snapshots: {error}')
+
+    async def _build_base(self):
+        """An install builds on the runtime snapshot the evals share, not from nothing."""
+        if ('RUN', INSTALL_RUN) not in self._steps:
+            return None, 0
+        steps, ttl_sec = self._steps, self.snapshot_ttl_sec
+        begin = steps.index(('RUN', INSTALL_BEGIN))
+        self._steps, self._runtime_only, self.snapshot_ttl_sec = steps[:begin], True, SNAPSHOT_TTL_SEC
+        try:
+            base = await super()._ensure_snapshot(self._force_build)
+        finally:
+            self._steps, self._runtime_only, self.snapshot_ttl_sec = steps, False, ttl_sec
+        self._runtime_snapshot = base
+        return base, len(steps) if self._skip_install else begin
+
+    async def _ensure_snapshot(self, force_build):
+        self._force_build = force_build
+        try:
+            return await super()._ensure_snapshot(force_build)
+        except _InstallNotCached as error:
+            # The same name without the install and its marker, so later trials skip the attempt.
+            self.logger.warning(f'The candidate install is not cached: {error}')
+            self._skip_install, self._force_build = True, False
+            self.snapshot_ttl_sec = error.ttl_sec
+            return await self._ensure_snapshot(False)
+        except settings.ProviderQuotaExceeded as error:
+            # No room for one more snapshot must not fail a trial that the shared runtime can run.
+            if self._runtime_snapshot is None:
+                raise
+            self.logger.warning(f'The candidate install is not cached: {error}')
+            return self._runtime_snapshot
+
+    async def _processes(self):
+        return set((await self._run_short(PROCESSES)).split())
+
+    async def _replay_run(self, args, state):
+        if args != INSTALL_RUN:
+            return await super()._replay_run(args, state)
+        before = await self._processes()
+        try:
+            await super()._replay_run(args, state)
+        except settings.ProviderError as error:
+            # The trial runs the same install and reports the failure with its log.
+            raise _InstallNotCached('the install failed', FAILED_INSTALL_TTL_SEC) from error
+        # A snapshot keeps the disk, not the processes.
+        deadline = time.monotonic() + PROCESS_SETTLE_SEC
+        while left := await self._processes() - before:
+            if time.monotonic() > deadline:
+                names = ', '.join(sorted(entry.partition(':')[2] for entry in left))
+                raise _InstallNotCached(f'it left processes running: {names}', SNAPSHOT_TTL_SEC)
+            await asyncio.sleep(1)
+        await self._run_short(f'touch {shlex.quote(INSTALL_CACHED)}')
 
     async def _model_key_rules(self):
         # The key rule applies on every mode that can reach the model host.
@@ -693,6 +868,9 @@ class Environment(SlashInfraEnvironment):
         self._injections = await self._model_key_rules()
         await super().start(force_build)
         await self._run_short('id malm >/dev/null 2>&1 || useradd -m -s /bin/bash malm')
+        if ('RUN', INSTALL_RUN) in self._steps:
+            marked = await self._run_short(f'test -e {shlex.quote(INSTALL_CACHED)} && echo yes || true')
+            self.install_cached = marked.strip() == 'yes'
         # A denial raises here: Harbor records the trial failure and its
         # finalization stops (deletes) the VM this call created.
         await settings.report_sandbox(
