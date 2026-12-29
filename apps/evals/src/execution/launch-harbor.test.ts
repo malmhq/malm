@@ -110,12 +110,12 @@ test('known LiteLLM noise is dropped and the runtime sees the local cost map', a
   expect(stderr.mock.calls).toStrictEqual([['runtime job exited 3: cost map=True\n']]);
 });
 
-test('the runtime child always has a PATH and HOME so it can start a container', async () => {
+test('the runtime child gets a PATH, a HOME and Harbor telemetry off', async () => {
   const python = join(root, 'malm-home', 'runtime', 'harbor-0.22.0', '.venv', 'bin', 'python');
   await mkdir(join(python, '..'), { recursive: true });
   await writeFile(
     python,
-    '#!/bin/sh\nprintf \'PATH=%s HOME=%s\\n\' "$PATH" "$HOME" >&2\nexit 4\n',
+    '#!/bin/sh\nprintf \'PATH=%s HOME=%s TELEMETRY=%s\\n\' "$PATH" "$HOME" "$HARBOR_TELEMETRY" >&2\nexit 4\n',
     {
       mode: 0o755,
     },
@@ -138,7 +138,9 @@ test('the runtime child always has a PATH and HOME so it can start a container',
       handleRequest: () => Promise.resolve({}),
       cancelRequests: () => undefined,
     }),
-  ).rejects.toThrow('(runtime job exited 4: PATH=/usr/local/bin:/usr/bin:/bin HOME=/tmp).');
+  ).rejects.toThrow(
+    '(runtime job exited 4: PATH=/usr/local/bin:/usr/bin:/bin HOME=/tmp TELEMETRY=off).',
+  );
 });
 
 test('a killed runtime job names the signal instead of "unknown"', async () => {
