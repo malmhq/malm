@@ -5,6 +5,7 @@ import { CliError } from '../../errors.ts';
 import { printResult, shellArgument } from '../../presentation.ts';
 import { loadAccount } from '../account.ts';
 import { listSandboxes } from '../sandboxes/client.ts';
+import { listSecrets } from '../secrets/client.ts';
 import { sandboxFactWarnings } from '../sandboxes/fact-warnings.ts';
 import { planLoginInSandboxWarning } from '../sandboxes/plan-login-warning.ts';
 import type { PlanAuth } from '@malm/eval-contracts';
@@ -49,6 +50,31 @@ export const sandboxWarnings = async (
       hint: 'Run malm sandboxes list to check the selection and the server, then retry.',
     });
   }
+};
+
+/** A saved plan login the run uses that nothing has tried against its provider; makes no provider call. */
+const unverifiedLoginWarnings = async (
+  accountOptions: Parameters<typeof loadAccount>[0],
+  plans: PlanAuth[],
+): Promise<string[]> => {
+  if (!plans.length) {
+    return [];
+  }
+  const { items } = await listSecrets(await loadAccount(accountOptions));
+  const names = plans.filter((plan) =>
+    items.some(
+      (item) =>
+        item.use === 'plan' &&
+        item.name === plan &&
+        item.status === 'active' &&
+        item.check_status === 'not_checked',
+    ),
+  );
+  return names.length
+    ? [
+        `Plan login not verified (${names.join(', ')}): Malm has not tried it with the provider, so a bad one shows only when trials run.`,
+      ]
+    : [];
 };
 
 const previewLimitFields = (result: Preview) =>
@@ -218,6 +244,9 @@ export const registerEvaluationExecute = (
         {
           onWarnings: async (plans, modelKey) => {
             warn(await sandboxWarnings(account(), plans, modelKey));
+            if (query.dryRun) {
+              warn(await unverifiedLoginWarnings(account(), plans));
+            }
           },
         },
       );

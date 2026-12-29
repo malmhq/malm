@@ -252,7 +252,9 @@ test.each([
   60_000,
 );
 
-const fromEnvHint: unknown = expect.stringContaining('--from-env');
+const connectHint: unknown = expect.stringMatching(
+  /ai-providers connect anthropic.*address it prints.*--wait/u,
+);
 
 test.each([501, 404, 403] as const)(
   'Claude falls back to a pasted token, and says why, when a start answers %s',
@@ -265,7 +267,7 @@ test.each([501, 404, 403] as const)(
         code: 'INVALID_ARGUMENTS',
         message:
           'This server has no Claude browser sign-in, so a setup token is used instead. No token was given, and this is not an interactive terminal.',
-        hint: fromEnvHint,
+        hint: connectHint,
       },
     });
     server.close();

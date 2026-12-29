@@ -76,7 +76,7 @@ test('skills install --global writes the Skills under HOME and nothing in the di
   expect(result).toMatchObject({
     ok: true,
     data: { ready: true, skills: { status: 'installed' } },
-    next: 'Restart your agent so it loads the Skills.',
+    next: 'Read the SKILL.md files under the printed locations and go on; a new agent session loads them by itself.',
   });
   expect(await readdir(join(home, '.agents/skills'))).toContain('malm-run-eval');
   expect(await readdir(cwd)).toStrictEqual([]);

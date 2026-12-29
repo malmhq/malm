@@ -1,6 +1,6 @@
 /**
  * An agent follows every `next_action` on a local server, through the built CLI, until the
- * eval is saved. A person acts only to save the model login. The server record stands in
+ * eval is saved. No model login is asked for first. The server record stands in
  * for `malm server up`: it names the suite's real API.
  */
 import { execFile } from 'node:child_process';
@@ -114,9 +114,11 @@ test.skipIf(!dbUrl)(
     );
     await writeFile(join(home, 'server', 'api-key'), 'malm_synthetic-a\n');
 
-    // No login saved yet: the person has one step, and it does not send the agent back here.
+    // No login saved yet: nothing to add before the plan names what is needed.
     const before = await malm(['status']);
-    expect(dataOf(before)['next_action']).toMatchObject({ actor: 'user' });
+    expect(words(argvOf(dataOf(before)['next_action']))).toBe('eval setup');
+    expect(before['next']).toContain('nothing to add until the plan names what is needed');
+    expect(before['next']).not.toContain('<provider>');
     expect(before['next']).not.toContain('malm status');
     expect(JSON.stringify(before)).not.toMatch(signInTalk);
     await malm(['ai-providers', 'add', 'claude-plan', '--from-env'], {

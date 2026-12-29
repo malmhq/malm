@@ -13,7 +13,7 @@ const workspace = process.env['INIT_CWD'];
 if (workspace && hasManagedSkills(workspace)) {
   try {
     await repairSkills(workspace, packageRoot);
-    process.stderr.write('Malm: project Skills repaired. Restart your agent to reload them.\n');
+    process.stderr.write('Malm: project Skills repaired. Read their SKILL.md files and go on.\n');
   } catch {
     process.stderr.write(
       'Malm: CLI installed, but project Skills were not repaired. Run malm eval setup --config ./eval.json in that project to inspect the conflict.\n',
@@ -30,7 +30,7 @@ if (packageRoot.includes(`${sep}node_modules${sep}`)) {
     try {
       await setupLifecycle(homedir(), packageRoot, 'global');
       process.stderr.write(
-        'Malm: Skills installed for your account. Restart your agent to load them.\n',
+        'Malm: Skills installed for your account. Read their SKILL.md files under ~/.agents/skills and go on.\n',
       );
     } catch {
       process.stderr.write(
