@@ -24,7 +24,7 @@ export const userRefusals: Record<string, string> = {
     'Verify the release URL and the publisher checksum, then run eval setup again.',
   PREPARATION_DOWNLOAD_INVALID:
     'Point source.url at a single Linux executable for the eval platform, then run eval setup again.',
-  INSTALL_CHECK_FAILED:
+  PREPARATION_INSTALL_FAILED:
     'Fix the source, upload or setup commands the install log names, then run malm eval setup again.',
   PREPARATION_LOCAL_SOURCE_TOO_LARGE:
     'Supply a smaller Linux executable, or raise disk_mib if the message names the disk budget, then run eval setup again.',
@@ -42,6 +42,10 @@ export const userRefusals: Record<string, string> = {
     'Fix what the message names, then retry the execution; if it repeats, read the controller diagnostics for this execution.',
 };
 
+/** Cut the middle: a message opens with what failed, and a log ends with why. */
+const boundedMessage = (text: string) =>
+  text.length <= 512 ? text : `${text.slice(0, 180)} ... ${text.slice(-327)}`;
+
 /**
  * The one user-facing cause a preparation failure records. A mapped code shows
  * the child's own text; every other failure keeps a generic message and its
@@ -52,7 +56,7 @@ export const preparationUserCause = (code: string, detail?: string) => {
   return controllerFailureCauseSchema.parse({
     code,
     message:
-      (next && detail ? controlStrippedText(detail).slice(0, 512) : undefined) ||
+      (next && detail ? boundedMessage(controlStrippedText(detail)) : undefined) ||
       'Preparation failed before any trial could start.',
     next:
       next ??

@@ -48,7 +48,8 @@ const CHECK_LIMITS = [
   '2',
 ] as const;
 
-const LOG_LIMIT = 4000;
+// The controller drops a child reply whose whole message is over 4096 characters.
+const LOG_LIMIT = 3800;
 const MAX_OUTPUT = 8 * 1024 ** 2;
 
 const logTail = (value: string) => value.slice(-LOG_LIMIT);
