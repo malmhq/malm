@@ -435,8 +435,8 @@ class SlashInfraEnvironment(BaseEnvironment):
     async def start(self, force_build):
         self._api = _Api()
         for again in (True, False):
-            snapshot = await self._ensure_snapshot(force_build)
             try:
+                snapshot = await self._ensure_snapshot(force_build)
                 self._vm = await self._create_vm(
                     snapshot=snapshot,
                     labels=self._vm_labels(),

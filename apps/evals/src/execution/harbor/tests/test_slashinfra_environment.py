@@ -664,6 +664,27 @@ class SlashInfraTest(unittest.IsolatedAsyncioTestCase):
             await environment.start(force_build=False)
         self.assertEqual([capture['name'] for capture in self.fake.captures], refused * 2)
 
+    async def test_a_snapshot_deleted_before_the_wait_is_built_again(self):
+        environment = self.environment(module.Environment)
+        environment._steps = []  # nothing to replay
+        name = environment._snapshot_name
+        self.fake.snapshots[name] = ['ready']
+        wait, deleted = environment._wait_snapshot, []
+
+        async def wait_after_eviction(found):
+            if not deleted:
+                deleted.append(found)
+                self.fake.snapshots.clear()
+            await wait(found)
+
+        async def report(record, session_id):
+            pass
+
+        with patch.object(environment, '_wait_snapshot', wait_after_eviction), \
+                patch.object(settings, 'SANDBOX_REPORTER', report):
+            await environment.start(force_build=False)
+        self.assertEqual([capture['name'] for capture in self.fake.captures], [name])
+
     async def test_the_snapshot_name_follows_modes_links_and_empty_directories(self):
         environment = self.environment(module.Environment)
         directory = environment.environment_dir
