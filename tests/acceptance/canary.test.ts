@@ -134,8 +134,6 @@ test('the malm-on-malm eval runs Claude Code, Codex and OpenCode on the publishe
       'secrets-for-mcp-api-key',
       'troubleshoot-origin-required',
       'choose-sandbox',
-      'share-run-publicly',
-      'public-vs-private-runs',
       'one-prompt-setup',
     ],
   });
