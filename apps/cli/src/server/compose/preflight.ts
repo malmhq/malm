@@ -13,7 +13,6 @@ import type { ComposeEnv } from './compose.schema.ts';
 import type { ComposeInstall } from './images.ts';
 import { resolveComposeInstall } from './images.ts';
 import { probeApi } from './services.ts';
-import { readServerImages } from '../server-images.ts';
 import { composeProject } from './project.ts';
 import { readComposeEnv } from './settings.ts';
 import type { DockerSocket } from './socket.ts';
@@ -191,10 +190,6 @@ export const preflight = async (
 ): Promise<ComposeContext> => {
   const seams = resolved(dependencies);
   const options = parseOptions(raw);
-  // A release candidate is refused here, before Docker is asked anything.
-  if (dependencies.packageRoot !== undefined) {
-    await readServerImages(dependencies.packageRoot);
-  }
   const existing = await existingComposeRecord();
   await assertDockerMemory(seams.run);
   const socket =

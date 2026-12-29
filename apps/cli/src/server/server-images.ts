@@ -22,8 +22,8 @@ export const readServerImages = async (packageRoot: string): Promise<ServerImage
       if (/-rc\.\d+$/u.test(MALM_CLI_VERSION)) {
         throw serverError(
           'SERVER_IMAGES_INVALID',
-          `Release candidate ${MALM_CLI_VERSION} has no server images; use the released version.`,
-          'Run npm install -g @malmhq/malm, then run the command again.',
+          `Release candidate ${MALM_CLI_VERSION} has no server images.`,
+          'A release candidate carries no server images, so it cannot run a local server.',
         );
       }
       return undefined;

@@ -210,7 +210,9 @@ builds and pushes the images, writes the image manifest, then publishes to npm.
    `rc` tag. The candidate has no server images, so `malm server up` refuses to run from it, and
    it can exist for a release whose image build later fails. `release-check` then runs Malm on Malm
    against it and writes the numbers next to the previous run's in the job summary. It only
-   informs. A re-run after `X.Y.Z` is on npm skips the candidate and the check.
+   informs. A re-run after `X.Y.Z` is on npm skips the candidate and the check. If the image build fails, `publish`
+   is skipped and any rc already published stays under `rc`; the run stays open until `publish-rc`
+   is approved or rejected and the check ends, so cancel the run to end it sooner.
 4. Approve the `publish` job when it asks, after the release check ends (about 1 to 1.5
    hours). Read the numbers in the job summary first. A failed or skipped check does not block
    `publish`. It never starts, and the run shows no npm
