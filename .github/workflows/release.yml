@@ -146,9 +146,10 @@ jobs:
           retention-days: 7
 
   # Packs the same commit as X.Y.Z-rc.N for the release check. Like `package`,
-  # this job holds no publish credentials.
+  # this job holds no publish credentials. The candidate carries no server image
+  # list, so the check does not wait for the image builds.
   package-rc:
-    needs: [release, server-images]
+    needs: release
     runs-on: ubuntu-latest
     timeout-minutes: 15
     permissions:
@@ -173,10 +174,6 @@ jobs:
       - run: |
           pnpm install --frozen-lockfile --ignore-scripts
           pnpm rebuild @asamarts/alint
-      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
-        with:
-          name: server-images
-          path: ${{ runner.temp }}/server-images
       # N is one more than the highest rc of this version already on npm.
       - id: version
         run: |
@@ -189,7 +186,6 @@ jobs:
           fi
           n="$(jq --arg prefix "$base-rc." '[.[] | select(startswith($prefix)) | ltrimstr($prefix) | tonumber] | (max // 0) + 1' <<< "$versions")"
           echo "version=$base-rc.$n" >> "$GITHUB_OUTPUT"
-      # The CLI only accepts an image manifest for its own version; the digests stay the release's.
       - if: steps.version.outputs.version != ''
         env:
           RC_VERSION: ${{ steps.version.outputs.version }}
@@ -197,12 +193,10 @@ jobs:
           set -euo pipefail
           jq --arg v "$RC_VERSION" '.version = $v' apps/cli/package.json > "$RUNNER_TEMP/package.json"
           cp "$RUNNER_TEMP/package.json" apps/cli/package.json
-          jq --arg v "$RC_VERSION" '.version = $v' "$RUNNER_TEMP/server-images/server-images.json" \
-            > "$RUNNER_TEMP/server-images-rc.json"
           node --experimental-strip-types apps/cli/release/prepare-release.ts \
             --contract .github/release-contract.json \
             --tag "v$RC_VERSION" \
-            --server-images "$RUNNER_TEMP/server-images-rc.json" \
+            --without-server-images \
             --commit "$RELEASE_SHA" \
             --output-dir "$RUNNER_TEMP/malm-release-rc"
       - if: steps.version.outputs.version != ''
@@ -217,8 +211,8 @@ jobs:
   # behind the same `release` environment approval as `publish`. Rejecting the
   # approval skips the release check.
   publish-rc:
-    # `package` is needed so nobody approves a candidate for a release that cannot ship.
-    needs: [release, verify-approval-gate, package, package-rc]
+    # Does not wait for `package`: a candidate can be on npm for a release whose images then fail.
+    needs: [release, verify-approval-gate, package-rc]
     if: needs.package-rc.outputs.version != ''
     runs-on: ubuntu-latest
     timeout-minutes: 20

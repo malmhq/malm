@@ -11,13 +11,21 @@ declare const MALM_CLI_VERSION: string;
 
 export type PlatformImages = ServerImages['platforms']['linux/amd64'];
 
-/** The release manifest the CLI package bundles; a source checkout has none. */
+/** The release manifest the CLI package bundles; a source checkout and a release candidate have none. */
 export const readServerImages = async (packageRoot: string): Promise<ServerImages | undefined> => {
   let contents: string;
   try {
     contents = await readFile(join(packageRoot, 'server-images.json'), 'utf8');
   } catch (error) {
     if (errorCode(error) === 'ENOENT') {
+      // A source build must not stand in for the images a release candidate lacks.
+      if (/-rc\.\d+$/u.test(MALM_CLI_VERSION)) {
+        throw serverError(
+          'SERVER_IMAGES_INVALID',
+          `Release candidate ${MALM_CLI_VERSION} has no server images; use the released version.`,
+          'Run npm install -g @malmhq/malm, then run the command again.',
+        );
+      }
       return undefined;
     }
     throw error;
