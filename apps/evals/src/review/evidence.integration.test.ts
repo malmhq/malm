@@ -50,6 +50,16 @@ test('snapshot inventory preserves capture gaps, sanitizes path metadata and ref
         setup: 'export API_KEY=<your-key>\nexport API_TOKEN=local-temporary-value',
       }),
     );
+    // A header named in inline code ends at its closing backtick, not at the end of the answer.
+    const answer = {
+      text: 'Send `Authorization: Bearer <key>` or `Cookie: session=local-temporary-value`, then add `"prefix": "Bearer "`.',
+    };
+    await writeFile(join(task, 'agent/answer.jsonl'), `${JSON.stringify(answer)}\n`);
+    await writeFile(join(task, 'agent/stdout.txt'), JSON.stringify(answer));
+    await writeFile(
+      join(task, 'agent/header.jsonl'),
+      `${JSON.stringify({ text: 'Cookie: a=local-temporary-value; b=local-temporary-value' })}\n`,
+    );
     await writeFile(join(task, 'artifacts/oversized.bin'), '');
     await truncate(join(task, 'artifacts/oversized.bin'), 64 * 1024 * 1024 + 1);
     await rm(join(task, 'agent/trajectory.json'));
@@ -126,6 +136,17 @@ test('snapshot inventory preserves capture gaps, sanitizes path metadata and ref
       diagnostic: '[REDACTED]',
       setup: 'export API_KEY=<your-key>\nexport API_TOKEN=[REDACTED]',
     });
+    const saved = await Promise.all(
+      ['/answer.jsonl', '/stdout.txt', '/header.jsonl'].map(async (name) => {
+        const source = snapshot.manifest.sources.find((entry) =>
+          entry.original.path.endsWith(name),
+        );
+        expect.assert(source?.status === 'available');
+        return parseJson(await readFile(join(snapshot.directory, source.path), 'utf8'));
+      }),
+    );
+    const kept = { text: 'Send `[REDACTED]` or `[REDACTED]`, then add `"prefix": "Bearer "`.' };
+    expect(saved).toStrictEqual([kept, kept, { text: '[REDACTED]' }]);
     expect.assert(redactedSource?.status === 'available');
     expect(
       (await readFile(join(snapshot.directory, redactedSource.path), 'utf8')).includes(

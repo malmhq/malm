@@ -40,7 +40,9 @@ const credentialRules: Rules = [
   ),
   {
     key: 'credential-header',
-    pattern: /\b(?:authorization|proxy-authorization|cookie|set-cookie)\s*[:=]\s*[^\r\n]+/giu,
+    // In inline code the value ends at the closing backtick, so the sentence after it survives.
+    pattern:
+      /(?<=`)(?:authorization|proxy-authorization|cookie|set-cookie)\s*[:=]\s*[^`\r\n]+(?=`(?!\w))|\b(?:authorization|proxy-authorization|cookie|set-cookie)\s*[:=]\s*[^\r\n]+/giu,
     replacement: EVALUATION_REDACTION_TEXT,
   },
   {
