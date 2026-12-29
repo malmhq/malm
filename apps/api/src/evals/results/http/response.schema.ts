@@ -6,3 +6,10 @@ export const trialFactsRowSchema = z.object({
   attempt: z.number(),
   facts: trialFactsSchema,
 });
+
+export const claimTimesRowSchema = z.object({
+  trial_id: z.string(),
+  attempt: z.number(),
+  claimed_at: z.string().nullable(),
+  review_claimed_at: z.string().nullable(),
+});

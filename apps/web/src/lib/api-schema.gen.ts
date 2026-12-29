@@ -5889,6 +5889,8 @@ export interface components {
                         started_at: string | null;
                         finished_at: string | null;
                         message: string | null;
+                        /** Format: date-time */
+                        claimed_at?: string;
                     };
                     grading?: {
                         /** @constant */
@@ -5972,6 +5974,8 @@ export interface components {
                             benefit: string;
                         }[];
                     } | null;
+                    /** Format: date-time */
+                    claimed_at?: string;
                     checks?: {
                         id: string;
                         /** @enum {string} */
@@ -8826,6 +8830,8 @@ export interface components {
                         started_at: string | null;
                         finished_at: string | null;
                         message: string | null;
+                        /** Format: date-time */
+                        claimed_at?: string;
                     };
                     grading?: {
                         /** @constant */
@@ -8909,6 +8915,8 @@ export interface components {
                             benefit: string;
                         }[];
                     } | null;
+                    /** Format: date-time */
+                    claimed_at?: string;
                     checks?: {
                         id: string;
                         /** @enum {string} */

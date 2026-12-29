@@ -28,13 +28,16 @@ import {
   writeSourced,
   firstTrialRecord,
   leftoverContainers,
+  removeExecutionContainers,
   rerunExecution,
+  executionContainers,
   otherServerContainer,
   resultsVerdict,
   serverLeftovers,
   setupCallCountCanary,
   setupCanary,
   setupHeldExpectationCanary,
+  setupReviewedCanary,
   setupVenvCanary,
   setupWaitingCanary,
   trialSandboxes,
@@ -46,6 +49,7 @@ import type { Eval } from './support/runs.ts';
 import {
   callCountsSchema,
   cancelledShowSchema,
+  claimTimesSchema,
   downloadSchema,
   evaluationShowSchema,
   executeSchema,
@@ -442,6 +446,40 @@ describe('keyless end-to-end run', () => {
         ['1', '0'],
       ],
     });
+  });
+
+  test('1.19 results say when the trial and its review took a slot, before each started', async () => {
+    const evaluation = await setupReviewedCanary(stack.account);
+    const execution = await executeEval(stack.account, evaluation);
+    await watchExecution(stack.account, execution);
+    const results = await malm(stack.account, ['execution', 'results', execution]);
+    const [trial] = dataOf(claimTimesSchema, results).results.execution.trials;
+    expect.assert(trial);
+    expect({
+      trial: Date.parse(trial.claimed_at) <= Date.parse(trial.started_at),
+      review: Date.parse(trial.judging.claimed_at) <= Date.parse(trial.judging.started_at),
+    }).toStrictEqual({ trial: true, review: true });
+  });
+
+  test('1.20 a review claimed again after a controller crash reports the later claim', async () => {
+    const evaluation = await setupReviewedCanary(stack.account);
+    const execution = await executeEval(stack.account, evaluation);
+    await waitFor('a reviewer container', async () => {
+      const running = await executionContainers(stack.account.project, execution);
+      return running.some((name) => name.startsWith('malm-reviewer-')) ? true : undefined;
+    });
+    const crashed = Date.now();
+    await crashController(stack.account.project);
+    await watchExecution(stack.account, execution);
+    // A crashed controller leaves its local reviewer behind until `server down`.
+    await removeExecutionContainers(stack.account.project, execution);
+    const results = await malm(stack.account, ['execution', 'results', execution]);
+    const [trial] = dataOf(claimTimesSchema, results).results.execution.trials;
+    expect.assert(trial);
+    expect({
+      again: Date.parse(trial.judging.claimed_at) > crashed,
+      beforeStart: Date.parse(trial.judging.claimed_at) <= Date.parse(trial.judging.started_at),
+    }).toStrictEqual({ again: true, beforeStart: true });
   });
 
   test('1.14 server down removes the server and leaves no Malm containers or volumes', async () => {

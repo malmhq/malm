@@ -77,6 +77,18 @@ export const setupHeldExpectationCanary = async (account: Account): Promise<Eval
   return setupDirectory(account, directory);
 };
 
+/** The CLI canary with one expectation, so its trial is reviewed. */
+export const setupReviewedCanary = async (account: Account): Promise<Eval> => {
+  const directory = await scratchDirectory('malm-black-box-reviewed-');
+  const text = await readFile(join(canaryEvals, 'claude-cli-npm', 'eval.json'), 'utf8');
+  const expectation = '[{ "id": "ran", "text": "The agent runs the command." }]';
+  await writeFile(
+    join(directory, 'eval.json'),
+    text.replace('"requirements":', `"expectations": ${expectation}, "requirements":`),
+  );
+  return setupDirectory(account, directory);
+};
+
 /** A canary whose agent leaves more text files behind than the analyst can read. */
 export const setupCrowdedCanary = async (account: Account): Promise<Eval> => {
   const directory = await scratchDirectory('malm-black-box-crowded-');
@@ -392,6 +404,34 @@ export const leftoverContainers = async (): Promise<string[]> => {
   const trials = await docker('docker', [...format, '--filter', 'label=com.malm.evaluation-run']);
   const reviewers = await docker('docker', [...format, '--filter', 'name=^malm-review']);
   return names(trials.stdout, reviewers.stdout);
+};
+
+/** Containers of one execution on one server, so a test never touches anyone else's. */
+export const executionContainers = async (
+  project: string,
+  execution: string,
+): Promise<string[]> => {
+  const { stdout } = await docker('docker', [
+    'ps',
+    '--all',
+    '--format',
+    '{{.Names}}',
+    '--filter',
+    `label=com.malm.server=${project}`,
+    '--filter',
+    `label=com.malm.evaluation-run=${execution}`,
+  ]);
+  return names(stdout);
+};
+
+export const removeExecutionContainers = async (
+  project: string,
+  execution: string,
+): Promise<void> => {
+  const containers = await executionContainers(project, execution);
+  if (containers.length > 0) {
+    await docker('docker', ['rm', '--force', ...containers]);
+  }
 };
 
 /** Stop the server's controller container with no warning, then start it again, as a crash would. */

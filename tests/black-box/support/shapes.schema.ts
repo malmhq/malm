@@ -276,6 +276,26 @@ export const callCountsSchema = z.looseObject({
   }),
 });
 
+/** `execution results`: when each trial and its review took a slot, and started. */
+export const claimTimesSchema = z.looseObject({
+  results: z.looseObject({
+    execution: z.looseObject({
+      trials: z
+        .array(
+          z.looseObject({
+            claimed_at: z.iso.datetime(),
+            started_at: z.iso.datetime(),
+            judging: z.looseObject({
+              claimed_at: z.iso.datetime(),
+              started_at: z.iso.datetime(),
+            }),
+          }),
+        )
+        .length(1),
+    }),
+  }),
+});
+
 /** `execution results`: each trial's verdict, interface calls and findings. */
 export const skillResultsSchema = z.looseObject({
   results: z.looseObject({

@@ -16,7 +16,12 @@ export const executionVisibilitySchema = z.enum(['private', 'public']);
 export const publicationCopyStateSchema = z.enum(['pending', 'copied', 'failed']);
 
 const storedExecution = evaluationResultsArtifactSchema.shape.execution;
-const responseTrial = storedExecution.shape.trials.element.extend({
+const storedTrial = storedExecution.shape.trials.element;
+/** When the controller took the concurrency slot. A member's read only. */
+const claimedAt = z.iso.datetime().optional();
+const responseTrial = storedTrial.extend({
+  claimed_at: claimedAt,
+  judging: storedTrial.shape.judging.unwrap().extend({ claimed_at: claimedAt }).optional(),
   /** Requirements, then expectations, in the scenario's order. */
   checks: z.array(trialCheckSchema).optional(),
   /** From the trial's own start and finish times, so runs without `facts` have it too. */
