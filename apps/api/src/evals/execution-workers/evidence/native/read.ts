@@ -31,8 +31,13 @@ export const readNativeFile = async <T extends z.ZodType>(
   schema: T,
 ) => {
   const file = manifest.files.find((item) => item.path === path);
-  if (!file || file.bytes > 1024 ** 2) {
-    throw trialCheckpointIncomplete('Required checkpoint metadata is missing or oversized.');
+  if (!file) {
+    throw trialCheckpointIncomplete(`Required checkpoint file ${path} is missing.`);
+  }
+  if (file.bytes > 1024 ** 2) {
+    throw trialCheckpointIncomplete(
+      `Required checkpoint file ${path} is ${String(file.bytes)} bytes; the limit is ${String(1024 ** 2)}.`,
+    );
   }
   return store.readJson({ bucket, key: `${prefix}/objects/${file.sha256}` }, schema, {
     maxBytes: 1024 ** 2,

@@ -15,7 +15,7 @@ import { readTrialRecords, saveTrialRecord } from '../../storage/trial-storage.t
 import { readGradingEvidence } from '../../evidence/read-grade-evidence.ts';
 import { gradeTrial } from '../grade-trial.ts';
 import { gradeIndependentTrial } from './grade-independent-trial.ts';
-import { frozenChecksSchema } from './frozen-checks.schema.ts';
+import { frozenChecksSchema, gradedAttemptsSchema } from './frozen-checks.schema.ts';
 import { selectSavedReviews } from '../review/select-reviews.ts';
 import { executeReviews } from '../../review/review-saved-trials.ts';
 
@@ -308,6 +308,67 @@ test('freezing checks redacts findings without rewriting requirement values', as
     redacted: findings.includes('[REDACTED]'),
     leaked: findings.includes('fixture-only'),
   }).toStrictEqual({ redacted: true, leaked: false });
+});
+
+test('calls that print a lot keep the grade under the retained-metadata limit', async () => {
+  const outputs = ['first', 'found', 'last'].map(
+    (word) => `${word} ${'row 12 ok, '.repeat(64_000)}`,
+  );
+  const { directory, record, trial, frozen, body } = await freeze(
+    [
+      {
+        id: 'searched',
+        kind: 'mcp',
+        match: { tool: 'search' },
+        expect: { output_contains: ['found'] },
+      },
+    ],
+    (harbor) =>
+      writeReviewFixtureJson(harbor, 'steps/task/agent/trajectory.json', {
+        schema_version: 'ATIF-v1.5',
+        session_id: 'large-outputs',
+        steps: outputs.map((content, index) => ({
+          step_id: index,
+          source: 'agent',
+          tool_calls: [
+            {
+              tool_call_id: `call-${String(index)}`,
+              function_name: 'mcp__invoices__search',
+              arguments: {},
+            },
+          ],
+          observation: {
+            results: [
+              {
+                source_call_id: `call-${String(index)}`,
+                extra: {
+                  tool_result_metadata: { raw_tool_result: { content, is_error: false } },
+                },
+              },
+            ],
+          },
+        })),
+      }),
+  );
+  const graded = await gradeIndependentTrial(directory, record, trial);
+  expect({
+    verdicts: graded.grade.checks.findings.map((entry) => entry.verdict),
+    attempts: gradedAttemptsSchema
+      .parse(frozen.checks.findings[0]?.observation)
+      .attempts.map(({ verdict, observation }) => ({ verdict, output: observation.output })),
+    withinLimit: Buffer.byteLength(body) < 1024 ** 2,
+  }).toStrictEqual({
+    verdicts: ['pass'],
+    attempts: [
+      { verdict: 'fail', output: undefined },
+      {
+        verdict: 'pass',
+        output: `${outputs[1]?.slice(0, 2000) ?? ''}\n[Cut here. The full output is in the retained trace.]`,
+      },
+      { verdict: 'fail', output: undefined },
+    ],
+    withinLimit: true,
+  });
 });
 
 const workspace = {

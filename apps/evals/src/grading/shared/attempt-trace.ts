@@ -19,3 +19,9 @@ const bareId = (id: string) => id.slice(id.lastIndexOf(':') + 1);
 /** The ID the trace knows this call by, or null when two recorded calls share it. */
 export const traceCallId = (id: string, calls: { id: string }[]) =>
   calls.filter((call) => bareId(call.id) === bareId(id)).length === 1 ? bareId(id) : null;
+
+/** The one attempt a reader is shown: the first that passed, otherwise the agent's last try. */
+export const shownAttempt = (attempts: { verdict: string }[]) => {
+  const passing = attempts.findIndex((attempt) => attempt.verdict === 'pass');
+  return passing === -1 ? attempts.length - 1 : passing;
+};

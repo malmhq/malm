@@ -4,6 +4,7 @@ import {
   type EvaluationTraceArtifact,
   type TrialCheckDetails,
 } from '@malm/eval-contracts';
+import { shownAttempt } from '../../../../grading/shared/attempt-trace.ts';
 import type { createTraceValueRedactor } from '../../../trace/redact-trace-value.ts';
 import {
   type assertionSchema,
@@ -50,9 +51,7 @@ const stepOf = (callId: string | null, trace: EvaluationTraceArtifact | undefine
 type DetailContext = { redact: Redact; trace: EvaluationTraceArtifact | undefined };
 
 const attemptDetails = (attempts: Attempt[], { redact, trace }: DetailContext) => {
-  // A check passes if any attempt passes; otherwise show the agent's last try.
-  const passing = attempts.findIndex((attempt) => attempt.verdict === 'pass');
-  const index = passing === -1 ? attempts.length - 1 : passing;
+  const index = shownAttempt(attempts);
   const attempt = attempts[index];
   if (!attempt) {
     return undefined;
