@@ -253,7 +253,7 @@ test.each([
 );
 
 const connectHint: unknown = expect.stringMatching(
-  /ai-providers connect anthropic.*address it prints.*--wait/u,
+  /ai-providers connect anthropic.*address it prints.*--wait.*already saved.*add claude-plan in their own terminal/u,
 );
 
 test.each([501, 404, 403] as const)(

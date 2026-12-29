@@ -22,11 +22,14 @@ const invalidArguments = (message: string, hint: string) =>
   new CliError({ code: 'INVALID_ARGUMENTS', message, hint, exitCode: 2 });
 
 /** For a caller with no terminal, such as an agent: the person types the token on a web page. */
-const connectHint = (connect: string) =>
-  `Run ${connect}, give the person the address it prints to open in their own browser, then run it with --wait.`;
+const connectHint = ({ connect, command }: { connect: string; command: string }) =>
+  `Run ${connect}, give the person the address it prints to open in their own browser, then run it with --wait. If it answers that the provider is already saved and prints no address, ask the person to run ${command} in their own terminal.`;
 
 /** The token from a named variable; errors name the variable, never its value. */
-const readTokenFromEnv = (fromEnv: string | true, connect: string): string => {
+const readTokenFromEnv = (
+  fromEnv: string | true,
+  account: { connect: string; command: string },
+): string => {
   const name = fromEnv === true ? tokenVariable : fromEnv;
   // A token pasted in place of a name must not be echoed back in an error.
   if (!/^[A-Za-z_][A-Za-z0-9_]*$/u.test(name)) {
@@ -39,7 +42,7 @@ const readTokenFromEnv = (fromEnv: string | true, connect: string): string => {
   if (!value) {
     throw invalidArguments(
       `The ${fromEnv === true ? name : '--from-env'} environment variable is unset or empty.`,
-      connectHint(connect),
+      connectHint(account),
     );
   }
   return value;
@@ -65,12 +68,12 @@ const readToken = async (
   { canPrompt, command, connect }: { canPrompt: boolean; command: string; connect: string },
 ): Promise<string> => {
   if (fromEnv !== undefined) {
-    return readTokenFromEnv(fromEnv, connect);
+    return readTokenFromEnv(fromEnv, { connect, command });
   }
   if (!canPrompt) {
     throw invalidArguments(
       `${noSignIn} No token was given, and this is not an interactive terminal.`,
-      connectHint(connect),
+      connectHint({ connect, command }),
     );
   }
   process.stderr.write(`${noSignIn}\n`);
@@ -93,7 +96,7 @@ const readClaudeLogin = async (
       hint:
         fromEnv === undefined
           ? 'Run claude setup-token again and use the value it prints; it starts with sk-ant-oat.'
-          : connectHint(prompt.connect),
+          : connectHint(prompt),
     });
   }
   return token;

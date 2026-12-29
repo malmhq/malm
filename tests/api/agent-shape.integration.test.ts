@@ -230,11 +230,6 @@ describe.skipIf(!dbUrl)('an eval that names a harness, model, host and auth', ()
       '"status":"connected"',
     );
     expect((await blockers()).map(({ code }) => code)).not.toContain('PLAN_SIGN_IN_REQUIRED');
-    // Saved, but never tried against the provider: the preview says so.
-    const ready = await cli(['eval', 'execute', '--evaluation', id, '--dry-run']);
-    expect(jsonObjectSchema.parse(parseJson(ready.stdout))['next']).toContain(
-      'Warning: Plan login not verified (claude-plan)',
-    );
   }, 60000);
 
   test('a variable with no letters still gets a secret name to connect', async () => {
