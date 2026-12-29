@@ -82,6 +82,24 @@ test('the two must-fail evals breach a call limit and a sequence', async () => {
   );
 });
 
+test('the malm-on-malm real-use eval and its seed are valid and pin the shipped CLI', async () => {
+  const load = async (path: string) => {
+    const raw = parseJson(await readFile(`tests/acceptance/malm-on-malm/real-use/${path}`, 'utf8'));
+    expect.assert(isJsonObject(raw));
+    const config = evaluationSetupConfigSchema.parse(raw);
+    hostedEvalConfigSchema.parse({ ...config, evaluation_id: crypto.randomUUID() });
+    return config;
+  };
+  await load('seed/eval.json');
+  const cli = parseJson(await readFile('apps/cli/package.json', 'utf8'));
+  expect.assert(isJsonObject(cli));
+  expect((await load('eval.json')).source).toStrictEqual({
+    kind: 'npm',
+    package: '@malmhq/malm',
+    version: cli['version'],
+  });
+});
+
 test('the malm-on-malm eval runs Claude Code, Codex and OpenCode on the published CLI', async () => {
   const raw = parseJson(await readFile('tests/acceptance/malm-on-malm/eval.json', 'utf8'));
   expect.assert(isJsonObject(raw));
@@ -116,8 +134,6 @@ test('the malm-on-malm eval runs Claude Code, Codex and OpenCode on the publishe
       'secrets-for-mcp-api-key',
       'troubleshoot-origin-required',
       'choose-sandbox',
-      'share-run-publicly',
-      'public-vs-private-runs',
       'one-prompt-setup',
     ],
   });
