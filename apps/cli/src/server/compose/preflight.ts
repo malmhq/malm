@@ -12,7 +12,7 @@ import { readServerState } from '../state.ts';
 import type { ComposeEnv } from './compose.schema.ts';
 import type { ComposeInstall } from './images.ts';
 import { resolveComposeInstall } from './images.ts';
-import { probeApi } from './services.ts';
+import { assertProjectOwned, probeApi } from './services.ts';
 import { composeProject } from './project.ts';
 import { readComposeEnv } from './settings.ts';
 import type { DockerSocket } from './socket.ts';
@@ -192,6 +192,7 @@ export const preflight = async (
   const options = parseOptions(raw);
   const existing = await existingComposeRecord();
   await assertDockerMemory(seams.run);
+  await assertProjectOwned(seams.run);
   const socket =
     dependencies.socket ??
     (await detectDockerSocket({ contextHost: await activeContextHost(seams.run) }));

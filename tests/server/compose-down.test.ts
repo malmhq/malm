@@ -2,7 +2,11 @@ import { describe, expect, test } from 'vitest';
 import { pathExists } from '../../apps/cli/src/files.ts';
 import { serverDown } from '../../apps/cli/src/server/compose/down.ts';
 import { composeReset } from '../../apps/cli/src/server/compose/reset.ts';
-import { composeEnvFile, composeFile } from '../../apps/cli/src/server/compose/project.ts';
+import {
+  composeDirectory,
+  composeEnvFile,
+  composeFile,
+} from '../../apps/cli/src/server/compose/project.ts';
 import { serverUp } from '../../apps/cli/src/server/compose/up.ts';
 import { serverStatePath } from '../../apps/cli/src/server/state.ts';
 import {
@@ -44,7 +48,7 @@ describe('server down on Docker Compose', () => {
     const { calls, run } = runner(() => ({}));
     const result = await serverDown({}, { run });
 
-    const stopped = calls[0] ?? [];
+    const stopped = calls[1] ?? [];
     expect(stopped.slice(0, 2)).toStrictEqual(['docker', 'compose']);
     expect(stopped).toContain('down');
     expect(stopped).toContain('--volumes');
@@ -64,7 +68,7 @@ describe('server down on Docker Compose', () => {
       NetworkSettings: { Networks: {} },
     });
     const { calls, run } = runner((argv) => {
-      if (argv[1] === 'ps') {
+      if (argv.includes('label=com.malm.evaluation-run')) {
         return { stdout: 'abc123\ndef456\n' };
       }
       if (argv[1] === 'inspect') {
@@ -78,7 +82,7 @@ describe('server down on Docker Compose', () => {
       return argv[2] === 'ls' ? { stdout: 'malm-review-1\n' } : {};
     });
     await serverDown({}, { run });
-    expect(calls.slice(1)).toStrictEqual([
+    expect(calls.slice(2)).toStrictEqual([
       ['docker', 'ps', '--all', '--quiet', '--filter', 'label=com.malm.evaluation-run'],
       ['docker', 'inspect', 'abc123', 'def456'],
       [
@@ -122,7 +126,8 @@ describe('server down on Docker Compose', () => {
     const { calls, run } = runner(() => ({}));
     const result = await serverDown({}, { run });
     expect(result).toMatchObject({ runtime: 'compose', removed: false });
-    expect(calls).toStrictEqual([]);
+    // Only the two ownership questions.
+    expect(calls.map((argv) => argv[1])).toStrictEqual(['ps', 'volume']);
   });
 
   test('stops a project whose values file is gone', async () => {
@@ -132,7 +137,7 @@ describe('server down on Docker Compose', () => {
     const { calls, run } = runner(() => ({}));
     await serverDown({}, { run });
 
-    const stopped = calls[0] ?? [];
+    const stopped = calls[1] ?? [];
     expect(stopped).toContain('down');
     expect(stopped).not.toContain('--env-file');
   });
@@ -143,7 +148,10 @@ describe('server reset on Docker Compose', () => {
     await installed();
     // A running project keeps its port, so no real port is probed.
     const { calls, run } = runner(
-      (argv) => dockerInfo(argv) ?? (argv[1] === 'ps' ? { stdout: 'abc123\n' } : {}),
+      (argv) =>
+        dockerInfo(argv) ??
+        // A running project this home created.
+        (argv[1] === 'ps' ? { stdout: `${composeDirectory()}\n` } : {}),
     );
     // No release manifest and no checkout above `cwd`: a source-built server, reset from elsewhere.
     await expect(composeReset({ yes: true }, { run, cwd: home })).rejects.toMatchObject({

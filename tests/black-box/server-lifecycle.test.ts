@@ -25,6 +25,7 @@ import {
   emptyServer,
   fileMode,
   newerCheckout,
+  secondHomeTries,
   serverState,
   serviceContainer,
   waitForPhase,
@@ -271,6 +272,12 @@ describe('a running server', () => {
       database,
       objects,
     });
+  });
+
+  test('4.22 a second home cannot take over a server, or the volumes it left', async () => {
+    const tried = await secondHomeTries(stack.account, stack.modelEnv);
+    expect(tried).toStrictEqual({ codes: new Set(['PROJECT_IN_USE']), changed: [] });
+    expect((await up()).code).toBe(0);
   });
 
   test('4.20 a new starter runs on the plan login that its own review step saves here', async () => {

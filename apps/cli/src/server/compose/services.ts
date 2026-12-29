@@ -1,10 +1,14 @@
+import { stat } from 'node:fs/promises';
+import { dirname } from 'node:path';
 import { parseJson } from '@malm/contracts';
 import { createHttpClient } from '@malm/http-client';
 import type { runProcess } from '../process.ts';
 import type { ComposeService } from './compose.schema.ts';
 import { composeServiceSchema } from './compose.schema.ts';
-import { composeArgv } from './project.ts';
+import { composeArgv, composeDirectory, composeProject } from './project.ts';
 import { serverError } from '../failures.ts';
+import { CliError } from '../../errors.ts';
+import { readServerState } from '../state.ts';
 
 type Run = typeof runProcess;
 
@@ -45,6 +49,76 @@ const serviceObjects = (text: string): unknown[] => {
     throw unreadable();
   }
   return parsed;
+};
+
+/** What Docker lists under this Compose project, one line each. */
+const projectLines = async (run: Run, list: string[], format: string): Promise<string[]> => {
+  const listed = await composeProcess(run, [
+    'docker',
+    ...list,
+    '--filter',
+    `label=com.docker.compose.project=${composeProject}`,
+    '--format',
+    format,
+  ]);
+  if (listed.code !== 0) {
+    throw dockerUnavailable();
+  }
+  return listed.stdout.split('\n').filter(Boolean);
+};
+
+/** Also true for the same directory reached through a symlink or spelled in another letter case. */
+const isThisComposeDirectory = async (path: string): Promise<boolean> => {
+  if (path === composeDirectory()) {
+    return true;
+  }
+  try {
+    const [theirs, ours] = await Promise.all([stat(path), stat(composeDirectory())]);
+    return theirs.dev === ours.dev && theirs.ino === ours.ino;
+  } catch {
+    return false;
+  }
+};
+
+const projectInUse = (found: string, wayOut: string, details: Record<string, string> = {}) =>
+  new CliError({
+    code: 'PROJECT_IN_USE',
+    message: `The Compose project ${composeProject} already has ${found}.`,
+    hint: `${wayOut}, or set MALM_COMPOSE_PROJECT to another name.`,
+    details: { project: composeProject, ...details },
+  });
+
+/**
+ * Refuse a project another `MALM_HOME` set up: `up` would give it new passwords and paths, and
+ * `down` would delete its data. Containers name the directory that made them. Volumes name none, so
+ * with no container left only a home that records a server may use them.
+ */
+export const assertProjectOwned = async (run: Run): Promise<void> => {
+  const owners = await projectLines(
+    run,
+    ['ps', '--all'],
+    '{{.Label "com.docker.compose.project.working_dir"}}',
+  );
+  for (const owner of new Set(owners)) {
+    if (!(await isThisComposeDirectory(owner))) {
+      const home = dirname(dirname(owner));
+      throw projectInUse(
+        'containers that this MALM_HOME did not create',
+        `Run the command with MALM_HOME=${home}`,
+        { compose_directory: owner },
+      );
+    }
+  }
+  if (
+    owners.length === 0 &&
+    (await readServerState()) === undefined &&
+    (await projectLines(run, ['volume', 'ls'], '{{.Name}}')).length > 0
+  ) {
+    throw projectInUse(
+      'data volumes, and this MALM_HOME records no server',
+      'Run the command with the MALM_HOME that set that server up',
+    );
+  }
 };
 
 /** The services of the `malm-server` compose project; empty when it is not created. */
