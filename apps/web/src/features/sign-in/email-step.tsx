@@ -130,7 +130,7 @@ export const EmailStep = ({ options, heading, onEmail, onProvider }: EmailStepPr
   return (
     <PanelCard
       title={heading?.title ?? (options.emailCode ? 'Log in or sign up to Malm' : 'Log in to Malm')}
-      description={heading?.description ?? "See your product from an agent's perspective."}
+      description={heading?.description ?? 'This is a pull request preview test.'}
     >
       <form className="flex flex-col gap-6" onSubmit={submit}>
         <EmailField />
