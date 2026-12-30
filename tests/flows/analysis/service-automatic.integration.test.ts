@@ -8,15 +8,18 @@ import {
 } from '../../../apps/api/src/evals/analysis/admission.ts';
 import {
   analysisControllerScope,
+  analysisReadyCancelledMessage,
   claimAnalysis,
   finishAnalysis,
   grantAnalysisTransfer,
   pendingAnalyses,
   reserveAnalysisPublication,
 } from '../../../apps/api/src/evals/analysis/controller.ts';
+import { controllerConfig } from '../../../apps/api/src/evals/executions/controller/config.fixture.ts';
+import { requeueAnalysis } from '../../../apps/api/src/evals/executions/controller/requeue-analysis.ts';
 import { dbUrl } from '../../support/disposable-postgres.fixture.ts';
 import { planLoginNeedsSignIn, savePlanLogin } from '../../support/plan-login.fixture.ts';
-import { admin, controller, useAnalysisService } from './service.fixture.ts';
+import { admin, controller, directory, useAnalysisService } from './service.fixture.ts';
 import { seed, insertAttempt, type Seeded } from './service.seed.fixture.ts';
 
 /** The report commit's call: the controller role, scoped to the execution's organization. */
@@ -209,5 +212,48 @@ describe.skipIf(!dbUrl)('automatic analysis after the report commit', () => {
     expect(rows).toStrictEqual([
       { bytes: 10, operations: 1, reserved_bytes: 20, reserved_operations: 2 },
     ]);
+  });
+
+  test.each([
+    {
+      name: 'an unfinished analysis is queued again from the start',
+      before: sql`bytes=10`,
+      after: { status: 'queued', held: false, released: false, message: null, bytes: 0 },
+    },
+    {
+      name: 'a cancelled analysis ends cancelled',
+      before: sql`bytes=10,cancel_requested_at=clock_timestamp()`,
+      after: {
+        status: 'cancelled',
+        held: true,
+        released: true,
+        message: analysisReadyCancelledMessage,
+        bytes: 10,
+      },
+    },
+    {
+      name: 'a published analysis keeps its output and is released',
+      before: sql`bytes=10,status='completed',message='kept',output=${toJsonValue({
+        key: 'fixture/output',
+        sha256: 'b'.repeat(64),
+        bytes: 1,
+      })}::jsonb`,
+      after: { status: 'completed', held: true, released: true, message: 'kept', bytes: 10 },
+    },
+  ])('requeue: $name, once', async ({ before, after }) => {
+    const { org, scope } = await claimedAnalysis();
+    await admin.execute(
+      sql`UPDATE malm.analyses SET reserved_bytes=20,reserved_operations=2,${before} WHERE id=${scope.request_id}`,
+    );
+    const config = controllerConfig({ CONTROLLER_STATE_DIRECTORY: directory });
+    const requeue = () =>
+      requeueAnalysis(config, controller, { org_id: org, analysis_id: scope.request_id });
+    expect(await requeue()).toBe(true);
+    const { rows } = await admin.execute(
+      sql`SELECT status,controller_id IS NOT NULL AS held,released_at IS NOT NULL AS released,message,bytes::int,
+        reserved_bytes::int,reserved_operations::int FROM malm.analyses WHERE id=${scope.request_id}`,
+    );
+    expect(rows).toStrictEqual([{ ...after, reserved_bytes: 0, reserved_operations: 0 }]);
+    expect(await requeue()).toBe(false);
   });
 });

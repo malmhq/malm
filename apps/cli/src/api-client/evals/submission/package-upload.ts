@@ -1,3 +1,4 @@
+import { isErrorCode } from '../../../error-codes.ts';
 import { readFile } from 'node:fs/promises';
 import { basename, dirname, resolve } from 'node:path';
 import { gunzipSync } from 'node:zlib';
@@ -99,7 +100,7 @@ export const readPackageFile = async (file: string) => {
     }
     return { opened, version: await packedVersion(path) };
   } catch (error) {
-    if (error instanceof CliError && error.code === 'INVALID_ARGUMENTS') {
+    if (error instanceof CliError && isErrorCode(error.code, 'INVALID_ARGUMENTS')) {
       throw error;
     }
     // The setup reader's hint speaks of setup, so only its reason is kept.

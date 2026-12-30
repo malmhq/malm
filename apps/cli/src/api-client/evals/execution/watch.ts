@@ -1,3 +1,4 @@
+import { isErrorCode } from '../../../error-codes.ts';
 import { setTimeout } from 'node:timers/promises';
 import { CliError } from '../../../errors.ts';
 import type { z } from 'zod';
@@ -197,7 +198,7 @@ const watchFailure = (state: WatchState, error: unknown) => {
     return abortedResult(state);
   }
   if (error instanceof CliError) {
-    if (error.code === 'RESULT_CHANGED') {
+    if (isErrorCode(error.code, 'RESULT_CHANGED')) {
       return watchResult(state, { reason: 'action_changed', exitCode: 3 });
     }
     throw error;

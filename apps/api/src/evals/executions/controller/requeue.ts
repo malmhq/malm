@@ -1,6 +1,6 @@
 import { rm, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
-import { and, eq, sql } from 'drizzle-orm';
+import { sql } from 'drizzle-orm';
 import type { z } from 'zod';
 import { canonicalJson, toJsonValue } from '@malm/contracts';
 import {
@@ -8,12 +8,6 @@ import {
   controllerSavedIdentity,
   type ControllerScope,
 } from '@malm/eval-contracts';
-import { analyses } from '../../database/tables/analyses.ts';
-import { analysisRowSchema } from '../../analysis/analysis.schema.ts';
-import {
-  analysisControllerScope,
-  analysisReadyCancelledMessage,
-} from '../../analysis/controller.ts';
 import { controllerLaunchFactSchema } from './config.schema.ts';
 import type { ExecutionControllerConfig } from './config.schema.ts';
 import type { Database, Transaction } from '../../../database/connection.ts';
@@ -24,6 +18,7 @@ import { stopSandboxesByLabel } from './sandbox/provider.ts';
 import { optionalControllerFact } from './state.ts';
 import { pendingControllerRecoveries } from './work.ts';
 import { stopProviderReviews } from './reviewers/provider.ts';
+import { requeueAnalysis } from './requeue-analysis.ts';
 
 /** A start that could not be checked leaves this mark beside the attempt directory, which requeue deletes. */
 export const uncheckedStartMark = (root: string) => `${root}.unchecked-start`;
@@ -133,7 +128,6 @@ export const requeueStaleAttempts = async (config: ExecutionControllerConfig, po
 
 type JobRef = { org_id: string; execution_id: string; trial_id: string | null };
 type Action = z.infer<typeof controllerExecutionActionSchema>;
-type AnalysisRow = z.infer<typeof analysisRowSchema>;
 
 /** Where a parent action keeps its private work files. */
 const actionDirectory = (config: ExecutionControllerConfig, action: Action) => {
@@ -241,61 +235,6 @@ export const requeueAction = async (
     await scopeControllerSecrets(client, job.org_id);
     return resetHeldAction(client, { job, action, adopter: config.CONTROLLER_ID });
   });
-};
-
-/** Where an analysis keeps its private work files. */
-const analysisDirectory = (config: ExecutionControllerConfig, row: AnalysisRow) =>
-  join(
-    config.CONTROLLER_STATE_DIRECTORY,
-    'analyses',
-    canonicalJson(toJsonValue(analysisControllerScope(row, row.controller_id ?? ''))).hash.slice(
-      0,
-      32,
-    ),
-  );
-
-const settledAnalysis = (row: AnalysisRow) => {
-  if (row.output) {
-    return sql`released_at=clock_timestamp()`;
-  }
-  if (row.cancel_requested_at) {
-    return sql`status='cancelled',message=${analysisReadyCancelledMessage},finished_at=clock_timestamp(),released_at=clock_timestamp()`;
-  }
-  return sql`status='queued',controller_id=NULL,artifact_sha256=NULL,claimed_at=NULL,launch_granted_at=NULL,
-    anchor=NULL,input_sha256=NULL,message=NULL,bytes=0,operations=0`;
-};
-
-/**
- * Rerun, never resume, for an analysis: delete its work directory and queue it again. A
- * published output stays; a cancelled one ends cancelled.
- */
-export const requeueAnalysis = async (
-  config: ExecutionControllerConfig,
-  pool: Database,
-  { org_id, analysis_id }: { org_id: string; analysis_id: string },
-) => {
-  const row = await pool.transaction(async (client) => {
-    await scopeControllerSecrets(client, org_id);
-    const found = await client
-      .select()
-      .from(analyses)
-      .where(and(eq(analyses.org_id, org_id), eq(analyses.id, analysis_id)));
-    return found[0] ? analysisRowSchema.parse(found[0]) : null;
-  });
-  if (!row?.controller_id || row.released_at) {
-    return false;
-  }
-  const directory = analysisDirectory(config, row);
-  await stopProviderReviews(config, directory);
-  await rm(directory, { recursive: true, force: true });
-  const settled = settledAnalysis(row);
-  const reset = await pool.transaction(async (client) => {
-    await scopeControllerSecrets(client, org_id);
-    return client.execute(sql`UPDATE malm.analyses SET ${settled},reserved_bytes=0,reserved_operations=0,
-      updated_at=clock_timestamp() WHERE org_id=${org_id}::uuid AND id=${analysis_id}::uuid
-      AND controller_id=${row.controller_id}::uuid AND released_at IS NULL RETURNING id`);
-  });
-  return reset.rows.length > 0;
 };
 
 /** The controllers' stale jobs, one page; `own` also takes this controller's own earlier run. */

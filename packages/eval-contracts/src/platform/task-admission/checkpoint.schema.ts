@@ -3,6 +3,7 @@ import {
   workerControllerOutcomeSchema,
   workerControllerCheckpointSchema,
 } from '../controller.schema.ts';
+import { controlFileLimit } from '../capture/limits.ts';
 import { checkpointFileSchema } from '../checkpoint.schema.ts';
 import { sha256Schema } from '../inputs.schema.ts';
 
@@ -22,11 +23,6 @@ export const workerTaskAdmissionOutcomeSchema = z
 export const workerTaskAdmissionFailureSchema = z
   .object({ kind: z.literal('task_admission'), outcome: workerTaskAdmissionOutcomeSchema })
   .strict();
-
-const byteLimits = new Map([
-  ['controller/diagnostic.json', 65536],
-  ['controller/task-stop.json', 524288],
-]);
 
 export const workerTaskAdmissionCheckpointSchema = z
   .object({
@@ -57,8 +53,7 @@ export const workerTaskAdmissionCheckpointSchema = z
       new Set(value.attempts.map((trial) => trial.trial_id)).size !== value.attempts.length ||
       value.files.some(
         (file) =>
-          expected.get(file.path) !== file.sha256 ||
-          file.bytes > (byteLimits.get(file.path) ?? 262144),
+          expected.get(file.path) !== file.sha256 || file.bytes > controlFileLimit(file.path),
       )
     ) {
       context.addIssue({

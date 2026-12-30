@@ -1,3 +1,4 @@
+import { isErrorCode } from '../../error-codes.ts';
 import { constants, type Stats } from 'node:fs';
 import { open, mkdir, rename, link, unlink, lstat } from 'node:fs/promises';
 import type { FileHandle } from 'node:fs/promises';
@@ -165,7 +166,7 @@ export const optionalLocalJson = async <T extends z.ZodType>(path: string, schem
   try {
     return await readLocalJson(path, schema);
   } catch (error) {
-    if (error instanceof CliError && error.code === 'LOCAL_FILE_MISSING') {
+    if (error instanceof CliError && isErrorCode(error.code, 'LOCAL_FILE_MISSING')) {
       return null;
     }
     throw error;
