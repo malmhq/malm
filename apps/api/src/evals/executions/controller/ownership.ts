@@ -56,8 +56,8 @@ export const attemptKey = (scope: ControllerScope) =>
   );
 
 /**
- * How many attempts of an execution may save evidence, and how many finished reviews may publish,
- * without a concurrency slot; also how many captures a controller runs at once.
+ * How many attempts of an execution may save evidence without a trial slot, and how many finished
+ * reviews may publish without a review slot; also how many captures a controller runs at once.
  */
 export const savingBound = 4;
 

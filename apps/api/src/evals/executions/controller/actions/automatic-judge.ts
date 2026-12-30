@@ -8,7 +8,7 @@ import {
 } from '@malm/eval-contracts';
 import type { z } from 'zod';
 import { scopeControllerSecrets } from '../credential-gates.ts';
-import { executionBudgetFull } from '../execution-budget.ts';
+import { savingBound } from '../ownership.ts';
 import { lockControllerActionWork } from './ownership.ts';
 import { automaticReviewCandidateSchema } from './saved.schema.ts';
 import type { controllerActionWorkRowSchema } from './actions.schema.ts';
@@ -119,6 +119,26 @@ export const pendingAutomaticReviews = async (
     .parse(rows.flatMap((result) => result.rows).slice(0, 32));
 };
 
+/**
+ * How many reviews of one execution may hold a sandbox at once, apart from its trials' slots. A
+ * full sandbox provider makes a reviewer wait for room, as it does a trial.
+ */
+const reviewBound = 8;
+
+/** Review `t` may still hold a sandbox; once its reviewer exits it is only publishing. */
+const reviewing = sql`(t.automatic_action->'saved'->>'active')='true'`;
+
+/** Publishing reviews count only past `savingBound`. */
+const reviewSlotsFull = async (
+  client: Transaction,
+  { org_id, execution_id }: { org_id: string; execution_id: string },
+) => {
+  const held = await client.execute(sql`SELECT 1 FROM malm.trial_actions t
+    WHERE t.org_id=${org_id}::uuid AND t.execution_id=${execution_id}::uuid AND t.automatic_action IS NOT NULL AND t.state IN ('queued','requested','unknown')
+    HAVING count(*) FILTER (WHERE ${reviewing}) + GREATEST(count(*) FILTER (WHERE NOT ${reviewing}) - ${savingBound}, 0) >= ${reviewBound}`);
+  return held.rows.length > 0;
+};
+
 /** Only execute and rerun work outside a report can be reviewed, and only if no review holds it. */
 const claimBlocked = (row: Work) =>
   !['execute', 'rerun'].includes(row.work_request.action) ||
@@ -137,9 +157,9 @@ const firstClaimAllowed = async (
         AND t.trial_id=${trial} AND t.state='queued'
         AND (a.controller_id=${scope.controller_id}::uuid OR NOT malm.controller_lock_held(a.controller_id)) AND a.request_id=t.request_id AND a.released_at IS NOT NULL
         AND t.native_checkpoint=a.checkpoint`);
-  // A review waits unclaimed for a free slot, so waiting spends none of its attempts.
+  // A review waits unclaimed for a free review slot, so waiting spends none of its attempts.
   // A cancelled execution drains its reviews regardless.
-  return selected.rows.length > 0 && (row.cancelled || !(await executionBudgetFull(client, scope)));
+  return selected.rows.length > 0 && (row.cancelled || !(await reviewSlotsFull(client, scope)));
 };
 
 export const claimAutomaticReviewCandidate = (

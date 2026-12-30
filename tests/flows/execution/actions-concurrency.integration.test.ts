@@ -164,15 +164,19 @@ describe.skipIf(!dbUrl)('trial concurrency through PostgreSQL', () => {
     await rm(config.CONTROLLER_STATE_DIRECTORY, { recursive: true, force: true });
   });
 
-  test('a review frees its slot once its reviewer exits, before its result is published', async () => {
-    const [first, second, third] = await queued(64, 3);
-    expect.assert(first && second && third);
+  test('reviews start beside busy trial slots, up to their own bound of eight', async () => {
+    // Only the first attempt is a selected trial, so it is the review that runs below.
+    const [first, running, waiting, ...rest] = await queued(64, 11);
+    expect.assert(first && running && waiting);
+    const finished = [first, ...rest];
+    // Concurrency is 1, so this run fills the only trial slot.
+    expect(await claimTrialWithinBudget(suite.controllerDb, running)).toStrictEqual(running);
     await suite.admin.execute(
-      sql`UPDATE malm.executions SET config=jsonb_set(config,'{scenarios,0,expectations}','[{"id":"items","text":"It lists the items."}]'::jsonb) WHERE id=${first.execution_id}::uuid`,
+      sql`UPDATE malm.executions SET config=jsonb_set(config,'{scenarios,0,expectations}','[{"id":"items","text":"It lists the items."}]'::jsonb) WHERE id=${running.execution_id}::uuid`,
     );
     const sealed = { key: 'captures/done.json', sha256: 'e'.repeat(64), bytes: 1 };
     const checkpoint = JSON.stringify(sealed);
-    for (const claim of [first, second]) {
+    for (const claim of finished) {
       await suite.admin.execute(sql`UPDATE malm.attempts SET status='completed',
         controller_id=${controller}::uuid,retention_state='released',released_at=now(),
         checkpoint=${checkpoint}::jsonb
@@ -196,14 +200,18 @@ describe.skipIf(!dbUrl)('trial concurrency through PostgreSQL', () => {
     const action = await claimReview();
     expect.assert(action?.automatic_trial_id);
     const reviewedTrial = action.automatic_trial_id;
+    for (let review = 2; review <= 8; review += 1) {
+      expect(await claimReview()).not.toBeNull();
+    }
+    // Nine are ready, and the ninth waits for a review slot.
+    expect(await claimReview()).toBeNull();
 
-    // While the reviewer's sandbox may exist, nothing else starts.
+    // While the reviewer's sandbox may exist, it keeps its review slot.
     vi.mocked(runBoundedChild).mockImplementationOnce(async () => {
       expect(await claimReview()).toBeNull();
-      expect(await claimTrialWithinBudget(suite.controllerDb, third)).toBeNull();
       return { code: 0, stdout: '', stderr: '' };
     });
-    // Its result is still being published, and the other ready review starts.
+    // Its result is still being published, and the ninth review starts.
     vi.mocked(publishSavedGrade).mockImplementationOnce(async () => {
       expect(await claimReview()).not.toBeNull();
     });
@@ -240,6 +248,9 @@ describe.skipIf(!dbUrl)('trial concurrency through PostgreSQL', () => {
       reviewed,
     );
     expect(publishSavedGrade).toHaveBeenCalledTimes(1);
+    // Eight reviews running take no trial slot.
+    await holdTrialFinalization(suite.controllerDb, running, { uncertain: false });
+    expect(await claimTrialWithinBudget(suite.controllerDb, waiting)).toStrictEqual(waiting);
     await rm(root, { recursive: true });
   });
 });
