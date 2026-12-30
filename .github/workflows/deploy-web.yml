@@ -41,13 +41,19 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.DEPLOY_DISPATCH_TOKEN }}
         run: .github/scripts/deploy-web.sh "$PR" >> "$GITHUB_OUTPUT"
+      # The header keeps this comment apart from the eval results, which the same bot posts.
       - name: Link the preview
         if: steps.deploy.outputs.address != '' && github.event_name == 'pull_request'
-        env:
-          GH_TOKEN: ${{ github.token }}
-          GH_REPO: ${{ github.repository }}
-          ADDRESS: ${{ steps.deploy.outputs.address }}
-          COMMIT: ${{ github.event.pull_request.head.sha }}
-        run: |
-          gh pr comment "$PR" --edit-last --create-if-none \
-            --body "**Web preview:** $ADDRESS (commit ${COMMIT:0:7}). It uses the production API and your real account."
+        uses: marocchino/sticky-pull-request-comment@c3e6139e1aa911ef0265c0fbefdcf036f68acdfe # v4.0.2
+        with:
+          header: web-preview
+          message: >-
+            **Web preview:** ${{ steps.deploy.outputs.address }} (commit ${{ github.event.pull_request.head.sha }}).
+            It uses the production API and your real account.
+      - name: Say the preview is gone
+        if: github.event.action == 'closed'
+        uses: marocchino/sticky-pull-request-comment@c3e6139e1aa911ef0265c0fbefdcf036f68acdfe # v4.0.2
+        with:
+          header: web-preview
+          only_update: true
+          message: '**Web preview:** removed, because this pull request is closed.'
