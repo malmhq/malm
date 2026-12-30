@@ -1,3 +1,4 @@
+import { isErrorCode } from '../error-codes.ts';
 import { CliError } from '../errors.ts';
 import { readServerState, serverStateChangedAt } from '../server/state.ts';
 import { apiOrigin } from './client.ts';
@@ -48,7 +49,7 @@ const recordedLocalServer = async () => {
   try {
     return await readServerState();
   } catch (error) {
-    if (error instanceof CliError && error.code === 'SERVER_STATE_INVALID') {
+    if (error instanceof CliError && isErrorCode(error.code, 'SERVER_STATE_INVALID')) {
       // malm server down cannot remove an unreadable record, so the hint points at the file instead.
       throw new CliError(
         {
@@ -117,7 +118,7 @@ const readableLocalServer = async () => {
   try {
     return await recordedLocalServer();
   } catch (error) {
-    if (error instanceof CliError && error.code === 'SERVER_STATE_INVALID') {
+    if (error instanceof CliError && isErrorCode(error.code, 'SERVER_STATE_INVALID')) {
       return undefined;
     }
     throw error;

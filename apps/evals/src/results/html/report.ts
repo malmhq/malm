@@ -214,14 +214,9 @@
       return;
     }
     event.preventDefault();
-    const name =
-      event.key === 'Home'
-        ? 'feedback'
-        : event.key === 'End'
-          ? 'trace'
-          : tab.dataset.tab === 'feedback'
-            ? 'trace'
-            : 'feedback';
+    const other = tab.dataset.tab === 'feedback' ? 'trace' : 'feedback';
+    const last = event.key === 'End' ? 'trace' : other;
+    const name = event.key === 'Home' ? 'feedback' : last;
     selectTab(tab.closest('.trial-detail'), name, true);
   });
   let printing = false;

@@ -66,12 +66,10 @@ const dockerLines = (config: EvalConfig) =>
 
 /** Commands the recorder wraps once every setup step has finished. */ export const recordedCommands =
   (config: Pick<EvalConfig, 'interface'>, command?: string): string[] => {
+    const pluginCommands =
+      config.interface.kind === 'plugin' ? (config.interface.commands ?? []) : [];
     const commands =
-      config.interface.kind === 'cli'
-        ? [command ?? config.interface.command]
-        : config.interface.kind === 'plugin'
-          ? (config.interface.commands ?? [])
-          : [];
+      config.interface.kind === 'cli' ? [command ?? config.interface.command] : pluginCommands;
     for (const entry of commands) {
       executableName.parse(entry);
     }

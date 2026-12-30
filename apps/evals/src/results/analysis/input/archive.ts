@@ -9,6 +9,7 @@ export const archiveAnalysisPacket = (packet: z.infer<typeof analysisPacketSchem
   const files = packet.observations.map((observation, index) => {
     const evidence = packet.evidence.filter((item) => item.trial_id === observation.trial_id);
     const text = JSON.stringify({ ...observation, evidence }, null, 2);
+    const recorded = observation.trace?.truncated ? 'partial' : 'complete';
     return {
       path: `catalogs/trial-${String(index)}.json`,
       text,
@@ -22,11 +23,7 @@ export const archiveAnalysisPacket = (packet: z.infer<typeof analysisPacketSchem
           evidence.filter((entry) => entry.support === support).length,
         ]),
       ),
-      trace_coverage: !observation.trace
-        ? 'unavailable'
-        : observation.trace.truncated
-          ? 'partial'
-          : 'complete',
+      trace_coverage: observation.trace ? recorded : 'unavailable',
       sha256: analysisHash(text),
     };
   });

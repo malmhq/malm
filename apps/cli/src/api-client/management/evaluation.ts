@@ -1,3 +1,4 @@
+import { isErrorCode } from '../../error-codes.ts';
 import { dirname, resolve, basename } from 'node:path';
 import type { z } from 'zod';
 import { CliError } from '../../errors.ts';
@@ -221,12 +222,15 @@ const describeConfiguration = (
   config: Config | null,
   validation: Validation | null,
   path: string,
-) => ({
-  status: config ? 'valid' : validation?.code === 'LOCAL_FILE_MISSING' ? 'missing' : 'invalid',
-  path,
-  error_code: validation?.code ?? null,
-  validation,
-});
+) => {
+  const problem = isErrorCode(validation?.code, 'LOCAL_FILE_MISSING') ? 'missing' : 'invalid';
+  return {
+    status: config ? 'valid' : problem,
+    path,
+    error_code: validation?.code ?? null,
+    validation,
+  };
+};
 
 const describeEntry = (entry: LockEntry | undefined, matches: boolean) =>
   entry

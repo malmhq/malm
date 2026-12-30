@@ -1,0 +1,59 @@
+name: Deploy web
+
+# Tells the deployment repository that the web app changed, waits for it, and links the preview on the pull request.
+# How and where the app is hosted is that repository's business. Off unless the DEPLOY_REPOSITORY variable is set.
+on:
+  push:
+    branches: [main]
+    paths: [apps/web/**]
+  pull_request:
+    branches: [main]
+    types: [opened, synchronize, reopened, closed]
+    paths: [apps/web/**]
+
+permissions: {}
+
+concurrency:
+  group: deploy-web-${{ github.event.pull_request.number || 'main' }}
+  cancel-in-progress: true
+
+jobs:
+  deploy:
+    # Forks and Dependabot get no secrets, and a preview acts with its visitor's sign-in, so neither gets one.
+    if: >-
+      vars.DEPLOY_REPOSITORY != '' && (github.event_name == 'push' ||
+      (github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.user.login != 'dependabot[bot]'))
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    permissions:
+      contents: read
+      pull-requests: write
+    env:
+      PR: ${{ github.event.pull_request.number }}
+      DEPLOY_REPOSITORY: ${{ vars.DEPLOY_REPOSITORY }}
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout: .github/scripts
+      - name: Start the deployment and wait for it
+        id: deploy
+        env:
+          GH_TOKEN: ${{ secrets.DEPLOY_DISPATCH_TOKEN }}
+        run: .github/scripts/deploy-web.sh "$PR" >> "$GITHUB_OUTPUT"
+      # The header keeps this comment apart from the eval results, which the same bot posts.
+      - name: Link the preview
+        if: steps.deploy.outputs.address != '' && github.event_name == 'pull_request'
+        uses: marocchino/sticky-pull-request-comment@v4.0.2
+        with:
+          header: web-preview
+          message: >-
+            **Web preview:** ${{ steps.deploy.outputs.address }} (commit ${{ github.event.pull_request.head.sha }}).
+            It uses the production API and your real account.
+      - name: Say the preview is gone
+        if: github.event.action == 'closed'
+        uses: marocchino/sticky-pull-request-comment@v4.0.2
+        with:
+          header: web-preview
+          only_update: true
+          message: '**Web preview:** removed, because this pull request is closed.'

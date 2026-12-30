@@ -69,6 +69,12 @@ const reflectRule = {
   message: 'Do not use Reflect. Validate untrusted values with Zod schemas.',
 };
 
+const urlRegexRule = {
+  selector: 'Literal[regex.pattern=/https?[?]?:/]',
+  message:
+    'Do not read or check a URL with a regular expression. Use URL, or z.url() and z.hostname() in a schema.',
+};
+
 const reportCopyRule = {
   selector:
     'Literal[value=/·|&middot;|&#0*183;|&#x0*[bB]7;/], TemplateElement[value.cooked=/·|&middot;|&#0*183;|&#x0*[bB]7;/], JSXText[value=/·|&middot;|&#0*183;|&#x0*[bB]7;/]',
@@ -111,6 +117,8 @@ const restrictedDisables = [
   'eslint/no-warning-comments',
   'no-restricted-properties',
   'eslint/no-restricted-properties',
+  'no-nested-ternary',
+  'eslint/no-nested-ternary',
   'complexity',
   'eslint/complexity',
   'max-*',
@@ -238,6 +246,7 @@ export default defineConfig({
           restrictedTypePredicate,
           systemErrorGuardRule,
           reflectRule,
+          urlRegexRule,
         ],
       },
     },
@@ -266,6 +275,7 @@ export default defineConfig({
           restrictedTypePredicate,
           systemErrorGuardRule,
           reflectRule,
+          urlRegexRule,
           bareErrorRule(
             'Throw a CliError (or a cliErrors helper) with a declared code and a hint, not a bare Error.',
           ),
@@ -286,6 +296,7 @@ export default defineConfig({
           restrictedTypePredicate,
           systemErrorGuardRule,
           reflectRule,
+          urlRegexRule,
           bareErrorRule(
             'Throw an ApiError (client-visible failure) or an InvariantError (a Malm bug), not a bare Error.',
           ),
@@ -302,6 +313,7 @@ export default defineConfig({
           restrictedTypePredicate,
           systemErrorGuardRule,
           reflectRule,
+          urlRegexRule,
           bareErrorRule(
             'Throw an EvaluationError (from a catalogue entry) for a failure the user can fix, or an InvariantError for a bug in Malm, not a bare Error.',
           ),
@@ -369,6 +381,7 @@ export default defineConfig({
           restrictedTypePredicate,
           systemErrorGuardRule,
           reflectRule,
+          urlRegexRule,
           reportCopyRule,
         ],
       },
@@ -382,6 +395,7 @@ export default defineConfig({
           restrictedTypePredicate,
           systemErrorGuardRule,
           reflectRule,
+          urlRegexRule,
           reportCopyRule,
           {
             selector:
@@ -498,6 +512,9 @@ export default defineConfig({
         ],
       },
     },
-    { files: typescriptFiles, rules: { curly: ['error', 'all'] } },
+    {
+      files: typescriptFiles,
+      rules: { curly: ['error', 'all'], 'no-nested-ternary': 'error' },
+    },
   ],
 });

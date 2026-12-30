@@ -64,12 +64,14 @@ const nameSchema = (schema: unknown) => {
   }
 };
 
-const security = (access: string) =>
-  access === 'public_run'
-    ? [{ bearer: [] }, { sessionCookie: [] }, {}]
-    : access === 'organization' || access === 'organization_admin' || access === 'identity'
-      ? [{ bearer: [] }, { sessionCookie: [] }]
-      : [];
+const security = (access: string) => {
+  if (access === 'public_run') {
+    return [{ bearer: [] }, { sessionCookie: [] }, {}];
+  }
+  return access === 'organization' || access === 'organization_admin' || access === 'identity'
+    ? [{ bearer: [] }, { sessionCookie: [] }]
+    : [];
+};
 
 /** Swagger expands query schemas into parameters and cannot follow a named schema's `$ref`. */
 const unnamedTransform = createJsonSchemaTransform({ schemaRegistry: queryRegistry });

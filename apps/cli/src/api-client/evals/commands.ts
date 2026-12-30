@@ -34,6 +34,9 @@ const registerEvaluationReads = (
         ...rest
       }: { search?: string } & z.input<typeof evaluationListQuerySchema>) => {
         const page = await listEvaluations(account(), { ...rest, q: search });
+        const firstStep = page.items.length
+          ? 'Run malm eval show --evaluation <id> to read one evaluation.'
+          : 'Run malm eval setup --init in an evaluation project to create one.';
         printResult(page, mode(), {
           title: page.items.length ? 'Evaluations' : 'No evaluations',
           fields: page.items.map((evaluation) => [
@@ -42,9 +45,7 @@ const registerEvaluationReads = (
           ]),
           next: page.next_cursor
             ? `Continue with malm eval list${search ? ` --search ${JSON.stringify(search)}` : ''} --cursor ${page.next_cursor}.`
-            : page.items.length
-              ? 'Run malm eval show --evaluation <id> to read one evaluation.'
-              : 'Run malm eval setup --init in an evaluation project to create one.',
+            : firstStep,
         });
       },
     );

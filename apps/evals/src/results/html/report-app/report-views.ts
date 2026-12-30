@@ -53,12 +53,10 @@
       }
       event.preventDefault();
       const index = tabs.indexOf(tab);
-      const next =
-        event.key === 'Home'
-          ? 0
-          : event.key === 'End'
-            ? tabs.length - 1
-            : (index + (event.key === 'ArrowRight' ? 1 : -1) + tabs.length) % tabs.length;
+      const step = event.key === 'ArrowRight' ? 1 : -1;
+      const beside = (index + step + tabs.length) % tabs.length;
+      const last = event.key === 'End' ? tabs.length - 1 : beside;
+      const next = event.key === 'Home' ? 0 : last;
       show(tabs[next].dataset.reportTab, true);
       remember({ view: selected, finding: null, evidence: null, trial: null });
     });

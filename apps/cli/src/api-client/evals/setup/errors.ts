@@ -1,3 +1,4 @@
+import { isErrorCode } from '../../../error-codes.ts';
 import { CliError } from '../../../errors.ts';
 import { ApiHttpError, unsupportedCliVersion } from '../../client.ts';
 import { shellArgument } from '../../../presentation.ts';
@@ -65,14 +66,14 @@ const lostResponseHint =
 // A resume that cannot match the receipt repeats SETUP_SCOPE_INVALID; the way
 // out is deleting the local receipt, which discards the unfinished request.
 const isMismatched = (cause: CliError | null, pending: string | undefined) =>
-  cause?.code === 'SETUP_SCOPE_INVALID' && pending !== undefined;
+  isErrorCode(cause?.code, 'SETUP_SCOPE_INVALID') && pending !== undefined;
 
 /** The hint a recognised setup failure carries, or undefined when the failure has none. */
 const knownFailureHint = (cause: CliError, pending: string | undefined) => {
-  if (cause.code === 'SETUP_SCOPE_INVALID' && pending !== undefined) {
+  if (isErrorCode(cause.code, 'SETUP_SCOPE_INVALID') && pending !== undefined) {
     return `${cause.hint}. To discard the unfinished request instead, delete the retained setup receipt at ${pending}, then repeat setup without --resume. ${lostResponseHint}`;
   }
-  if (cause.code === 'SETUP_CONFLICT') {
+  if (isErrorCode(cause.code, 'SETUP_CONFLICT')) {
     // Resuming a retained receipt repeats the same conflict; a conflict must also
     // name the receipt so the user can clear it before the conflict-free retry.
     return pending
@@ -81,7 +82,7 @@ const knownFailureHint = (cause: CliError, pending: string | undefined) => {
   }
   // A held guard is a local prerequisite: resuming before it clears repeats the
   // same error, so its "delete the guard" hint must reach the user unchanged.
-  return cause.code === 'SETUP_LOCKED' ? cause.hint : undefined;
+  return isErrorCode(cause.code, 'SETUP_LOCKED') ? cause.hint : undefined;
 };
 
 const failureHint = (cause: CliError | null, context: SetupFailureContext, next: string[]) => {
@@ -105,14 +106,15 @@ const authenticateNextAction = (cause: CliError | null, stage: string) => {
 };
 
 const conflictNextAction = (cause: CliError | null) =>
-  cause?.code === 'SETUP_CONFLICT' ? cause.details?.['next_action'] : undefined;
+  isErrorCode(cause?.code, 'SETUP_CONFLICT') ? cause?.details?.['next_action'] : undefined;
 
 const failureNextAction = (
   cause: CliError | null,
   context: SetupFailureContext,
   next: string[],
 ) => {
-  const keepsArgv = cause?.code === 'SETUP_CONFLICT' || isMismatched(cause, context.pending);
+  const keepsArgv =
+    isErrorCode(cause?.code, 'SETUP_CONFLICT') || isMismatched(cause, context.pending);
   return (
     authenticateNextAction(cause, context.stage) ??
     conflictNextAction(cause) ?? { argv: keepsArgv ? context.argv : next, cwd: process.cwd() }

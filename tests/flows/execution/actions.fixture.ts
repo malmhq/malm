@@ -491,14 +491,10 @@ export const useActionsSuite = (options: { webApp?: boolean } = {}) => {
       ).rows;
       expect.assert(row);
       const requestedAt = row['cancel_requested_at'];
+      const parsedAt = typeof requestedAt === 'string' ? new Date(requestedAt) : null;
       return {
         ...row,
-        cancel_requested_at:
-          requestedAt instanceof Date
-            ? requestedAt
-            : typeof requestedAt === 'string'
-              ? new Date(requestedAt)
-              : null,
+        cancel_requested_at: requestedAt instanceof Date ? requestedAt : parsedAt,
       };
     },
     expectError: (

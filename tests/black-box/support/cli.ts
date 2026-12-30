@@ -143,7 +143,7 @@ export const malmRaw = (
           return;
         }
         resolve({
-          code: error === null ? 0 : typeof error.code === 'number' ? error.code : 1,
+          code: typeof error?.code === 'number' ? error.code : Number(error !== null),
           stdout,
           stderr,
         });

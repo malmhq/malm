@@ -126,7 +126,7 @@ test('saved action --resume replays the same request and receipt after 408 then 
           },
           (error, stdout, stderr) => {
             resolve({
-              code: typeof error?.code === 'number' ? error.code : error ? 1 : 0,
+              code: typeof error?.code === 'number' ? error.code : Number(error !== null),
               stdout,
               stderr,
             });

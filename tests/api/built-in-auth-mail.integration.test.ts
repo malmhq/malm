@@ -47,9 +47,8 @@ const invite = (cookie: string, organizationId: string, person: { email: string;
   });
 
 const idFromMail = (text: string | undefined) => {
-  const id = new URL(/https?:\/\/\S+/u.exec(text ?? '')?.[0] ?? 'about:blank').searchParams.get(
-    'id',
-  );
+  const link = text?.split(/\s/u).find((word) => word.startsWith('http'));
+  const id = new URL(link ?? 'about:blank').searchParams.get('id');
   expect.assert(id);
   return id;
 };

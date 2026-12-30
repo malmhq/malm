@@ -1,7 +1,15 @@
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { chromium, type Browser } from 'playwright';
 import { afterAll, beforeAll, expect, test } from 'vitest';
 import { dbUrl } from '../support/disposable-postgres.fixture.ts';
-import { appOrigin, startWebAppStack, type WebAppStack } from './web-app-stack.fixture.ts';
+import {
+  apiOrigin,
+  appOrigin,
+  hostedDist,
+  startWebAppStack,
+  type WebAppStack,
+} from './web-app-stack.fixture.ts';
 
 let stack: WebAppStack | undefined;
 let browser: Browser | undefined;
@@ -58,9 +66,11 @@ test.skipIf(!dbUrl)('on Malm Cloud the agent prompt links the Cloud guide', asyn
   const context = await browser.newContext({ ignoreHTTPSErrors: true });
   await context.grantPermissions(['clipboard-read', 'clipboard-write'], { origin: appOrigin });
   // The same built app, told its API is Malm Cloud's. Nothing leaves the machine.
-  await context.route(`${appOrigin}/config.json`, (route) =>
-    route.fulfill({ json: { apiAddress: cloudApi } }),
-  );
+  await context.route(`${appOrigin}/assets/*.js`, (route) => {
+    const file = join(hostedDist, new URL(route.request().url()).pathname);
+    const body = readFileSync(file, 'utf8').replaceAll(apiOrigin, cloudApi);
+    return route.fulfill({ contentType: 'text/javascript', body });
+  });
   await context.route(`${cloudApi}/**`, (route) =>
     route.fulfill({
       headers: {

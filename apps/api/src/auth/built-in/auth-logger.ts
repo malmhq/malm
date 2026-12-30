@@ -20,6 +20,13 @@ const summarize = (value: unknown): unknown => {
   return typeof plain === 'string' ? firstLine(plain) : (plain ?? '[omitted]');
 };
 
+const writerFor = (level: string) => {
+  if (level === 'error') {
+    return console.error;
+  }
+  return level === 'warn' ? console.warn : console.log;
+};
+
 /**
  * Better Auth logs a failed query with the whole error, and the error carries
  * the query parameters: provider tokens, password hashes, emails. Only the
@@ -28,7 +35,7 @@ const summarize = (value: unknown): unknown => {
  */
 export const authLogger: NonNullable<BetterAuthOptions['logger']> = {
   log: (level, message, ...args) => {
-    const write = level === 'error' ? console.error : level === 'warn' ? console.warn : console.log;
+    const write = writerFor(level);
     write(
       `${new Date().toISOString()} ${level.toUpperCase()} [Better Auth]: ${firstLine(message)}`,
       ...args.map(summarize),

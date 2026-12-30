@@ -82,8 +82,12 @@ const previewModelFields = (result: Preview) =>
     ],
   ] as const;
 
-const credentialState = (item: Preview['credentials'][number]) =>
-  `${item.reference}: ${!item.configured ? 'missing' : !item.enabled ? 'disabled' : 'configured, delivery unchecked'}`;
+const credentialState = ({ configured, enabled, reference }: Preview['credentials'][number]) => {
+  if (!configured) {
+    return `${reference}: missing`;
+  }
+  return `${reference}: ${enabled ? 'configured, delivery unchecked' : 'disabled'}`;
+};
 
 const previewAccessFields = (result: Preview) =>
   [
@@ -139,23 +143,21 @@ const nextStep = (result: Awaited<ReturnType<typeof executeEvaluation>>, warning
 const executionTone = (warnings: string[]) =>
   warnings.length === 0 ? {} : { tone: 'warning' as const };
 
+const buildLabel = (build: NonNullable<Awaited<ReturnType<typeof executeEvaluation>>['build']>) => {
+  if (build.kind === 'mcp-url') {
+    return build.url;
+  }
+  return build.kind === 'upload'
+    ? `uploaded package ${build.version}`
+    : `${build.kind} ${build.package} ${build.version}`;
+};
+
 const resultFields = (
   result: Awaited<ReturnType<typeof executeEvaluation>>,
   evaluation: string,
 ) => [
   ['Evaluation', evaluation] as const,
-  ...(result.build
-    ? [
-        [
-          'Build',
-          result.build.kind === 'mcp-url'
-            ? result.build.url
-            : result.build.kind === 'upload'
-              ? `uploaded package ${result.build.version}`
-              : `${result.build.kind} ${result.build.package} ${result.build.version}`,
-        ] as const,
-      ]
-    : []),
+  ...(result.build ? [['Build', buildLabel(result.build)] as const] : []),
   ...('execution' in result
     ? [
         ['Execution', result.execution.id] as const,

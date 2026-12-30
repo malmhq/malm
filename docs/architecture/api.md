@@ -24,7 +24,10 @@ when the request has no `Authorization` header. It checks the user's membership
 in the `:orgId` of the path on every request; `/v1/me`, which has none, uses the session's active organization (`ORG_NOT_SELECTED` without one). A session request that is not
 `GET`, `HEAD` or `OPTIONS` must send an `Origin` of the web app or the API itself
 (`ORIGIN_NOT_ALLOWED` otherwise). CORS, with credentials, answers only the web
-app origin on `/v1` and `/api/auth`. The session cookie stays on the API host;
+app origin on `/v1` and `/api/auth`. `WEB_APP_PREVIEW_DOMAIN` (`preview.example.com`)
+gives `https://<name>.preview.example.com` the same trust. Code on a preview acts
+with its visitor's session, so set it only when nobody
+outside the team can publish one. The session cookie stays on the API host;
 the app is a subdomain of the same parent domain, so the browser still sends it
 on the app's credentialed calls.
 

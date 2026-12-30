@@ -42,25 +42,21 @@ type SavedBaseline = {
   hash: string;
 };
 
-export const savedErrorPrefix = (
-  action: SavedAction,
-): 'JUDGING' | 'GRADING' | 'RENDERING' | 'RERUN' =>
-  action === 'judge'
-    ? 'JUDGING'
-    : action === 'grade'
-      ? 'GRADING'
-      : action === 'render'
-        ? 'RENDERING'
-        : 'RERUN';
+const errorPrefixes = {
+  judge: 'JUDGING',
+  grade: 'GRADING',
+  render: 'RENDERING',
+  rerun: 'RERUN',
+} as const satisfies Record<SavedAction, string>;
 
-const receiptFolder = (action: SavedAction) =>
-  action === 'judge'
-    ? 'judging'
-    : action === 'grade'
-      ? 'grading'
-      : action === 'render'
-        ? 'rendering'
-        : 'reruns';
+export const savedErrorPrefix = (action: SavedAction) => errorPrefixes[action];
+
+const receiptFolders: Record<SavedAction, string> = {
+  judge: 'judging',
+  grade: 'grading',
+  render: 'rendering',
+  rerun: 'reruns',
+};
 
 /** Reads and checks a receipt so a resumed request replays exactly the saved scope. */
 export const resumeSavedReceipt = async (saved: SavedRequest, resume: string) => {
@@ -160,17 +156,22 @@ const selectedTrials = async (saved: SavedRequest, baseline: SavedBaseline) => {
       'Render needs a checkpoint that passed the redaction check.',
     );
   }
-  const attempts = isControllerCheckpoint(manifest)
-    ? action === 'render'
-      ? []
-      : await selectControllerTrials({
-          context,
-          manifest,
-          ids: options.trial,
-          signal: saved.signal,
-          rerun: action === 'rerun',
-        })
-    : manifest.attempts;
+  const savedAttempts = async () => {
+    if (!isControllerCheckpoint(manifest)) {
+      return manifest.attempts;
+    }
+    if (action === 'render') {
+      return [];
+    }
+    return await selectControllerTrials({
+      context,
+      manifest,
+      ids: options.trial,
+      signal: saved.signal,
+      rerun: action === 'rerun',
+    });
+  };
+  const attempts = await savedAttempts();
   if (
     new Set(options.trial).size !== options.trial.length ||
     options.trial.some((id) => !attempts.some((attempt) => attempt.trial_id === id))
@@ -237,7 +238,7 @@ const writeNewReceipt = async (
       join(
         process.env['MALM_HOME'] ?? join(homedir(), '.malm'),
         'receipts',
-        receiptFolder(action),
+        receiptFolders[action],
         `${request.request_id}.json`,
       ),
   );

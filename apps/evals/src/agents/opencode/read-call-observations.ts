@@ -157,11 +157,12 @@ const shellLimitations = (conflicting: boolean, event: ToolEvent | undefined): s
 const pushShell = (context: ReadContext, record: CallRecord): void => {
   const { call, conflicting, event, common, output } = record;
   const args = openCodeShellArgumentsSchema.safeParse(call.arguments);
+  const state = event ? 'completed' : 'unknown';
   context.observations.shell.push({
     ...common,
     ...output,
     command: args.success && !conflicting ? args.data.command : null,
-    state: conflicting ? 'conflicting' : event ? 'completed' : 'unknown',
+    state: conflicting ? 'conflicting' : state,
     exit_code: event?.part.state.metadata?.exit ?? null,
     interpretation: 'pending',
     limitations: shellLimitations(conflicting, event),

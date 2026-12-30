@@ -139,14 +139,14 @@ const buildImage = async (recipe: ReviewRecipe, signal: AbortSignal | undefined)
       },
     );
   } catch (error) {
+    // Docker prints its error last, and a saved analysis keeps only the start of a cause.
+    const dockerError =
+      error instanceof Error ? error.message.trim().slice(-300) : 'Docker build failed';
     throw new EvaluationError(
       reviewFailures.reviewImageBuildFailed(
         limit.aborted
           ? `the Docker build was still running after ${String(buildLimitMinutes)} minutes. Free up CPU and check the network, then run it again.`
-          : // Docker prints its error last, and a saved analysis keeps only the start of a cause.
-            error instanceof Error
-            ? error.message.trim().slice(-300)
-            : 'Docker build failed',
+          : dockerError,
       ),
       { cause: error },
     );

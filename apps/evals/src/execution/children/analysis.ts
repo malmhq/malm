@@ -173,11 +173,10 @@ try {
             )
           : executeReview({
               ...job,
-              ...(input.plan_login_file
-                ? { planLogin: input.plan_login_file }
-                : input.model_key
-                  ? {}
-                  : { forwardedModel: { base_url: input.model_base_url } }),
+              ...(input.plan_login_file ? { planLogin: input.plan_login_file } : {}),
+              ...(input.plan_login_file || input.model_key
+                ? {}
+                : { forwardedModel: { base_url: input.model_base_url } }),
               scratchRoot: localReviewScratch(input.directory),
             }),
     });
