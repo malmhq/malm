@@ -5,8 +5,14 @@ import {
   observationSecretReference,
   type EvalConfigDraft,
 } from '@malm/eval-contracts';
-import { secretScopeSchema, secretAuthSchema } from '@malm/contracts';
-import { selectSecret, saveSecret, type SecretAccount, type SecretAuth } from './client.ts';
+import { secretAuthSchema } from '@malm/contracts';
+import {
+  parseScope,
+  selectSecret,
+  saveSecret,
+  type SecretAccount,
+  type SecretAuth,
+} from './client.ts';
 import { authorizeSecret } from './commands.ts';
 
 type Secret = NonNullable<Awaited<ReturnType<typeof selectSecret>>>;
@@ -55,9 +61,7 @@ const promptDestinations = async (config: EvalConfigDraft) => {
   if (typeof origin !== 'string') {
     return undefined;
   }
-  return secretScopeSchema.parse({
-    destinations: origin.split(',').map((value) => value.trim()),
-  }).destinations;
+  return parseScope(origin.split(',').map((value) => value.trim())).destinations;
 };
 const promptAuthType = () =>
   select({

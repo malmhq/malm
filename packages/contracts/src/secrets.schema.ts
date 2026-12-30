@@ -13,11 +13,17 @@ export const secretValueSchema = z
   .min(1)
   .max(secretValueLengthLimit)
   .refine((value) => !value.includes('\0'));
+/** What every surface says when an address is refused. */
+export const secretOriginMessage =
+  'Give an exact HTTPS origin such as https://mcp.example.com, with no path or trailing slash.';
 /** Exact HTTPS origin with no credentials; one allowed secret destination. */
-export const secretOriginSchema = z.url().refine((value) => {
-  const url = new URL(value);
-  return url.protocol === 'https:' && url.origin === value && !url.username && !url.password;
-}, 'Choose an exact HTTPS origin without credentials.');
+export const secretOriginSchema = z
+  // `abort` keeps `new URL` below from throwing on a value that is not a URL.
+  .url({ abort: true, error: secretOriginMessage })
+  .refine((value) => {
+    const url = new URL(value);
+    return url.protocol === 'https:' && url.origin === value && !url.username && !url.password;
+  }, secretOriginMessage);
 /** HTTPS URL without embedded credentials or a fragment, for OAuth metadata and endpoints. */
 export const secretHttpsUrlSchema = z.url().refine((value) => {
   const url = new URL(value);
