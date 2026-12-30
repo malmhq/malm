@@ -250,6 +250,13 @@ export default defineConfig({
       },
     },
     {
+      // Older files still hold raw queries, so only a lint of changed files refuses them.
+      // Tests read the database apart from the code they check, and database/ sets it up.
+      files: process.env['LINT_CHANGED_FILES'] ? ['apps/api/src/**/*.ts'] : [],
+      excludeFiles: [...testFiles, '**/*.fixture.ts', 'apps/api/src/database/**'],
+      rules: { 'malm/no-raw-sql': ['error', databaseNames] },
+    },
+    {
       // Every CLI failure reaches people and agents with a stable code and a recovery hint.
       files: ['apps/cli/src/**/*.ts'],
       excludeFiles: [...testFiles, '**/*.fixture.ts'],

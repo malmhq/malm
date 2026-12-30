@@ -484,3 +484,21 @@ test('Drizzle updates and deletes need a where clause', async () => {
   expect(await check('await options.db.delete(runs).where(own);')).not.toContain(remove);
   expect(await check('jobs.delete(key);')).not.toContain(remove);
 });
+
+test('a lint of changed files refuses raw queries, except what Drizzle cannot write', async () => {
+  const rawQueries = async (
+    query: string,
+    file = 'apps/api/src/evals/inputs/store.ts',
+    env: Record<string, string> = { LINT_CHANGED_FILES: '1' },
+  ) =>
+    (await lintText(`await options.db.execute(${query});`, file, env)).filter(
+      ({ rule }) => rule === 'malm/no-raw-sql',
+    ).length;
+  const update = 'sql`UPDATE malm.attempts SET status=1 WHERE id=${id}`';
+  expect(await rawQueries(update)).toBe(1);
+  expect(await rawQueries('query')).toBe(1);
+  expect(await rawQueries(update, undefined, {})).toBe(0);
+  expect(await rawQueries(update, 'apps/api/src/evals/inputs/store.test.ts')).toBe(0);
+  expect(await rawQueries("sql`SELECT set_config('malm.org_id', ${org}, true)`")).toBe(0);
+  expect(await rawQueries('sql`SELECT * FROM malm.pending_reports(${id}, 32)`')).toBe(0);
+});

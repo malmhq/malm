@@ -38,14 +38,18 @@ const lintRoot = () => {
 type Diagnostic = { rule: string; message: string; help: string };
 
 /** Lint `source` as if it were the repository file `filePath`; rules are named `plugin/rule`. */
-export const lintText = async (source: string, filePath: string): Promise<Diagnostic[]> => {
+export const lintText = async (
+  source: string,
+  filePath: string,
+  env: Record<string, string> = {},
+): Promise<Diagnostic[]> => {
   const root = lintRoot();
   mkdirSync(dirname(join(root, filePath)), { recursive: true });
   writeFileSync(join(root, filePath), source);
   const { stdout } = await promisify(execFile)(
     oxlint,
     ['-c', 'oxlint.config.ts', '-f', 'json', filePath],
-    { cwd: root },
+    { cwd: root, env: { ...process.env, LINT_CHANGED_FILES: '', ...env } },
   ).catch((error: { stdout: string }) => error);
   return reportSchema.parse(JSON.parse(stdout)).diagnostics.map(({ code, message, help }) => ({
     // A diagnostic without a rule is a parse error.
