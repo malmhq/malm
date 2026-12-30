@@ -15,6 +15,7 @@ import { pinRedactionValues } from '../storage/io/redaction.ts';
 import { saveTrialRecord } from '../storage/trial-storage.ts';
 import { getExecutionTrials } from './enumerate-trials.ts';
 import { writeJobConfig } from './harbor/write-job-config.ts';
+import { cachesInstall } from './harbor/cached-install.ts';
 import { writeScenarioTasks } from './harbor/write-scenario-tasks.ts';
 import { launchHarbor } from './harbor/launch-harbor.ts';
 import { readHarborTrajectory } from '../evidence/harbor/read-harbor-evidence.ts';
@@ -178,6 +179,7 @@ const writeExecutionJob = async (run: ExecutionState) => {
     config,
     candidate,
     provider: providerSandbox,
+    cachedInstall: cachesInstall({ config, candidate, provider: options.provider }),
     ...(providerSandbox ? { environmentNames: setupEnvironmentNames(config) } : {}),
   });
   run.checkCancellation();

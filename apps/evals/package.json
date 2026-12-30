@@ -16,7 +16,7 @@
     "@visulima/redact": "5.0.0",
     "markdown-it": "15.0.3",
     "puppeteer-core": "25.19.0",
-    "tar": "8.0.4",
+    "tar": "8.2.1",
     "tree-sitter-bash": "0.25.1",
     "web-tree-sitter": "0.27.3",
     "zod": "4.6.7",

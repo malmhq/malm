@@ -12,7 +12,7 @@
   "source": {
     "kind": "npm",
     "package": "@malmhq/malm",
-    "version": "0.9.5"
+    "version": "0.9.7"
   },
   "setup": [
     "HOME=/home/malm malm login --api-origin https://api.malmhq.com --api-key-env TEST_ORG_KEY && chown -R malm:malm /home/malm"

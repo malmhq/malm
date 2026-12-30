@@ -38,10 +38,12 @@ const taskToml = ({
   scenario,
   provider,
   environmentNames,
+  cachedInstall,
 }: {
   candidate: PreparedEvalCandidate;
   scenario: EvalScenario;
   provider: boolean;
+  cachedInstall: boolean;
   environmentNames: readonly string[];
 }): string => {
   const mcp =
@@ -68,8 +70,10 @@ const taskToml = ({
       ? `\n[[environment.mcp_servers]]\nname = ${quote(candidate.name)}\ntransport = "streamable-http"\nurl = ${quote(candidate.url)}\n`
       : '';
   const providerEnvironment = providerEnvironmentToml(provider, environmentNames);
-  // Harbor's 600 s environment start limit must not cut a wait for a full provider short.
-  const startLimit = `build_timeout_sec = ${String(600 + sandboxRoomWaitSeconds)}\n`;
+  // Harbor's 600 s environment start limit must not cut a wait for a full provider short,
+  // nor an install that runs while the sandbox's snapshot is built.
+  const installSeconds = cachedInstall ? 3600 : 0;
+  const startLimit = `build_timeout_sec = ${String(600 + sandboxRoomWaitSeconds + installSeconds)}\n`;
   return `[task]\nname = "malm/eval"\n\n[environment]\n${provider ? startLimit + providerEnvironment : `docker_image = ${quote(runtime)}\n`}workdir = ${quote(workingDirectory)}\n${mcp}${httpMcp}\n[[steps]]\nname = "task"\nartifacts = ${JSON.stringify(artifacts)}\n\n[[steps]]\nname = "debrief"\n`;
 };
 
@@ -84,6 +88,8 @@ export const writeScenarioTasks = async (input: {
   provider?: boolean;
   /** The trial's own secret names a provider resolves into every sandbox command. */
   environmentNames?: readonly string[];
+  /** The candidate install runs while the provider builds the sandbox. */
+  cachedInstall?: boolean;
 }): Promise<string[]> => {
   const tasks: string[] = [];
   const debriefTemplate = await readFile(
@@ -121,6 +127,7 @@ export const writeScenarioTasks = async (input: {
         scenario,
         provider: input.provider === true,
         environmentNames: input.environmentNames ?? [],
+        cachedInstall: input.cachedInstall === true,
       }),
       { mode: 0o600 },
     );

@@ -23,6 +23,8 @@ const harborNoise = /LiteLLM.*model cost map/iu;
 const harborBaselineEnvironment = {
   HOME: '/tmp',
   PATH: '/usr/local/bin:/usr/bin:/bin',
+  // Harbor's job telemetry imports litellm after the last trial, and the process waits for it.
+  HARBOR_TELEMETRY: 'off',
 };
 const runtimeFiles: [string, string][] = [
   ['execution/secrets/files.mjs', 'secret-files.mjs'],
