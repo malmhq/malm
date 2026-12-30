@@ -1,6 +1,7 @@
 import { chromium, type Browser, type Page } from 'playwright';
 import { afterAll, beforeAll, expect, test } from 'vitest';
 import { dbUrl } from '../support/disposable-postgres.fixture.ts';
+import { mintedSchema } from './local-sign-in.schema.ts';
 import {
   apiOrigin,
   appOrigin,
@@ -287,5 +288,28 @@ test.skipIf(!dbUrl)('a self-hosted server has no Billing tab and no billing page
   } finally {
     await selfHostedBrowser.close();
     await selfHosted.close();
+  }
+});
+
+test.skipIf(!dbUrl)('a build without the billing flag hides Billing on Cloud too', async () => {
+  // The loopback build is the one made without VITE_BILLING_TAB.
+  const flagOff = await startWebAppStack({ mail: false, loopback: true, billingTab: true });
+  const flagOffBrowser = await chromium.launch();
+  try {
+    const options = await fetch(`${flagOff.apiAddress}/v1/public/auth-options`);
+    expect(await options.json()).toMatchObject({ billing: true });
+    const { organizationId } = await flagOff.createMember();
+    const minted = await flagOff.operator(['sign-in-token', '--org', organizationId]);
+    const { token } = mintedSchema.parse(minted).output;
+    const page = await flagOffBrowser.newPage();
+    await page.goto(`${flagOff.apiAddress}/local-sign-in#token=${token}`);
+    await page.waitForURL(`${flagOff.apiAddress}/evaluations`);
+    await page.goto(`${flagOff.apiAddress}/settings/billing`);
+    await page.waitForURL(`${flagOff.apiAddress}/settings`);
+    await expect.poll(() => page.getByRole('tab').count()).toBe(6);
+    expect(await page.getByRole('tab', { name: 'Billing' }).count()).toBe(0);
+  } finally {
+    await flagOffBrowser.close();
+    await flagOff.close();
   }
 });

@@ -23,7 +23,7 @@ const SettingsLayout = () => {
 };
 
 export const Route = createFileRoute('/_authenticated/settings')({
-  // Every tab reads this: admins and owners manage, members get "View only". Cloud shows Billing.
+  // Every tab reads this: admins and owners manage, members get "View only".
   beforeLoad: async ({ context }) => {
     // As the session context: read once, then refreshed behind the screen.
     const options = memberRoleQuery(context.authClient, context.organizationId);
@@ -37,7 +37,8 @@ export const Route = createFileRoute('/_authenticated/settings')({
       ...authOptionsQuery(context.api),
       staleTime: 'static',
     });
-    return { canManage: role !== 'member', billingTab: billing };
+    const billingTab = billing && import.meta.env.VITE_BILLING_TAB === '1';
+    return { canManage: role !== 'member', billingTab };
   },
   component: SettingsLayout,
 });

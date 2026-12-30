@@ -180,7 +180,7 @@ const requireBuild = (loopback?: boolean) => {
     throw new Error(
       loopback
         ? 'Build the web app first: pnpm --filter @malm/web build'
-        : `Build the web app first: VITE_API_ADDRESS=${apiOrigin} pnpm --filter @malm/web build --outDir .local/dist`,
+        : `Build the web app first: VITE_API_ADDRESS=${apiOrigin} VITE_BILLING_TAB=1 pnpm --filter @malm/web build --outDir .local/dist`,
     );
   }
 };

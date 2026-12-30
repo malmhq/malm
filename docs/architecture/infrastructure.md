@@ -12,6 +12,9 @@ static host can serve, with unknown paths answered by `index.html`. Set
 API to the app's. Without `VITE_API_ADDRESS` the app calls the address it was
 loaded from, which is what a self-hosted server needs: it serves its own copy.
 
+The Billing page in Settings is hidden unless the build has `VITE_BILLING_TAB=1`
+and the API has `BILLING_TAB=1`.
+
 ## Starting a Malm Cloud deployment
 
 This repo only says that something changed. With the Actions variable
