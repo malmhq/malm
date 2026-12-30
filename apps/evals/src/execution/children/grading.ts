@@ -62,11 +62,9 @@ const abortOnSignals = () => {
 const reviewerRoute = (input: ReviewInput) => {
   const keyEnv = evalAgentCredentialEnv(input.reviewer);
   const local = input.model_key !== undefined || input.plan_login_file !== undefined;
-  const environment = !local
-    ? { MALM_REVIEWER_NONCE: input.model_nonce }
-    : keyEnv === undefined
-      ? {}
-      : { [keyEnv]: input.model_key ?? input.model_nonce };
+  const keyEnvironment =
+    keyEnv === undefined ? {} : { [keyEnv]: input.model_key ?? input.model_nonce };
+  const environment = local ? keyEnvironment : { MALM_REVIEWER_NONCE: input.model_nonce };
   return {
     environment,
     ...(input.plan_login_file ? { planLogin: input.plan_login_file } : {}),

@@ -22,8 +22,12 @@ type ReadAccount = Pick<Account, 'origin' | 'key'> & {
 type Analysis = NonNullable<z.infer<typeof executionSchema>['analysis']>;
 
 /** The analysis whose report to read: the latest if it completed, else the last that did. */
-export const reportAnalysisId = (analysis: Analysis | null | undefined) =>
-  analysis ? (analysis.state === 'completed' ? analysis.id : analysis.last_success_id) : null;
+export const reportAnalysisId = (analysis: Analysis | null | undefined) => {
+  if (!analysis) {
+    return null;
+  }
+  return analysis.state === 'completed' ? analysis.id : analysis.last_success_id;
+};
 
 const analysisPath = (account: ReadAccount, id: string) =>
   `/v1/orgs/${account.identity.organization.id}/analyses/${id}`;

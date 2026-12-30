@@ -69,8 +69,10 @@ const cleanupWaitExplanation = (wait: AttemptCounts['wait'], release: AttemptCou
 
 const resultHead = (value: unknown): ResultHead | null => {
   const reportHead = controllerExecutionResultHeadSchema.safeParse(value);
-  const singleHead = controllerResultHeadSchema.safeParse(value);
-  return reportHead.success ? reportHead.data : singleHead.success ? singleHead.data : null;
+  if (reportHead.success) {
+    return reportHead.data;
+  }
+  return controllerResultHeadSchema.safeParse(value).data ?? null;
 };
 
 const headScopeMatches = (head: ResultHead, input: StatusDetailInput) => {
@@ -142,13 +144,18 @@ const executionStage = (
     trials.running +
     trials.stopping +
     trials.finalizing;
-  return execution.status === 'unknown'
-    ? 'unknown'
-    : execution.cancel_requested_at !== null &&
-        (release.unreleased > 0 || release.pending_receipt > 0 || active > 0)
-      ? 'stopping'
-      : (activeTrialStage(execution, trials) ??
-        (activeFinalization ? 'finalizing' : execution.status));
+  if (execution.status === 'unknown') {
+    return 'unknown';
+  }
+  if (
+    execution.cancel_requested_at !== null &&
+    (release.unreleased > 0 || release.pending_receipt > 0 || active > 0)
+  ) {
+    return 'stopping';
+  }
+  return (
+    activeTrialStage(execution, trials) ?? (activeFinalization ? 'finalizing' : execution.status)
+  );
 };
 
 export const buildStatusDetail = (input: StatusDetailInput): Status => {

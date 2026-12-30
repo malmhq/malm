@@ -7,7 +7,7 @@ import { createRoot } from 'react-dom/client';
 import { RouteError } from '#/components/error-screen';
 import { PageLoading } from '#/components/page-container';
 import { forgetSessionContext, hasSessionContext } from '#/lib/active-organization';
-import { createApiClient, loadApiAddress } from '#/lib/api-client';
+import { createApiClient } from '#/lib/api-client';
 import { shouldRetry, logError } from '#/lib/error-message';
 import { createAuthClient } from '#/lib/auth-client';
 import { routeTree } from '#/routeTree.gen';
@@ -19,7 +19,8 @@ const queryClient = new QueryClient({
   queryCache: new QueryCache({ onError: logError }),
   mutationCache: new MutationCache({ onError: logError }),
 });
-const apiAddress = await loadApiAddress();
+// Set when the app is built for its own address; a self-hosted app calls the server it came from.
+const apiAddress = import.meta.env.VITE_API_ADDRESS ?? window.location.origin;
 const authClient = createAuthClient(apiAddress);
 const router = createRouter({
   routeTree,

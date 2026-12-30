@@ -49,14 +49,16 @@ const createPageDocument = (parts: PageParts, state: FixtureState, selectionCopy
       }
       return selectionCopy;
     },
-    querySelectorAll: (selector: string) =>
-      selector.startsWith('.scenario-result')
-        ? [cell]
-        : selector === 'template[data-title]'
-          ? attempts.map((attempt) => ({
-              content: { cloneNode: () => attempt.scope.dataset.attempt },
-            }))
-          : dialog.querySelectorAll(selector),
+    querySelectorAll: (selector: string) => {
+      if (selector.startsWith('.scenario-result')) {
+        return [cell];
+      }
+      return selector === 'template[data-title]'
+        ? attempts.map((attempt) => ({
+            content: { cloneNode: () => attempt.scope.dataset.attempt },
+          }))
+        : dialog.querySelectorAll(selector);
+    },
     querySelector: (selector: string) => {
       if (selector === '#result-detail') {
         return dialog;

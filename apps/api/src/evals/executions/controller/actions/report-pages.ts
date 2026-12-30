@@ -70,11 +70,8 @@ const reportPageEntry = async (
     ...item,
     ordinal: position,
     // A saved grade replaces the capture's own verdict, which predates the review.
-    ...(gradingRevision
-      ? { grading_revision: gradingRevision }
-      : outcome
-        ? { grading: outcome }
-        : {}),
+    ...(gradingRevision ? { grading_revision: gradingRevision } : {}),
+    ...(!gradingRevision && outcome ? { grading: outcome } : {}),
     scenario_id: trial.scenario_id,
     coding_agent_index: trial.coding_agent_index,
     repetition: trial.repetition,

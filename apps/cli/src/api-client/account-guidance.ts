@@ -1,3 +1,4 @@
+import { isErrorCode } from '../error-codes.ts';
 import type { z } from 'zod';
 import { accountOptionsSchema, defaultProfile } from './account.schema.ts';
 import { shellArgument } from '../presentation.ts';
@@ -60,7 +61,7 @@ export const accountOptionArguments = async (
   // Offline guidance (`eval setup --init`, status) names no origin when none is chosen;
   // the command it prints then fails with the actionable ORIGIN_REQUIRED error.
   const origin = await selectedOrigin(options).catch((error: unknown) => {
-    if (error instanceof CliError && error.code === 'ORIGIN_REQUIRED') {
+    if (error instanceof CliError && isErrorCode(error.code, 'ORIGIN_REQUIRED')) {
       return undefined;
     }
     throw error;

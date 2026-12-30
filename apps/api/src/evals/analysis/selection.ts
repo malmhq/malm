@@ -46,24 +46,25 @@ const knownPreparationFailureCodes = new Set([
  * row. Unknown errors use the generic preparation message so internal details stay private.
  */
 /** Controller failures whose message is fixed text the user can act on. */
-const explainedControllerHints: Readonly<Record<string, string>> = {
+const controllerHints: Readonly<Record<string, string>> = {
   TRIAL_PLAN_SECRET_MISSING: '',
   SANDBOX_PROVIDER_SECRET_LIMIT: '',
   SANDBOX_PROVIDER_KEY_REJECTED: sandboxProviderKeyRejectedCause.next,
 };
 
-const unexplainedFailureMessage = (analystLaunched: boolean) =>
-  analystLaunched
+export const analysisFailureMessage = (error: unknown, analystLaunched = false) => {
+  if (error instanceof ApiError && knownPreparationFailureCodes.has(error.code)) {
+    return `${error.code}: ${error.message}`;
+  }
+  if (error instanceof ControllerOperationError && Object.hasOwn(controllerHints, error.code)) {
+    return [`${error.code}: ${error.message}`, error.hint ?? controllerHints[error.code]]
+      .join(' ')
+      .trim();
+  }
+  return analystLaunched
     ? 'Analysis failed while saving its result, after the analyst was launched. Inspect the retained controller diagnostics.'
     : 'Analysis preparation failed; no model was launched. Inspect the retained controller diagnostics.';
-
-export const analysisFailureMessage = (error: unknown, analystLaunched = false) =>
-  error instanceof ApiError && knownPreparationFailureCodes.has(error.code)
-    ? `${error.code}: ${error.message}`
-    : error instanceof ControllerOperationError &&
-        Object.hasOwn(explainedControllerHints, error.code)
-      ? `${error.code}: ${error.message} ${error.hint ?? explainedControllerHints[error.code] ?? ''}`.trim()
-      : unexplainedFailureMessage(analystLaunched);
+};
 
 export const analysisInventoryDigest = (
   trials: readonly AnalysisSelectedTrial[],

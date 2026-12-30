@@ -1,5 +1,5 @@
 import { escapeHtml as html, type ReportTrial } from '../state/html-format.ts';
-import { icon } from '../icons.ts';
+import { gradeMark, icon } from '../icons.ts';
 import { renderMarkdown } from '../render-markdown.ts';
 
 export const renderExpectationReviews = (_directory: string, entry: ReportTrial): string => {
@@ -14,7 +14,8 @@ export const renderExpectationReviews = (_directory: string, entry: ReportTrial)
     .map((expectation) => {
       const review = entry.grade?.reviews.find((item) => item.expectation_id === expectation.id);
       const status = review?.grade;
-      return `<article class="expectation-review"><p class="context-note">Expectation</p><div class="markdown">${renderMarkdown(expectation.text)}</div>${review ? `<p class="context-note"><span class="${status === 'passed' ? 'pass' : status === 'failed' ? 'fail' : 'issue'}" aria-label="${html(status)}">${icon(status === 'passed' ? 'Check' : status === 'failed' ? 'X' : 'Question')}</span> Independent review</p><div class="markdown">${renderMarkdown(review.explanation)}</div>` : '<p>No saved review.</p>'}</article>`;
+      const mark = gradeMark(status);
+      return `<article class="expectation-review"><p class="context-note">Expectation</p><div class="markdown">${renderMarkdown(expectation.text)}</div>${review ? `<p class="context-note"><span class="${mark.style}" aria-label="${html(status)}">${mark.icon}</span> Independent review</p><div class="markdown">${renderMarkdown(review.explanation)}</div>` : '<p>No saved review.</p>'}</article>`;
     })
     .join('');
   return `<section class="agent-expectation-review"><h4>${label} <span class="info-tip"><button type="button" class="tooltip-trigger" aria-label="About independent review" aria-describedby="${html(entry.trial.trial_id)}-review-tip">${icon('Info')}</button><span class="popover" role="tooltip" id="${html(entry.trial.trial_id)}-review-tip">${description}</span></span></h4>${reviews}</section>`;

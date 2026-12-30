@@ -97,7 +97,9 @@ export const asKey = async (
 /** Stands in for the provider's page and notes what each new tab sent and could reach. */
 export const watchTabs = async (page: Page) => {
   const tabs: { url: string; referrer: string | undefined }[] = [];
-  await page.context().route(/^https:\/\/(opencode\.ai|auth\.openai\.com)\//u, (route) => {
+  const isProvider = ({ origin }: URL) =>
+    origin === 'https://opencode.ai' || origin === 'https://auth.openai.com';
+  await page.context().route(isProvider, (route) => {
     const request = route.request();
     tabs.push({ url: request.url(), referrer: request.headers()['referer'] });
     return route.fulfill({ contentType: 'text/html', body: 'provider page' });

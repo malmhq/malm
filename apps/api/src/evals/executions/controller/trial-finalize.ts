@@ -111,13 +111,13 @@ export const resumePendingRecoveries = async (loop: ControllerLoop) => {
         );
         const recover = () => recoverControllerAttempt(loop, scope);
         // A started task ends only through capture, after its pod is proven stopped.
-        const outcome = released
-          ? 'release-acknowledged'
-          : (await withControllerAttempt(pool, scope, (_client, row) =>
-                Promise.resolve(row.task_may_have_started),
-              ))
-            ? await recover()
-            : await boundRecoveryFailures(loop, scope, recover);
+        const settle = async () => {
+          const started = await withControllerAttempt(pool, scope, (_client, row) =>
+            Promise.resolve(row.task_may_have_started),
+          );
+          return started ? await recover() : await boundRecoveryFailures(loop, scope, recover);
+        };
+        const outcome = released ? 'release-acknowledged' : await settle();
         controllerLogger.info({
           event: 'controller_capture_pending',
           outcome,

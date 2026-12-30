@@ -24,12 +24,14 @@ const providerEnvironmentToml = (provider: boolean, environmentNames: readonly s
     ? `env = { ${environmentNames.map((name) => `${quote(name)} = ${quote(`\${${trialEnvCarrier(name)}}`)}`).join(', ')} }\n`
     : '';
 
-const evaluatedInterfaceOf = (candidate: PreparedEvalCandidate): string =>
-  candidate.kind === 'plugin'
-    ? `Plugin: ${JSON.stringify(candidate.identity.name)} (${candidate.format}); skills: ${JSON.stringify(candidate.inspection.skills)}; MCP servers: ${JSON.stringify(candidate.inspection.mcp_servers)}`
-    : candidate.kind === 'cli'
-      ? `CLI executable: ${JSON.stringify(candidate.command)}`
-      : `MCP server: ${JSON.stringify(candidate.name)}`;
+const evaluatedInterfaceOf = (candidate: PreparedEvalCandidate): string => {
+  if (candidate.kind === 'plugin') {
+    return `Plugin: ${JSON.stringify(candidate.identity.name)} (${candidate.format}); skills: ${JSON.stringify(candidate.inspection.skills)}; MCP servers: ${JSON.stringify(candidate.inspection.mcp_servers)}`;
+  }
+  return candidate.kind === 'cli'
+    ? `CLI executable: ${JSON.stringify(candidate.command)}`
+    : `MCP server: ${JSON.stringify(candidate.name)}`;
+};
 
 const taskToml = ({
   candidate,

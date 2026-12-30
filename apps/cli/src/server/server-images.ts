@@ -51,6 +51,12 @@ export const readServerImages = async (packageRoot: string): Promise<ServerImage
   return manifest;
 };
 
+const releasePlatforms = new Map<string, 'linux/amd64' | 'linux/arm64'>([
+  ['linux/x86_64', 'linux/amd64'],
+  ['linux/aarch64', 'linux/arm64'],
+  ['linux/arm64', 'linux/arm64'],
+]);
+
 /** The image set for the Docker engine's own platform, which may differ from the host's. */
 export const enginePlatformImages = async (
   run: typeof runProcess,
@@ -58,12 +64,7 @@ export const enginePlatformImages = async (
 ): Promise<PlatformImages> => {
   const result = await run(['docker', 'info', '--format', '{{.OSType}}/{{.Architecture}}']);
   const engine = result.stdout.trim();
-  const platform =
-    engine === 'linux/x86_64'
-      ? 'linux/amd64'
-      : engine === 'linux/aarch64' || engine === 'linux/arm64'
-        ? 'linux/arm64'
-        : undefined;
+  const platform = releasePlatforms.get(engine);
   if (result.code !== 0 || platform === undefined) {
     throw new CliError({
       code: 'SERVER_IMAGE_PULL_FAILED',

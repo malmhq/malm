@@ -18,9 +18,7 @@ export const statusDetailExecutionSchema = z.object(executionSchema.shape).pick(
 
 const timestamp = z
   .union([z.date(), z.iso.datetime(), z.null()])
-  .transform((value) =>
-    value === null ? null : value instanceof Date ? value.toISOString() : value,
-  );
+  .transform((value) => (value instanceof Date ? value.toISOString() : value));
 export const executionAttemptStatusRowSchema = z.object({
   org_id: z.string(),
   execution_id: z.string(),

@@ -64,16 +64,19 @@ export const setupCommands = (
   const secretName = info.blocker === 'variables_missing' ? `${info.name}-sandbox` : info.name;
   const names = info.credentials.map((credential) => credential.name);
   const create = (flags: string) => `malm secrets add ${secretName} --use sandbox ${flags}`;
-  const secret =
-    names.length === 0
-      ? []
-      : names.length === 1
-        ? [create(`--from-env ${names[0] ?? ''}`)]
-        : [
-            `jq -n '{${names.map((name) => `${name}: env.${name}`).join(', ')}}' | ${create('--secret-stdin')}`,
-          ];
+  const secret = () => {
+    if (names.length === 0) {
+      return [];
+    }
+    if (names.length === 1) {
+      return [create(`--from-env ${names[0] ?? ''}`)];
+    }
+    return [
+      `jq -n '{${names.map((name) => `${name}: env.${name}`).join(', ')}}' | ${create('--secret-stdin')}`,
+    ];
+  };
   return [
-    ...secret,
+    ...secret(),
     `malm sandboxes use ${info.name}${names.length === 0 ? '' : ` --secret ${secretName}`}`,
   ];
 };

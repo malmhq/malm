@@ -124,8 +124,8 @@ describe.skipIf(!dbUrl)('saving a capture moves its files in groups', () => {
     const root = await mkdtemp(join(directory, 'trial-'));
     await mkdir(join(root, 'files'));
     const record = `trials/${trialId}/attempts/1/trial.json`;
-    const paths = bodies.map((_, index) =>
-      index < 2 ? (index ? record : 'execution.json') : `file-${String(index)}`,
+    const paths = bodies.map(
+      (_, index) => ['execution.json', record][index] ?? `file-${String(index)}`,
     );
     const manifest = controllerTrialCheckpointSchema.parse({
       ...state.manifest,

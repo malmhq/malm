@@ -214,3 +214,6 @@ export const cliErrorCodes = {
 } as const satisfies Record<string, string>;
 
 export type CliErrorCode = keyof typeof cliErrorCodes;
+
+/** Compare a received code with one declared above: a misspelled one does not compile. */
+export const isErrorCode = (code: string | undefined, expected: CliErrorCode) => code === expected;

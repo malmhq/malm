@@ -41,12 +41,12 @@ interface Scope {
   evaluationId: string;
 }
 
-const supportOf = (kind: EvidenceKind) =>
-  kind === 'trace'
-    ? ('interaction' as const)
-    : kind === 'feedback'
-      ? ('agent_reported' as const)
-      : ('recorded_result' as const);
+const supportOf = (kind: EvidenceKind) => {
+  if (kind === 'trace') {
+    return 'interaction';
+  }
+  return kind === 'feedback' ? 'agent_reported' : 'recorded_result';
+};
 
 const evidenceAdder =
   (state: State, trialId: string): Add =>

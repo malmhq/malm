@@ -132,6 +132,10 @@ export const admissionSelectionInvalid = async (
   codes: Record<RefusalKey, ApiErrorCode>,
 ) => {
   const { action, status, trials } = input;
+  const settledAttempt =
+    status === 'unknown'
+      ? sql`t.status='completed'`
+      : sql`t.status IN ('completed','failed','cancelled')`;
   const attemptAllowed =
     action === 'rerun'
       ? sql`(t.status IN ('completed','failed','cancelled') OR (t.status='unknown'
@@ -139,9 +143,7 @@ export const admissionSelectionInvalid = async (
           AND t.capture->'verified'=t.checkpoint
           AND jsonb_typeof(t.capture->'release_proof')='object'
           AND t.capture->>'release_receipt_pending'='false'))`
-      : status === 'unknown'
-        ? sql`t.status='completed'`
-        : sql`t.status IN ('completed','failed','cancelled')`;
+      : settledAttempt;
   const redaction =
     action === 'rerun' ? sql`true` : sql`t.capture->'manifest'->'redaction_checked'='true'::jsonb`;
   // The deleted rerun function never read captures: a completed attempt is eligible
