@@ -33,7 +33,7 @@ jobs:
       # Full history fetches main and every tag so the guard below can resolve
       # and verify the tag locally. Credentials are not persisted; every later
       # step is a local git operation or a package-manager call.
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/checkout@v7.0.1
         with:
           fetch-depth: 0
           persist-credentials: false
@@ -55,11 +55,11 @@ jobs:
       # Build the exact immutable commit the guard resolved, never the mutable tag.
       - run: git checkout -q "${{ steps.resolve.outputs.sha }}"
 
-      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: pnpm/action-setup@v6.1.1
         with:
           version: 11.21.0
 
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+      - uses: actions/setup-node@v7.2.0
         with:
           node-version: 22.23.5
           cache: pnpm
@@ -77,7 +77,7 @@ jobs:
       actions: read
       contents: read
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/checkout@v7.0.1
         with:
           ref: ${{ needs.release.outputs.release_sha }}
           persist-credentials: false
@@ -113,21 +113,21 @@ jobs:
       RELEASE_TAG: ${{ inputs.tag }}
       RELEASE_SHA: ${{ needs.release.outputs.release_sha }}
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/checkout@v7.0.1
         with:
           ref: ${{ needs.release.outputs.release_sha }}
           persist-credentials: false
-      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: pnpm/action-setup@v6.1.1
         with:
           version: 11.21.0
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+      - uses: actions/setup-node@v7.2.0
         with:
           node-version: 22.23.5
           cache: pnpm
       - run: |
           pnpm install --frozen-lockfile --ignore-scripts
           pnpm rebuild @asamarts/alint
-      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+      - uses: actions/download-artifact@v8.0.2
         with:
           name: server-images
           path: ${{ runner.temp }}/server-images
@@ -138,7 +138,7 @@ jobs:
           --server-images "$RUNNER_TEMP/server-images/server-images.json"
           --commit "$RELEASE_SHA"
           --output-dir "$RUNNER_TEMP/malm-release"
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+      - uses: actions/upload-artifact@v7.0.2
         with:
           name: malm-cli-release
           path: ${{ runner.temp }}/malm-release
@@ -160,14 +160,14 @@ jobs:
     env:
       RELEASE_SHA: ${{ needs.release.outputs.release_sha }}
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/checkout@v7.0.1
         with:
           ref: ${{ needs.release.outputs.release_sha }}
           persist-credentials: false
-      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: pnpm/action-setup@v6.1.1
         with:
           version: 11.21.0
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+      - uses: actions/setup-node@v7.2.0
         with:
           node-version: 22.23.5
           cache: pnpm
@@ -200,7 +200,7 @@ jobs:
             --commit "$RELEASE_SHA" \
             --output-dir "$RUNNER_TEMP/malm-release-rc"
       - if: steps.version.outputs.version != ''
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        uses: actions/upload-artifact@v7.0.2
         with:
           name: malm-cli-release-rc
           path: ${{ runner.temp }}/malm-release-rc
@@ -221,16 +221,16 @@ jobs:
       contents: read
       id-token: write
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/checkout@v7.0.1
         with:
           ref: ${{ needs.release.outputs.release_sha }}
           persist-credentials: false
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+      - uses: actions/setup-node@v7.2.0
         with:
           node-version: 22.23.5
           registry-url: https://registry.npmjs.org
       - run: npm install --global npm@11.5.1
-      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+      - uses: actions/download-artifact@v8.0.2
         with:
           name: malm-cli-release-rc
           path: ${{ runner.temp }}/malm-release-rc
@@ -264,11 +264,11 @@ jobs:
       MALM_API_ORIGIN: https://api.malmhq.com
       STATE_DIR: ${{ github.workspace }}/.release-check
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/checkout@v7.0.1
         with:
           ref: ${{ needs.release.outputs.release_sha }}
           persist-credentials: false
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+      - uses: actions/setup-node@v7.2.0
         with:
           node-version: 22.23.5
       # The released CLI drives the server, which runs the last release. The
@@ -319,17 +319,17 @@ jobs:
     steps:
       # Check out the immutable commit, never the tag, so the tag cannot move
       # between approval and publication.
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/checkout@v7.0.1
         with:
           ref: ${{ needs.release.outputs.release_sha }}
           persist-credentials: false
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+      - uses: actions/setup-node@v7.2.0
         with:
           node-version: 22.23.5
           registry-url: https://registry.npmjs.org
 
       - run: npm install --global npm@11.5.1
-      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+      - uses: actions/download-artifact@v8.0.2
         with:
           name: malm-cli-release
           path: ${{ runner.temp }}/malm-release
