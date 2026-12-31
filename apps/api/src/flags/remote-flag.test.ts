@@ -1,9 +1,11 @@
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
-import { remoteFlag } from './remote-flag.ts';
+import { flagClient, remoteFlag } from './remote-flag.ts';
 
 const service = { endpoint: 'https://flags.example.test/apps/one/', token: 'fixture-token' };
 const fetchMock = vi.fn<typeof fetch>();
-const onError = vi.fn<(error: unknown) => void>();
+const onError = vi.fn<(message: string | undefined) => void>();
+// Built after fetch is replaced: the provider keeps the fetch it finds at the start.
+const billing = () => remoteFlag(flagClient(service), 'billing', onError);
 
 beforeEach(() => {
   vi.useFakeTimers();
@@ -22,25 +24,30 @@ const answer = (body: unknown, status = 200) => {
 
 test('asks the OFREP address with the token and returns the value', async () => {
   answer({ key: 'billing', value: true, reason: 'STATIC' });
-  expect(await remoteFlag(service, 'billing', onError)()).toBe(true);
-  expect(fetchMock).toHaveBeenCalledExactlyOnceWith(
-    'https://flags.example.test/apps/one/ofrep/v1/evaluate/flags/billing',
-    expect.objectContaining({
-      method: 'POST',
-      headers: { 'content-type': 'application/json', authorization: 'Bearer fixture-token' },
-      body: '{"context":{}}',
-    }),
-  );
+  expect(await billing()()).toBe(true);
+  const request = fetchMock.mock.calls[0]?.[0];
+  expect.assert(request instanceof Request);
+  expect({
+    url: request.url,
+    method: request.method,
+    authorization: request.headers.get('authorization'),
+    body: await request.json(),
+  }).toStrictEqual({
+    url: 'https://flags.example.test/apps/one/ofrep/v1/evaluate/flags/billing',
+    method: 'POST',
+    authorization: 'Bearer fixture-token',
+    body: { context: {} },
+  });
 });
 
 test('a switched-off flag, which has no value, is off', async () => {
   answer({ key: 'billing', reason: 'DISABLED' });
-  expect(await remoteFlag(service, 'billing', onError)()).toBe(false);
+  expect(await billing()()).toBe(false);
   expect(onError).not.toHaveBeenCalled();
 });
 
 test('a change arrives after 30 seconds, and callers in between share one read', async () => {
-  const flag = remoteFlag(service, 'billing', onError);
+  const flag = billing();
   answer({ value: true });
   expect(await Promise.all([flag(), flag()])).toStrictEqual([true, true]);
   vi.advanceTimersByTime(29_999);
@@ -52,7 +59,7 @@ test('a change arrives after 30 seconds, and callers in between share one read',
 });
 
 test('a failed read is off at first, then keeps the last answer', async () => {
-  const flag = remoteFlag(service, 'billing', onError);
+  const flag = billing();
   fetchMock.mockRejectedValueOnce(new TypeError('fetch failed'));
   expect(await flag()).toBe(false);
   answer({ value: true });

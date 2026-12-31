@@ -10,7 +10,7 @@ import { mailSettings } from './auth/built-in/mail.schema.ts';
 import { socialProviderNames } from './auth/built-in/social.ts';
 import { reportBrowserAccess } from './auth/built-in/browser-session.ts';
 import { apiLogger, apiLoggerOptions } from './observability/logger.ts';
-import { remoteFlag } from './flags/remote-flag.ts';
+import { flagClient, remoteFlag } from './flags/remote-flag.ts';
 import { createTelemetry } from './observability/telemetry.ts';
 import { buildServers } from './server.ts';
 import { createObjectStore } from '@malm/object-storage';
@@ -64,10 +64,10 @@ const secrets = await loadSecretCipher(config.SECRET_KEYS_FILE);
 const claudeClient = claudeClientSettings(config);
 const billingFlag = config.OFREP_ENDPOINT
   ? remoteFlag(
-      { endpoint: config.OFREP_ENDPOINT, token: config.OFREP_TOKEN },
+      flagClient({ endpoint: config.OFREP_ENDPOINT, token: config.OFREP_TOKEN }),
       'billing',
-      (error) => {
-        apiLogger.warn({ err: error }, 'The billing flag could not be read.');
+      (reason) => {
+        apiLogger.warn({ reason }, 'The billing flag could not be read.');
       },
     )
   : () => true;

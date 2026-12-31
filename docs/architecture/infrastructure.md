@@ -15,7 +15,8 @@ loaded from, which is what a self-hosted server needs: it serves its own copy.
 ## Feature flags
 
 A flag hides or shows something without a deploy. The API asks a flag service and
-tells the web app, so no flag token reaches a browser. Any service that speaks
+tells the web app, so no flag token reaches a browser. It uses the OpenFeature SDK,
+so flags can later depend on the user or organization. Any service that speaks
 [OFREP](https://openfeature.dev/specification/appendix-c) works: set
 `OFREP_ENDPOINT` (the address before `/ofrep/v1`) and `OFREP_TOKEN` on the API.
 An answer is kept for 30 seconds. If the service fails, the last answer stays, and
