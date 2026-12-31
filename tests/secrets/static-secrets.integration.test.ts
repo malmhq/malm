@@ -338,6 +338,50 @@ test.skipIf(!dbUrl)(
 );
 
 test.skipIf(!dbUrl)(
+  'the API and the CLI refuse an OAuth address that is not an HTTPS URL and say what to choose',
+  async () => {
+    const { origin, servers } = fixture();
+    const message = 'Choose an HTTPS URL without credentials or a fragment.';
+    const directory = await mkdtemp(join(tmpdir(), 'malm-oauth-url-'));
+    try {
+      for (const field of ['issuer', 'resource']) {
+        const oauth = { type: 'oauth2', flow: 'authorization_code', [field]: 'mcp.example.com' };
+        const response = await servers.publicApi.inject({
+          method: 'POST',
+          url: `/v1/orgs/${orgA}/secrets`,
+          headers: { authorization: 'Bearer malm_synthetic-a' },
+          payload: { name: 'bad-oauth', use: 'trial', auth: oauth, destinations },
+        });
+        const body: unknown = response.json();
+        expect({ status: response.statusCode, body }).toMatchObject({
+          status: 400,
+          body: { error: { code: 'INVALID_REQUEST', message } },
+        });
+        await writeFile(join(directory, 'oauth.json'), JSON.stringify(oauth));
+        const saved = await cliIn(
+          directory,
+          origin,
+        )([
+          'secrets',
+          'add',
+          'bad-oauth',
+          '--use',
+          'trial',
+          '--destination',
+          ...destinations,
+          '--oauth-config',
+          'oauth.json',
+        ]);
+        expect(saved.code).toBe(1);
+        expect(saved.output).toContain(message);
+      }
+    } finally {
+      await rm(directory, { recursive: true, force: true });
+    }
+  },
+);
+
+test.skipIf(!dbUrl)(
   'packaged CLI saves through stdin, reuses its receipt and never writes the token locally',
   async () => {
     const { origin } = fixture();
