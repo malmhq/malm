@@ -56,7 +56,17 @@ retry of a trial is a new **attempt** with the same trial ID.
    its own container. On local Docker it starts the reviewer in a hardened
    container on the Docker daemon it mounts; on a hosted provider it runs in a sandbox of that provider through Harbor; a
    proxy adds an API key (E2B, SlashInfra), any other provider has the key delivered into the sandbox, and a plan
-   login is uploaded into the sandbox.
+   login is uploaded into the sandbox. A review starts once its trial is released
+   and does not take a `concurrency` slot: each execution has as many review slots
+   of its own as its `concurrency`, at most 8, and analyses take neither kind.
+   Trials go first, on every provider: no review starts while one of the
+   organization's trials has gone 30 seconds without a sandbox, whether the
+   provider is full or only slow. A review a full provider refuses is queued
+   again, without counting an attempt, until an hour after its first refusal (a
+   restarted controller starts that hour again); then the next try waits inside
+   the provider, and a refusal is saved as the review's error. One pass looks at
+   32 executions, so 32 or more with held reviews can hide another execution's
+   reviews.
 8. **Report.** `controller/report/` renders the report from stored results
    (`apps/evals/src/results/`); it never runs trial code or calls a model.
 9. **Analysis.** Committing a report queues one analysis, by the first agent,

@@ -1,9 +1,15 @@
 import { and, eq, sql } from 'drizzle-orm';
+import { alias } from 'drizzle-orm/pg-core';
 import type { Database, Transaction } from '../../../database/connection.ts';
 import { ApiError, canonicalJson, toJsonValue } from '@malm/contracts';
 import { controllerScopeSchema, sandboxIntentSchema, sandboxSchema } from '@malm/eval-contracts';
 import type { ControllerScope } from '@malm/eval-contracts';
-import { attempts, executions, organizations } from '../../database/tables/index.ts';
+import {
+  attempts,
+  executionRequests,
+  executions,
+  organizations,
+} from '../../database/tables/index.ts';
 import {
   controllerAttemptRowSchema,
   controllerGateRowSchema,
@@ -29,20 +35,50 @@ export const lockAttempt = async (client: Transaction, scope: ControllerScope) =
     .from(organizations)
     .where(eq(organizations.id, scope.org_id))
     .for('share');
-  const execution = await client.execute(
-    sql`SELECT e.is_materialized AND e.cancel_requested_at IS NULL AND e.status IN ('queued','preparing','running') AND r.kind IN ('submit','rerun') AS live FROM malm.executions e JOIN malm.execution_requests r ON r.org_id=e.org_id AND r.id=e.current_request_id WHERE e.org_id=${scope.org_id}::uuid AND e.id=${scope.execution_id}::uuid AND e.current_request_id=${scope.request_id}::uuid FOR UPDATE OF e`,
-  );
-  const attempts = await client.execute(
-    sql`SELECT controller_id,status,released_at,launch_intent,may_have_started AS task_may_have_started,sandbox,retention_state,capture,checkpoint,failure AS safe_failure FROM malm.attempts WHERE org_id=${scope.org_id}::uuid AND execution_id=${scope.execution_id}::uuid AND trial_id=${scope.trial_id} AND attempt=${scope.attempt} AND request_id=${scope.request_id}::uuid FOR UPDATE`,
-  );
-  if (!organization.length || !execution.rows.length || !attempts.rows.length) {
+  // Aliased so `FOR UPDATE OF` can name it: Postgres refuses a schema-qualified name there.
+  const e = alias(executions, 'e');
+  const execution = await client
+    .select({
+      live: sql<boolean>`${e.is_materialized} AND ${e.cancel_requested_at} IS NULL AND ${e.status} IN ('queued','preparing','running') AND ${executionRequests.kind} IN ('submit','rerun')`,
+    })
+    .from(e)
+    .innerJoin(
+      executionRequests,
+      and(eq(executionRequests.org_id, e.org_id), eq(executionRequests.id, e.current_request_id)),
+    )
+    .where(
+      and(
+        eq(e.org_id, scope.org_id),
+        eq(e.id, scope.execution_id),
+        eq(e.current_request_id, scope.request_id),
+      ),
+    )
+    .for('update', { of: e });
+  const attempt = await client
+    .select({
+      controller_id: attempts.controller_id,
+      status: attempts.status,
+      released_at: attempts.released_at,
+      launch_intent: attempts.launch_intent,
+      task_may_have_started: attempts.may_have_started,
+      sandbox: attempts.sandbox,
+      retention_state: attempts.retention_state,
+      capture: attempts.capture,
+      checkpoint: attempts.checkpoint,
+      // Read as plain JSON: the row schema below accepts any recorded failure.
+      safe_failure: sql<unknown>`${attempts.failure}`,
+    })
+    .from(attempts)
+    .where(attemptKey(scope))
+    .for('update');
+  if (!organization.length || !execution.length || !attempt.length) {
     throw trialScopeStale('Controller attempt identity is unavailable.');
   }
   return {
-    row: controllerAttemptRowSchema.parse(attempts.rows[0]),
+    row: controllerAttemptRowSchema.parse(attempt[0]),
     eligible:
       controllerGateRowSchema.parse(organization[0]).live &&
-      controllerGateRowSchema.parse(execution.rows[0]).live,
+      controllerGateRowSchema.parse(execution[0]).live,
   };
 };
 
@@ -56,8 +92,8 @@ export const attemptKey = (scope: ControllerScope) =>
   );
 
 /**
- * How many attempts of an execution may save evidence, and how many finished reviews may publish,
- * without a concurrency slot; also how many captures a controller runs at once.
+ * How many attempts of an execution may save evidence without a trial slot, and how many finished
+ * reviews may publish without a review slot; also how many captures a controller runs at once.
  */
 export const savingBound = 4;
 
@@ -71,26 +107,41 @@ export const slotsHeld = sql`(SELECT count(*) FILTER (WHERE NOT ${savingAttempt}
   FROM malm.attempts a WHERE a.org_id=e.org_id AND a.execution_id=e.id
     AND a.controller_id IS NOT NULL AND a.released_at IS NULL)`;
 
+/** The execution's slot limit and how many of its attempts hold one. */
+export const readTrialCapacity = async (
+  client: Transaction,
+  { org_id, execution_id }: { org_id: string; execution_id: string },
+) => {
+  // `slotsHeld` names the execution `e`.
+  const e = alias(executions, 'e');
+  const rows = await client
+    .select({
+      execution_capacity: sql`(${executionRequests.resources}->>'concurrency')::numeric`,
+      execution_held: sql`${slotsHeld}`,
+    })
+    .from(e)
+    .innerJoin(
+      executionRequests,
+      and(eq(executionRequests.org_id, e.org_id), eq(executionRequests.id, e.current_request_id)),
+    )
+    .where(and(eq(e.org_id, org_id), eq(e.id, execution_id)));
+  return controllerCapacitySchema.parse(rows[0]);
+};
+
 /** One database mark per job: a claim marks the attempt taken, and a held mark makes others skip it. */
 export const claimTrialAttempt = async (pool: Database, value: ControllerScope) => {
   const claim = controllerScopeSchema.parse(value);
   return pool.transaction(async (client) => {
     await scopeControllerSecrets(client, claim.org_id);
     const { row, eligible } = await lockAttempt(client, claim);
-    await client.execute(
-      sql`UPDATE malm.executions SET last_admission_at=clock_timestamp() WHERE org_id=${claim.org_id}::uuid AND id=${claim.execution_id}::uuid`,
-    );
+    await client
+      .update(executions)
+      .set({ last_admission_at: sql`clock_timestamp()` })
+      .where(and(eq(executions.org_id, claim.org_id), eq(executions.id, claim.execution_id)));
     if (!eligible || row.controller_id || row.status !== 'queued' || row.released_at) {
       return null;
     }
-    const capacity = controllerCapacitySchema.parse(
-      (
-        await client.execute(sql`SELECT
-      (r.resources->>'concurrency')::numeric AS execution_capacity,
-      ${slotsHeld} AS execution_held
-      FROM malm.executions e JOIN malm.execution_requests r ON r.org_id=e.org_id AND r.id=e.current_request_id WHERE e.org_id=${claim.org_id}::uuid AND e.id=${claim.execution_id}::uuid`)
-      ).rows[0],
-    );
+    const capacity = await readTrialCapacity(client, claim);
     if (capacity.execution_held >= capacity.execution_capacity) {
       return null;
     }
