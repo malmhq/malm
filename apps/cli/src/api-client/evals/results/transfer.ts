@@ -156,7 +156,7 @@ export const createDownloadOutputDirectory = async (selected: string, paths: str
     throw new CliError({
       code: 'DOWNLOAD_PATH_INVALID',
       message: `Cannot create the download directory: ${error instanceof Error ? error.message : path}`,
-      hint: 'Pass --output a directory that does not exist yet; the command creates it. Nothing was downloaded.',
+      hint: 'Pass --output a new folder under a folder you can write to. Nothing was downloaded.',
     });
   }
 };

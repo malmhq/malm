@@ -260,6 +260,31 @@ test('creates missing output parents and names an unusable destination, not a pa
   }
 });
 
+test('a transfer that fails after the folder exists is an incomplete download', async () => {
+  const directory = await mkdtemp(join(await realpath(tmpdir()), 'malm-report-'));
+  try {
+    const fixture = await analysisFixture(directory);
+    const [trial] = fixture.input.trials;
+    expect.assert(trial);
+    mockLayoutBoundary(fixture, trial, 'single');
+    boundary.artifact.mockRejectedValue(new Error('ENOSPC: no space left on device'));
+    const output = join(directory, 'download');
+
+    await expect(
+      downloadEvidence(
+        { profile: 'fixture', allowLoopbackHttp: false },
+        { execution: fixture.execution, output },
+      ),
+    ).rejects.toMatchObject({ code: 'DOWNLOAD_INCOMPLETE' });
+    const receipt: unknown = JSON.parse(
+      await readFile(join(output, '.malm-download.json'), 'utf8'),
+    );
+    expect(receipt).toMatchObject({ complete: false });
+  } finally {
+    await rm(directory, { recursive: true, force: true });
+  }
+});
+
 test('downloads a few items at a time and starts nothing after a failure', async () => {
   let inFlight = 0;
   let most = 0;
