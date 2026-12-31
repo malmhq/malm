@@ -466,10 +466,10 @@ Create each secret before you run the eval, in the web app or your own terminal 
 
 ## settings
 
-| Field         | Default | Meaning                                                                                                                                                                                   |
-| ------------- | ------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `repetitions` | 1       | Times each scenario runs per agent. Each run is a separate trial.                                                                                                                         |
-| `concurrency` | 1       | Trials at the same time. The server may lower it. Automatic reviews run beside them, up to 8 at once per execution. On one machine, start at 3 or lower: a run can hang at higher values. |
+| Field         | Default | Meaning                                                                                                                                                                                              |
+| ------------- | ------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `repetitions` | 1       | Times each scenario runs per agent. Each run is a separate trial.                                                                                                                                    |
+| `concurrency` | 1       | Trials at the same time. The server may lower it. Automatic reviews run beside them, as many at once per execution, at most 8. On one machine, start at 3 or lower: a run can hang at higher values. |
 
 Trials = scenarios × agents × repetitions.
 

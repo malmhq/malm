@@ -174,6 +174,7 @@ const providerReview = (site: SavedTrialSite, agent: SavedLaunch['agent']) => {
     directory: site.directory,
     sessionId: trial.grade_id,
     signal: run.workSignal,
+    failWhenFull: Boolean(run.action.automatic_trial_id),
   });
 };
 

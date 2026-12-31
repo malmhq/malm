@@ -148,6 +148,26 @@ const readErroredReviews = async (site: SavedTrialSite, manifest: SavedManifest,
   }
 };
 
+/** Fails a review's job so it is queued again, without counting an attempt. */
+export class ReviewRefusedForRoom extends Error {
+  constructor() {
+    super('The sandbox provider is full; the review is queued again.');
+  }
+}
+
+/** How long after it was queued a review is still retried against a full provider. */
+const reviewRoomRetryMs = 3_600_000;
+
+/** A review the full sandbox provider refused saves nothing and waits in the queue. */
+export const requireReviewRoom = (errors: readonly { explanation: string }[], queuedAt: string) => {
+  if (
+    errors.some(({ explanation }) => explanation.includes('SANDBOX_PROVIDER_QUOTA_EXCEEDED')) &&
+    Date.now() - Date.parse(queuedAt) < reviewRoomRetryMs
+  ) {
+    throw new ReviewRefusedForRoom();
+  }
+};
+
 const publishCheckpoint = async (site: SavedTrialSite, manifest: SavedManifest) => {
   const { run, trial } = site;
   const body = canonicalJson(toJsonValue(manifest));
@@ -183,8 +203,11 @@ export const publishSavedGrade = async (site: SavedTrialSite, inputs: SavedInput
   verifyControllerObservation(await inputs.observe(), manifest.files);
   await uploadNewFiles(site, inputs, manifest);
   const outcome = await verifyGrade(site, inputs, manifest);
-  const checkpoint = await publishCheckpoint(site, manifest);
   const errors = await readErroredReviews(site, manifest, outcome.grade_sha256);
+  if (run.action.automatic_trial_id) {
+    requireReviewRoom(errors, trial.created_at);
+  }
+  const checkpoint = await publishCheckpoint(site, manifest);
   const reviewer = run.reviewing ? reviewerAgent(site) : null;
   if (reviewer) {
     await recordReviewerLogin(

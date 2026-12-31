@@ -101,6 +101,7 @@ export const prepareProviderReview = async ({
   directory,
   sessionId,
   signal,
+  failWhenFull = false,
 }: {
   config: ExecutionControllerConfig;
   pool: Database;
@@ -113,6 +114,8 @@ export const prepareProviderReview = async ({
   directory: string;
   sessionId: string;
   signal: AbortSignal;
+  /** Refuse at once on a full provider instead of waiting there, for work that is queued again. */
+  failWhenFull?: boolean;
 }): Promise<{ sandbox: ProviderReviewSandbox; cleanup: () => Promise<void> }> => {
   const selection = await readControllerSandboxSelection(pool, scope.org_id);
   if (selection.provider !== provider) {
@@ -159,6 +162,7 @@ export const prepareProviderReview = async ({
       'malm.io/purpose': 'review',
       // One review per label set, so a requeue stops exactly this sandbox.
       'malm.io/review': sessionId,
+      ...(failWhenFull ? { 'malm.io/room-wait': 'none' } : {}),
     },
     ...(secret && name ? { model_secret: { name, ...modelProxyRule(secret.provider) } } : {}),
     key_file: keyFile,

@@ -833,6 +833,20 @@ class SlashInfraTest(unittest.IsolatedAsyncioTestCase):
             'code': 'SANDBOX_PROVIDER_QUOTA_EXCEEDED',
         })
 
+    def test_an_automatic_review_leaves_a_full_provider_at_once(self):
+        """The controller queues it again, so it never competes with a waiting trial."""
+        self.fake.full_times = 1
+        self.fake.snapshots = {}
+        request = self.review_request()
+        request['provider']['labels'] = {'malm.io/room-wait': 'none'}
+        result = subprocess.run(
+            self.review_command(limit=30), input=json.dumps(request),
+            capture_output=True, text=True, timeout=60,
+        )
+        self.assertEqual(result.returncode, 1, result.stderr)
+        self.assertIn('SANDBOX_PROVIDER_QUOTA_EXCEEDED', result.stderr.splitlines()[-1])
+        self.assertEqual(self.fake.creates, 1)
+
     async def test_directory_download_skips_links_and_special_files_and_lists_them(self):
         environment = self.environment()
         source = self.tmp / 'workspace'

@@ -139,6 +139,9 @@ async def run(request):
     inventory = evidence_inventory(snapshot, request['snapshot_sha256'])
     assert_environment(request['model_environment'])
     settings.read_provider_settings(request['provider'])
+    if request['provider'].get('labels', {}).get('malm.io/room-wait') == 'none':
+        # The controller queues this review again, so it never waits beside a trial.
+        settings.ROOM_WAIT_LIMIT_SEC = 0
     definition = scratch / 'definition'
     write_definition(definition, request['dockerfile'], request['files'])
     paths = TrialPaths(scratch / 'harbor')

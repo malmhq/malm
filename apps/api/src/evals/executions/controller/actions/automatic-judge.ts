@@ -119,14 +119,25 @@ export const pendingAutomaticReviews = async (
     .parse(rows.flatMap((result) => result.rows).slice(0, 32));
 };
 
-/**
- * How many reviews of one execution may hold a sandbox at once, apart from its trials' slots. A
- * full sandbox provider makes a reviewer wait for room, as it does a trial.
- */
+/** Reviews of one execution that may hold a sandbox at once: its concurrency, at most this. */
 const reviewBound = 8;
 
 /** Review `t` may still hold a sandbox; once its reviewer exits it is only publishing. */
 const reviewing = sql`(t.automatic_action->'saved'->>'active')='true'`;
+
+/**
+ * A claimed trial still without a sandbox after this long is taken to be waiting for a full
+ * provider. shortcut: a slow start also holds reviews back; record the wait itself if that shows.
+ */
+const trialWaitSeconds = 30;
+
+/** Trials go first: no new review while one of the organization's trials waits for a sandbox. */
+const trialWaiting = async (client: Transaction, orgId: string) => {
+  const waiting = await client.execute(sql`SELECT 1 FROM malm.attempts WHERE org_id=${orgId}::uuid
+    AND status='preparing' AND sandbox IS NULL AND released_at IS NULL
+    AND claimed_at < clock_timestamp() - make_interval(secs => ${trialWaitSeconds}) LIMIT 1`);
+  return waiting.rows.length > 0;
+};
 
 /** Publishing reviews count only past `savingBound`. */
 const reviewSlotsFull = async (
@@ -134,8 +145,10 @@ const reviewSlotsFull = async (
   { org_id, execution_id }: { org_id: string; execution_id: string },
 ) => {
   const held = await client.execute(sql`SELECT 1 FROM malm.trial_actions t
+    JOIN malm.executions e ON e.org_id=t.org_id AND e.id=t.execution_id
+    JOIN malm.execution_requests r ON r.org_id=e.org_id AND r.id=e.current_request_id
     WHERE t.org_id=${org_id}::uuid AND t.execution_id=${execution_id}::uuid AND t.automatic_action IS NOT NULL AND t.state IN ('queued','requested','unknown')
-    HAVING count(*) FILTER (WHERE ${reviewing}) + GREATEST(count(*) FILTER (WHERE NOT ${reviewing}) - ${savingBound}, 0) >= ${reviewBound}`);
+    HAVING count(*) FILTER (WHERE ${reviewing}) + GREATEST(count(*) FILTER (WHERE NOT ${reviewing}) - ${savingBound}, 0) >= LEAST(max((r.resources->>'concurrency')::int), ${reviewBound})`);
   return held.rows.length > 0;
 };
 
@@ -159,7 +172,11 @@ const firstClaimAllowed = async (
         AND t.native_checkpoint=a.checkpoint`);
   // A review waits unclaimed for a free review slot, so waiting spends none of its attempts.
   // A cancelled execution drains its reviews regardless.
-  return selected.rows.length > 0 && (row.cancelled || !(await reviewSlotsFull(client, scope)));
+  return (
+    selected.rows.length > 0 &&
+    (row.cancelled ||
+      !((await trialWaiting(client, scope.org_id)) || (await reviewSlotsFull(client, scope))))
+  );
 };
 
 export const claimAutomaticReviewCandidate = (

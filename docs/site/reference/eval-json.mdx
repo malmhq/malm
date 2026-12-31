@@ -191,11 +191,11 @@ Each scenario has its own `id`. Each requirement and expectation has an `id` use
 
 ### `settings`
 
-| Path                   | Type      | Required | Description                                                                                                                                                                                      |
-| ---------------------- | --------- | -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `settings`             | `object`  | No       | Trial execution settings. repetitions and concurrency default to 1. Every sandbox has an open network; settings.network is rejected. Default: `{"repetitions":1,"concurrency":1}`.               |
-| `settings.repetitions` | `integer` | No       | Times each scenario runs for every agent. Each repetition is a separate trial. Default: `1`. Must be > 0.                                                                                        |
-| `settings.concurrency` | `integer` | No       | Maximum trials that may run at the same time. The server may apply a lower limit. Automatic reviews do not count: the server runs up to 8 more at once per execution. Default: `1`. Must be > 0. |
+| Path                   | Type      | Required | Description                                                                                                                                                                                                 |
+| ---------------------- | --------- | -------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `settings`             | `object`  | No       | Trial execution settings. repetitions and concurrency default to 1. Every sandbox has an open network; settings.network is rejected. Default: `{"repetitions":1,"concurrency":1}`.                          |
+| `settings.repetitions` | `integer` | No       | Times each scenario runs for every agent. Each repetition is a separate trial. Default: `1`. Must be > 0.                                                                                                   |
+| `settings.concurrency` | `integer` | No       | Maximum trials that may run at the same time. The server may apply a lower limit. Automatic reviews do not count: the server runs as many more at once per execution, at most 8. Default: `1`. Must be > 0. |
 
 ### `scenarios`
 

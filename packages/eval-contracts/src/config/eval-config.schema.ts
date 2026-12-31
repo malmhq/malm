@@ -139,7 +139,7 @@ export const evalSettingsSchema = z
         .positive()
         .default(1)
         .describe(
-          'Maximum trials that may run at the same time. The server may apply a lower limit. Automatic reviews do not count: the server runs up to 8 more at once per execution.',
+          'Maximum trials that may run at the same time. The server may apply a lower limit. Automatic reviews do not count: the server runs as many more at once per execution, at most 8.',
         ),
     },
     {
