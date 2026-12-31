@@ -26,6 +26,16 @@ const paths = {
 export const icon = (name: keyof typeof paths): string =>
   `<svg class="icon" width="20" height="20" viewBox="0 0 256 256" fill="currentColor" aria-hidden="true">${paths[name]}</svg>`;
 
+/** How a grade looks: its style class and icon. Anything but a pass or a failure is an open question. */
+export const gradeMark = (grade: string | undefined) => {
+  if (grade === 'passed') {
+    return { style: 'pass', icon: icon('Check') };
+  }
+  return grade === 'failed'
+    ? { style: 'fail', icon: icon('X') }
+    : { style: 'issue', icon: icon('Question') };
+};
+
 // MCP mark from the approved Paper source; preserve the original logo paths.
 export const interfaceIcon = (kind: 'cli' | 'mcp' | 'plugin'): string =>
   kind === 'mcp'

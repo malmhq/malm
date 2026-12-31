@@ -80,14 +80,12 @@ type Tally = {
   total: number;
 };
 
-const unfinishedState = (status: Execution['status']): StageState =>
-  status === 'cancelled'
-    ? 'cancelled'
-    : status === 'failed' || status === 'unknown'
-      ? 'failed'
-      : status === 'completed'
-        ? 'completed'
-        : 'running';
+const unfinishedState = (status: Execution['status']): StageState => {
+  if (status === 'cancelled' || status === 'completed') {
+    return status;
+  }
+  return status === 'failed' || status === 'unknown' ? 'failed' : 'running';
+};
 
 // An unfinished stage of a settled run ends as the run did; one that never began stays not_started.
 const stageState = (execution: Execution, tally: Tally): StageState => {
@@ -95,8 +93,11 @@ const stageState = (execution: Execution, tally: Tally): StageState => {
   if (!started) {
     return execution.status === 'completed' ? 'completed' : 'not_started';
   }
+  if (open === 0 && failed === total) {
+    return 'failed';
+  }
   if (open === 0) {
-    return failed === total ? 'failed' : cancelled === total ? 'cancelled' : 'completed';
+    return cancelled === total ? 'cancelled' : 'completed';
   }
   return unfinishedState(execution.status);
 };
@@ -117,6 +118,19 @@ const reviewStage = (
   }
   const tally = { open, started: reviews.total > 0, ...reviews, total: reviews.total };
   return { state: stageState(execution, tally), ...progress };
+};
+
+const analysisStageState = (shown: AnalysisRow[], running: boolean): StageState => {
+  if (!shown.length) {
+    return 'not_started';
+  }
+  if (running) {
+    return 'running';
+  }
+  if (shown.some((row) => row.status === 'error')) {
+    return 'failed';
+  }
+  return shown.some((row) => row.status === 'cancelled') ? 'cancelled' : 'completed';
 };
 
 const buildStages = (execution: Execution, detail: Detail, analyses: AnalysisRow[]): Stages => {
@@ -140,15 +154,7 @@ const buildStages = (execution: Execution, detail: Detail, analyses: AnalysisRow
     ? analyses
     : analyses.filter((row) => row.status !== 'error');
   const analysisFailed = shown.filter((row) => row.status === 'error').length;
-  const analysisState: StageState = !shown.length
-    ? 'not_started'
-    : analysisRunning
-      ? 'running'
-      : analysisFailed
-        ? 'failed'
-        : analyses.some((row) => row.status === 'cancelled')
-          ? 'cancelled'
-          : 'completed';
+  const analysisState = analysisStageState(shown, analysisRunning);
   return {
     trials: {
       state: stageState(execution, {
@@ -236,6 +242,16 @@ const runMark = (
   return passed * 2 < total ? 'failed' : 'mixed';
 };
 
+const reviewVerdict = ({
+  failed,
+  incomplete,
+}: Detail['verdicts']): z.infer<typeof executionVerdictSchema> => {
+  if (failed > 0) {
+    return 'failed';
+  }
+  return incomplete > 0 ? 'incomplete' : 'passed';
+};
+
 /** The stage, stages, verdict, mark and failure of one execution, from its `status_detail` and analyses. */
 export const buildExecutionStatus = (
   execution: Execution,
@@ -249,14 +265,10 @@ export const buildExecutionStatus = (
     names.find((name) => !ended.has(stages[name].state)),
     stages.analysis.state === 'running',
   );
-  const { verdicts } = detail;
-  const verdict = !(ended.has(stages.review.state) || settled.has(execution.status))
-    ? null
-    : verdicts.failed > 0
-      ? ('failed' as const)
-      : verdicts.incomplete > 0
-        ? ('incomplete' as const)
-        : ('passed' as const);
+  const verdict =
+    ended.has(stages.review.state) || settled.has(execution.status)
+      ? reviewVerdict(detail.verdicts)
+      : null;
   return {
     stage,
     stages,

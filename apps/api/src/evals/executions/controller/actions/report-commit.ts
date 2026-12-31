@@ -46,18 +46,21 @@ const reportStatus = (
   action: Action,
   failedReview: boolean,
   progress: Awaited<ReturnType<typeof readTrialProgress>>,
-) =>
-  action.failure === 'saved_cancelled'
-    ? 'cancelled'
-    : action.failure === 'saved_failed' || failedReview
-      ? 'failed'
-      : progress.unknown
-        ? 'unknown'
-        : progress.failed
-          ? 'failed'
-          : progress.cancelled
-            ? 'cancelled'
-            : 'completed';
+) => {
+  if (action.failure === 'saved_cancelled') {
+    return 'cancelled';
+  }
+  if (action.failure === 'saved_failed' || failedReview) {
+    return 'failed';
+  }
+  if (progress.unknown) {
+    return 'unknown';
+  }
+  if (progress.failed) {
+    return 'failed';
+  }
+  return progress.cancelled ? 'cancelled' : 'completed';
+};
 
 const summaryFor = async (
   client: Transaction,

@@ -26,13 +26,10 @@ const resolveOutcome = (error: Error | undefined, aborted: boolean): Outcome => 
   if (parsed.success) {
     return parsed.data.code;
   }
-  return error?.name === 'AbortError'
-    ? 'aborted'
-    : error
-      ? 'failed'
-      : aborted
-        ? 'aborted'
-        : 'completed';
+  if (error) {
+    return error.name === 'AbortError' ? 'aborted' : 'failed';
+  }
+  return aborted ? 'aborted' : 'completed';
 };
 
 const observe = ({ operation, outcome, duration }: Finished) => {

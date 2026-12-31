@@ -15,12 +15,10 @@ const formatFile = async (path: string, check: boolean) => {
     if (error instanceof CliError) {
       throw error;
     }
+    const reason =
+      error instanceof Error ? error.message : 'The workflow file could not be formatted.';
     throw cliErrors.invalidArguments(
-      error instanceof SyntaxError
-        ? `${label} is not valid JSON.`
-        : error instanceof Error
-          ? error.message
-          : 'The workflow file could not be formatted.',
+      error instanceof SyntaxError ? `${label} is not valid JSON.` : reason,
     );
   }
 };

@@ -234,9 +234,9 @@ export const pluginSourceKinds: ReadonlySet<string> = new Set([
 ]);
 
 /** The commit a Git or marketplace plugin is pinned to. */
-export const pinnedCommit = (source: EvalSource) =>
-  source.kind === 'git-repository'
-    ? source.revision
-    : source.kind === 'marketplace'
-      ? source.marketplace.revision
-      : undefined;
+export const pinnedCommit = (source: EvalSource) => {
+  if (source.kind === 'git-repository') {
+    return source.revision;
+  }
+  return source.kind === 'marketplace' ? source.marketplace.revision : undefined;
+};

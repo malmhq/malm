@@ -30,8 +30,12 @@ const trialSubjects = (
   return { scenario, agent };
 };
 
-const cliCommandsFor = (target: EvalInterface) =>
-  target.kind === 'cli' ? target.command : target.kind === 'plugin' ? (target.commands ?? []) : [];
+const cliCommandsFor = (target: EvalInterface) => {
+  if (target.kind === 'cli') {
+    return target.command;
+  }
+  return target.kind === 'plugin' ? (target.commands ?? []) : [];
+};
 
 const readRecording = async (input: {
   directory: string;

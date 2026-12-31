@@ -7,10 +7,29 @@ import { requestSavedEvaluation } from './request.ts';
 import type { savedActionOptionsSchema } from './saved.schema.ts';
 
 const actions = [
-  { name: 'grade', action: 'grade' },
-  { name: 'review', action: 'judge' },
-  { name: 'rerun', action: 'rerun' },
-  { name: 'render', action: 'render' },
+  {
+    name: 'grade',
+    action: 'grade',
+    description:
+      'Grade saved evidence without rerunning tasks; the new report starts one analysis, which calls a model',
+  },
+  {
+    name: 'review',
+    action: 'judge',
+    description: 'Review unresolved saved expectations; never rerun tasks',
+  },
+  {
+    name: 'rerun',
+    action: 'rerun',
+    description:
+      'Rerun selected saved trials as new attempts; tasks may cause external side effects',
+  },
+  {
+    name: 'render',
+    action: 'render',
+    description:
+      'Regenerate a report from saved grades without changing grades; the new report starts one analysis, which calls a model',
+  },
 ] as const;
 
 const analysisNote = (action: (typeof actions)[number]['action']) =>
@@ -23,18 +42,10 @@ export const registerSavedExecutionActions = (
   account: () => z.infer<typeof accountOptionsSchema>,
   mode: () => OutputMode,
 ) => {
-  for (const { name, action } of actions) {
+  for (const { name, action, description } of actions) {
     const command = executions
       .command(name)
-      .description(
-        action === 'judge'
-          ? 'Review unresolved saved expectations; never rerun tasks'
-          : action === 'grade'
-            ? 'Grade saved evidence without rerunning tasks; the new report starts one analysis, which calls a model'
-            : action === 'render'
-              ? 'Regenerate a report from saved grades without changing grades; the new report starts one analysis, which calls a model'
-              : 'Rerun selected saved trials as new attempts; tasks may cause external side effects',
-      )
+      .description(description)
       .requiredOption('--evaluation <id>', 'Evaluation ID')
       .requiredOption('--execution <id>', 'Execution ID');
     if (action !== 'render') {

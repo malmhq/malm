@@ -36,7 +36,10 @@ export const appOrigin = `https://app.${parent}`;
 export const apiOrigin = `https://api.${parent}`;
 export const password = 'correct horse battery staple';
 
+/** Calls the server it came from, as on a self-hosted server. */
 const dist = resolve(import.meta.dirname, '../../apps/web/dist');
+/** Built for `apiOrigin`, as on its own address. */
+export const hostedDist = resolve(import.meta.dirname, '../../apps/web/.local/dist');
 const rolePassword = 'web-test-only';
 const secret = 'web-app-integration-secret-32-chars-long';
 const types: Record<string, string> = {
@@ -61,14 +64,9 @@ const selfSignedCert = (directory: string) => {
 
 const serveApp = (url: string, response: ServerResponse) => {
   const { pathname } = new URL(url, appOrigin);
-  if (pathname === '/config.json') {
-    response.setHeader('content-type', 'application/json');
-    response.end(JSON.stringify({ apiAddress: apiOrigin }));
-    return;
-  }
-  const file = join(dist, pathname);
-  const found = file.startsWith(dist) && existsSync(file) && pathname !== '/';
-  const path = found ? file : join(dist, 'index.html');
+  const file = join(hostedDist, pathname);
+  const found = file.startsWith(hostedDist) && existsSync(file) && pathname !== '/';
+  const path = found ? file : join(hostedDist, 'index.html');
   response.setHeader('content-type', types[path.slice(path.lastIndexOf('.'))] ?? 'text/plain');
   response.end(readFileSync(path));
 };
@@ -173,9 +171,19 @@ const shapeExecution = async (
 
 /**
  * A real API on a disposable Postgres with a fake SMTP server, and the built web app, both behind
- * one HTTPS listener that answers for `app.` and `api.` hosts. Run `pnpm --filter @malm/web build` first.
+ * one HTTPS listener that answers for `app.` and `api.` hosts.
  */
 export type WebAppStack = Awaited<ReturnType<typeof startWebAppStack>>;
+
+const requireBuild = (loopback?: boolean) => {
+  if (!existsSync(join(loopback ? dist : hostedDist, 'index.html'))) {
+    throw new Error(
+      loopback
+        ? 'Build the web app first: pnpm --filter @malm/web build'
+        : `Build the web app first: VITE_API_ADDRESS=${apiOrigin} pnpm --filter @malm/web build --outDir .local/dist`,
+    );
+  }
+};
 
 const freePort = async () => {
   const probe = createPlainServer();
@@ -227,9 +235,7 @@ export const startWebAppStack = async ({
   claudeClient?: NonNullable<Parameters<typeof buildServers>[0]['claudeClient']>;
   logger?: Parameters<typeof buildServers>[0]['logger'];
 } = {}) => {
-  if (!existsSync(join(dist, 'index.html'))) {
-    throw new Error('Build the web app first: pnpm --filter @malm/web build');
-  }
+  requireBuild(loopback);
   const certDirectory = mkdtempSync(join(tmpdir(), 'malm-web-cert-'));
   const database = await createSuiteDatabase('web');
   const admin = openDatabase(database.url);

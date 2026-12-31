@@ -43,6 +43,8 @@ test('nested Codex MCP calls use retained execution times without invocation rec
       ['missing', undefined, undefined, 'ungradable'],
       ['invalid', 40, 30, 'ungradable'],
     ] as const) {
+      const timing =
+        started === undefined ? {} : { started_at_ms: started, completed_at_ms: completed };
       const records = [
         { type: 'session_meta', payload: { id: 'session' } },
         { type: 'turn_context', payload: { turn_id: 'turn' } },
@@ -71,11 +73,7 @@ test('nested Codex MCP calls use retained execution times without invocation rec
             type: 'item_completed',
             thread_id: 'session',
             turn_id: 'turn',
-            ...(index === 0
-              ? { started_at_ms: 10, completed_at_ms: 20 }
-              : started === undefined
-                ? {}
-                : { started_at_ms: started, completed_at_ms: completed }),
+            ...(index === 0 ? { started_at_ms: 10, completed_at_ms: 20 } : timing),
             item: {
               type: 'McpToolCall',
               id: `exec-${String(index)}`,

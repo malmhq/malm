@@ -52,25 +52,22 @@ const releaseProofDiffers = (state: State, row: AttemptRow, proof: ReleaseProof)
   !releaseProves(proof, row.sandbox, state.sha256) ||
   Math.abs(Date.now() - Date.parse(proof.observed_at)) > 60000;
 
-const settledExecutionStatus = (counts: ReleaseCounts) =>
-  counts.unknown || counts.report_status === 'unknown'
-    ? counts.cancel_requested
-      ? 'cancelled'
-      : 'unknown'
-    : counts.failed || counts.report_status === 'failed'
-      ? 'failed'
-      : counts.cancelled || counts.report_status === 'cancelled'
-        ? 'cancelled'
-        : 'completed';
+const settledExecutionStatus = (counts: ReleaseCounts) => {
+  if (counts.unknown || counts.report_status === 'unknown') {
+    return counts.cancel_requested ? 'cancelled' : 'unknown';
+  }
+  if (counts.failed || counts.report_status === 'failed') {
+    return 'failed';
+  }
+  return counts.cancelled || counts.report_status === 'cancelled' ? 'cancelled' : 'completed';
+};
 
-const releasedExecutionStatus = (counts: ReleaseCounts) =>
-  counts.held
-    ? counts.cancel_requested
-      ? 'stopping'
-      : 'running'
-    : !counts.report_ready
-      ? 'finalizing'
-      : settledExecutionStatus(counts);
+const releasedExecutionStatus = (counts: ReleaseCounts) => {
+  if (counts.held) {
+    return counts.cancel_requested ? 'stopping' : 'running';
+  }
+  return counts.report_ready ? settledExecutionStatus(counts) : 'finalizing';
+};
 
 /** Release only after durable capture acknowledgement and observed PVC/PV absence. */
 export const releaseCapturedTrial = (

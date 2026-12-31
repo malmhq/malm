@@ -86,17 +86,10 @@ beforeEach(async () => {
       await writeFile(path, `${file}\n# The reviewer's agent CLI layer.\n`);
     }),
   ]);
-  vi.mocked(executePreparationDocker).mockImplementation((args) =>
-    Promise.resolve({
-      stdout:
-        args[1] === 'inspect'
-          ? dockerId
-          : args[0] === 'run'
-            ? `${claudeVersion} ${codexVersion} ${opencodeVersion}`
-            : '',
-      stderr: '',
-    }),
-  );
+  vi.mocked(executePreparationDocker).mockImplementation((args) => {
+    const versions = args[0] === 'run' ? `${claudeVersion} ${codexVersion} ${opencodeVersion}` : '';
+    return Promise.resolve({ stdout: args[1] === 'inspect' ? dockerId : versions, stderr: '' });
+  });
   vi.mocked(exportImage).mockImplementation(async (reference, path) => {
     await writeFile(path, archiveFor(reference), { mode: 0o600 });
     return descriptorFor(reference);

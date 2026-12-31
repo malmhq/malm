@@ -127,12 +127,12 @@ const issueCount = (issues: readonly ValidationIssue[]): number =>
   );
 
 /** A wrong value shape or discriminator indicates a branch that does not fit. */
-const branchRank = (branch: readonly ResolvedIssue[], path: readonly PropertyKey[]): number =>
-  branch.some((issue) => issue.code === 'invalid_type' && samePath(issue.path, path))
-    ? 2
-    : branch.some((issue) => issue.literal === true)
-      ? 1
-      : 0;
+const branchRank = (branch: readonly ResolvedIssue[], path: readonly PropertyKey[]): number => {
+  if (branch.some((issue) => issue.code === 'invalid_type' && samePath(issue.path, path))) {
+    return 2;
+  }
+  return branch.some((issue) => issue.literal === true) ? 1 : 0;
+};
 
 /** Unrecognized key entries: fewer means the branch recognized more of the input. */
 const unrecognizedKeyCount = (branch: readonly ResolvedIssue[]): number =>
@@ -145,12 +145,14 @@ const unrecognizedKeyCount = (branch: readonly ResolvedIssue[]): number =>
 const branchBetter = (
   branch: { rank: number; count: number; unknown: number },
   chosen: { rank: number; count: number; unknown: number },
-): boolean =>
-  branch.rank !== chosen.rank
-    ? branch.rank < chosen.rank
-    : branch.count !== chosen.count
-      ? branch.count < chosen.count
-      : branch.unknown < chosen.unknown;
+): boolean => {
+  if (branch.rank !== chosen.rank) {
+    return branch.rank < chosen.rank;
+  }
+  return branch.count === chosen.count
+    ? branch.unknown < chosen.unknown
+    : branch.count < chosen.count;
+};
 
 /**
  * Expand a plain union to the branch that best explains the input. A literal

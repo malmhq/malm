@@ -66,7 +66,8 @@ const capped = (value: string) => {
   const head = text.slice(0, reasonLimit + 1);
   const sentence = Math.max(...['. ', '! ', '? '].map((end) => head.lastIndexOf(end)));
   const word = head.lastIndexOf(' ');
-  const end = sentence > 0 ? sentence + 1 : word > 0 ? word : reasonLimit;
+  const wordEnd = word > 0 ? word : reasonLimit;
+  const end = sentence > 0 ? sentence + 1 : wordEnd;
   return { text: text.slice(0, end), cut: true };
 };
 

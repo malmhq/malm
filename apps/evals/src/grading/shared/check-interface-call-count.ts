@@ -44,15 +44,21 @@ export const checkInterfaceCallCount = (
   const exceedsBudget = confirmedCalls > maxCalls;
   const complete = observations.call_coverage === 'complete';
   const unused = complete && confirmedCalls === 0;
-  const verdict = exceedsBudget || unused ? 'fail' : complete ? 'pass' : 'ungradable';
+  const withinBudget = complete ? 'pass' : 'ungradable';
+  const verdict = exceedsBudget || unused ? 'fail' : withinBudget;
   const evidence = uniqueEvidence(observations);
-  const explanation = unused
-    ? 'Product not used: the agent made no interface calls.'
-    : exceedsBudget
-      ? `${String(confirmedCalls)} confirmed interface calls exceed the configured maximum of ${String(maxCalls)}.`
-      : complete
-        ? `${String(confirmedCalls)} confirmed interface calls are within the configured maximum of ${String(maxCalls)}.`
-        : `${String(confirmedCalls)} interface calls are confirmed, but ${coverage} call coverage cannot establish that the maximum of ${String(maxCalls)} was respected.`;
+  const explain = () => {
+    if (unused) {
+      return 'Product not used: the agent made no interface calls.';
+    }
+    if (exceedsBudget) {
+      return `${String(confirmedCalls)} confirmed interface calls exceed the configured maximum of ${String(maxCalls)}.`;
+    }
+    return complete
+      ? `${String(confirmedCalls)} confirmed interface calls are within the configured maximum of ${String(maxCalls)}.`
+      : `${String(confirmedCalls)} interface calls are confirmed, but ${coverage} call coverage cannot establish that the maximum of ${String(maxCalls)} was respected.`;
+  };
+  const explanation = explain();
   return {
     requirement_id: requirement.id,
     verdict,

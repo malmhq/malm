@@ -50,9 +50,8 @@ test('--interface cli --source writes a valid CLI starter and names the next ste
     source: { kind: 'npm', package: 'semver', version: '7.8.6' },
     requirements: ['cli', 'call-limit'],
   });
-  expect(out.next).toMatch(
-    /ask your agent.*malm-design-eval Skill.*https:\/\/docs\.malmhq\.com\/reference\/eval-json\.md/su,
-  );
+  expect(out.next).toMatch(/ask your agent.*malm-design-eval Skill/su);
+  expect(out.next).toContain('https://docs.malmhq.com/reference/eval-json.md');
 });
 
 test('--command names an executable that differs from the package name', async () => {

@@ -69,12 +69,30 @@ const reflectRule = {
   message: 'Do not use Reflect. Validate untrusted values with Zod schemas.',
 };
 
+const urlRegexRule = {
+  selector: 'Literal[regex.pattern=/https?[?]?:/]',
+  message:
+    'Do not read or check a URL with a regular expression. Use URL, or z.url() and z.hostname() in a schema.',
+};
+
 const reportCopyRule = {
   selector:
     'Literal[value=/·|&middot;|&#0*183;|&#x0*[bB]7;/], TemplateElement[value.cooked=/·|&middot;|&#0*183;|&#x0*[bB]7;/], JSXText[value=/·|&middot;|&#0*183;|&#x0*[bB]7;/]',
   message:
     'Do not use middle-dot separators in report copy. Use layout, separate labels, or a sentence.',
 };
+
+/** What database connections and transactions are called; `Map.delete` and `Set.delete` look the same to the rule. */
+const databaseNames = [
+  'admin',
+  'client',
+  'controllerDb',
+  'database',
+  'db',
+  'pool',
+  'session',
+  'tx',
+];
 
 const bareErrorRule = (message: string) => ({
   selector: "ThrowStatement > NewExpression[callee.name='Error']",
@@ -99,11 +117,14 @@ const restrictedDisables = [
   'eslint/no-warning-comments',
   'no-restricted-properties',
   'eslint/no-restricted-properties',
+  'no-nested-ternary',
+  'eslint/no-nested-ternary',
   'complexity',
   'eslint/complexity',
   'max-*',
   'eslint/max-*',
   'oxc/*',
+  'drizzle/*',
   '@eslint-community/eslint-comments/*',
 ];
 
@@ -157,6 +178,7 @@ export default defineConfig({
     'eslint-plugin-zod',
     './lint/comments-plugin.ts',
     { name: 'unicorn-js', specifier: 'eslint-plugin-unicorn' },
+    'eslint-plugin-drizzle',
   ],
   env: { builtin: true, node: true },
   ignorePatterns: [
@@ -224,8 +246,24 @@ export default defineConfig({
           restrictedTypePredicate,
           systemErrorGuardRule,
           reflectRule,
+          urlRegexRule,
         ],
       },
+    },
+    {
+      // An update or delete without a condition changes every row, in every organization.
+      files: typescriptFiles,
+      rules: {
+        'drizzle/enforce-update-with-where': ['error', { drizzleObjectName: [] }],
+        'drizzle/enforce-delete-with-where': ['error', { drizzleObjectName: databaseNames }],
+      },
+    },
+    {
+      // Older files still hold raw queries, so only a lint of changed files refuses them.
+      // Tests read the database apart from the code they check, and database/ sets it up.
+      files: process.env['LINT_CHANGED_FILES'] ? ['apps/api/src/**/*.ts'] : [],
+      excludeFiles: [...testFiles, '**/*.fixture.ts', 'apps/api/src/database/**'],
+      rules: { 'malm/no-raw-sql': ['error', databaseNames] },
     },
     {
       // Every CLI failure reaches people and agents with a stable code and a recovery hint.
@@ -237,6 +275,7 @@ export default defineConfig({
           restrictedTypePredicate,
           systemErrorGuardRule,
           reflectRule,
+          urlRegexRule,
           bareErrorRule(
             'Throw a CliError (or a cliErrors helper) with a declared code and a hint, not a bare Error.',
           ),
@@ -257,6 +296,7 @@ export default defineConfig({
           restrictedTypePredicate,
           systemErrorGuardRule,
           reflectRule,
+          urlRegexRule,
           bareErrorRule(
             'Throw an ApiError (client-visible failure) or an InvariantError (a Malm bug), not a bare Error.',
           ),
@@ -273,6 +313,7 @@ export default defineConfig({
           restrictedTypePredicate,
           systemErrorGuardRule,
           reflectRule,
+          urlRegexRule,
           bareErrorRule(
             'Throw an EvaluationError (from a catalogue entry) for a failure the user can fix, or an InvariantError for a bug in Malm, not a bare Error.',
           ),
@@ -340,6 +381,7 @@ export default defineConfig({
           restrictedTypePredicate,
           systemErrorGuardRule,
           reflectRule,
+          urlRegexRule,
           reportCopyRule,
         ],
       },
@@ -353,6 +395,7 @@ export default defineConfig({
           restrictedTypePredicate,
           systemErrorGuardRule,
           reflectRule,
+          urlRegexRule,
           reportCopyRule,
           {
             selector:
@@ -469,6 +512,9 @@ export default defineConfig({
         ],
       },
     },
-    { files: typescriptFiles, rules: { curly: ['error', 'all'] } },
+    {
+      files: typescriptFiles,
+      rules: { curly: ['error', 'all'], 'no-nested-ternary': 'error' },
+    },
   ],
 });
