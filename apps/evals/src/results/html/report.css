@@ -1576,14 +1576,11 @@ details p {
     min-width: 0;
     max-width: 100%;
   }
-  .brand:has(> h1) {
-    flex: 1 1 240px;
-    min-width: 0;
-  }
 }
 
 @media screen and (min-width: 761px) and (max-height: 520px) {
   .brand:has(> h1) {
+    flex: 1 1 240px;
     flex-wrap: nowrap;
   }
 }
