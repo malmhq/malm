@@ -292,7 +292,14 @@ test.skipIf(!dbUrl)(
     const { origin, servers } = fixture();
     const message =
       'Give an exact HTTPS origin such as https://mcp.example.com, with no path or trailing slash.';
-    const refused = ['mcp.example.com', 'https://mcp.example.com/mcp'];
+    const refused = [
+      'mcp.example.com',
+      'https://mcp.example.com/mcp',
+      'https://*.example.com',
+      'https://*',
+      'https://*.com',
+      'https://api.*.example.com',
+    ];
     const directory = await mkdtemp(join(tmpdir(), 'malm-origin-'));
     try {
       for (const address of refused) {

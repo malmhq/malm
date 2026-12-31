@@ -24,11 +24,16 @@ const urlSchema = (message: string, accepts: (url: URL, value: string) => boolea
     // `abort` keeps `new URL` below from throwing on a value that is not a URL.
     .url({ abort: true, error: message })
     .refine((value) => accepts(new URL(value), value), message);
-/** Exact HTTPS origin with no credentials; one allowed secret destination. */
+/** Exact HTTPS origin with no credentials or `*`; one allowed secret destination. */
 export const secretOriginSchema = urlSchema(
   secretOriginMessage,
+  // A URL keeps `*` in its host, but addresses are compared exactly, so it would match nothing.
   (url, value) =>
-    url.protocol === 'https:' && url.origin === value && !url.username && !url.password,
+    url.protocol === 'https:' &&
+    url.origin === value &&
+    !value.includes('*') &&
+    !url.username &&
+    !url.password,
 );
 /** HTTPS URL without embedded credentials or a fragment, for OAuth metadata and endpoints. */
 export const secretHttpsUrlSchema = urlSchema(

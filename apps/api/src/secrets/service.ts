@@ -90,7 +90,7 @@ const requireDestinations = (input: SecretCreate['input']) => {
           : `A ${input.use} secret takes no destinations; only trial secrets are sent to destination origins.`,
       hint:
         input.use === 'trial'
-          ? 'Add the secret again with --destination <https-origin> for each origin the value may be sent to.'
+          ? 'Add the secret again with --destination <https-origin> for each origin of the product the value is for.'
           : 'Add the secret again without --destination.',
     });
   }
