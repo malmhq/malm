@@ -74,8 +74,11 @@ export const apiConfigShape = z.object({
         : value,
     z.array(z.union([z.ipv4(), z.ipv6(), z.cidrv4(), z.cidrv6()])).default([]),
   ),
-  /** Cloud only: `1` shows the Billing tab in the web app. */
+  /** Cloud only: `1` shows the Billing tab in the web app, unless a flag service says otherwise. */
   BILLING_TAB: z.enum(['0', '1']).default('0'),
+  /** Optional flag service that speaks OFREP, and its bearer token. */
+  OFREP_ENDPOINT: blankIsUnset(z.url({ protocol: /^https?$/u })),
+  OFREP_TOKEN: blankIsUnset(z.string().min(1)),
   API_HOST: z.string().default('127.0.0.1'),
   API_PORT: z.coerce.number().int().min(1).max(65535).default(3100),
   API_PRIVATE_HOST: z.string().default('127.0.0.1'),

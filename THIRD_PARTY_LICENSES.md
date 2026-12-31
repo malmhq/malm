@@ -58,6 +58,10 @@ Not covered yet: advisories for Python packages, unpinned transitive Python depe
 | apps/api/deployment | @lukeed/ms | 2.0.2 | MIT |
 | apps/api/deployment | @noble/ciphers | 2.4.0 | MIT |
 | apps/api/deployment | @noble/hashes | 2.4.0 | MIT |
+| apps/api/deployment | @openfeature/core | 1.12.0 | Apache-2.0 |
+| apps/api/deployment | @openfeature/ofrep-core | 2.3.0 | Apache-2.0 |
+| apps/api/deployment | @openfeature/ofrep-provider | 0.2.5 | Apache-2.0 |
+| apps/api/deployment | @openfeature/server-sdk | 1.23.0 | Apache-2.0 |
 | apps/api/deployment | @opentelemetry/api | 1.10.0 | Apache-2.0 |
 | apps/api/deployment | @opentelemetry/configuration | 0.301.2 | Apache-2.0 |
 | apps/api/deployment | @opentelemetry/context-async-hooks | 3.1.1 | Apache-2.0 |
@@ -453,6 +457,10 @@ Not covered yet: advisories for Python packages, unpinned transitive Python depe
 | pnpm workspace | @malmhq/design-system | 0.7.0 | Apache-2.0 |
 | pnpm workspace | @noble/ciphers | 2.4.0 | MIT |
 | pnpm workspace | @noble/hashes | 2.4.0 | MIT |
+| pnpm workspace | @openfeature/core | 1.12.0 | Apache-2.0 |
+| pnpm workspace | @openfeature/ofrep-core | 2.3.0 | Apache-2.0 |
+| pnpm workspace | @openfeature/ofrep-provider | 0.2.5 | Apache-2.0 |
+| pnpm workspace | @openfeature/server-sdk | 1.23.0 | Apache-2.0 |
 | pnpm workspace | @opentelemetry/api | 1.10.0 | Apache-2.0 |
 | pnpm workspace | @opentelemetry/configuration | 0.301.2 | Apache-2.0 |
 | pnpm workspace | @opentelemetry/context-async-hooks | 3.1.1 | Apache-2.0 |
