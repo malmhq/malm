@@ -2,7 +2,7 @@ import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { parseJson } from '@malm/contracts';
 import type { z } from 'zod';
-import { privateCredentialsFolder } from '../credentials/lock.ts';
+import { withCredentialProfileLock } from '../credentials/lock.ts';
 import { writeFileAtomic } from '../files.ts';
 import { malmHome } from '../home.ts';
 import { formatJson } from '../json.ts';
@@ -17,18 +17,24 @@ const readRecords = (): Promise<z.infer<typeof rememberedServersSchema>> =>
     .then((text) => rememberedServersSchema.parse(parseJson(text)))
     .catch(() => ({}));
 
+// One change at a time: logins for two profiles at once would otherwise drop one record.
 const saveRecord = async (
   profile: string,
   record: { origin: string; chosen_at: string } | undefined,
 ) => {
-  const { [profile]: previous, ...others } = await readRecords();
-  if (record !== undefined || previous !== undefined) {
-    await privateCredentialsFolder();
-    await writeFileAtomic(
-      recordsPath(),
-      formatJson(record === undefined ? others : { ...others, [profile]: record }),
-    );
+  // Nothing to forget needs no lock, so a read-only folder can still sign in to the local server.
+  if (record === undefined && (await readRecords())[profile] === undefined) {
+    return;
   }
+  await withCredentialProfileLock(recordsPath(), async () => {
+    const { [profile]: previous, ...others } = await readRecords();
+    if (record !== undefined || previous !== undefined) {
+      await writeFileAtomic(
+        recordsPath(),
+        formatJson(record === undefined ? others : { ...others, [profile]: record }),
+      );
+    }
+  });
 };
 
 /** Remember the server a successful login chose. */

@@ -130,7 +130,8 @@ export const assertCredentialStoreUsable = async (): Promise<void> => {
     await privateCredentialsFolder();
     await readLogins();
     await writeFileAtomic(probe, '');
-    await rm(probe);
+    // Another command's probe has the same name and may have removed it first.
+    await rm(probe, { force: true });
   } catch (error) {
     if (error instanceof CliError) {
       throw error;
