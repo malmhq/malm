@@ -27,10 +27,10 @@ const relation = (before: CallOrdering[] = [], after: CallOrdering[] = []) => {
         .map((b) => pairRelation(a, b)),
     ),
   );
-  if (facts.has('before') && facts.has('not-before')) {
-    return 'unknown';
+  if (facts.has('before')) {
+    return facts.has('not-before') ? 'unknown' : 'before';
   }
-  return facts.has('before') ? 'before' : facts.has('not-before') ? 'not-before' : 'unknown';
+  return facts.has('not-before') ? 'not-before' : 'unknown';
 };
 
 type Candidate = {
@@ -182,11 +182,8 @@ export const checkCallSequence = (
   });
   const proven = chain(steps, false);
   const possible = proven.complete ? proven : chain(steps, true);
-  const verdict = proven.complete
-    ? 'pass'
-    : state.uncertain || possible.complete
-      ? 'ungradable'
-      : 'fail';
+  const unproven = state.uncertain || possible.complete ? 'ungradable' : 'fail';
+  const verdict = proven.complete ? 'pass' : unproven;
   return {
     requirement_id: requirement.id,
     verdict,

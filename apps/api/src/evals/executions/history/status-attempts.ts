@@ -92,24 +92,27 @@ const noStartUnconfirmed = (attempt: Attempt) =>
   noStart(attempt) &&
   controllerNoStartProofSchema.parse(attempt.safe_failure).placement === 'unconfirmed';
 
+const failureCause = (attempt: Attempt) => {
+  const noStartProof = controllerNoStartProofSchema.safeParse(attempt.safe_failure);
+  if (noStartProof.success) {
+    return noStartProof.data.cause ?? controllerLaunchAbandonedCause;
+  }
+  if (controllerInterruptionSchema.safeParse(attempt.safe_failure).success) {
+    return {
+      code: 'CONTROLLER_TASK_INTERRUPTED',
+      message: 'The controller lost the runtime after the task may have started.',
+      next: 'Inspect the captured evidence for this trial, then retry the execution if its outcome is still needed.',
+    };
+  }
+  return controllerTrialExecutionFailureSchema.safeParse(attempt.safe_failure).data?.cause;
+};
+
 /** The recorded cause of one terminal launch or trial failure; a lost cause still names itself. */
 export const trialFailure = (attempt: Attempt) => {
   if (!['failed', 'unknown'].includes(attempt.status)) {
     return undefined;
   }
-  const noStart = controllerNoStartProofSchema.safeParse(attempt.safe_failure);
-  const execution = controllerTrialExecutionFailureSchema.safeParse(attempt.safe_failure);
-  const cause = noStart.success
-    ? (noStart.data.cause ?? controllerLaunchAbandonedCause)
-    : controllerInterruptionSchema.safeParse(attempt.safe_failure).success
-      ? {
-          code: 'CONTROLLER_TASK_INTERRUPTED',
-          message: 'The controller lost the runtime after the task may have started.',
-          next: 'Inspect the captured evidence for this trial, then retry the execution if its outcome is still needed.',
-        }
-      : execution.success
-        ? execution.data.cause
-        : undefined;
+  const cause = failureCause(attempt);
   return cause
     ? controllerTrialFailureSchema.parse({
         trial_id: attempt.trial_id,
@@ -133,35 +136,42 @@ const releaseState = (
   attempt: Attempt,
   pending: boolean,
   notStarted: boolean,
-): Classification['release'] =>
-  attempt.released_at === null
-    ? 'unreleased'
-    : pending
-      ? 'pending_receipt'
-      : releasedUnverified(attempt, pending) || noStartUnconfirmed(attempt)
-        ? 'released_unverified'
-        : verifiedRelease(attempt, pending)
-          ? 'verified'
-          : notStarted
-            ? 'not_started'
-            : 'unverified';
+): Classification['release'] => {
+  if (attempt.released_at === null) {
+    return 'unreleased';
+  }
+  if (pending) {
+    return 'pending_receipt';
+  }
+  if (releasedUnverified(attempt, pending) || noStartUnconfirmed(attempt)) {
+    return 'released_unverified';
+  }
+  if (verifiedRelease(attempt, pending)) {
+    return 'verified';
+  }
+  return notStarted ? 'not_started' : 'unverified';
+};
 
-const waitState = (attempt: Attempt, applied: boolean): Classification['wait'] =>
-  attempt.controller_id === null || attempt.released_at !== null
-    ? null
-    : applied
-      ? 'release'
-      : attempt.task_may_have_started && !['preparing', 'running'].includes(attempt.status)
-        ? 'capture'
-        : null;
+const waitState = (attempt: Attempt, applied: boolean): Classification['wait'] => {
+  if (attempt.controller_id === null || attempt.released_at !== null) {
+    return null;
+  }
+  if (applied) {
+    return 'release';
+  }
+  return attempt.task_may_have_started && !['preparing', 'running'].includes(attempt.status)
+    ? 'capture'
+    : null;
+};
 
 const classified = (attempt: Attempt): Classification => {
   const notStarted = noStart(attempt);
   const pending = attempt.release_receipt_pending === 'true';
   const applied = attempt.capture_state === 'applied';
+  const uncaptured = attempt.task_may_have_started ? 'pending' : 'unavailable';
   return {
     stage: trialStage(attempt),
-    capture: applied ? 'complete' : attempt.task_may_have_started ? 'pending' : 'unavailable',
+    capture: applied ? 'complete' : uncaptured,
     release: releaseState(attempt, pending, notStarted),
     wait: waitState(attempt, applied),
     capturedAt: applied ? attempt.capture_checkpoint_applied_at : null,

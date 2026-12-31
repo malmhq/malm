@@ -60,8 +60,8 @@ const assertPinnedLocation = (issue: MtestSnapshotIssue) => {
 };
 
 const sortedUniqueLabels = (issue: MtestSnapshotIssue) => {
-  const labels = [...issue.labels.nodes].sort((left, right) =>
-    left.id < right.id ? -1 : left.id > right.id ? 1 : 0,
+  const labels = [...issue.labels.nodes].sort(
+    (left, right) => Number(left.id > right.id) - Number(left.id < right.id),
   );
   if (new Set(labels.map((label) => label.id)).size !== labels.length) {
     throw graphqlError('Linear returned duplicate label ids.');

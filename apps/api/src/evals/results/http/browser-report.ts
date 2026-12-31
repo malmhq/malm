@@ -139,19 +139,10 @@ const sendReportErrorPage = (reply: FastifyReply, status: 404 | 503) =>
  * Anything else, and any non-browser caller, gets the original error.
  */
 const sendReportFailure = (request: FastifyRequest, reply: FastifyReply, error: unknown) => {
-  if (!acceptsHtml(request.headers.accept)) {
+  if (!acceptsHtml(request.headers.accept) || !(error instanceof ApiError)) {
     throw error;
   }
-  const status =
-    error instanceof ApiError && error.status === 503
-      ? 503
-      : error instanceof ApiError
-        ? 404
-        : null;
-  if (status === null) {
-    throw error;
-  }
-  return sendReportErrorPage(reply, status);
+  return sendReportErrorPage(reply, error.status === 503 ? 503 : 404);
 };
 
 /**

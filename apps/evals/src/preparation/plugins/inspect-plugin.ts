@@ -103,9 +103,8 @@ const parseManifest = (
       sources.pkg ?? { name: basename(entry ?? '', extname(entry ?? '')) },
     );
   }
-  return pluginManifestSchema.parse(
-    format === 'claude' ? sources.claude : format === 'codex' ? sources.codex : sources.portable,
-  );
+  const unclaimed = format === 'codex' ? sources.codex : sources.portable;
+  return pluginManifestSchema.parse(format === 'claude' ? sources.claude : unclaimed);
 };
 
 type Manifest = ReturnType<typeof parseManifest>;

@@ -9,11 +9,10 @@ export const createCheckFinding = (
   observation: CheckFinding['observation'],
   comparisons: Comparison[],
 ): CheckFinding => {
-  const verdict = comparisons.some((item) => item.verdict === 'fail')
-    ? 'fail'
-    : comparisons.some((item) => item.verdict === 'ungradable') || comparisons.length === 0
-      ? 'ungradable'
-      : 'pass';
+  const has = (verdict: Comparison['verdict']) =>
+    comparisons.some((item) => item.verdict === verdict);
+  const unfailed = has('ungradable') || comparisons.length === 0 ? 'ungradable' : 'pass';
+  const verdict = has('fail') ? 'fail' : unfailed;
   const evidence = comparisons
     .flatMap((item) => item.evidence)
     .filter(

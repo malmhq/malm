@@ -8,7 +8,7 @@ import {
 import { renderCheckDetails } from './render-requirement-details.ts';
 import { renderMarkdown } from '../render-markdown.ts';
 import { renderAgentFeedback, renderExpectationReviews } from './render-agent-feedback.ts';
-import { icon, interfaceIcon } from '../icons.ts';
+import { gradeMark, icon, interfaceIcon } from '../icons.ts';
 import { renderAttemptMenu } from './render-scenario-table.ts';
 
 type TrialDetailContext = {
@@ -44,8 +44,7 @@ const taskTime = (entry: ReportTrial) => {
   return seconds == null ? 'Unavailable' : `${seconds.toFixed(1)} s`;
 };
 
-const resultIcon = (entry: ReportTrial) =>
-  icon(entry.result === 'passed' ? 'Check' : entry.result === 'failed' ? 'X' : 'Question');
+const resultIcon = (entry: ReportTrial) => gradeMark(entry.result).icon;
 
 const renderMetadata = (entry: ReportTrial, context: TrialDetailContext) => {
   const { trial } = entry;
@@ -61,12 +60,14 @@ const renderMetadata = (entry: ReportTrial, context: TrialDetailContext) => {
     </div>`;
 };
 
-const planRerunNote = (entry: ReportTrial) =>
-  entry.auth_method === 'claude-plan'
-    ? 'Plan executions cannot be rerun from the hosted service. Rerun on a local Malm server with the Claude plan added: <code>malm --profile local eval execute --evaluation &lt;evaluation_id&gt;</code>'
-    : entry.auth_method === 'opencode-go-plan'
-      ? 'Plan executions cannot be rerun from the hosted service. Rerun on a local Malm server with the OpenCode Go plan added: <code>malm --profile local eval execute --evaluation &lt;evaluation_id&gt;</code>'
-      : 'Plan executions cannot be rerun from the hosted service. No supported rerun path exists for this plan.';
+const planRerunNote = (entry: ReportTrial) => {
+  if (entry.auth_method === 'claude-plan') {
+    return 'Plan executions cannot be rerun from the hosted service. Rerun on a local Malm server with the Claude plan added: <code>malm --profile local eval execute --evaluation &lt;evaluation_id&gt;</code>';
+  }
+  return entry.auth_method === 'opencode-go-plan'
+    ? 'Plan executions cannot be rerun from the hosted service. Rerun on a local Malm server with the OpenCode Go plan added: <code>malm --profile local eval execute --evaluation &lt;evaluation_id&gt;</code>'
+    : 'Plan executions cannot be rerun from the hosted service. No supported rerun path exists for this plan.';
+};
 
 const quote = (value: string) => `'${value.replaceAll("'", "'\"'\"'")}'`;
 

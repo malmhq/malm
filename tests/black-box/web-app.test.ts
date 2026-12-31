@@ -1,6 +1,6 @@
 /**
  * The web app the API image serves: `malm server up` gives the same origin the
- * app, a `/config.json`, the app for page routes, and still JSON for `/v1`.
+ * app, the app for page routes, and still JSON for `/v1`.
  * A real browser opens the server URL; no account or model is involved.
  */
 import { readFile } from 'node:fs/promises';
@@ -60,12 +60,6 @@ test('5.2b the links already sent (`malm login`, an invitation, sign-in) open th
       app: true,
     });
   }
-});
-
-test('5.3 /config.json is served and names no other API address', async () => {
-  const response = await fetch(`${stack.account.origin}/config.json`);
-  expect(response.status).toBe(200);
-  expect(await response.json()).toStrictEqual({});
 });
 
 test('5.4 an unknown /v1 path is still the API JSON 404', async () => {

@@ -41,6 +41,13 @@ const reason = ({ agent, text, url }: Reason) => (
   </>
 );
 
+const blockStyle = (index: number, at: number) => {
+  if (at) {
+    return styles.nextCheck;
+  }
+  return index ? styles.next : {};
+};
+
 /*
  * Every block is a direct child of the page: the library mislays a held block that is nested.
  * A reason is at most 1500 characters, so a block always fits on a page.
@@ -48,11 +55,7 @@ const reason = ({ agent, text, url }: Reason) => (
 const scenarioBlocks = ({ scenario, checks }: ReportData['failures'][number], index: number) =>
   checks.flatMap(({ name, reasons: [first, ...rest] }, at) => [
     // The headings travel with the first reason, so none is alone at the foot of a page.
-    <View
-      key={`${scenario}/${name}`}
-      wrap={false}
-      style={at ? styles.nextCheck : index ? styles.next : {}}
-    >
+    <View key={`${scenario}/${name}`} wrap={false} style={blockStyle(index, at)}>
       {index === 0 && at === 0 ? <Heading>Failures</Heading> : null}
       {at === 0 ? (
         <View style={styles.scenario}>

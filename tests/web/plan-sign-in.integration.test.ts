@@ -433,7 +433,7 @@ test.skipIf(!dbUrl)('an admin signs in to the plan in the app', async () => {
   reset();
   const renewed = page.waitForEvent('popup');
   await page.getByRole('button', { name: 'Reconnect' }).click();
-  await (await renewed).waitForURL(/^https:\/\/opencode\.ai\//u);
+  await (await renewed).waitForURL(({ origin }) => origin === 'https://opencode.ai');
   await dialog.getByText('WDJB-MJHT').waitFor();
   expect(await dialog.getByRole('button', { name: 'Back' }).count()).toBe(0);
 

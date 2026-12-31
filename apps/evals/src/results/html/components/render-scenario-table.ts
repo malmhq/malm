@@ -1,7 +1,7 @@
 import { agentModelLabel, median } from '@malm/eval-contracts';
 import { summarizeScenarioResults } from '../../../grading/shared/summarize-scenario-results.ts';
 import { scenarioResultLabel } from '../../../grading/shared/scenario-result.ts';
-import { icon } from '../icons.ts';
+import { gradeMark, icon } from '../icons.ts';
 const resultIcons = {
   passed: 'Check',
   failed: 'X',
@@ -43,7 +43,7 @@ export const renderAttemptMenu = (trials: ReportTrial[], id: string, groupId?: s
   `<div popover class="attempt-menu" id="${html(id)}" aria-label="Choose trial">${trials
     .map(
       ({ trial, result }) =>
-        `<button type="button" ${groupId ? `data-detail="${html(groupId)}" data-open-attempt` : 'data-select-attempt'}="${html(trial.trial_id)}"><span>Trial ${html(trial.repetition)}</span><span class="${result === 'passed' ? 'pass' : result === 'failed' ? 'fail' : 'issue'}">${html(scenarioResultLabel[result])}</span></button>`,
+        `<button type="button" ${groupId ? `data-detail="${html(groupId)}" data-open-attempt` : 'data-select-attempt'}="${html(trial.trial_id)}"><span>Trial ${html(trial.repetition)}</span><span class="${gradeMark(result).style}">${html(scenarioResultLabel[result])}</span></button>`,
     )
     .join('')}</div>`;
 

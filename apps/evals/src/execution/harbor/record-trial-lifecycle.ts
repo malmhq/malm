@@ -19,20 +19,29 @@ type LifecycleSelection = {
   agentIndexes?: number[] | undefined;
 };
 
-const matchesQueuedTrial = (
+const matchesAgent = (
   entry: TrialRecord,
   event: StartedEvent,
   { selectedTrialIds, agentIndexes }: LifecycleSelection,
+): boolean => {
+  if (agentIndexes) {
+    return entry.coding_agent_index === agentIndexes[event.coding_agent_index];
+  }
+  return selectedTrialIds
+    ? event.coding_agent_index === 0
+    : entry.coding_agent_index === event.coding_agent_index;
+};
+
+const matchesQueuedTrial = (
+  entry: TrialRecord,
+  event: StartedEvent,
+  selection: LifecycleSelection,
 ): boolean =>
   entry.status === 'queued' &&
   entry.trial_id === event.trial_id &&
   entry.attempt === event.attempt &&
   entry.scenario_id === event.scenario_id &&
-  (agentIndexes
-    ? entry.coding_agent_index === agentIndexes[event.coding_agent_index]
-    : selectedTrialIds
-      ? event.coding_agent_index === 0
-      : entry.coding_agent_index === event.coding_agent_index);
+  matchesAgent(entry, event, selection);
 
 const startTrial = (
   trials: TrialRecord[],

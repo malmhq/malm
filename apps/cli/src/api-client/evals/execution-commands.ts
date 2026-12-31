@@ -193,6 +193,28 @@ const registerExecutionShow = (executions: Command, context: EvaluationCommandCo
     });
 };
 
+const cancellationSummary = (
+  result: Awaited<ReturnType<typeof cancelExecution>>,
+  execution: string,
+) => {
+  if (result.cancellation_recorded) {
+    return {
+      title: 'Cancellation recorded',
+      next: `Run malm execution show ${execution} --watch until the execution is terminal.`,
+    };
+  }
+  if (result.analysis_cancel_requested) {
+    return {
+      title: 'Analysis cancellation recorded',
+      next: `Run malm execution show ${execution} to see the analysis settle as cancelled.`,
+    };
+  }
+  return {
+    title: 'Execution already terminal',
+    next: `Run malm execution results ${execution} to read the finished execution.`,
+  };
+};
+
 const registerExecutionCancel = (
   executions: Command,
   { account, mode }: EvaluationCommandContext,
@@ -204,17 +226,8 @@ const registerExecutionCancel = (
     .action(async (execution: string) => {
       const result = await cancelExecution(account(), { execution });
       printResult(result, mode(), {
-        title: result.cancellation_recorded
-          ? 'Cancellation recorded'
-          : result.analysis_cancel_requested
-            ? 'Analysis cancellation recorded'
-            : 'Execution already terminal',
+        ...cancellationSummary(result, execution),
         fields: [['Status', result.execution.status]],
-        next: result.cancellation_recorded
-          ? `Run malm execution show ${execution} --watch until the execution is terminal.`
-          : result.analysis_cancel_requested
-            ? `Run malm execution show ${execution} to see the analysis settle as cancelled.`
-            : `Run malm execution results ${execution} to read the finished execution.`,
       });
     });
 };

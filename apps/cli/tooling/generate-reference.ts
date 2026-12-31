@@ -17,7 +17,7 @@ const repoRoot = fileURLToPath(new URL('../../../', import.meta.url));
 const byName = (left: { name(): string }, right: { name(): string }): number => {
   const leftName = left.name();
   const rightName = right.name();
-  return leftName < rightName ? -1 : leftName > rightName ? 1 : 0;
+  return Number(leftName > rightName) - Number(leftName < rightName);
 };
 
 const descriptionParagraphs = (value: string): string[] =>

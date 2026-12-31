@@ -28,6 +28,9 @@ export const renderBundleAnalysis = async (
       'utf8',
     ),
   ]);
+  const note = summary
+    ? null
+    : 'Comparison of retained execution snapshots. Tasks, agents and original grading policies may differ; this is not a controlled experiment.';
   const rendered = renderAnalysis(
     {
       execution_id: record.analysis_id,
@@ -35,12 +38,7 @@ export const renderBundleAnalysis = async (
         status: record.status === 'completed' ? 'ready' : 'failed',
         result: record.status === 'completed' ? record : null,
         last_attempt: { analysis_id: record.analysis_id, status: record.status },
-        reason:
-          record.status === 'completed'
-            ? summary
-              ? null
-              : 'Comparison of retained execution snapshots. Tasks, agents and original grading policies may differ; this is not a controlled experiment.'
-            : record.message,
+        reason: record.status === 'completed' ? note : record.message,
       },
     },
     [],

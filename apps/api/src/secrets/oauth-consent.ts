@@ -132,13 +132,16 @@ export const beginAuthorization = async (request: GrantRequest, actor?: OAuthAct
   return startBrowserAuthorization(request, grant, actor);
 };
 
-const slowDownSeconds = (error: unknown) =>
-  error instanceof oauth.ResponseBodyError &&
-  ['authorization_pending', 'slow_down'].includes(error.error)
-    ? error.error === 'slow_down'
-      ? 5
-      : 0
-    : undefined;
+const slowDownSeconds = (error: unknown) => {
+  if (!(error instanceof oauth.ResponseBodyError)) {
+    return undefined;
+  }
+  if (error.error === 'slow_down') {
+    return 5;
+  }
+  return error.error === 'authorization_pending' ? 0 : undefined;
+};
+
 const pollDeviceCode = async (
   { dependencies, persist }: GrantRequest,
   grant: Grant,

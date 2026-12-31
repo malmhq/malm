@@ -109,10 +109,10 @@ const resultSource = (context: Evidence) =>
   context.source ? { result_source: context.source } : {};
 
 export const verdictExitCode = (check: boolean | undefined, verdict: Verdict) => {
-  if (!check) {
+  if (!check || verdict === 'passed') {
     return 0;
   }
-  return verdict === 'passed' ? 0 : verdict === 'failed' ? 2 : 3;
+  return verdict === 'failed' ? 2 : 3;
 };
 
 export const assertExpectedAction = (

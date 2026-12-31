@@ -35,8 +35,12 @@ export type CommandContext = {
 };
 
 /** What the command output says about the email: sent, did not go out, or mail is off. */
-export const mailStatus = (sent: boolean | undefined): MailStatus =>
-  sent === undefined ? 'off' : sent ? 'sent' : 'failed';
+export const mailStatus = (sent: boolean | undefined): MailStatus => {
+  if (sent === undefined) {
+    return 'off';
+  }
+  return sent ? 'sent' : 'failed';
+};
 
 export const rolesIn = (role: string) => role.split(',').map((part) => part.trim());
 

@@ -101,14 +101,15 @@ describe('server down on Docker Compose', () => {
 
   test('deletes the recorded Malm images and counts only what is gone', async () => {
     await installed();
-    const { calls, run } = runner((argv) =>
-      argv.slice(0, 3).join(' ') === 'docker image inspect'
-        ? { stdout: '1000000000\n' }
-        : argv.slice(0, 3).join(' ') === 'docker image rm' &&
-            argv.at(-1) === releaseDigests.controller
-          ? { code: 1, stderr: 'image is being used by a running container' }
-          : {},
-    );
+    const { calls, run } = runner((argv) => {
+      const command = argv.slice(0, 3).join(' ');
+      if (command === 'docker image inspect') {
+        return { stdout: '1000000000\n' };
+      }
+      return command === 'docker image rm' && argv.at(-1) === releaseDigests.controller
+        ? { code: 1, stderr: 'image is being used by a running container' }
+        : {};
+    });
     const result = await serverDown({ removeImages: true }, { run });
 
     expect(imageRmCalls(calls).map((argv) => argv.at(-1))).toStrictEqual([

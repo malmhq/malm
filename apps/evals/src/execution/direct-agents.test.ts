@@ -26,12 +26,11 @@ test('all agents use native provider configuration', () => {
     const direct = configureEvaluationAgent(agent);
     expect(direct.agent.kwargs['direct_credential']).toStrictEqual({
       source: 'SELECTED_KEY',
-      target:
-        kind === 'claude'
-          ? 'ANTHROPIC_API_KEY'
-          : kind === 'codex'
-            ? 'OPENAI_API_KEY'
-            : 'DEEPSEEK_API_KEY',
+      target: {
+        claude: 'ANTHROPIC_API_KEY',
+        codex: 'OPENAI_API_KEY',
+        opencode: 'DEEPSEEK_API_KEY',
+      }[kind],
     });
     expect(JSON.stringify(direct.agent).includes('http://mcp-forwarder')).toStrictEqual(false);
     expect(JSON.stringify(direct.agent).includes('ENABLE_TOOL_SEARCH')).toStrictEqual(false);

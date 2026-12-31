@@ -16,11 +16,10 @@ export const createTraceValueRedactor = (secrets: string[]) => {
           parsed,
           (key, item: RuntimeValue) => {
             const parsedItem = runtimeValueSchema.parse(item);
-            return sensitiveKeyPattern.test(key)
-              ? EVALUATION_REDACTION_TEXT
-              : typeof parsedItem === 'string'
-                ? redactString(parsedItem)
-                : parsedItem;
+            if (sensitiveKeyPattern.test(key)) {
+              return EVALUATION_REDACTION_TEXT;
+            }
+            return typeof parsedItem === 'string' ? redactString(parsedItem) : parsedItem;
           },
           2,
         );

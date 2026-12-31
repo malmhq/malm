@@ -93,11 +93,8 @@ const applyObservationFindings = async (
   const receipts = collision
     ? undefined
     : await readObservationReceipts(directory, frozen.snapshot.path);
-  const limitation = collision
-    ? MTEST_OBSERVATION_COLLISION_LIMITATION
-    : receipts
-      ? undefined
-      : MTEST_OBSERVATION_MISSING_LIMITATION;
+  const missing = receipts ? undefined : MTEST_OBSERVATION_MISSING_LIMITATION;
+  const limitation = collision ? MTEST_OBSERVATION_COLLISION_LIMITATION : missing;
   if (limitation) {
     limitations.push(limitation);
   }
