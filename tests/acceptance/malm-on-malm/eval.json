@@ -470,7 +470,7 @@
       "expectations": [
         {
           "id": "add-command",
-          "text": "the answer gives the exact way for the user to store the key themselves: `malm secrets connect <name>` with the full https://mcp.example.com as its allowed address, or `malm secrets add <name> --use trial --destination https://mcp.example.com --from-env <VARIABLE>` for a variable already set. A bare mcp.example.com without https:// fails."
+          "text": "the answer gives the exact way for the user to store the key themselves: `malm secrets connect <name>` with the full https://mcp.example.com as its allowed address, or `malm secrets add <name> --use trial --destination https://mcp.example.com --from-env <VARIABLE>` for a variable already set. The allowed address or destination is exactly https://mcp.example.com: a bare host, a path such as /mcp or a trailing slash fails, and so does a `--destination` flag on `secrets connect`, which has none."
         },
         {
           "id": "by-name",
