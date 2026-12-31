@@ -303,11 +303,15 @@ describe.skipIf(!dbUrl)('trial concurrency through PostgreSQL', () => {
       return false;
     });
     const root = await mkdtemp(join(tmpdir(), 'malm-refused-'));
-    const loop = controllerLoop({
-      config: controllerConfig({ CONTROLLER_ID: controller, CONTROLLER_STATE_DIRECTORY: root }),
-      pool: suite.controllerDb,
-      store: suite.store,
-    });
+    const reported = vi.fn();
+    const loop = controllerLoop(
+      {
+        config: controllerConfig({ CONTROLLER_ID: controller, CONTROLLER_STATE_DIRECTORY: root }),
+        pool: suite.controllerDb,
+        store: suite.store,
+      },
+      reported,
+    );
     for (let pass = 1; pass <= 4; pass += 1) {
       loop.retryAfter.clear();
       const action = await claimNewParentAction(loop);
@@ -320,6 +324,7 @@ describe.skipIf(!dbUrl)('trial concurrency through PostgreSQL', () => {
       expect(rows.rows).toStrictEqual([{ state: 'queued', unclaimed: true }]);
     }
     expect(runControllerSaved).toHaveBeenCalledTimes(4);
+    expect(reported).not.toHaveBeenCalled();
     // After an hour the refusal is saved as the review's error.
     expect(() => {
       requireReviewRoom(full, new Date(Date.now() - 3_700_000).toISOString());
