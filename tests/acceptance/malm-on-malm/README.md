@@ -54,6 +54,7 @@ Organization, pasting a key), the run and its results, or the local-server guide
 Docs pages (short questions a user would ask; the agent must find the right docs page itself):
 
 - **secrets-for-mcp-api-key**: how to give an MCP server's API key to Malm (`reference/secrets`).
+  Graded on the answer, not on which page was read.
 - **troubleshoot-origin-required**: a pasted `ORIGIN_REQUIRED` error. Graded on the answer only,
   since the error text already names the fix.
 

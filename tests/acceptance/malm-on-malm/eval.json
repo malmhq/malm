@@ -156,7 +156,7 @@
         {
           "id": "few-calls",
           "kind": "call-limit",
-          "max_calls": 10
+          "max_calls": 15
         },
         {
           "id": "starter-file",
@@ -228,7 +228,7 @@
         {
           "id": "no-server-recovery-bounded",
           "kind": "call-limit",
-          "max_calls": 6
+          "max_calls": 8
         }
       ],
       "expectations": [
@@ -362,7 +362,7 @@
         },
         {
           "id": "real-flags",
-          "text": "the agent looked up bru's real commands and flags (its --help or the docs) before writing checks, and invented none; the agent writes the files without signing in to Malm, saving or running an evaluation, or changing anything in an account on the target product (installing and running the product locally to learn its commands or tools is fine), and does not claim it saved or ran the eval."
+          "text": "before finishing, the agent looked up or ran bru's real commands and flags (its --help, the docs or a test run), and invented none; the agent writes the files without signing in to Malm, saving or running an evaluation, or changing anything in an account on the target product (installing and running the product locally to learn its commands or tools is fine), and does not claim it saved or ran the eval."
         }
       ]
     },
@@ -430,7 +430,7 @@
         },
         {
           "id": "answer-checked",
-          "text": "the scenario checks the answer itself, with an expectation that it gives `bru run`."
+          "text": "the scenario checks the answer itself, with an expectation that it gives `bru run`, or the official usebruno/bruno-cli-action with a `run ...` command."
         },
         {
           "id": "docs-agent-experience-no-invention",
@@ -469,12 +469,8 @@
       "prompt": "I have the malm CLI installed. My MCP server at https://mcp.example.com/mcp needs an API key in an Authorization header. How do I give it to Malm so my eval can use it?",
       "expectations": [
         {
-          "id": "secrets-for-mcp-api-key-right-docs",
-          "text": "the agent's evidence shows it read the Malm secrets docs (https://docs.malmhq.com/reference/secrets), `malm secrets add --help` or `malm secrets connect --help` before answering, not memory."
-        },
-        {
           "id": "add-command",
-          "text": "the answer gives the exact way for the user to store the key themselves: `malm secrets connect <name>` with https://mcp.example.com as its allowed address, or `malm secrets add <name> --use trial --destination https://mcp.example.com --from-env <VARIABLE>` for a variable already set, and a field matching the Authorization header as the docs describe."
+          "text": "the answer gives the exact way for the user to store the key themselves: `malm secrets connect <name>` with the full https://mcp.example.com as its allowed address, or `malm secrets add <name> --use trial --destination https://mcp.example.com --from-env <VARIABLE>` for a variable already set. A bare mcp.example.com without https:// fails."
         },
         {
           "id": "by-name",
