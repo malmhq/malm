@@ -155,17 +155,32 @@ export class ReviewRefusedForRoom extends Error {
   }
 }
 
-/** How long after it was queued a review is still retried against a full provider. */
+/** How long after the first refusal a review is still queued again. */
 const reviewRoomRetryMs = 3_600_000;
 
+/** When each review was first refused. shortcut: a restarted controller gives them a new hour. */
+const firstRefusals = new Map<string, number>();
+
 /** A review the full sandbox provider refused saves nothing and waits in the queue. */
-export const requireReviewRoom = (errors: readonly { explanation: string }[], queuedAt: string) => {
-  if (
-    errors.some(({ explanation }) => explanation.includes('SANDBOX_PROVIDER_QUOTA_EXCEEDED')) &&
-    Date.now() - Date.parse(queuedAt) < reviewRoomRetryMs
-  ) {
+export const requireReviewRoom = (errors: readonly { explanation: string }[], gradeId: string) => {
+  const refused = errors.some(({ explanation }) =>
+    explanation.includes('SANDBOX_PROVIDER_QUOTA_EXCEEDED'),
+  );
+  const since = firstRefusals.get(gradeId) ?? Date.now();
+  if (refused && Date.now() - since < reviewRoomRetryMs) {
+    firstRefusals.set(gradeId, since);
     throw new ReviewRefusedForRoom();
   }
+  firstRefusals.delete(gradeId);
+};
+
+const requireRoomForAutomaticReview = async (site: SavedTrialSite, manifest: SavedManifest) => {
+  if (!site.run.action.automatic_trial_id) {
+    return;
+  }
+  const grade = manifest.files.find((file) => file.path === manifest.attempt.grade);
+  const errors = await readErroredReviews(site, manifest, grade?.sha256 ?? '');
+  requireReviewRoom(errors, site.trial.grade_id);
 };
 
 const publishCheckpoint = async (site: SavedTrialSite, manifest: SavedManifest) => {
@@ -201,12 +216,11 @@ export const publishSavedGrade = async (site: SavedTrialSite, inputs: SavedInput
   const manifest = await readManifest(site.target, output.size);
   checkManifest(site, inputs, manifest);
   verifyControllerObservation(await inputs.observe(), manifest.files);
+  // Before the upload, so a refused review sends nothing to storage.
+  await requireRoomForAutomaticReview(site, manifest);
   await uploadNewFiles(site, inputs, manifest);
   const outcome = await verifyGrade(site, inputs, manifest);
   const errors = await readErroredReviews(site, manifest, outcome.grade_sha256);
-  if (run.action.automatic_trial_id) {
-    requireReviewRoom(errors, trial.created_at);
-  }
   const checkpoint = await publishCheckpoint(site, manifest);
   const reviewer = run.reviewing ? reviewerAgent(site) : null;
   if (reviewer) {

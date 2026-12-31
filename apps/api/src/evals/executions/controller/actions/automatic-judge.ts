@@ -110,7 +110,8 @@ export const pendingAutomaticReviews = async (
           AND a.released_at IS NOT NULL AND t.native_checkpoint=a.checkpoint
           AND r.id=e.current_request_id AND r.kind IN ('submit','rerun')
           AND t.automatic_action IS NULL AND t.state='queued'
-        ORDER BY t.created_at,t.execution_id,t.trial_id LIMIT 32`);
+        -- One per execution: a hold applies to all of its reviews, and a pass claims only one.
+        ORDER BY t.created_at,t.execution_id,t.trial_id LIMIT 1`);
       });
     }),
   );

@@ -59,9 +59,12 @@ retry of a trial is a new **attempt** with the same trial ID.
    login is uploaded into the sandbox. A review starts once its trial is released
    and does not take a `concurrency` slot: each execution has as many review slots
    of its own as its `concurrency`, at most 8, and analyses take neither kind.
-   Trials go first: no review starts while one of the organization's trials has
-   waited 30 seconds for a sandbox. A review a full provider refuses is queued
-   again, without counting an attempt, for up to an hour.
+   Trials go first, on every provider: no review starts while one of the
+   organization's trials has gone 30 seconds without a sandbox, whether the
+   provider is full or only slow. A review a full provider refuses is queued
+   again, without counting an attempt, until an hour after its first refusal (a
+   restarted controller starts that hour again); then the refusal is saved as the
+   review's error.
 8. **Report.** `controller/report/` renders the report from stored results
    (`apps/evals/src/results/`); it never runs trial code or calls a model.
 9. **Analysis.** Committing a report queues one analysis, by the first agent,

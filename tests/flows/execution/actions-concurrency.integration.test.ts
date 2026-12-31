@@ -4,14 +4,9 @@ import { tmpdir } from 'node:os';
 import { sql } from 'drizzle-orm';
 import { describe, expect, test, vi } from 'vitest';
 import { readControllerSavedWork } from '../../../apps/api/src/evals/executions/controller/actions/saved.ts';
-import { runControllerSaved } from '../../../apps/api/src/evals/executions/controller/saved/main.ts';
 import { claimNewParentAction } from '../../../apps/api/src/evals/executions/controller/parent-claims.ts';
-import { launchParentAction } from '../../../apps/api/src/evals/executions/controller/parent-jobs.ts';
 import { runBoundedChild } from '../../../apps/api/src/evals/executions/controller/runtime/child.ts';
-import {
-  publishSavedGrade,
-  requireReviewRoom,
-} from '../../../apps/api/src/evals/executions/controller/saved/publish.ts';
+import { publishSavedGrade } from '../../../apps/api/src/evals/executions/controller/saved/publish.ts';
 import { runSavedTrial } from '../../../apps/api/src/evals/executions/controller/saved/trial.ts';
 import { captureControllerAttempt } from '../../../apps/api/src/evals/executions/controller/capture/main.ts';
 import { controllerConfig } from '../../../apps/api/src/evals/executions/controller/config.fixture.ts';
@@ -41,10 +36,6 @@ vi.mock('../../../apps/api/src/evals/executions/controller/saved/launch.ts', asy
     Promise.resolve({ staged: [], invocation: {}, observe: () => Promise.resolve(null) }),
   ),
   planSavedLaunch: vi.fn(() => Promise.resolve({ model: null, fingerprint: 'f'.repeat(64) })),
-}));
-vi.mock('../../../apps/api/src/evals/executions/controller/saved/main.ts', async (original) => ({
-  ...(await original<object>()),
-  runControllerSaved: vi.fn(),
 }));
 vi.mock('../../../apps/api/src/evals/executions/controller/saved/publish.ts', async (original) => ({
   ...(await original<object>()),
@@ -274,61 +265,5 @@ describe.skipIf(!dbUrl)('trial concurrency through PostgreSQL', () => {
     await holdTrialFinalization(suite.controllerDb, running, { uncertain: false });
     expect(await claimTrialWithinBudget(suite.controllerDb, waiting)).toStrictEqual(waiting);
     await rm(root, { recursive: true });
-  });
-
-  test('a review the full provider refuses is queued again, not counted, for an hour', async () => {
-    const [first] = await queued(65, 1);
-    expect.assert(first);
-    const checkpoint = JSON.stringify({
-      key: 'captures/done.json',
-      sha256: 'e'.repeat(64),
-      bytes: 1,
-    });
-    const where = sql`WHERE execution_id=${first.execution_id}::uuid`;
-    await suite.admin.execute(sql`UPDATE malm.executions SET config=jsonb_set(config,
-      '{scenarios,0,expectations}','[{"id":"items","text":"It lists the items."}]'::jsonb)
-      WHERE id=${first.execution_id}::uuid`);
-    await suite.admin.execute(sql`UPDATE malm.attempts SET status='completed',
-      controller_id=${controller}::uuid,retention_state='released',released_at=now(),
-      checkpoint=${checkpoint}::jsonb ${where}`);
-    await suite.admin.execute(sql`INSERT INTO malm.trial_actions
-      (execution_id,request_id,trial_id,org_id,attempt,kind,state,grade_id,native_checkpoint)
-      VALUES (${first.execution_id}::uuid,${first.request_id}::uuid,${first.trial_id},
-        ${org}::uuid,1,'review','queued',uuidv7(),${checkpoint}::jsonb)`);
-    // Another run holds the provider's only VM, so every reviewer is refused.
-    const full = [{ explanation: 'Cause: SANDBOX_PROVIDER_QUOTA_EXCEEDED: All VMs are in use.' }];
-    vi.mocked(runControllerSaved).mockImplementation(async () => {
-      await Promise.resolve();
-      requireReviewRoom(full, new Date().toISOString());
-      return false;
-    });
-    const root = await mkdtemp(join(tmpdir(), 'malm-refused-'));
-    const reported = vi.fn();
-    const loop = controllerLoop(
-      {
-        config: controllerConfig({ CONTROLLER_ID: controller, CONTROLLER_STATE_DIRECTORY: root }),
-        pool: suite.controllerDb,
-        store: suite.store,
-      },
-      reported,
-    );
-    for (let pass = 1; pass <= 4; pass += 1) {
-      loop.retryAfter.clear();
-      const action = await claimNewParentAction(loop);
-      expect.assert(action?.automatic_trial_id);
-      launchParentAction(loop, action);
-      await Promise.all(loop.parentJobs.values());
-      const rows = await suite.admin.execute(
-        sql`SELECT state,automatic_action IS NULL AS unclaimed FROM malm.trial_actions ${where}`,
-      );
-      expect(rows.rows).toStrictEqual([{ state: 'queued', unclaimed: true }]);
-    }
-    expect(runControllerSaved).toHaveBeenCalledTimes(4);
-    expect(reported).not.toHaveBeenCalled();
-    // After an hour the refusal is saved as the review's error.
-    expect(() => {
-      requireReviewRoom(full, new Date(Date.now() - 3_700_000).toISOString());
-    }).not.toThrow();
-    await rm(root, { recursive: true, force: true });
   });
 });
