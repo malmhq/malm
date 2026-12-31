@@ -232,6 +232,34 @@ test.each(['single', 'batch', 'never started', 'interactive batch'] as const)(
   },
 );
 
+test('creates missing output parents and names an unusable destination, not a partial download', async () => {
+  const directory = await mkdtemp(join(await realpath(tmpdir()), 'malm-report-'));
+  try {
+    const fixture = await analysisFixture(directory);
+    const [trial] = fixture.input.trials;
+    expect.assert(trial);
+    mockLayoutBoundary(fixture, trial, 'single');
+    const download = (output: string) =>
+      downloadEvidence(
+        { profile: 'fixture', allowLoopbackHttp: false },
+        { execution: fixture.execution, output },
+      );
+    const output = join(directory, 'evidence', 'first');
+    expect((await download(output)).output).toBe(output);
+
+    // Nothing is fetched or written, so this must not read as an incomplete download.
+    boundary.artifact.mockClear();
+    await expect(download(output)).rejects.toMatchObject({ code: 'DOWNLOAD_PATH_INVALID' });
+    const file = join(output, 'report.html');
+    await expect(download(join(file, 'child'))).rejects.toMatchObject({
+      code: 'DOWNLOAD_PATH_INVALID',
+    });
+    expect(boundary.artifact).not.toHaveBeenCalled();
+  } finally {
+    await rm(directory, { recursive: true, force: true });
+  }
+});
+
 test('downloads a few items at a time and starts nothing after a failure', async () => {
   let inFlight = 0;
   let most = 0;

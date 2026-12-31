@@ -285,7 +285,7 @@ describe('keyless end-to-end run', () => {
     dataOf(trialTimesSchema, await malm(stack.account, ['execution', 'trials', passing.execution]));
   });
 
-  test('1.8 a download into a directory holding a changed file is refused, not called complete', async () => {
+  test('1.8 a download into an existing directory is refused, not called complete', async () => {
     await appendFile(await firstTrialRecord(passingDownload), ' tampered');
     const again = await malm(stack.account, [
       'execution',
@@ -301,7 +301,7 @@ describe('keyless end-to-end run', () => {
     }).toStrictEqual({
       code: 1,
       ok: false,
-      error: 'DOWNLOAD_INCOMPLETE',
+      error: 'DOWNLOAD_PATH_INVALID',
     });
   });
 

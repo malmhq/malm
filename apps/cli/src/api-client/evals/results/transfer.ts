@@ -142,7 +142,23 @@ export const createDownloadDirectory = async (selected: string, paths: string[])
 
 export const createDownloadOutputDirectory = async (selected: string, paths: string[]) => {
   const path = resolve(selected);
-  return createDownloadDirectory(join(await realpath(dirname(path)), basename(path)), paths);
+  try {
+    await mkdir(dirname(path), { recursive: true, mode: 0o700 });
+    return await createDownloadDirectory(
+      join(await realpath(dirname(path)), basename(path)),
+      paths,
+    );
+  } catch (error) {
+    if (error instanceof CliError) {
+      throw error;
+    }
+    // Nothing is downloaded yet, so this is not an incomplete download.
+    throw new CliError({
+      code: 'DOWNLOAD_PATH_INVALID',
+      message: `Cannot create the download directory: ${error instanceof Error ? error.message : path}`,
+      hint: 'Pass --output a directory that does not exist yet; the command creates it. Nothing was downloaded.',
+    });
+  }
 };
 
 const createArtifactDirectories = async (root: string, path: string) => {
