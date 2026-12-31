@@ -38,9 +38,9 @@ malm --json execution cancel <execution-id>
 
 ```sh
 malm --json execution results <execution-id> --check
-malm --json execution download <execution-id> --output <new-private-directory>
-malm --json execution download <execution-id> --trial <trial-id> --attempt <number> --output <new-private-directory>
+malm --json execution download <execution-id> --output <new-or-empty-directory>
+malm --json execution download <execution-id> --trial <trial-id> --attempt <number> --output <new-or-empty-directory>
 malm --json execution grades --evaluation <evaluation-id> --execution <execution-id> --trial <trial-id> --attempt <number>
 ```
 
-`--check` returns 0 for passed required grades, 2 for failed checks and 3 for failed, cancelled or incomplete work. Download verifies file sizes and hashes without opening the files; the output directory must be new. Keep `.malm-download.json`: only `complete: true` identifies a verified bundle. To fetch one finalized historical attempt, choose it with `execution attempts`, then pass `--trial` and `--attempt` together. `execution grades` lists one attempt's grading history; a request status or grade ID is not a verdict.
+`--check` returns 0 for passed required grades, 2 for failed checks and 3 for failed, cancelled or incomplete work. Download verifies file sizes and hashes without opening the files; the output directory must be new or empty. Keep `.malm-download.json`: only `complete: true` identifies a verified bundle. To fetch one finalized historical attempt, choose it with `execution attempts`, then pass `--trial` and `--attempt` together. `execution grades` lists one attempt's grading history; a request status or grade ID is not a verdict.

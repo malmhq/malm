@@ -7,6 +7,7 @@ import { ApiHttpError, apiClientError, requestApiJson } from '../../client.ts';
 import { writeLocalFile, writeLocalJson } from '../../files/local.ts';
 import {
   createDownloadOutputDirectory,
+  downloadReceipt,
   writeArtifact,
   resultError,
   downloadEach,
@@ -238,7 +239,7 @@ export const downloadEvidence = async (
   if (!parsed.success) {
     throw apiClientError(
       'DOWNLOAD_OPTIONS_INVALID',
-      'Select a valid execution ID, a new output directory and timeout; use --trial and --attempt together.',
+      'Select a valid execution ID, a new or empty output directory and timeout; use --trial and --attempt together.',
     );
   }
   const query = parsed.data,
@@ -258,7 +259,7 @@ export const downloadEvidence = async (
       query.output,
       outputPaths(manifest, analysis, pdf.paths),
     );
-    const receipt = join(output, '.malm-download.json');
+    const receipt = join(output, downloadReceipt);
     const historical =
       'historical_attempt' in context ? { historical_attempt: context.historical_attempt } : {};
     const state = {
@@ -273,7 +274,7 @@ export const downloadEvidence = async (
       ...currentSource(context),
       ...analysisDownloadFields(analysis),
     };
-    await writeLocalJson(receipt, toJsonValue({ ...state, complete: false }), true);
+    await writeLocalJson(receipt, toJsonValue({ ...state, complete: false }));
     const step = { context, manifest, output, deadline };
     await writeCheckpointFiles(step);
     await writeAnalysisReport(context.account, analysis, { output, signal: deadline });

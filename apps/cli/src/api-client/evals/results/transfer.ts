@@ -9,13 +9,16 @@ import {
 import { createHttpClient } from '@malm/http-client';
 import { createHash } from 'node:crypto';
 import { constants } from 'node:fs';
-import { open, mkdir, lstat, realpath } from 'node:fs/promises';
+import { open, mkdir, lstat, readdir, realpath, writeFile } from 'node:fs/promises';
+import { errorCode } from '@malm/os-compat';
 import { basename, dirname, join, resolve } from 'node:path';
 import type { z } from 'zod';
 import type { checkpointFileSchema } from '@malm/eval-contracts';
 import type { loadAccount } from '../../account.ts';
 import { CliError } from '../../../errors.ts';
 import { apiKeySchema } from '../../account.schema.ts';
+
+export const downloadReceipt = '.malm-download.json';
 
 type ArtifactAccount = Awaited<ReturnType<typeof loadAccount>>;
 type ArtifactDescriptor = z.infer<typeof checkpointFileSchema>;
@@ -140,14 +143,37 @@ export const createDownloadDirectory = async (selected: string, paths: string[])
   return path;
 };
 
+/** A new folder, or an existing empty one (never a link), left as it is. */
+const createOrAcceptEmpty = (path: string, paths: string[]) =>
+  createDownloadDirectory(path, paths).catch(async (error: unknown) => {
+    if (
+      errorCode(error) !== 'EEXIST' ||
+      !(await lstat(path)).isDirectory() ||
+      (await readdir(path)).length > 0
+    ) {
+      throw error;
+    }
+    return path;
+  });
+
+const destinationFailure = (error: unknown, path: string) => {
+  if (errorCode(error) === 'EEXIST') {
+    return `${path} is not an empty directory, or another download is using it.`;
+  }
+  return error instanceof Error ? error.message : path;
+};
+
 export const createDownloadOutputDirectory = async (selected: string, paths: string[]) => {
   const path = resolve(selected);
   try {
     await mkdir(dirname(path), { recursive: true, mode: 0o700 });
-    return await createDownloadDirectory(
+    const output = await createOrAcceptEmpty(
       join(await realpath(dirname(path)), basename(path)),
       paths,
     );
+    // The receipt is the claim: of two downloads into one empty folder, only one can create it.
+    await writeFile(join(output, downloadReceipt), '', { flag: 'wx', mode: 0o600 });
+    return output;
   } catch (error) {
     if (error instanceof CliError) {
       throw error;
@@ -155,8 +181,8 @@ export const createDownloadOutputDirectory = async (selected: string, paths: str
     // Nothing is downloaded yet, so this is not an incomplete download.
     throw new CliError({
       code: 'DOWNLOAD_PATH_INVALID',
-      message: `Cannot create the download directory: ${error instanceof Error ? error.message : path}`,
-      hint: 'Pass --output a new folder under a folder you can write to. Nothing was downloaded.',
+      message: `Cannot create the download directory: ${destinationFailure(error, path)}`,
+      hint: 'Pass --output a new or empty folder that you can write to. Nothing was downloaded.',
     });
   }
 };
@@ -271,6 +297,6 @@ export const resultError = (error: Error, download: boolean) =>
           ? 'Evidence download did not complete; retained partial files are not a verified bundle.'
           : 'Could not read verified result evidence securely.',
         hint: download
-          ? 'Preserve partial files and retry with a new output directory. No cloud execution was changed.'
+          ? 'Preserve partial files and retry with a new or empty output directory. No cloud execution was changed.'
           : 'Check the selected account and IDs, then repeat the read. No execution is retried.',
       });
