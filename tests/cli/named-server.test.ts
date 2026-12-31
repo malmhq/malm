@@ -13,14 +13,20 @@ import {
   rm,
   stat,
   symlink,
+  writeFile,
 } from 'node:fs/promises';
 import { createServer, type Server } from 'node:http';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { promisify } from 'node:util';
-import { afterAll, beforeAll, expect, test } from 'vitest';
+import { afterAll, beforeAll, expect, test, vi } from 'vitest';
 import { jsonObjectSchema, parseJson } from '@malm/contracts';
 import { buildCliArtifact } from '../../apps/cli/build.ts';
+import {
+  readRememberedServer,
+  rememberServer,
+} from '../../apps/cli/src/api-client/remembered-server.ts';
+import { assertCredentialStoreUsable } from '../../apps/cli/src/credentials/credentials.ts';
 import { childOutputSchema } from './named-server.schema.ts';
 
 const organization = '20000000-0000-4000-8000-000000000001';
@@ -250,4 +256,38 @@ test('logins made at the same time are all kept', async () => {
   for (const profile of profiles) {
     expect(await malm('race', ['--profile', profile, 'whoami'])).toMatchObject({ ok: true });
   }
+}, 300_000);
+
+// Separate processes rarely overlap; calls in one process always do, so these fail without the lock.
+test('server records and browser-login checks made at the same time do not collide', async () => {
+  vi.stubEnv('MALM_HOME', join(scratch, 'forced'));
+  const profiles = ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h'];
+  await Promise.all(profiles.map((profile) => rememberServer(profile, hosted.origin)));
+  for (const profile of profiles) {
+    expect(await readRememberedServer(profile), profile).toMatchObject({ origin: hosted.origin });
+  }
+  for (let round = 0; round < 20; round += 1) {
+    await Promise.all(profiles.map(() => assertCredentialStoreUsable()));
+  }
+  vi.unstubAllEnvs();
+});
+
+test('a local server login works with a read-only sign-in folder', async () => {
+  const home = join(scratch, 'readonly');
+  const folder = join(home, 'credentials');
+  await mkdir(join(home, 'server'), { recursive: true });
+  await writeFile(
+    join(home, 'server/state.json'),
+    JSON.stringify({
+      schema_version: 2,
+      runtime: 'compose',
+      status: 'ready',
+      port: Number(new URL(hosted.origin).port),
+      origin: hosted.origin,
+      profile: 'local',
+    }),
+  );
+  await mkdir(folder, { mode: 0o500 });
+  expect(await login('readonly', hosted)).toMatchObject({ ok: true });
+  await chmod(folder, 0o700);
 }, 300_000);

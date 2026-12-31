@@ -21,8 +21,12 @@ const readRecords = (): Promise<z.infer<typeof rememberedServersSchema>> =>
 const saveRecord = async (
   profile: string,
   record: { origin: string; chosen_at: string } | undefined,
-) =>
-  withCredentialProfileLock(recordsPath(), async () => {
+) => {
+  // Nothing to forget needs no lock, so a read-only folder can still sign in to the local server.
+  if (record === undefined && (await readRecords())[profile] === undefined) {
+    return;
+  }
+  await withCredentialProfileLock(recordsPath(), async () => {
     const { [profile]: previous, ...others } = await readRecords();
     if (record !== undefined || previous !== undefined) {
       await writeFileAtomic(
@@ -31,6 +35,7 @@ const saveRecord = async (
       );
     }
   });
+};
 
 /** Remember the server a successful login chose. */
 export const rememberServer = (profile: string, origin: string) =>
