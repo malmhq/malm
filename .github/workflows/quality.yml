@@ -122,6 +122,12 @@ jobs:
       - run: pnpm build
       # Enforces the non-regression coverage thresholds configured in vitest.config.ts.
       - run: pnpm test:coverage
+      # The runner image supplies the browser's system libraries; the suite fetches its own pinned build.
+      - name: Test the HTML report in a browser
+        run: |
+          # Ubuntu 24.04 blocks the user namespaces Chrome's sandbox needs.
+          sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+          pnpm test:browser
       # Step summary, not an artifact: it needs no Actions storage quota.
       - if: always() && hashFiles('coverage/coverage-summary.json') != ''
         run: >-
