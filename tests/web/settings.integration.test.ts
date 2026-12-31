@@ -10,12 +10,13 @@ import {
 
 let stack: WebAppStack | undefined;
 let browser: Browser | undefined;
+let billing = true;
 
 beforeAll(async () => {
   if (!dbUrl) {
     return;
   }
-  stack = await startWebAppStack({ billingTab: true });
+  stack = await startWebAppStack({ billingTab: () => billing });
   browser = await chromium.launch({ args: stack.browserArgs });
 });
 
@@ -287,5 +288,23 @@ test.skipIf(!dbUrl)('a self-hosted server has no Billing tab and no billing page
   } finally {
     await selfHostedBrowser.close();
     await selfHosted.close();
+  }
+});
+
+test.skipIf(!dbUrl)('switching the billing flag off hides Billing on the next load', async () => {
+  expect.assert(stack);
+  expect.assert(browser);
+  const page = await stack.signedInPage(browser, (await stack.createMember()).email);
+  await page.goto(`${appOrigin}/settings/billing`);
+  await page.getByRole('tab', { name: 'Billing', selected: true }).waitFor();
+  billing = false;
+  try {
+    await page.reload();
+    await page.waitForURL(`${appOrigin}/settings`);
+    await expect.poll(() => page.getByRole('tab').count()).toBe(6);
+    expect(await page.getByRole('tab', { name: 'Billing' }).count()).toBe(0);
+  } finally {
+    billing = true;
+    await page.context().close();
   }
 });
