@@ -172,5 +172,6 @@ There is no `source` and no version to rewrite. In the workflow above, remove th
 and the **Point the eval at the candidate** step, and start the job after the staging deploy. The
 runs show `-` as their version.
 
-For a server that needs a token, see [Secrets](/reference/secrets). A secret is sent only to the
-addresses listed on it, which is why the staging address must not change between candidates.
+For a server that needs a token, see [Secrets](/reference/secrets). A secret must list the server's
+origin, which is why the staging address must not change between candidates; see
+[what the addresses limit](/reference/secrets#what-the-addresses-limit).

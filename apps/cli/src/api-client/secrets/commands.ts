@@ -147,7 +147,7 @@ const checkDestinations = (use: SecretUse, destinations: string[] | undefined) =
     throw new CliError({
       code: 'SECRET_DESTINATION_INVALID',
       message: 'A trial secret needs at least one approved destination origin.',
-      hint: 'Pass --destination <https-origin> for each origin the value may be sent to.',
+      hint: 'Pass --destination <https-origin> for each origin of the product the value is for.',
     });
   }
   if (use !== 'trial' && destinations?.length) {
