@@ -9,6 +9,35 @@ breaks an existing setup. See [Versioning and stability](/project/versioning).
 
 New releases are added here automatically.
 
+## [0.9.8](https://github.com/malmhq/malm/compare/v0.9.7...v0.9.8) (2026-12-31)
+
+
+### Features
+
+* **api:** read the billing page flag from a flag service ([#1035](https://github.com/malmhq/malm/issues/1035)) ([5451515](https://github.com/malmhq/malm/commit/54515156b249e8130333570c5371f08aeae8bbfe))
+* **cli:** accept an existing empty folder for execution download ([#1045](https://github.com/malmhq/malm/issues/1045)) ([f5405d5](https://github.com/malmhq/malm/commit/f5405d5a94c5492341f7e7411511ff9802f986ec))
+* **web:** host the web app separately, with previews for pull requests ([#803](https://github.com/malmhq/malm/issues/803)) ([f5bec3f](https://github.com/malmhq/malm/commit/f5bec3fef69081341c3f76f87730be255da83aa1))
+
+
+### Bug Fixes
+
+* **api:** limit the whole flag read, body included, so a stalled flag service cannot hang sign-in ([#1050](https://github.com/malmhq/malm/issues/1050)) ([cee219c](https://github.com/malmhq/malm/commit/cee219c2ec8c9a70d36ca9dd7c29e0b427a00e1e))
+* **cli:** keep every server record when logins run at the same time ([#1047](https://github.com/malmhq/malm/issues/1047)) ([a62f593](https://github.com/malmhq/malm/commit/a62f5934c5a70718c2d7eaa173d1d3ec3f6e987a))
+* **cli:** report an unusable download folder correctly and create missing parents ([#1040](https://github.com/malmhq/malm/issues/1040)) ([a386066](https://github.com/malmhq/malm/commit/a386066486f3b4a1c0a5e41ce3b981a80befd6c0))
+* **cli:** say who can read a published run in the publish result ([#1049](https://github.com/malmhq/malm/issues/1049)) ([6186e59](https://github.com/malmhq/malm/commit/6186e597fb5654f810ed9baefd090f381af17d7f))
+* **deps:** update ws to 8.23.4 for its high advisories ([#1034](https://github.com/malmhq/malm/issues/1034)) ([49eb7e3](https://github.com/malmhq/malm/commit/49eb7e398d41a5045edd7289b6c475045d0b8abb))
+* **evals:** decide once whether a refused review is queued again ([#1043](https://github.com/malmhq/malm/issues/1043)) ([6ad5272](https://github.com/malmhq/malm/commit/6ad5272f9b8f2892bfbc01b7c1b02366f94f9a9d))
+* **evals:** look past a page of held executions when listing reviews ([#1048](https://github.com/malmhq/malm/issues/1048)) ([8a3212b](https://github.com/malmhq/malm/commit/8a3212bb1ff40d3e83d0696bf41397aa43e5729c))
+* **report:** keep result rows visible on small screens and run the browser tests in CI ([#1041](https://github.com/malmhq/malm/issues/1041)) ([8773075](https://github.com/malmhq/malm/commit/8773075325b19bbfab85ee699febb614f8ce43b1))
+* **secrets:** refuse * in a secret address and say what the addresses limit ([#1044](https://github.com/malmhq/malm/issues/1044)) ([26d0ccf](https://github.com/malmhq/malm/commit/26d0ccfa7ec33798dc759e6c612c1dbff55c5ba2))
+* **secrets:** refuse a secret address that is not an exact HTTPS origin, saying what to type ([#1029](https://github.com/malmhq/malm/issues/1029)) ([cf49fc9](https://github.com/malmhq/malm/commit/cf49fc9dd14054ea188fd46df6b1f9a357ccc968))
+* **secrets:** refuse an OAuth issuer or resource that is not an HTTPS URL instead of failing with 503 ([#1042](https://github.com/malmhq/malm/issues/1042)) ([1a15cef](https://github.com/malmhq/malm/commit/1a15cefd6695ddb7ac0482822be31c4f85d94686))
+
+
+### Performance Improvements
+
+* **evals:** give reviews their own slots, apart from trials ([#1028](https://github.com/malmhq/malm/issues/1028)) ([00c54f2](https://github.com/malmhq/malm/commit/00c54f29ddcf72b259283eab1d989aed842fd6d5))
+
 ## [0.9.7](https://github.com/malmhq/malm/compare/v0.9.6...v0.9.7) (2026-12-29)
 
 
