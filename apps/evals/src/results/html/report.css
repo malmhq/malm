@@ -1570,21 +1570,20 @@ details p {
 
 @media screen and (max-width: 760px), screen and (max-height: 520px) {
   .brand > h1 {
-    font-size: 20px;
-    line-height: 28px;
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
     min-width: 0;
     max-width: 100%;
   }
-  .report-title {
-    font-size: 16px;
-    line-height: 24px;
-  }
-  .brand {
+  .brand:has(> h1) {
     flex: 1 1 240px;
     min-width: 0;
+  }
+}
+
+@media screen and (min-width: 761px) and (max-height: 520px) {
+  .brand:has(> h1) {
     flex-wrap: nowrap;
   }
 }

@@ -105,9 +105,6 @@ jobs:
 
     steps:
       - uses: actions/checkout@v7.0.1
-        with:
-          # HEAD^1 is the base, for the report's path check below.
-          fetch-depth: 2
 
       - uses: pnpm/action-setup@v6.1.1
         with:
@@ -126,15 +123,11 @@ jobs:
       # Enforces the non-regression coverage thresholds configured in vitest.config.ts.
       - run: pnpm test:coverage
       # The runner image supplies the browser's system libraries; the suite fetches its own pinned build.
-      - name: Test the HTML report in a browser when its files changed
+      - name: Test the HTML report in a browser
         run: |
-          if ! git diff --quiet HEAD^1 -- apps/evals/src/results apps/evals/src/grading/shared \
-            apps/api/src/evals/results packages/eval-contracts package.json pnpm-lock.yaml \
-            vitest.config.ts .github/workflows/quality.yml; then
-            # Ubuntu 24.04 blocks the user namespaces Chrome's sandbox needs.
-            sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
-            pnpm test:browser
-          fi
+          # Ubuntu 24.04 blocks the user namespaces Chrome's sandbox needs.
+          sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+          pnpm test:browser
       # Step summary, not an artifact: it needs no Actions storage quota.
       - if: always() && hashFiles('coverage/coverage-summary.json') != ''
         run: >-
