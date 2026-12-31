@@ -6,7 +6,7 @@ import type { PageSocial } from './social-page.ts';
 export const authOptionsRoute = (
   publicApi: ZodApp,
   builtInAuth: { social?: PageSocial; emailCode?: boolean },
-  billing: boolean,
+  isBillingEnabled: () => boolean | Promise<boolean>,
 ) => {
   publicApi.get(
     '/v1/public/auth-options',
@@ -17,10 +17,10 @@ export const authOptionsRoute = (
         response: { 200: authOptionsSchema },
       },
     },
-    () => ({
+    async () => ({
       providers: builtInAuth.social?.providers ?? [],
       emailCode: builtInAuth.emailCode === true,
-      billing,
+      billing: await isBillingEnabled(),
     }),
   );
 };

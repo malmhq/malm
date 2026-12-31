@@ -231,7 +231,7 @@ export const startWebAppStack = async ({
   loopback?: boolean;
   /** A loopback-addressed server that `server up` also published to the network. */
   published?: boolean;
-  billingTab?: boolean;
+  isBillingEnabled?: () => boolean;
   claudeClient?: NonNullable<Parameters<typeof buildServers>[0]['claudeClient']>;
   logger?: Parameters<typeof buildServers>[0]['logger'];
 } = {}) => {
