@@ -30,6 +30,14 @@ export const secretOriginSchema = urlSchema(
   (url, value) =>
     url.protocol === 'https:' && url.origin === value && !url.username && !url.password,
 );
+/**
+ * An address being entered. `*` is refused only here: addresses are compared exactly, so it would
+ * match nothing, but rows saved with one must still read.
+ */
+export const secretNewOriginSchema = secretOriginSchema.refine(
+  (value) => !value.includes('*'),
+  secretOriginMessage,
+);
 /** HTTPS URL without embedded credentials or a fragment, for OAuth metadata and endpoints. */
 export const secretHttpsUrlSchema = urlSchema(
   secretHttpsUrlMessage,
@@ -159,6 +167,7 @@ export const planSignInParamsSchema = z.object({ signInId: resourceIdSchema });
  * is encrypted and never returned.
  */
 export const secretCreateSchema = secretScopeSchema.extend({
+  destinations: z.array(secretNewOriginSchema).max(16),
   id: resourceIdSchema.optional(),
   name: secretNameSchema,
   use: secretUseSchema,

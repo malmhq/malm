@@ -88,7 +88,8 @@ change. Give one; the CLI refuses more than one:
   It needs a CLI release newer than 0.6.3, and a server that has the feature. A packed package's
   [install scripts run in the sandbox](/guides/run-an-eval#test-another-build-in-one-run).
 - `mcp-url`, the address where your job deployed this change. It needs a CLI release newer than
-  0.6.2, and [secrets](/reference/secrets) are sent only to the addresses listed on them.
+  0.6.2, and a secret must list its origin; see
+  [what the addresses limit](/reference/secrets#what-the-addresses-limit).
 
 The saved evaluation is not changed. See
 [Test another build in one run](/guides/run-an-eval#test-another-build-in-one-run).

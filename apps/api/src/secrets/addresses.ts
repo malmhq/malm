@@ -3,7 +3,7 @@ import {
   secretHttpsUrlMessage,
   secretHttpsUrlSchema,
   secretOriginMessage,
-  secretOriginSchema,
+  secretNewOriginSchema,
 } from '@malm/contracts';
 import { typedAddressesSchema } from './secrets.schema.ts';
 
@@ -13,7 +13,7 @@ export const requireAddresses = (body: unknown) => {
   if (!typed) {
     return;
   }
-  if (!typed.destinations.every((address) => secretOriginSchema.safeParse(address).success)) {
+  if (!typed.destinations.every((address) => secretNewOriginSchema.safeParse(address).success)) {
     throw new ApiError({
       status: 400,
       code: 'SECRET_DESTINATION_INVALID',

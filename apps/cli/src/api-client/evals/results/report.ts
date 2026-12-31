@@ -1,5 +1,7 @@
-import { rename } from 'node:fs/promises';
+import { link, unlink } from 'node:fs/promises';
 import { join } from 'node:path';
+import { errorCode } from '@malm/os-compat';
+import { CliError } from '../../../errors.ts';
 import type { Grade } from '@malm/eval-contracts';
 import { readLocalJson, writeLocalFile } from '../../files/local.ts';
 import { reportPointerSchema } from './results.schema.ts';
@@ -87,6 +89,23 @@ export type DownloadReport = {
   hasSummary: boolean;
 };
 
+/** Move the run's report aside for the download report, never over a file already there. */
+export const keepSummary = async (output: string) => {
+  const summaryPath = 'execution-summary.html';
+  const report = join(output, 'report.html');
+  await link(report, join(output, summaryPath)).catch((error: unknown) => {
+    throw errorCode(error) === 'EEXIST'
+      ? new CliError({
+          code: 'DOWNLOAD_INCOMPLETE',
+          message: `${summaryPath} already exists in the download folder, so it was not overwritten.`,
+          hint: 'Retry with a new or empty output directory. No cloud execution was changed.',
+        })
+      : error;
+  });
+  await unlink(report);
+  return summaryPath;
+};
+
 export const writeDownloadReport = async (output: string, request: DownloadReport) => {
   const { name, selection, hasSummary } = request;
   const trials = typeof selection === 'string' ? [] : selection;
@@ -94,11 +113,8 @@ export const writeDownloadReport = async (output: string, request: DownloadRepor
   if (!single && !hasReportDetails(trials)) {
     return;
   }
-  const summaryPath = hasSummary ? 'execution-summary.html' : null;
+  const summaryPath = hasSummary ? await keepSummary(output) : null;
   const report = join(output, 'report.html');
-  if (summaryPath) {
-    await rename(report, join(output, summaryPath));
-  }
   const title = escapeHtml(name);
   const redirect = single ? `<meta http-equiv="refresh" content="0;url=${reportUrl(single)}">` : '';
   const content = single

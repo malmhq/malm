@@ -6,6 +6,7 @@ import {
   secretListSchema,
   secretNameSchema,
   secretScopeSchema,
+  secretCreateSchema,
   secretOriginMessage,
   type secretAuthSchema,
   toJsonValue,
@@ -105,7 +106,7 @@ const resolveAuth = (request: SaveSecretRequest, current: SecretMetadata | undef
 };
 /** The addresses a person typed, refused with what to type instead. */
 export const parseScope = (destinations: unknown) => {
-  const scope = secretScopeSchema.safeParse({ destinations });
+  const scope = secretCreateSchema.pick({ destinations: true }).safeParse({ destinations });
   if (!scope.success) {
     throw new CliError({
       code: 'SECRET_DESTINATION_INVALID',

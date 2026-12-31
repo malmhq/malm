@@ -101,9 +101,9 @@ Only the package or the address changes: the command, scenarios, agents and secr
 saved evaluation. `--package` may name any npm or PyPI package, not only another version of the saved
 one; an npm plugin takes an npm package only. An evaluation that installs through `setup` and has no
 `source` cannot use `--package`. The `--mcp-url` address must be HTTPS, with no query string or
-fragment. A secret is sent only to the addresses listed on it, so an `--mcp-url` whose origin
-is not listed is refused. An OAuth secret works at its exact authorized address only. The run records
-the package version as its product version.
+fragment. A secret must list the origin of `--mcp-url`, or the run is refused; see
+[what the addresses limit](/reference/secrets#what-the-addresses-limit). An OAuth secret works at its
+exact authorized address only. The run records the package version as its product version.
 
 `--package-file` uploads one npm tarball (`npm pack`) or Python wheel of at most 128 MiB. The sandbox
 installs it with npm or pip and takes its dependencies from the public registry. The recorded version

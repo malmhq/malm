@@ -1,6 +1,7 @@
 import { credentialsPayloadSchema } from '../../apps/api/src/secrets/secrets.schema.ts';
 import { expect, test, vi } from 'vitest';
 import { eq } from 'drizzle-orm';
+import { jsonb, pgSchema, uuid as uuidColumn } from 'drizzle-orm/pg-core';
 import { v4 as uuid } from 'uuid';
 import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
@@ -75,6 +76,12 @@ const cliIn =
       });
       child.stdin.end(input);
     });
+
+/** The secrets table without its schema check, to save a row an earlier release accepted. */
+const uncheckedSecrets = pgSchema('malm').table('secrets', {
+  id: uuidColumn('id').notNull(),
+  destinations: jsonb('destinations').notNull(),
+});
 
 useSecretSuite();
 
@@ -292,7 +299,14 @@ test.skipIf(!dbUrl)(
     const { origin, servers } = fixture();
     const message =
       'Give an exact HTTPS origin such as https://mcp.example.com, with no path or trailing slash.';
-    const refused = ['mcp.example.com', 'https://mcp.example.com/mcp'];
+    const refused = [
+      'mcp.example.com',
+      'https://mcp.example.com/mcp',
+      'https://*.example.com',
+      'https://*',
+      'https://*.com',
+      'https://api.*.example.com',
+    ];
     const directory = await mkdtemp(join(tmpdir(), 'malm-origin-'));
     try {
       for (const address of refused) {
@@ -375,6 +389,60 @@ test.skipIf(!dbUrl)(
         expect(saved.code).toBe(1);
         expect(saved.output).toContain(message);
       }
+    } finally {
+      await rm(directory, { recursive: true, force: true });
+    }
+  },
+);
+
+test.skipIf(!dbUrl)(
+  'a secret saved with a wildcard address stays listable, replaceable and deletable',
+  async () => {
+    const { db, origin, servers } = fixture();
+    const oldId = uuid();
+    const otherId = uuid();
+    const path = `/v1/orgs/${orgA}/secrets`;
+    const send = (method: 'GET' | 'POST' | 'PUT' | 'DELETE', url: string, payload?: object) =>
+      servers.publicApi.inject({
+        method,
+        url,
+        headers: { authorization: 'Bearer malm_synthetic-a' },
+        ...(payload ? { payload } : {}),
+      });
+    for (const [secretId, name] of [
+      [oldId, 'old-wildcard'],
+      [otherId, 'beside-wildcard'],
+    ]) {
+      const payload = { id: secretId, name, use: 'trial', auth, destinations, value: token };
+      expect((await send('POST', path, payload)).statusCode).toBe(201);
+    }
+    await db
+      .update(uncheckedSecrets)
+      .set({ destinations: ['https://*.example.com'] })
+      .where(eq(uncheckedSecrets.id, oldId));
+
+    const directory = await mkdtemp(join(tmpdir(), 'malm-wildcard-'));
+    const cli = cliIn(directory, origin);
+    try {
+      expect((await send('GET', path)).statusCode).toBe(200);
+      expect((await send('GET', `${path}/${oldId}`)).statusCode).toBe(200);
+      expect((await send('GET', `/v1/orgs/${orgA}/ai-providers`)).statusCode).toBe(200);
+      const change = { expected_revision: 1, value: 'synthetic-replacement' };
+      expect((await send('PUT', `${path}/${otherId}`, change)).statusCode).toBe(200);
+      for (const args of [
+        ['secrets', 'list'],
+        ['secrets', 'replace', 'old-wildcard', '--secret-stdin'],
+        ['secrets', 'delete', 'old-wildcard'],
+        ['secrets', 'list'],
+      ]) {
+        const run = await cli(args, 'synthetic-replacement');
+        expect(run.code, run.output).toBe(0);
+      }
+      const disabled = secretMetadataSchema.parse((await send('GET', `${path}/${oldId}`)).json());
+      expect({ status: disabled.status, destinations: disabled.destinations }).toStrictEqual({
+        status: 'disabled',
+        destinations: ['https://*.example.com'],
+      });
     } finally {
       await rm(directory, { recursive: true, force: true });
     }

@@ -8,7 +8,7 @@ import { AgentPrompt } from '/snippets/agent-prompt.jsx';
 
 <AgentPrompt
   page="/guides/results-and-insights"
-  prompt="Read the results of my Malm eval execution. Download the report into a new folder, summarize which tasks passed and failed and why, quoting the evidence (commands, tool calls, files). Then suggest one or two concrete changes to my product or eval."
+  prompt="Read the results of my Malm eval execution. Download the report into a new or empty folder, summarize which tasks passed and failed and why, quoting the evidence (commands, tool calls, files). Then suggest one or two concrete changes to my product or eval."
 />
 
 ## Check the outcome
@@ -31,7 +31,7 @@ This prints the overall verdict, the same one `malm execution show` gives. A fai
 malm execution download EXECUTION_ID --output ./report
 ```
 
-Open `report/report.html` in your browser. `--output` must be a new folder. Each `report/trial-results/<n>` folder holds one trial's evidence and its latest grade. `report.html` shows the analysis once it has finished; if you downloaded earlier, download again to a new folder. To download one attempt as it was captured, before its review, add `--trial <id> --attempt <number>`.
+Open `report/report.html` in your browser. `--output` must be a new or empty folder. Each `report/trial-results/<n>` folder holds one trial's evidence and its latest grade. `report.html` shows the analysis once it has finished; if you downloaded earlier, download again to another new or empty folder. To download one attempt as it was captured, before its review, add `--trial <id> --attempt <number>`.
 
 The report shows every scenario as a row and every agent and model as a column:
 
