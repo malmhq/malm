@@ -131,6 +131,8 @@ jobs:
           if ! git diff --quiet HEAD^1 -- apps/evals/src/results apps/evals/src/grading/shared \
             apps/api/src/evals/results packages/eval-contracts package.json pnpm-lock.yaml \
             vitest.config.ts .github/workflows/quality.yml; then
+            # Ubuntu 24.04 blocks the user namespaces Chrome's sandbox needs.
+            sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
             pnpm test:browser
           fi
       # Step summary, not an artifact: it needs no Actions storage quota.
