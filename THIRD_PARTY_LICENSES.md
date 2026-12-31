@@ -373,7 +373,7 @@ Not covered yet: advisories for Python packages, unpinned transitive Python depe
 | apps/evals/deployment | web-tree-sitter | 0.27.3 | MIT |
 | apps/evals/deployment | webdriver-bidi-protocol | 1.0.2 | Apache-2.0 |
 | apps/evals/deployment | wrap-ansi | 9.0.2 | MIT |
-| apps/evals/deployment | ws | 8.23.0 | MIT |
+| apps/evals/deployment | ws | 8.23.4 | MIT |
 | apps/evals/deployment | y18n | 5.0.8 | ISC |
 | apps/evals/deployment | yargs | 18.2.0 | MIT |
 | apps/evals/deployment | yargs-parser | 22.0.0 | ISC |
@@ -763,7 +763,7 @@ Not covered yet: advisories for Python packages, unpinned transitive Python depe
 | pnpm workspace | get-intrinsic | 1.3.0 | MIT |
 | pnpm workspace | get-nonce | 1.0.1 | MIT |
 | pnpm workspace | get-proto | 1.0.1 | MIT |
-| pnpm workspace | get-tsconfig | 4.14.3 | MIT |
+| pnpm workspace | get-tsconfig | 4.14.8 | MIT |
 | pnpm workspace | glob | 14.0.9 | BlueOak-1.0.0 |
 | pnpm workspace | gopd | 1.2.0 | MIT |
 | pnpm workspace | has-symbols | 1.1.0 | MIT |
@@ -1030,7 +1030,7 @@ Not covered yet: advisories for Python packages, unpinned transitive Python depe
 | pnpm workspace | why-is-node-running | 3.2.1 | MIT |
 | pnpm workspace | wrap-ansi | 7.0.0 | MIT |
 | pnpm workspace | wrap-ansi | 9.0.2 | MIT |
-| pnpm workspace | ws | 8.23.0 | MIT |
+| pnpm workspace | ws | 8.23.4 | MIT |
 | pnpm workspace | xtend | 4.0.2 | MIT |
 | pnpm workspace | y18n | 5.0.8 | ISC |
 | pnpm workspace | yaml | 2.9.1 | ISC |

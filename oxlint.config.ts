@@ -82,6 +82,18 @@ const reportCopyRule = {
     'Do not use middle-dot separators in report copy. Use layout, separate labels, or a sentence.',
 };
 
+/** What database connections and transactions are called; `Map.delete` and `Set.delete` look the same to the rule. */
+const databaseNames = [
+  'admin',
+  'client',
+  'controllerDb',
+  'database',
+  'db',
+  'pool',
+  'session',
+  'tx',
+];
+
 const bareErrorRule = (message: string) => ({
   selector: "ThrowStatement > NewExpression[callee.name='Error']",
   message,
@@ -112,6 +124,7 @@ const restrictedDisables = [
   'max-*',
   'eslint/max-*',
   'oxc/*',
+  'drizzle/*',
   '@eslint-community/eslint-comments/*',
 ];
 
@@ -165,6 +178,7 @@ export default defineConfig({
     'eslint-plugin-zod',
     './lint/comments-plugin.ts',
     { name: 'unicorn-js', specifier: 'eslint-plugin-unicorn' },
+    'eslint-plugin-drizzle',
   ],
   env: { builtin: true, node: true },
   ignorePatterns: [
@@ -235,6 +249,21 @@ export default defineConfig({
           urlRegexRule,
         ],
       },
+    },
+    {
+      // An update or delete without a condition changes every row, in every organization.
+      files: typescriptFiles,
+      rules: {
+        'drizzle/enforce-update-with-where': ['error', { drizzleObjectName: [] }],
+        'drizzle/enforce-delete-with-where': ['error', { drizzleObjectName: databaseNames }],
+      },
+    },
+    {
+      // Older files still hold raw queries, so only a lint of changed files refuses them.
+      // Tests read the database apart from the code they check, and database/ sets it up.
+      files: process.env['LINT_CHANGED_FILES'] ? ['apps/api/src/**/*.ts'] : [],
+      excludeFiles: [...testFiles, '**/*.fixture.ts', 'apps/api/src/database/**'],
+      rules: { 'malm/no-raw-sql': ['error', databaseNames] },
     },
     {
       // Every CLI failure reaches people and agents with a stable code and a recovery hint.
