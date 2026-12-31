@@ -1,9 +1,38 @@
+import { mkdtemp, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
 import { describe, expect, test } from 'vitest';
-import { dbUrl } from '../../support/disposable-postgres.fixture.ts';
+import { dbUrl, runCli } from '../../support/disposable-postgres.fixture.ts';
 import { usePublicationServer } from './publication.fixture.ts';
+import { publishOutputSchema } from './publish-output.schema.ts';
 
 describe.skipIf(!dbUrl)('publication flows on disposable PostgreSQL', () => {
   const flow = usePublicationServer();
+
+  test('publish says who can read the run, how to undo it and why show still says private', async () => {
+    const run = await flow.newExecution();
+    const { executionId } = run.run;
+    const home = await mkdtemp(path.join(tmpdir(), 'malm-publish-'));
+    const cli = async (args: string[]) => {
+      const env = { PATH: process.env['PATH'], HOME: home, MALM_HOME: home, MALM_API_KEY: run.key };
+      const result = await runCli(flow.server().origin, args, { env });
+      expect(result.code, result.stdout || result.stderr).toBe(0);
+      return publishOutputSchema.parse(JSON.parse(result.stdout));
+    };
+    try {
+      const published = await cli(['execution', 'publish', executionId, '--yes']);
+      expect(published.next).toBe(
+        `Anyone with the address can read this run’s results and traces without signing in. To make it private again, run malm execution unpublish ${executionId}. The address works once the copy is ready; until then malm execution show ${executionId} reports the run as private.`,
+      );
+      expect((await cli(['execution', 'show', executionId])).data.visibility).toBe('private');
+      expect((await run.get('results')).status).toBe(404);
+      expect(await flow.publish()).toStrictEqual({ copied: 1, failed: 0 });
+      expect((await cli(['execution', 'show', executionId])).data.visibility).toBe('public');
+      expect((await run.get('results')).status).toBe(200);
+    } finally {
+      await rm(home, { recursive: true, force: true });
+    }
+  });
 
   test('unpublishing hides the run at once and publishing again restores it', async () => {
     const run = await flow.newExecution();
