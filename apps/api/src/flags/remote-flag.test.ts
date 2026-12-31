@@ -5,7 +5,7 @@ const service = { endpoint: 'https://flags.example.test/apps/one/', token: 'fixt
 const fetchMock = vi.fn<typeof fetch>();
 const onError = vi.fn<(message: string | undefined) => void>();
 // Built after fetch is replaced: the provider keeps the fetch it finds at the start.
-const billing = () => remoteFlag(flagClient(service), 'billing', onError);
+const billing = () => remoteFlag(flagClient(service), 'billing-page', onError);
 
 beforeEach(() => {
   vi.useFakeTimers();
@@ -23,7 +23,7 @@ const answer = (body: unknown, status = 200) => {
 };
 
 test('asks the OFREP address with the token and returns the value', async () => {
-  answer({ key: 'billing', value: true, reason: 'STATIC' });
+  answer({ key: 'billing-page', value: true, reason: 'STATIC' });
   expect(await billing()()).toBe(true);
   const request = fetchMock.mock.calls[0]?.[0];
   expect.assert(request instanceof Request);
@@ -33,7 +33,7 @@ test('asks the OFREP address with the token and returns the value', async () => 
     authorization: request.headers.get('authorization'),
     body: await request.json(),
   }).toStrictEqual({
-    url: 'https://flags.example.test/apps/one/ofrep/v1/evaluate/flags/billing',
+    url: 'https://flags.example.test/apps/one/ofrep/v1/evaluate/flags/billing-page',
     method: 'POST',
     authorization: 'Bearer fixture-token',
     body: { context: {} },
@@ -41,7 +41,7 @@ test('asks the OFREP address with the token and returns the value', async () => 
 });
 
 test('a switched-off flag, which has no value, is off', async () => {
-  answer({ key: 'billing', reason: 'DISABLED' });
+  answer({ key: 'billing-page', reason: 'DISABLED' });
   expect(await billing()()).toBe(false);
   expect(onError).not.toHaveBeenCalled();
 });

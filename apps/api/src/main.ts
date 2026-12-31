@@ -65,9 +65,9 @@ const claudeClient = claudeClientSettings(config);
 const isBillingFlagOn = config.OFREP_ENDPOINT
   ? remoteFlag(
       flagClient({ endpoint: config.OFREP_ENDPOINT, token: config.OFREP_TOKEN }),
-      'billing',
+      'billing-page',
       (reason) => {
-        apiLogger.warn({ reason }, 'The billing flag could not be read.');
+        apiLogger.warn({ reason }, 'The billing-page flag could not be read.');
       },
     )
   : () => true;
