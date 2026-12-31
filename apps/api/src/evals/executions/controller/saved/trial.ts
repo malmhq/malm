@@ -53,8 +53,9 @@ const gradeSavedTrial = async (run: SavedActionContext, trial: SavedTrialRow) =>
     return;
   }
   const inputs = await readSavedInputs(site);
-  if (await launchSavedTrial(site, inputs)) {
-    await publishSavedGrade(site, inputs);
+  const launched = await launchSavedTrial(site, inputs);
+  if (launched) {
+    await publishSavedGrade(site, inputs, launched);
   }
 };
 
