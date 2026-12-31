@@ -100,6 +100,7 @@ const stoppedLoop = (
     shutdown,
     runtimeManifest: { node: evaluationRuntimeNode, files: {} },
     retryAfter: new Map(),
+    reviewsPassedOver: [],
     captureFailures: new Map(),
     captures: new Set(),
     automaticReviewFailures: new Map(),

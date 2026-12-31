@@ -10,6 +10,7 @@ export const controllerLoop = (
   shutdown: new AbortController(),
   runtimeManifest: { node: evaluationRuntimeNode, files: {} },
   retryAfter: new Map(),
+  reviewsPassedOver: [],
   captureFailures: new Map(),
   captures: new Set(),
   automaticReviewFailures: new Map(),

@@ -81,6 +81,7 @@ const loopFor = (overrides: Partial<ControllerLoop> = {}): ControllerLoop => ({
     files: { 'dist/controller-analysis.js': { sha256: sha, bytes: 1 } },
   },
   retryAfter: new Map(),
+  reviewsPassedOver: [],
   captureFailures: new Map(),
   captures: new Set(),
   automaticReviewFailures: new Map(),

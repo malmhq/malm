@@ -114,6 +114,7 @@ const loop: ControllerLoop = {
   shutdown,
   runtimeManifest,
   retryAfter: new Map(),
+  reviewsPassedOver: [],
   captureFailures: new Map(),
   captures: new Set(),
   startFailures: new Map(),
