@@ -14,7 +14,7 @@ import { readLocalJson } from '../files/local.ts';
 import { requestApiJson } from '../client.ts';
 import type { OutputMode } from '../../presentation.ts';
 import { printResult } from '../../presentation.ts';
-import { saveSecret, selectSecret, listSecrets, secretPath } from './client.ts';
+import { saveSecret, selectSecret, listSecrets, secretPath, parseScope } from './client.ts';
 
 export const authorizeSecret = async (
   account: Awaited<ReturnType<typeof loadAccount>>,
@@ -169,6 +169,7 @@ const addUse = (action: SaveAction, options: SaveOptions) => {
     throw inputError(`--use must be trial, model or sandbox, not ${options.use ?? ''}.`, useHint);
   }
   checkDestinations(parsed.data, options.destination);
+  parseScope(options.destination ?? []);
   return { use: parsed.data };
 };
 

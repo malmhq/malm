@@ -21,7 +21,7 @@ import { disconnectAiProvider, listAiProviders } from './ai-providers.ts';
 import type { evaluationRoutes } from '../evals/definitions/routes.ts';
 import type { SecretCipher } from './encryption.ts';
 import type { ClaudeClient } from './claude-client.schema.ts';
-import { createSecret, changeSecret, readSecret, listSecrets } from './service.ts';
+import { createSecret, changeSecret, readSecret, listSecrets, requireOrigins } from './service.ts';
 import { secretMetadata } from './metadata.ts';
 import { secretOAuth } from './oauth.ts';
 import type { OAuthActor } from './oauth-consent.ts';
@@ -203,6 +203,10 @@ export const secretRoutes = (
         summary: 'Create a secret.',
         body: secretCreateSchema,
         response: { 201: secretMetadataSchema },
+      },
+      preValidation: (request, _reply, done) => {
+        requireOrigins(request.body);
+        done();
       },
     },
     async (request, reply) => {
