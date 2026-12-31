@@ -1,59 +1,6 @@
-import { execFile } from 'node:child_process';
-import { copyFileSync, mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-import { dirname, join } from 'node:path';
-import { promisify } from 'node:util';
-import { afterAll, expect, test } from 'vitest';
-import { z } from 'zod';
+import { expect, test } from 'vitest';
 
-const repository = import.meta.dirname;
-const oxlint = join(repository, 'node_modules/.bin/oxlint');
-const roots: string[] = [];
-
-const reportSchema = z.object({
-  diagnostics: z.array(
-    z.object({ code: z.string().optional(), message: z.string(), help: z.string().optional() }),
-  ),
-});
-
-afterAll(() => {
-  for (const root of roots) {
-    rmSync(root, { recursive: true, force: true });
-  }
-});
-
-/** A throwaway copy of the repository's lint setup, so a sample can sit at its real path. */
-const lintRoot = () => {
-  const root = mkdtempSync(join(tmpdir(), 'malm-oxlint-'));
-  roots.push(root);
-  for (const file of ['oxlint.config.ts', 'tsconfig.base.json', 'apps/evals/tsconfig.json']) {
-    mkdirSync(dirname(join(root, file)), { recursive: true });
-    copyFileSync(join(repository, file), join(root, file));
-  }
-  symlinkSync(join(repository, 'lint'), join(root, 'lint'));
-  symlinkSync(join(repository, 'node_modules'), join(root, 'node_modules'));
-  return root;
-};
-
-type Diagnostic = { rule: string; message: string; help: string };
-
-/** Lint `source` as if it were the repository file `filePath`; rules are named `plugin/rule`. */
-const lintText = async (source: string, filePath: string): Promise<Diagnostic[]> => {
-  const root = lintRoot();
-  mkdirSync(dirname(join(root, filePath)), { recursive: true });
-  writeFileSync(join(root, filePath), source);
-  const { stdout } = await promisify(execFile)(
-    oxlint,
-    ['-c', 'oxlint.config.ts', '-f', 'json', filePath],
-    { cwd: root },
-  ).catch((error: { stdout: string }) => error);
-  return reportSchema.parse(JSON.parse(stdout)).diagnostics.map(({ code, message, help }) => ({
-    // A diagnostic without a rule is a parse error.
-    rule: code?.replace(/^(.*)\((.*)\)$/u, '$1/$2') ?? 'parse',
-    message,
-    help: help ?? '',
-  }));
-};
+import { lintText } from './lint/lint-text.fixture.ts';
 
 const rulesFor = async (source: string, filePath: string) =>
   (await lintText(source, filePath)).map(({ rule }) => rule);
@@ -533,4 +480,33 @@ test('the parser rejects duplicate parameters and legacy octal literals in TypeS
     'Identifier `a` has already been declared',
     "'0'-prefixed octal literals and octal escape sequences are deprecated",
   ]);
+});
+
+test('Drizzle updates and deletes need a where clause', async () => {
+  const check = (source: string) => rulesFor(source, 'apps/api/src/evals/inputs/store.ts');
+  const update = 'drizzle/enforce-update-with-where';
+  const remove = 'drizzle/enforce-delete-with-where';
+  expect(await check('await tx.update(runs).set({ a: 1 });')).toContain(update);
+  expect(await check('await tx.update(runs).set({ a: 1 }).where(own);')).not.toContain(update);
+  expect(await check('await options.db.delete(runs).returning();')).toContain(remove);
+  expect(await check('await options.db.delete(runs).where(own);')).not.toContain(remove);
+  expect(await check('jobs.delete(key);')).not.toContain(remove);
+});
+
+test('a lint of changed files refuses raw queries, except what Drizzle cannot write', async () => {
+  const rawQueries = async (
+    query: string,
+    file = 'apps/api/src/evals/inputs/store.ts',
+    env: Record<string, string> = { LINT_CHANGED_FILES: '1' },
+  ) =>
+    (await lintText(`await options.db.execute(${query});`, file, env)).filter(
+      ({ rule }) => rule === 'malm/no-raw-sql',
+    ).length;
+  const update = 'sql`UPDATE malm.attempts SET status=1 WHERE id=${id}`';
+  expect(await rawQueries(update)).toBe(1);
+  expect(await rawQueries('query')).toBe(1);
+  expect(await rawQueries(update, undefined, {})).toBe(0);
+  expect(await rawQueries(update, 'apps/api/src/evals/inputs/store.test.ts')).toBe(0);
+  expect(await rawQueries("sql`SELECT set_config('malm.org_id', ${org}, true)`")).toBe(0);
+  expect(await rawQueries('sql`SELECT * FROM malm.pending_reports(${id}, 32)`')).toBe(0);
 });

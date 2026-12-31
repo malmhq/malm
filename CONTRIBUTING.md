@@ -39,8 +39,8 @@ of calling `JSON.parse`, and selected
 `unicorn` rules prefer platform built-ins. Every rule is an error. `pnpm lint`
 checks the files changed since the merge base with `origin/main` (CI uses the
 pull request's base), so a file you touch must pass every rule, including
-violations that predate the rule. CI also runs `pnpm lint:all`, which lints every file, so an older file cannot drift past the limits. Set `LINT_BASE` to compare with another ref, or
-run `pnpm lint:oxlint <path>` to check any file. Oxlint lints the whole repo: the
+violations that predate the rule. CI also runs `pnpm lint:all`, which lints every file, so an older file cannot drift past the limits. One rule is only in `pnpm lint` and the commit hook: `malm/no-raw-sql` refuses `execute(sql…)` in API code, so changing a file that still has raw queries means moving them to Drizzle. Set `LINT_BASE` to compare with another ref, or
+run `pnpm lint:oxlint <path>` to check any file (with `LINT_CHANGED_FILES=1` to include that rule). Oxlint lints the whole repo: the
 backend rules live in `oxlint.config.ts`, the web app's in `apps/web/oxlint.config.ts`,
 and the project's own rules in `lint/`.
 Read Node system error codes with `errorCode(error)` and child-process exit

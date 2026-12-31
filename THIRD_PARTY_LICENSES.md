@@ -763,7 +763,7 @@ Not covered yet: advisories for Python packages, unpinned transitive Python depe
 | pnpm workspace | get-intrinsic | 1.3.0 | MIT |
 | pnpm workspace | get-nonce | 1.0.1 | MIT |
 | pnpm workspace | get-proto | 1.0.1 | MIT |
-| pnpm workspace | get-tsconfig | 4.14.3 | MIT |
+| pnpm workspace | get-tsconfig | 4.14.8 | MIT |
 | pnpm workspace | glob | 14.0.9 | BlueOak-1.0.0 |
 | pnpm workspace | gopd | 1.2.0 | MIT |
 | pnpm workspace | has-symbols | 1.1.0 | MIT |
