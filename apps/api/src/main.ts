@@ -62,14 +62,13 @@ const store = createObjectStore(
 );
 const secrets = await loadSecretCipher(config.SECRET_KEYS_FILE);
 const claudeClient = claudeClientSettings(config);
-const isBillingFlagOn = config.OFREP_ENDPOINT
-  ? remoteFlag(
-      flagClient({ endpoint: config.OFREP_ENDPOINT, token: config.OFREP_TOKEN }),
-      'billing-page',
-      (reason) => {
-        apiLogger.warn({ reason }, 'The billing-page flag could not be read.');
-      },
-    )
+const flags = config.OFREP_ENDPOINT
+  ? flagClient({ endpoint: config.OFREP_ENDPOINT, token: config.OFREP_TOKEN })
+  : undefined;
+const isBillingFlagOn = flags
+  ? remoteFlag(flags, 'billing-page', (reason) => {
+      apiLogger.warn({ reason }, 'The billing-page flag could not be read.');
+    })
   : () => true;
 const isBillingEnabled = config.BILLING_TAB === '1' ? isBillingFlagOn : () => false;
 const servers = await buildServers({
