@@ -6,6 +6,7 @@ import {
   secretListSchema,
   secretNameSchema,
   secretScopeSchema,
+  secretOriginMessage,
   type secretAuthSchema,
   toJsonValue,
   type SecretUse,
@@ -101,6 +102,18 @@ const resolveAuth = (request: SaveSecretRequest, current: SecretMetadata | undef
     });
   }
   return auth;
+};
+/** The addresses a person typed, refused with what to type instead. */
+export const parseScope = (destinations: unknown) => {
+  const scope = secretScopeSchema.safeParse({ destinations });
+  if (!scope.success) {
+    throw new CliError({
+      code: 'SECRET_DESTINATION_INVALID',
+      message: secretOriginMessage,
+      hint: 'Nothing was saved. Run the command again with each destination exactly as an HTTPS origin.',
+    });
+  }
+  return scope.data;
 };
 const resolveScope = (
   request: SaveSecretRequest,

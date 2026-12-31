@@ -11,9 +11,11 @@ import { describeControllerFailure, isUnrecoverableControllerError } from './dia
 import { requeueAction } from './requeue.ts';
 import { activeAutomaticReviews, automaticReviewKey } from './reviews.ts';
 import { failExhaustedSavedAction, runControllerSaved } from './saved/main.ts';
+import { ReviewRefusedForRoom } from './saved/publish.ts';
 import { controllerLogger } from '../../../observability/logger.ts';
 
 const savedActionAttempts = 3;
+const fullProviderPauseMs = 30_000;
 
 type ParentAction = z.infer<typeof controllerExecutionActionSchema>;
 
@@ -71,7 +73,9 @@ const countFailure = (
   const manualExempt = action.phase === 'saved' && !action.automatic_trial_id && isOutage(error);
   // A job stopped by this controller's shutdown did not fail; the next controller reruns it.
   const stopped = !action.automatic_trial_id && loop.shutdown.signal.aborted;
-  if (action.phase === 'preparation' || manualExempt || stopped) {
+  // A review a full provider refused only waits in the queue.
+  const refused = error instanceof ReviewRefusedForRoom;
+  if ([action.phase === 'preparation', manualExempt, stopped, refused].includes(true)) {
     return 0;
   }
   const failures = (loop.automaticReviewFailures.get(key) ?? 0) + 1;
@@ -139,6 +143,22 @@ const settleFailedParentAction = async (
   }
 };
 
+/** A full provider is expected: the review only waits, so it is no error to inspect. */
+const reportFailure = async (loop: ControllerLoop, action: ParentAction, error: unknown) => {
+  if (!(error instanceof ReviewRefusedForRoom)) {
+    await loop.report(error, action.scope, action.automatic_trial_id ?? undefined);
+    return;
+  }
+  controllerLogger.info({
+    event: 'controller_automatic_review',
+    state: 'requeued',
+    message: error.message,
+    organization_id: action.scope.org_id,
+    execution_id: action.scope.execution_id,
+    trial_id: action.automatic_trial_id,
+  });
+};
+
 /** Run a claimed parent action and back its key off after a failure. */
 export const launchParentAction = (loop: ControllerLoop, action: ParentAction) => {
   const {
@@ -150,7 +170,6 @@ export const launchParentAction = (loop: ControllerLoop, action: ParentAction) =
     parentJobs,
     retryAfter,
     automaticReviewFailures,
-    report,
   } = loop;
   const reviewTrial = action.automatic_trial_id ?? null;
   const key = reviewTrial
@@ -177,8 +196,8 @@ export const launchParentAction = (loop: ControllerLoop, action: ParentAction) =
       automaticReviewFailures.delete(key);
     })
     .catch(async (error: unknown) => {
-      retryDelay = 10000;
-      await report(error, action.scope, reviewTrial ?? undefined);
+      retryDelay = error instanceof ReviewRefusedForRoom ? fullProviderPauseMs : 10000;
+      await reportFailure(loop, action, error);
       await settleFailedParentAction(loop, { action, key, reviewTrial, error });
     })
     .finally(() => {

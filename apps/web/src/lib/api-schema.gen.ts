@@ -3885,7 +3885,7 @@ export interface components {
                      */
                     repetitions: number;
                     /**
-                     * @description Maximum trials and automatic reviews that may run at the same time, counted together. The server may apply a lower limit.
+                     * @description Maximum trials that may run at the same time. The server may apply a lower limit. Automatic reviews do not count: the server runs as many more at once per execution, at most 8.
                      * @default 1
                      */
                     concurrency: number;
@@ -4534,7 +4534,7 @@ export interface components {
                      */
                     repetitions: number;
                     /**
-                     * @description Maximum trials and automatic reviews that may run at the same time, counted together. The server may apply a lower limit.
+                     * @description Maximum trials that may run at the same time. The server may apply a lower limit. Automatic reviews do not count: the server runs as many more at once per execution, at most 8.
                      * @default 1
                      */
                     concurrency: number;
@@ -5190,7 +5190,7 @@ export interface components {
                      */
                     repetitions: number;
                     /**
-                     * @description Maximum trials and automatic reviews that may run at the same time, counted together. The server may apply a lower limit.
+                     * @description Maximum trials that may run at the same time. The server may apply a lower limit. Automatic reviews do not count: the server runs as many more at once per execution, at most 8.
                      * @default 1
                      */
                     concurrency: number;
@@ -6841,7 +6841,7 @@ export interface components {
                      */
                     repetitions: number;
                     /**
-                     * @description Maximum trials and automatic reviews that may run at the same time, counted together. The server may apply a lower limit.
+                     * @description Maximum trials that may run at the same time. The server may apply a lower limit. Automatic reviews do not count: the server runs as many more at once per execution, at most 8.
                      * @default 1
                      */
                     concurrency: number;
@@ -8067,7 +8067,7 @@ export interface components {
                      */
                     repetitions: number;
                     /**
-                     * @description Maximum trials and automatic reviews that may run at the same time, counted together. The server may apply a lower limit.
+                     * @description Maximum trials that may run at the same time. The server may apply a lower limit. Automatic reviews do not count: the server runs as many more at once per execution, at most 8.
                      * @default 1
                      */
                     concurrency: number;
@@ -9773,7 +9773,7 @@ export interface components {
                      */
                     repetitions: number;
                     /**
-                     * @description Maximum trials and automatic reviews that may run at the same time, counted together. The server may apply a lower limit.
+                     * @description Maximum trials that may run at the same time. The server may apply a lower limit. Automatic reviews do not count: the server runs as many more at once per execution, at most 8.
                      * @default 1
                      */
                     concurrency: number;
