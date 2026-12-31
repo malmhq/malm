@@ -12,6 +12,23 @@ static host can serve, with unknown paths answered by `index.html`. Set
 API to the app's. Without `VITE_API_ADDRESS` the app calls the address it was
 loaded from, which is what a self-hosted server needs: it serves its own copy.
 
+## Feature flags
+
+A flag hides or shows something without a deploy. The API asks a flag service and
+tells the web app, so no flag token reaches a browser. It uses the OpenFeature SDK,
+so flags can later depend on the user or organization. Any service that speaks
+[OFREP](https://openfeature.dev/specification/appendix-c) works: set
+`OFREP_ENDPOINT` (the address before `/ofrep/v1`) and `OFREP_TOKEN` on the API.
+An answer is kept for 30 seconds. If the service fails, the last answer stays, and
+a flag that was never read is off.
+
+Name a flag in lowercase words joined by hyphens, after what people get when it is
+on: `billing-page`, not `hide-billing` or `billing-page-enabled`. Off is the safe
+state. Remove a flag from the code once it is on for everyone for good.
+
+The only flag is `billing-page`: the Billing page in Settings. It is read when
+`BILLING_TAB` is `1`; without a flag service the page then always shows.
+
 ## Starting a Malm Cloud deployment
 
 This repo only says that something changed. With the Actions variable

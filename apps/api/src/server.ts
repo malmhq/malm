@@ -97,7 +97,7 @@ type ServerOptions = {
   organizationLogos?: OrganizationLogos;
   minimumCliVersion?: string;
   /** Cloud only: the web app shows the Billing tab. */
-  billingTab?: boolean;
+  isBillingEnabled?: () => boolean | Promise<boolean>;
   /** Sandbox providers this server does not offer; none when unset. */
   refusedSandboxProviders?: SandboxProvider[];
   /** The model names each host serves; the public list when unset. */
@@ -250,7 +250,7 @@ export const buildServers = async (options: ServerOptions) => {
   const privateApi = await makeServer('private');
   publicAuthentication(publicApi, { ...options, cliVersionGate }, context);
   builtInAuthRoutes(publicApi, options.builtInAuth, options.webApp?.origin);
-  authOptionsRoute(publicApi, options.builtInAuth, options.billingTab === true);
+  authOptionsRoute(publicApi, options.builtInAuth, options.isBillingEnabled ?? (() => false));
   const withTenant = tenantScope(options.pool, context);
   identityRoute(publicApi, context, {
     pool: options.pool,
