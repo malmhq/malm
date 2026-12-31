@@ -42,6 +42,40 @@ vi.mock('../../apps/api/src/evals/executions/controller/state.ts', async (origin
   };
 });
 
+/** The built CLI, with its own empty home in `directory`. */
+const cliIn =
+  (directory: string, origin: string) =>
+  async (args: string[], input = '') =>
+    new Promise<{ code: number | null; output: string }>((resolve, reject) => {
+      const child = spawn(
+        process.execPath,
+        [
+          join(import.meta.dirname, '../../apps/cli/dist/index.js'),
+          '--json',
+          '--api-origin',
+          origin,
+          '--allow-loopback-http',
+          ...args,
+        ],
+        {
+          cwd: directory,
+          env: { PATH: process.env['PATH'], MALM_API_KEY: 'malm_synthetic-a', HOME: directory },
+        },
+      );
+      let output = '';
+      child.stdout.on('data', (chunk) => {
+        output += String(chunk);
+      });
+      child.stderr.on('data', (chunk) => {
+        output += String(chunk);
+      });
+      child.on('error', reject);
+      child.on('close', (code) => {
+        resolve({ code, output });
+      });
+      child.stdin.end(input);
+    });
+
 useSecretSuite();
 
 test.skipIf(!dbUrl)('operator suspend and resume gates the same secret over HTTP', async () => {
@@ -253,40 +287,106 @@ test.skipIf(!dbUrl)(
 );
 
 test.skipIf(!dbUrl)(
+  'the API and the CLI refuse an address that is not an exact HTTPS origin and say what to type',
+  async () => {
+    const { origin, servers } = fixture();
+    const message =
+      'Give an exact HTTPS origin such as https://mcp.example.com, with no path or trailing slash.';
+    const refused = ['mcp.example.com', 'https://mcp.example.com/mcp'];
+    const directory = await mkdtemp(join(tmpdir(), 'malm-origin-'));
+    try {
+      for (const address of refused) {
+        const response = await servers.publicApi.inject({
+          method: 'POST',
+          url: `/v1/orgs/${orgA}/secrets`,
+          headers: { authorization: 'Bearer malm_synthetic-a' },
+          payload: {
+            name: 'bad-origin',
+            use: 'trial',
+            auth,
+            destinations: [address],
+            value: token,
+          },
+        });
+        const body: unknown = response.json();
+        expect({ status: response.statusCode, body }).toMatchObject({
+          status: 400,
+          body: { error: { code: 'SECRET_DESTINATION_INVALID', message } },
+        });
+        const saved = await cliIn(directory, origin)(
+          [
+            'secrets',
+            'add',
+            'bad-origin',
+            '--use',
+            'trial',
+            '--destination',
+            address,
+            '--secret-stdin',
+          ],
+          token,
+        );
+        expect(JSON.parse(saved.output)).toMatchObject({
+          ok: false,
+          error: { code: 'SECRET_DESTINATION_INVALID', message },
+        });
+      }
+    } finally {
+      await rm(directory, { recursive: true, force: true });
+    }
+  },
+);
+
+test.skipIf(!dbUrl)(
+  'the API and the CLI refuse an OAuth address that is not an HTTPS URL and say what to choose',
+  async () => {
+    const { origin, servers } = fixture();
+    const message = 'Choose an HTTPS URL without credentials or a fragment.';
+    const directory = await mkdtemp(join(tmpdir(), 'malm-oauth-url-'));
+    try {
+      for (const field of ['issuer', 'resource']) {
+        const oauth = { type: 'oauth2', flow: 'authorization_code', [field]: 'mcp.example.com' };
+        const response = await servers.publicApi.inject({
+          method: 'POST',
+          url: `/v1/orgs/${orgA}/secrets`,
+          headers: { authorization: 'Bearer malm_synthetic-a' },
+          payload: { name: 'bad-oauth', use: 'trial', auth: oauth, destinations },
+        });
+        const body: unknown = response.json();
+        expect({ status: response.statusCode, body }).toMatchObject({
+          status: 400,
+          body: { error: { code: 'INVALID_REQUEST', message } },
+        });
+        await writeFile(join(directory, 'oauth.json'), JSON.stringify(oauth));
+        const saved = await cliIn(
+          directory,
+          origin,
+        )([
+          'secrets',
+          'add',
+          'bad-oauth',
+          '--use',
+          'trial',
+          '--destination',
+          ...destinations,
+          '--oauth-config',
+          'oauth.json',
+        ]);
+        expect(saved.code).toBe(1);
+        expect(saved.output).toContain(message);
+      }
+    } finally {
+      await rm(directory, { recursive: true, force: true });
+    }
+  },
+);
+
+test.skipIf(!dbUrl)(
   'packaged CLI saves through stdin, reuses its receipt and never writes the token locally',
   async () => {
     const { origin } = fixture();
     const directory = await mkdtemp(join(tmpdir(), 'malm-secrets-'));
-    const cli = async (args: string[], input = '') =>
-      new Promise<{ code: number | null; output: string }>((resolve, reject) => {
-        const child = spawn(
-          process.execPath,
-          [
-            join(import.meta.dirname, '../../apps/cli/dist/index.js'),
-            '--json',
-            '--api-origin',
-            origin,
-            '--allow-loopback-http',
-            ...args,
-          ],
-          {
-            cwd: directory,
-            env: { PATH: process.env['PATH'], MALM_API_KEY: 'malm_synthetic-a', HOME: directory },
-          },
-        );
-        let output = '';
-        child.stdout.on('data', (chunk) => {
-          output += String(chunk);
-        });
-        child.stderr.on('data', (chunk) => {
-          output += String(chunk);
-        });
-        child.on('error', reject);
-        child.on('close', (code) => {
-          resolve({ code, output });
-        });
-        child.stdin.end(input);
-      });
+    const cli = cliIn(directory, origin);
     try {
       const args = [
         'secrets',

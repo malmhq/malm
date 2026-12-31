@@ -156,8 +156,22 @@ const sealedReviewEntry = 'controller-judge.js' as const;
 type PreparedProviderReview = Awaited<ReturnType<typeof startProviderReview>>;
 const noCleanup = () => Promise.resolve();
 
+/** How long after the first refusal a review is still queued again. */
+const reviewRoomRetryMs = 3_600_000;
+
+/** When each review was first refused. shortcut: a restarted controller gives them a new hour. */
+export const firstRefusals = new Map<string, number>();
+
+/** Whether a refusal would still queue the review again, so it need not wait inside the provider. */
+export const requeuesRefusedReview = (gradeId: string) =>
+  Date.now() - (firstRefusals.get(gradeId) ?? Date.now()) < reviewRoomRetryMs;
+
 /** A provider organization's reviewer runs in the sandbox its trials use. */
-const providerReview = (site: SavedTrialSite, agent: SavedLaunch['agent']) => {
+const providerReview = (
+  site: SavedTrialSite,
+  agent: SavedLaunch['agent'],
+  failWhenFull: boolean,
+) => {
   const { run, trial } = site;
   if (!run.sandboxProvider) {
     return Promise.resolve<PreparedProviderReview | undefined>(undefined);
@@ -174,6 +188,7 @@ const providerReview = (site: SavedTrialSite, agent: SavedLaunch['agent']) => {
     directory: site.directory,
     sessionId: trial.grade_id,
     signal: run.workSignal,
+    failWhenFull,
   });
 };
 
@@ -197,7 +212,7 @@ export const localModelKey = async (
 const reviewInvocationFor = async (
   site: SavedTrialSite,
   inputs: SavedInputs,
-  launch: SavedLaunch,
+  { launch, failWhenFull }: { launch: SavedLaunch; failWhenFull: boolean },
 ) => {
   const { run } = site;
   const { model, planLogin } = launch;
@@ -206,7 +221,7 @@ const reviewInvocationFor = async (
   }
   // Every reviewer runs in this controller's own container: local Docker runs this
   // container's reviewer; a provider organization runs the sandbox its trials use.
-  const prepared = await providerReview(site, launch.agent);
+  const prepared = await providerReview(site, launch.agent, failWhenFull);
   const cleanup = prepared?.cleanup ?? noCleanup;
   try {
     const modelKey = await localModelKey(site.run, launch.agent);
@@ -263,7 +278,10 @@ export const savedChildFailure = (
     : unexplained;
 };
 
-/** Stage and grant a queued trial, then run its grading child. Returns false once the trial is closed. */
+/**
+ * Stage and grant a queued trial, then run its grading child. Returns false once the trial is closed.
+ * `requeuesRefusal` is decided here once, so a try the hour ends during is not refused for good.
+ */
 export const launchQueuedTrial = async (
   site: SavedTrialSite,
   inputs: SavedInputs,
@@ -289,7 +307,13 @@ export const launchQueuedTrial = async (
   if (!granted) {
     throw new InvariantError('Saved launch grant is uncertain; the trial reruns from the start.');
   }
-  const { review, cleanup } = await reviewInvocationFor(site, inputs, launch);
+  // Past the hour the last try waits for a sandbox, as a manual review does.
+  const requeuesRefusal =
+    Boolean(run.action.automatic_trial_id) && requeuesRefusedReview(trial.grade_id);
+  const { review, cleanup } = await reviewInvocationFor(site, inputs, {
+    launch,
+    failWhenFull: requeuesRefusal,
+  });
   try {
     const child = await runBoundedChild(
       run.runtime,
@@ -306,5 +330,5 @@ export const launchQueuedTrial = async (
   if (run.action.automatic_trial_id) {
     await releaseSavedReviewSlot(run.pool, { scope: run.scope, trial: trial.trial_id });
   }
-  return true;
+  return { requeuesRefusal };
 };

@@ -17,7 +17,7 @@ export const registerSecretConnect = (
       words: ['secrets', 'connect'],
       argument: 'name',
       description:
-        'Have the person add a trial secret in their browser: the value and the addresses it may go to. Prints the page; --wait blocks until it is saved',
+        'Have the person add a trial secret in their browser: the value and the addresses it may go to, each as https://host with no path. Prints the page; --wait blocks until it is saved',
       checkName: (name) => {
         if (!secretNameSchema.safeParse(name).success) {
           throw new CliError({

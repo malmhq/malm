@@ -68,6 +68,16 @@ test.skipIf(!dbUrl)(
     await dialog.getByLabel('Name').fill('STRIPE');
     await dialog.getByRole('button', { name: 'Save secret' }).click();
     await expect.poll(() => dialog.getByRole('alert').count()).toBe(1);
+    await dialog.getByLabel('Name').fill('bad-address');
+    for (const address of ['mcp.example.com', 'https://mcp.example.com/mcp']) {
+      await dialog.getByLabel('Allowed addresses').fill(address);
+      await dialog.getByRole('button', { name: 'Save secret' }).click();
+      await expect
+        .poll(() => dialog.getByRole('alert').textContent())
+        .toBe(
+          'Give an exact HTTPS origin such as https://mcp.example.com, with no path or trailing slash.',
+        );
+    }
     await dialog.getByRole('button', { name: 'Cancel' }).click();
 
     await openMenu(page, 'Edit value');

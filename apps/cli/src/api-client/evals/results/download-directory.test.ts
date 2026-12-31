@@ -53,7 +53,7 @@ test('a linked output parent does not allow an existing link at the destination'
 
     await expect(
       createDownloadOutputDirectory(join(linkedParent, 'child'), []),
-    ).rejects.toMatchObject({ code: 'EEXIST' });
+    ).rejects.toMatchObject({ code: 'DOWNLOAD_PATH_INVALID' });
     expect(await readlink(destination)).toBe(target);
     await expect(lstat(target)).rejects.toMatchObject({ code: 'ENOENT' });
   } finally {

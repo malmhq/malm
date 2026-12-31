@@ -24,7 +24,7 @@ import { reclaimTreeFromRuntime } from '../runtime-directory.ts';
 import { verifyControllerObservation } from '../observation-grading.ts';
 import { controllerSavedStore, uploadControllerSavedFile } from './files.ts';
 import { closeSavedTrial, recordSavedGrade, savedOutput, type SavedTrialSite } from './context.ts';
-import { grantSavedTransfer, type SavedInputs } from './launch.ts';
+import { firstRefusals, grantSavedTransfer, type SavedInputs } from './launch.ts';
 import { reviewerAgent } from './reviewer-plan.ts';
 import { recordReviewerLogin } from './reviewer-login.ts';
 
@@ -148,6 +148,41 @@ const readErroredReviews = async (site: SavedTrialSite, manifest: SavedManifest,
   }
 };
 
+/** Fails a review's job so it is queued again, without counting an attempt. */
+export class ReviewRefusedForRoom extends Error {
+  constructor() {
+    super('The sandbox provider is full; the review is queued again.');
+  }
+}
+
+/** A review the full sandbox provider refused saves nothing and waits in the queue. */
+const requireReviewRoom = (
+  errors: readonly { explanation: string }[],
+  { gradeId, requeuesRefusal }: { gradeId: string; requeuesRefusal: boolean },
+) => {
+  const refused = errors.some(({ explanation }) =>
+    explanation.includes('SANDBOX_PROVIDER_QUOTA_EXCEEDED'),
+  );
+  if (refused && requeuesRefusal) {
+    firstRefusals.set(gradeId, firstRefusals.get(gradeId) ?? Date.now());
+    throw new ReviewRefusedForRoom();
+  }
+  firstRefusals.delete(gradeId);
+};
+
+const requireRoomForAutomaticReview = async (
+  site: SavedTrialSite,
+  manifest: SavedManifest,
+  requeuesRefusal: boolean,
+) => {
+  if (!site.run.action.automatic_trial_id) {
+    return;
+  }
+  const grade = manifest.files.find((file) => file.path === manifest.attempt.grade);
+  const errors = await readErroredReviews(site, manifest, grade?.sha256 ?? '');
+  requireReviewRoom(errors, { gradeId: site.trial.grade_id, requeuesRefusal });
+};
+
 const publishCheckpoint = async (site: SavedTrialSite, manifest: SavedManifest) => {
   const { run, trial } = site;
   const body = canonicalJson(toJsonValue(manifest));
@@ -172,7 +207,11 @@ const publishCheckpoint = async (site: SavedTrialSite, manifest: SavedManifest) 
  * Verify the stopped child's checkpoint against its sealed inputs, publish its new evidence and
  * checkpoint, then record the verified grade before committing it.
  */
-export const publishSavedGrade = async (site: SavedTrialSite, inputs: SavedInputs) => {
+export const publishSavedGrade = async (
+  site: SavedTrialSite,
+  inputs: SavedInputs,
+  { requeuesRefusal }: { requeuesRefusal: boolean },
+) => {
   const { run, trial } = site;
   const output = await collectOutput(site);
   if (!output) {
@@ -181,10 +220,12 @@ export const publishSavedGrade = async (site: SavedTrialSite, inputs: SavedInput
   const manifest = await readManifest(site.target, output.size);
   checkManifest(site, inputs, manifest);
   verifyControllerObservation(await inputs.observe(), manifest.files);
+  // Before the upload, so a refused review sends nothing to storage.
+  await requireRoomForAutomaticReview(site, manifest, requeuesRefusal);
   await uploadNewFiles(site, inputs, manifest);
   const outcome = await verifyGrade(site, inputs, manifest);
-  const checkpoint = await publishCheckpoint(site, manifest);
   const errors = await readErroredReviews(site, manifest, outcome.grade_sha256);
+  const checkpoint = await publishCheckpoint(site, manifest);
   const reviewer = run.reviewing ? reviewerAgent(site) : null;
   if (reviewer) {
     await recordReviewerLogin(

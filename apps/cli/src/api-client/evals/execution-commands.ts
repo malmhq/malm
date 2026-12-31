@@ -280,7 +280,7 @@ const registerExecutionDownload = (
     .option('--attempt <number>', 'Finalized historical attempt number; requires --trial')
     .requiredOption(
       '--output <directory>',
-      'New private directory beneath an existing parent. Parent links are allowed. The destination must be unused.',
+      'New private directory; missing parents are created. Parent links are allowed. The destination must be unused.',
     )
     .option('--timeout <seconds>', 'Optional whole-download deadline in seconds')
     .action(async (execution: string, query: z.input<typeof downloadOptionsSchema>) => {

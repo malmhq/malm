@@ -13,16 +13,28 @@ export const secretValueSchema = z
   .min(1)
   .max(secretValueLengthLimit)
   .refine((value) => !value.includes('\0'));
+/** What every surface says when an address is refused. */
+export const secretOriginMessage =
+  'Give an exact HTTPS origin such as https://mcp.example.com, with no path or trailing slash.';
+/** What every surface says when an OAuth URL is refused. */
+export const secretHttpsUrlMessage = 'Choose an HTTPS URL without credentials or a fragment.';
+/** A URL that `accepts` approves; any other value, URL or not, is refused with `message`. */
+const urlSchema = (message: string, accepts: (url: URL, value: string) => boolean) =>
+  z
+    // `abort` keeps `new URL` below from throwing on a value that is not a URL.
+    .url({ abort: true, error: message })
+    .refine((value) => accepts(new URL(value), value), message);
 /** Exact HTTPS origin with no credentials; one allowed secret destination. */
-export const secretOriginSchema = z.url().refine((value) => {
-  const url = new URL(value);
-  return url.protocol === 'https:' && url.origin === value && !url.username && !url.password;
-}, 'Choose an exact HTTPS origin without credentials.');
+export const secretOriginSchema = urlSchema(
+  secretOriginMessage,
+  (url, value) =>
+    url.protocol === 'https:' && url.origin === value && !url.username && !url.password,
+);
 /** HTTPS URL without embedded credentials or a fragment, for OAuth metadata and endpoints. */
-export const secretHttpsUrlSchema = z.url().refine((value) => {
-  const url = new URL(value);
-  return url.protocol === 'https:' && !url.username && !url.password && !url.hash;
-}, 'Choose an HTTPS URL without credentials or a fragment.');
+export const secretHttpsUrlSchema = urlSchema(
+  secretHttpsUrlMessage,
+  (url) => url.protocol === 'https:' && !url.username && !url.password && !url.hash,
+);
 const staticSecretAuthSchema = z.strictObject({ type: z.literal('static') });
 const oauthSecretAuthSchema = z.strictObject({
   type: z.literal('oauth2'),
