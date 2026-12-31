@@ -10,13 +10,15 @@ import {
   symlink,
   writeFile,
 } from 'node:fs/promises';
+import { createServer } from 'node:http';
+import { existsSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
-import { canonicalJson, toJsonValue } from '@malm/contracts';
+import { canonicalJson, sha256, toJsonValue } from '@malm/contracts';
 import { controllerExecutionCheckpointSchema } from '@malm/eval-contracts';
-import { afterEach, beforeEach, expect, test, vi } from 'vitest';
+import { afterAll, afterEach, beforeAll, beforeEach, expect, test, vi } from 'vitest';
 import type * as Client from '../../../apps/cli/src/api-client/client.ts';
-import type * as Transfer from '../../../apps/cli/src/api-client/evals/results/transfer.ts';
+import { writeDownloadReport } from '../../../apps/cli/src/api-client/evals/results/report.ts';
 import { downloadEvidence } from '../../../apps/cli/src/api-client/evals/results/results.ts';
 import { CliError } from '../../../apps/cli/src/errors.ts';
 import { analysisFixture } from './analysis.fixture.ts';
@@ -30,13 +32,40 @@ vi.mock('../../../apps/cli/src/api-client/client.ts', async (original) => ({
   ...(await original<typeof Client>()),
   requestApiJson: boundary.request,
 }));
-vi.mock('../../../apps/cli/src/api-client/evals/results/transfer.ts', async (original) => ({
-  ...(await original<typeof Transfer>()),
-  writeArtifact: vi.fn(() => Promise.resolve()),
-}));
+// Only on a disk that ignores letter case (macOS default) can one folder be typed two ways.
+const probe = mkdtempSync(join(tmpdir(), 'malm-Case-'));
+const ignoresCase = existsSync(probe.toLowerCase());
+rmSync(probe, { recursive: true });
 
 let directory = '';
 let execution = '';
+let beforeServing = () => {};
+const served = new Map<string, string>();
+const server = createServer((request, response) => {
+  const body = served.get(new URL(request.url ?? '/', 'http://stub').pathname);
+  if (body === undefined) {
+    response.writeHead(404).end();
+    return;
+  }
+  beforeServing();
+  response.writeHead(200, {
+    'content-length': String(Buffer.byteLength(body)),
+    'x-content-sha256': sha256(Buffer.from(body)),
+  });
+  response.end(body);
+});
+let origin = '';
+beforeAll(async () => {
+  await new Promise<void>((resolve) => {
+    server.listen(0, '127.0.0.1', resolve);
+  });
+  const address = server.address();
+  expect.assert(address !== null && typeof address === 'object');
+  origin = `http://127.0.0.1:${String(address.port)}`;
+});
+afterAll(() => {
+  server.close();
+});
 
 // A run cancelled before any trial started: only the run's own summary is downloaded.
 beforeEach(async () => {
@@ -51,10 +80,12 @@ beforeEach(async () => {
     result_entries: 0,
     result_pages: null,
   });
+  beforeServing = () => {};
+  served.set('/v1/execution/artifacts/0', manifest.inline_report_html);
   boundary.context.mockResolvedValue({
-    account: {},
+    account: { origin, key: `malm_${'a'.repeat(40)}` },
     execution: { org_id: fixture.org, config_snapshot: fixture.input.config },
-    root: '/execution',
+    root: '/v1/execution',
     manifest,
     hash: canonicalJson(toJsonValue(manifest)).hash,
   });
@@ -124,3 +155,56 @@ test.each(['an existing empty', 'a missing'])(
     expect(await receiptOf(output)).toMatchObject({ complete: true });
   },
 );
+
+test.runIf(ignoresCase)('downloads into an empty folder typed in another letter case', async () => {
+  await mkdir(join(directory, 'Report'));
+
+  const result = await download(join(directory, 'report'));
+
+  expect(result.output).toBe(join(directory, 'Report'));
+  expect(await receiptOf(result.output)).toMatchObject({ complete: true });
+});
+
+test('says a parent that is a file is not a directory', async () => {
+  const file = join(directory, 'file');
+  await writeFile(file, 'mine');
+
+  await expect(download(join(file, 'child'))).rejects.toMatchObject({
+    code: 'DOWNLOAD_PATH_INVALID',
+    message: `Cannot create the download directory: ${file} is not a directory.`,
+  });
+});
+
+test('keeps a summary the user added while the interactive report was downloading', async () => {
+  const output = join(directory, 'download');
+  const report = '<!doctype html><h1>Interactive</h1>';
+  served.set('/v1/execution/report/files/interactive-report.html', report);
+  boundary.request.mockResolvedValue({
+    file: {
+      path: 'interactive-report.html',
+      bytes: Buffer.byteLength(report),
+      sha256: sha256(Buffer.from(report)),
+    },
+  });
+  beforeServing = () => {
+    writeFileSync(join(output, 'execution-summary.html'), 'mine');
+  };
+
+  await expect(download(output)).rejects.toMatchObject({
+    code: 'DOWNLOAD_INCOMPLETE',
+    message:
+      'execution-summary.html already exists in the download folder, so it was not overwritten.',
+  });
+  expect(await readFile(join(output, 'execution-summary.html'), 'utf8')).toBe('mine');
+  expect(await receiptOf(output)).toMatchObject({ complete: false });
+});
+
+test('keeps a summary that exists when the local report is written', async () => {
+  await writeFile(join(directory, 'report.html'), 'ours');
+  await writeFile(join(directory, 'execution-summary.html'), 'mine');
+
+  await expect(
+    writeDownloadReport(directory, { name: 'run', selection: 'trial.html', hasSummary: true }),
+  ).rejects.toMatchObject({ code: 'DOWNLOAD_INCOMPLETE' });
+  expect(await readFile(join(directory, 'execution-summary.html'), 'utf8')).toBe('mine');
+});

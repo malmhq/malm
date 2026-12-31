@@ -153,7 +153,8 @@ const createOrAcceptEmpty = (path: string, paths: string[]) =>
     ) {
       throw error;
     }
-    return path;
+    // The name on disk: a disk that ignores letter case accepts other spellings, the writes do not.
+    return realpath(path);
   });
 
 const destinationFailure = (error: unknown, path: string) => {
@@ -166,7 +167,11 @@ const destinationFailure = (error: unknown, path: string) => {
 export const createDownloadOutputDirectory = async (selected: string, paths: string[]) => {
   const path = resolve(selected);
   try {
-    await mkdir(dirname(path), { recursive: true, mode: 0o700 });
+    await mkdir(dirname(path), { recursive: true, mode: 0o700 }).catch((error: unknown) => {
+      throw errorCode(error) === 'EEXIST'
+        ? new Error(`${dirname(path)} is not a directory.`)
+        : error;
+    });
     const output = await createOrAcceptEmpty(
       join(await realpath(dirname(path)), basename(path)),
       paths,

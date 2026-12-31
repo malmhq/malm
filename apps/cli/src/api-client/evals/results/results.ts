@@ -1,4 +1,4 @@
-import { readFile, rename, rm } from 'node:fs/promises';
+import { readFile, rm } from 'node:fs/promises';
 import { join } from 'node:path';
 import { sha256, toJsonValue } from '@malm/contracts';
 import type { z } from 'zod';
@@ -39,7 +39,12 @@ import {
   writeAnalysisReport,
 } from './analysis-report.ts';
 import { loadPdfDownload } from './pdf.ts';
-import { retainedReportPath, writeDownloadReport, type DownloadReportTrial } from './report.ts';
+import {
+  keepSummary,
+  retainedReportPath,
+  writeDownloadReport,
+  type DownloadReportTrial,
+} from './report.ts';
 
 type DownloadContext =
   Awaited<ReturnType<typeof loadAttemptEvidence>> | Awaited<ReturnType<typeof loadEvidence>>;
@@ -128,8 +133,7 @@ const writeReports = async (step: DownloadReports) => {
       descriptor: interactive.file,
       signal: step.deadline,
     });
-    const summaryPath = 'execution-summary.html';
-    await rename(join(output, 'report.html'), join(output, summaryPath));
+    const summaryPath = await keepSummary(output);
     const rendered = join(output, interactive.file.path);
     const html = Buffer.from(
       await withAnalysis(await readFile(rendered, 'utf8'), step.analysis, output),
