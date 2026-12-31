@@ -129,7 +129,7 @@ export const loadAnalysisDownload = async (
     throw new CliError({
       code: 'DOWNLOAD_INCOMPLETE',
       message: `The analysis report could not be read, so nothing was downloaded: ${error.message}`,
-      hint: 'Retry with a new output directory. No cloud execution was changed.',
+      hint: 'Retry with a new or empty output directory. No cloud execution was changed.',
     });
   }
 };

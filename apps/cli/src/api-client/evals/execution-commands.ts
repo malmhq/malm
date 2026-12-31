@@ -272,7 +272,7 @@ const registerExecutionDownload = (
   executions
     .command('download')
     .description(
-      'Download verified evidence into a new private directory; never overwrites or publishes',
+      'Download verified evidence into a new or empty directory; never overwrites or publishes',
     )
     .argument('<execution-id>', 'Execution ID')
     .option('--pdf', "Also save the whole run's PDF report, drawn by the server, as report.pdf")
@@ -280,7 +280,7 @@ const registerExecutionDownload = (
     .option('--attempt <number>', 'Finalized historical attempt number; requires --trial')
     .requiredOption(
       '--output <directory>',
-      'New private directory; missing parents are created. Parent links are allowed. The destination must be unused.',
+      'New or empty directory; missing parents are created. Parent links are allowed, but the destination cannot be one.',
     )
     .option('--timeout <seconds>', 'Optional whole-download deadline in seconds')
     .action(async (execution: string, query: z.input<typeof downloadOptionsSchema>) => {
@@ -288,7 +288,7 @@ const registerExecutionDownload = (
       printResult(result, mode(), {
         title: 'Verified evidence downloaded',
         fields: downloadFields(result),
-        next: 'Keep the completed download receipt with these files. A partial transfer must use a fresh output directory.',
+        next: 'Keep the completed download receipt with these files. A partial transfer must use a new or empty output directory.',
       });
     });
 };

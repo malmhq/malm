@@ -1,4 +1,4 @@
-import { readFile, rename, rm } from 'node:fs/promises';
+import { readFile, rm } from 'node:fs/promises';
 import { join } from 'node:path';
 import { sha256, toJsonValue } from '@malm/contracts';
 import type { z } from 'zod';
@@ -7,6 +7,7 @@ import { ApiHttpError, apiClientError, requestApiJson } from '../../client.ts';
 import { writeLocalFile, writeLocalJson } from '../../files/local.ts';
 import {
   createDownloadOutputDirectory,
+  downloadReceipt,
   writeArtifact,
   resultError,
   downloadEach,
@@ -38,7 +39,12 @@ import {
   writeAnalysisReport,
 } from './analysis-report.ts';
 import { loadPdfDownload } from './pdf.ts';
-import { retainedReportPath, writeDownloadReport, type DownloadReportTrial } from './report.ts';
+import {
+  keepSummary,
+  retainedReportPath,
+  writeDownloadReport,
+  type DownloadReportTrial,
+} from './report.ts';
 
 type DownloadContext =
   Awaited<ReturnType<typeof loadAttemptEvidence>> | Awaited<ReturnType<typeof loadEvidence>>;
@@ -127,8 +133,7 @@ const writeReports = async (step: DownloadReports) => {
       descriptor: interactive.file,
       signal: step.deadline,
     });
-    const summaryPath = 'execution-summary.html';
-    await rename(join(output, 'report.html'), join(output, summaryPath));
+    const summaryPath = await keepSummary(output);
     const rendered = join(output, interactive.file.path);
     const html = Buffer.from(
       await withAnalysis(await readFile(rendered, 'utf8'), step.analysis, output),
@@ -238,7 +243,7 @@ export const downloadEvidence = async (
   if (!parsed.success) {
     throw apiClientError(
       'DOWNLOAD_OPTIONS_INVALID',
-      'Select a valid execution ID, a new output directory and timeout; use --trial and --attempt together.',
+      'Select a valid execution ID, a new or empty output directory and timeout; use --trial and --attempt together.',
     );
   }
   const query = parsed.data,
@@ -258,7 +263,7 @@ export const downloadEvidence = async (
       query.output,
       outputPaths(manifest, analysis, pdf.paths),
     );
-    const receipt = join(output, '.malm-download.json');
+    const receipt = join(output, downloadReceipt);
     const historical =
       'historical_attempt' in context ? { historical_attempt: context.historical_attempt } : {};
     const state = {
@@ -273,7 +278,7 @@ export const downloadEvidence = async (
       ...currentSource(context),
       ...analysisDownloadFields(analysis),
     };
-    await writeLocalJson(receipt, toJsonValue({ ...state, complete: false }), true);
+    await writeLocalJson(receipt, toJsonValue({ ...state, complete: false }));
     const step = { context, manifest, output, deadline };
     await writeCheckpointFiles(step);
     await writeAnalysisReport(context.account, analysis, { output, signal: deadline });
