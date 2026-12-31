@@ -16,7 +16,7 @@ import {
 } from '../../../apps/api/src/evals/executions/controller/saved/files.ts';
 import { runSavedTrial } from '../../../apps/api/src/evals/executions/controller/saved/trial.ts';
 import { runControllerSaved } from '../../../apps/api/src/evals/executions/controller/saved/main.ts';
-import { requireReviewRoom } from '../../../apps/api/src/evals/executions/controller/saved/publish.ts';
+import { startProviderReview } from '../../../apps/api/src/evals/executions/controller/reviewers/provider.ts';
 import { dbUrl } from '../../support/disposable-postgres.fixture.ts';
 import {
   config as evalConfig,
@@ -66,8 +66,28 @@ vi.mock('../../../apps/api/src/evals/executions/controller/saved/launch.ts', asy
       observe: () => Promise.resolve(null),
     }),
   ),
-  planSavedLaunch: vi.fn(() => Promise.resolve({ model: null, fingerprint: 'f'.repeat(64) })),
+  planSavedLaunch: vi.fn(() =>
+    Promise.resolve({
+      agent: {},
+      model: { base_url: '', nonce: '' },
+      fingerprint: 'f'.repeat(64),
+    }),
+  ),
 }));
+vi.mock(
+  '../../../apps/api/src/evals/executions/controller/reviewers/provider.ts',
+  async (original) => ({
+    ...(await original<object>()),
+    startProviderReview: vi.fn(() => Promise.resolve({ sandbox: {}, cleanup: vi.fn() })),
+  }),
+);
+vi.mock(
+  '../../../apps/api/src/evals/executions/controller/runtime/provider-runtime.ts',
+  async (original) => ({
+    ...(await original<object>()),
+    deliveredModelKey: vi.fn(() => Promise.resolve('')),
+  }),
+);
 vi.mock('../../../apps/api/src/evals/executions/controller/runtime/child.ts', () => ({
   runBoundedChild: vi.fn(() => Promise.resolve({ code: 0, stdout: '', stderr: '' })),
 }));
@@ -75,10 +95,12 @@ vi.mock('../../../apps/api/src/evals/executions/controller/saved/main.ts', async
   ...(await original<object>()),
   runControllerSaved: vi.fn(),
 }));
-// The child's checkpoint and grade are stand-ins holding only what publishing reads.
+// The child's invocation, checkpoint and grade are stand-ins holding only what is read here.
 vi.mock('@malm/eval-contracts', async (original) => ({
   ...(await original<typeof Contracts>()),
+  controllerSavedReviewInvocationSchema: { parse: (value: unknown) => value },
   controllerSavedTrialCheckpointSchema: { parse: (value: unknown) => value },
+  evalAgentDelivery: () => ({}),
   gradeSchema: { parse: (value: unknown) => value },
 }));
 
@@ -115,7 +137,7 @@ describe.skipIf(!dbUrl)('automatic reviews the provider or a trial holds back', 
         ${checkpoint}::jsonb,${queuedAt.toISOString()} FROM malm.attempts ${where}`);
   };
 
-  test('a review queued long ago still gets an hour from its first refusal', async () => {
+  test('a review queued long ago is requeued for an hour, then waits for a sandbox', async () => {
     const execution = id(70);
     await suite.insertExecution({
       execution,
@@ -181,7 +203,7 @@ describe.skipIf(!dbUrl)('automatic reviews the provider or a trial holds back', 
           trialUnit: () => 'unit',
           failedTrials: new Set(),
           sandboxMode: 'local',
-          sandboxProvider: null,
+          sandboxProvider: 'e2b',
           sandboxHeaderProxy: false,
           confirm: (unit) => ({
             kind: 'local',
@@ -211,13 +233,20 @@ describe.skipIf(!dbUrl)('automatic reviews the provider or a trial holds back', 
     }
     expect(reported).not.toHaveBeenCalled();
     expect(uploadControllerSavedFile).not.toHaveBeenCalled();
-    // An hour after the first refusal the review is published with its error.
-    const now = Date.now();
-    vi.spyOn(Date, 'now').mockReturnValue(now + 3_600_000);
-    expect(() => {
-      requireReviewRoom([{ explanation: 'SANDBOX_PROVIDER_QUOTA_EXCEEDED' }], gradeId);
-    }).not.toThrow();
+    const failWhenFull = () =>
+      vi.mocked(startProviderReview).mock.calls.map(([options]) => options.failWhenFull);
+    expect(failWhenFull()).toStrictEqual([true, true, true, true]);
+    // An hour after the first refusal, however long it was held, the next try waits for a
+    // sandbox, and a refusal then is published.
+    vi.spyOn(Date, 'now').mockReturnValue(Date.now() + 3_600_000);
+    loop.retryAfter.clear();
+    const last = await claimNewParentAction(loop);
+    expect.assert(last);
+    launchParentAction(loop, last);
+    await Promise.all(loop.parentJobs.values());
     vi.mocked(Date.now).mockRestore();
+    expect(failWhenFull()).toStrictEqual([true, true, true, true, false]);
+    expect(uploadControllerSavedFile).toHaveBeenCalled();
     await suite.admin.execute(
       sql`DELETE FROM malm.trial_actions WHERE execution_id=${execution}::uuid`,
     );

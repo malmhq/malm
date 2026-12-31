@@ -156,6 +156,16 @@ const sealedReviewEntry = 'controller-judge.js' as const;
 type PreparedProviderReview = Awaited<ReturnType<typeof startProviderReview>>;
 const noCleanup = () => Promise.resolve();
 
+/** How long after the first refusal a review is still queued again. */
+const reviewRoomRetryMs = 3_600_000;
+
+/** When each review was first refused. shortcut: a restarted controller gives them a new hour. */
+export const firstRefusals = new Map<string, number>();
+
+/** Whether a refusal would still queue the review again, so it need not wait inside the provider. */
+export const requeuesRefusedReview = (gradeId: string) =>
+  Date.now() - (firstRefusals.get(gradeId) ?? Date.now()) < reviewRoomRetryMs;
+
 /** A provider organization's reviewer runs in the sandbox its trials use. */
 const providerReview = (site: SavedTrialSite, agent: SavedLaunch['agent']) => {
   const { run, trial } = site;
@@ -174,7 +184,8 @@ const providerReview = (site: SavedTrialSite, agent: SavedLaunch['agent']) => {
     directory: site.directory,
     sessionId: trial.grade_id,
     signal: run.workSignal,
-    failWhenFull: Boolean(run.action.automatic_trial_id),
+    // Past the hour the last try waits for a sandbox, as a manual review does.
+    failWhenFull: Boolean(run.action.automatic_trial_id) && requeuesRefusedReview(trial.grade_id),
   });
 };
 

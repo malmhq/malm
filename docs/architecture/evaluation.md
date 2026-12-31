@@ -63,8 +63,10 @@ retry of a trial is a new **attempt** with the same trial ID.
    organization's trials has gone 30 seconds without a sandbox, whether the
    provider is full or only slow. A review a full provider refuses is queued
    again, without counting an attempt, until an hour after its first refusal (a
-   restarted controller starts that hour again); then the refusal is saved as the
-   review's error.
+   restarted controller starts that hour again); then the next try waits inside
+   the provider, and a refusal is saved as the review's error. One pass looks at
+   32 executions, so 32 or more with held reviews can hide another execution's
+   reviews.
 8. **Report.** `controller/report/` renders the report from stored results
    (`apps/evals/src/results/`); it never runs trial code or calls a model.
 9. **Analysis.** Committing a report queues one analysis, by the first agent,

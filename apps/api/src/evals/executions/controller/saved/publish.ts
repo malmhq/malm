@@ -24,7 +24,12 @@ import { reclaimTreeFromRuntime } from '../runtime-directory.ts';
 import { verifyControllerObservation } from '../observation-grading.ts';
 import { controllerSavedStore, uploadControllerSavedFile } from './files.ts';
 import { closeSavedTrial, recordSavedGrade, savedOutput, type SavedTrialSite } from './context.ts';
-import { grantSavedTransfer, type SavedInputs } from './launch.ts';
+import {
+  firstRefusals,
+  grantSavedTransfer,
+  requeuesRefusedReview,
+  type SavedInputs,
+} from './launch.ts';
 import { reviewerAgent } from './reviewer-plan.ts';
 import { recordReviewerLogin } from './reviewer-login.ts';
 
@@ -155,20 +160,13 @@ export class ReviewRefusedForRoom extends Error {
   }
 }
 
-/** How long after the first refusal a review is still queued again. */
-const reviewRoomRetryMs = 3_600_000;
-
-/** When each review was first refused. shortcut: a restarted controller gives them a new hour. */
-const firstRefusals = new Map<string, number>();
-
 /** A review the full sandbox provider refused saves nothing and waits in the queue. */
 export const requireReviewRoom = (errors: readonly { explanation: string }[], gradeId: string) => {
   const refused = errors.some(({ explanation }) =>
     explanation.includes('SANDBOX_PROVIDER_QUOTA_EXCEEDED'),
   );
-  const since = firstRefusals.get(gradeId) ?? Date.now();
-  if (refused && Date.now() - since < reviewRoomRetryMs) {
-    firstRefusals.set(gradeId, since);
+  if (refused && requeuesRefusedReview(gradeId)) {
+    firstRefusals.set(gradeId, firstRefusals.get(gradeId) ?? Date.now());
     throw new ReviewRefusedForRoom();
   }
   firstRefusals.delete(gradeId);
