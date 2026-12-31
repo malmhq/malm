@@ -1,23 +1,14 @@
-import { sql } from 'drizzle-orm';
 import type { Database, Transaction } from '../../../database/connection.ts';
 import type { ControllerScope } from '@malm/eval-contracts';
 import { scopeControllerSecrets } from './credential-gates.ts';
-import { controllerCapacitySchema } from './ownership.schema.ts';
-import { claimTrialAttempt, slotsHeld } from './ownership.ts';
+import { claimTrialAttempt, readTrialCapacity } from './ownership.ts';
 
 /** Without this check, a full execution would still move in the admission order. */
 const trialSlotsFull = async (
   client: Transaction,
   { org_id, execution_id }: { org_id: string; execution_id: string },
 ) => {
-  const capacity = controllerCapacitySchema.parse(
-    (
-      await client.execute(sql`SELECT
-      (r.resources->>'concurrency')::numeric AS execution_capacity,
-      ${slotsHeld} AS execution_held
-      FROM malm.executions e JOIN malm.execution_requests r ON r.org_id=e.org_id AND r.id=e.current_request_id WHERE e.org_id=${org_id}::uuid AND e.id=${execution_id}::uuid`)
-    ).rows[0],
-  );
+  const capacity = await readTrialCapacity(client, { org_id, execution_id });
   return capacity.execution_held >= capacity.execution_capacity;
 };
 
