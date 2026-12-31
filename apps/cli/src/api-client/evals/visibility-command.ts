@@ -32,7 +32,7 @@ export const registerExecutionVisibility = (
           ],
           next: lost
             ? `Run malm execution publish ${execution} again to share it.`
-            : `Run malm execution show ${execution} until its visibility shows public; to undo, run malm execution unpublish ${execution}.`,
+            : `Anyone with the address can read this run’s results and traces without signing in. To make it private again, run malm execution unpublish ${execution}. The address works once the copy is ready; until then malm execution show ${execution} reports the run as private.`,
         },
       );
     });
