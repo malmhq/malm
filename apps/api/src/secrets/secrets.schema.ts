@@ -1,5 +1,7 @@
 import { z } from 'zod';
 import { secretValueSchema, secretHttpsUrlSchema } from '@malm/contracts';
+/** The addresses of a create request, before the body schema checks their shape. */
+export const typedDestinationsSchema = z.object({ destinations: z.array(z.string()) });
 export const keyFileSchema = z.strictObject({
   active: z.string().regex(/^[a-zA-Z0-9_-]{1,64}$/u),
   keys: z.record(z.string().regex(/^[a-zA-Z0-9_-]{1,64}$/u), z.string().regex(/^[a-f0-9]{64}$/u)),

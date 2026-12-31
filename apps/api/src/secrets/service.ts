@@ -1,8 +1,11 @@
 import { and, eq, ne, sql } from 'drizzle-orm';
 import type { z } from 'zod';
+import { typedDestinationsSchema } from './secrets.schema.ts';
 import { requirePlanShape, requirePlanValue } from './plan-secret.ts';
 import type { Transaction } from '../database/connection.ts';
 import {
+  secretOriginMessage,
+  secretOriginSchema,
   ApiError,
   canonicalJson,
   newId,
@@ -77,6 +80,18 @@ type SecretChange = {
   /** `PUT` replaces the value, which an OAuth secret without client secret omits; `DELETE` disables. */
   replacing: boolean;
   cipher: SecretCipher;
+};
+/** Runs before body validation, whose generic message would not say what to type. */
+export const requireOrigins = (body: unknown) => {
+  const addresses = typedDestinationsSchema.safeParse(body).data?.destinations ?? [];
+  if (!addresses.every((address) => secretOriginSchema.safeParse(address).success)) {
+    throw new ApiError({
+      status: 400,
+      code: 'SECRET_DESTINATION_INVALID',
+      message: secretOriginMessage,
+      hint: 'Nothing was saved. Send each destination exactly as an HTTPS origin.',
+    });
+  }
 };
 /** Only a trial secret is sent to destinations, and it needs at least one. */
 const requireDestinations = (input: SecretCreate['input']) => {
