@@ -6,11 +6,25 @@ const cacheMs = 30_000;
 const timeoutMs = 2000;
 
 /** The OpenFeature client for any service that speaks OFREP, the OpenFeature Remote Evaluation Protocol. */
-export const flagClient = (service: { endpoint: string; token?: string | undefined }): Client => {
+export const flagClient = (service: {
+  endpoint: string;
+  token?: string | undefined;
+  timeoutMs?: number;
+}): Client => {
+  const limit = service.timeoutMs ?? timeoutMs;
   OpenFeature.setProvider(
     new OFREPProvider({
       baseUrl: service.endpoint.replace(/\/+$/u, ''),
-      timeoutMs,
+      timeoutMs: limit,
+      // The provider drops its own timer once the headers arrive; this limit also ends the body read.
+      fetchImplementation: (input: string | URL | Request, init?: RequestInit) =>
+        fetch(input, {
+          ...init,
+          signal: AbortSignal.any([
+            AbortSignal.timeout(limit),
+            ...(init?.signal ? [init.signal] : []),
+          ]),
+        }),
       ...(service.token ? { headers: [['authorization', `Bearer ${service.token}`]] } : {}),
     }),
   );
