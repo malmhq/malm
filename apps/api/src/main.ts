@@ -62,7 +62,7 @@ const store = createObjectStore(
 );
 const secrets = await loadSecretCipher(config.SECRET_KEYS_FILE);
 const claudeClient = claudeClientSettings(config);
-const billingFlag = config.OFREP_ENDPOINT
+const isBillingFlagOn = config.OFREP_ENDPOINT
   ? remoteFlag(
       flagClient({ endpoint: config.OFREP_ENDPOINT, token: config.OFREP_TOKEN }),
       'billing',
@@ -71,7 +71,7 @@ const billingFlag = config.OFREP_ENDPOINT
       },
     )
   : () => true;
-const billingTab = config.BILLING_TAB === '1' ? billingFlag : () => false;
+const isBillingEnabled = config.BILLING_TAB === '1' ? isBillingFlagOn : () => false;
 const servers = await buildServers({
   ...(secrets ? { secrets } : {}),
   ...(claudeClient ? { claudeClient } : {}),
@@ -106,7 +106,7 @@ const servers = await buildServers({
     requireAdmin: builtInAuth.requireCliAdmin,
   },
   ...(config.MIN_CLI_VERSION ? { minimumCliVersion: config.MIN_CLI_VERSION } : {}),
-  billingTab,
+  isBillingEnabled,
   refusedSandboxProviders: config.REFUSED_SANDBOX_PROVIDERS,
   logger: apiLoggerOptions,
   storage: { store, bucket: config.S3_BUCKET },

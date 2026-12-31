@@ -16,7 +16,7 @@ beforeAll(async () => {
   if (!dbUrl) {
     return;
   }
-  stack = await startWebAppStack({ billingTab: () => billing });
+  stack = await startWebAppStack({ isBillingEnabled: () => billing });
   browser = await chromium.launch({ args: stack.browserArgs });
 });
 
