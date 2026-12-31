@@ -16,6 +16,7 @@ import {
 } from '../../../apps/api/src/evals/executions/controller/saved/files.ts';
 import { runSavedTrial } from '../../../apps/api/src/evals/executions/controller/saved/trial.ts';
 import { runControllerSaved } from '../../../apps/api/src/evals/executions/controller/saved/main.ts';
+import { runBoundedChild } from '../../../apps/api/src/evals/executions/controller/runtime/child.ts';
 import { startProviderReview } from '../../../apps/api/src/evals/executions/controller/reviewers/provider.ts';
 import { dbUrl } from '../../support/disposable-postgres.fixture.ts';
 import {
@@ -236,16 +237,27 @@ describe.skipIf(!dbUrl)('automatic reviews the provider or a trial holds back', 
     const failWhenFull = () =>
       vi.mocked(startProviderReview).mock.calls.map(([options]) => options.failWhenFull);
     expect(failWhenFull()).toStrictEqual([true, true, true, true]);
-    // An hour after the first refusal, however long it was held, the next try waits for a
-    // sandbox, and a refusal then is published.
-    vi.spyOn(Date, 'now').mockReturnValue(Date.now() + 3_600_000);
-    loop.retryAfter.clear();
-    const last = await claimNewParentAction(loop);
-    expect.assert(last);
-    launchParentAction(loop, last);
-    await Promise.all(loop.parentJobs.values());
-    vi.mocked(Date.now).mockRestore();
-    expect(failWhenFull()).toStrictEqual([true, true, true, true, false]);
+    const tryAgain = async () => {
+      loop.retryAfter.clear();
+      const action = await claimNewParentAction(loop);
+      expect.assert(action);
+      launchParentAction(loop, action);
+      await Promise.all(loop.parentJobs.values());
+    };
+    // A try that starts inside the hour and ends after it is still queued again.
+    const start = Date.now();
+    const clock = vi.spyOn(Date, 'now').mockReturnValue(start + 3_500_000);
+    vi.mocked(runBoundedChild).mockImplementationOnce(() => {
+      clock.mockReturnValue(start + 3_700_000);
+      return Promise.resolve({ code: 0, stdout: '', stderr: '' });
+    });
+    await tryAgain();
+    expect(uploadControllerSavedFile).not.toHaveBeenCalled();
+    // The next one, however long the review was held, waits for a sandbox; a refusal then is
+    // published.
+    await tryAgain();
+    clock.mockRestore();
+    expect(failWhenFull()).toStrictEqual([true, true, true, true, true, false]);
     expect(uploadControllerSavedFile).toHaveBeenCalled();
     await suite.admin.execute(
       sql`DELETE FROM malm.trial_actions WHERE execution_id=${execution}::uuid`,
