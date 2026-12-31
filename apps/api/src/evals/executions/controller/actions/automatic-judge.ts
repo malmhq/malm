@@ -124,6 +124,10 @@ const attemptReviewable = (controllerId: string) =>
     sql`${trialActions.native_checkpoint}=${attempts.checkpoint}`,
   );
 
+/** How many executions one pass lists for review. */
+export const reviewPageSize = 32;
+
+/** One page of reviews that may be claimable, and every execution the page looked at. */
 export const pendingAutomaticReviews = async (
   pool: Database,
   controllerId: string,
@@ -131,7 +135,7 @@ export const pendingAutomaticReviews = async (
 ) => {
   const { executions: excludedExecutions, reviews: excludedReviews } = excluded;
   const candidates = await pool.execute(sql`SELECT * FROM malm.pending_controller_reviews(
-    ${controllerId}::uuid, ${sql.param(excludedExecutions)}::uuid[], ${sql.param(excludedReviews)}::text[], 32)`);
+    ${controllerId}::uuid, ${sql.param(excludedExecutions)}::uuid[], ${sql.param(excludedReviews)}::text[], ${reviewPageSize})`);
   const rows = await Promise.all(
     candidates.rows.map(async (candidate) => {
       const orgId = String(candidate['org_id']);
@@ -179,7 +183,10 @@ export const pendingAutomaticReviews = async (
       });
     }),
   );
-  return automaticReviewCandidateSchema.array().parse(rows.flat().slice(0, 32));
+  return {
+    listed: candidates.rows.map((candidate) => String(candidate['execution_id'])),
+    reviews: automaticReviewCandidateSchema.array().parse(rows.flat().slice(0, reviewPageSize)),
+  };
 };
 
 /** Reviews of one execution that may hold a sandbox at once: its concurrency, at most this. */

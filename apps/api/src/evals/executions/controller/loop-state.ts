@@ -14,6 +14,8 @@ export type ControllerLoop = {
   shutdown: AbortController;
   runtimeManifest: Awaited<ReturnType<typeof verifyControllerRuntime>>;
   retryAfter: Map<string, number>;
+  /** Executions earlier passes listed and claimed no review of; empty again after the last page. */
+  reviewsPassedOver: string[];
   /** Capture or recovery failures per attempt directory since the first; reset by a controller restart. */
   captureFailures: Map<string, { count: number; since: number }>;
   /** Failed materializations per execution; reset by a controller restart. */

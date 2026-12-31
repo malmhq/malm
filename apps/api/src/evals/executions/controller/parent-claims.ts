@@ -2,6 +2,7 @@ import { controllerPreparationResources } from '@malm/eval-contracts';
 import {
   claimAutomaticReviewCandidate,
   pendingAutomaticReviews,
+  reviewPageSize,
 } from './actions/automatic-judge.ts';
 import { pendingControllerPreparations } from './actions/ownership.ts';
 import { claimControllerPreparation } from './actions/preparation.ts';
@@ -12,7 +13,7 @@ import {
 } from './actions/report.ts';
 import { claimControllerSavedAction, pendingControllerSavedActions } from './actions/saved.ts';
 import type { ControllerLoop } from './loop-state.ts';
-import { automaticReviewExclusions } from './reviews.ts';
+import { automaticReviewExclusions, automaticReviewKey } from './reviews.ts';
 
 /** The automatic review candidates this controller may claim now. */
 const automaticReviewCandidates = async (loop: ControllerLoop) => {
@@ -22,15 +23,16 @@ const automaticReviewCandidates = async (loop: ControllerLoop) => {
     ...retryAfter.keys(),
   ]);
   return pendingAutomaticReviews(pool, config.CONTROLLER_ID, {
-    executions: excludedExecutions,
+    executions: [...excludedExecutions, ...loop.reviewsPassedOver],
     reviews: excludedReviews,
   });
 };
 
 const claimAutomaticReview = async (loop: ControllerLoop) => {
-  const { config, pool, report } = loop;
+  const { config, pool, retryAfter, report } = loop;
+  const { listed, reviews } = await automaticReviewCandidates(loop);
   let parent;
-  for (const candidate of await automaticReviewCandidates(loop)) {
+  for (const candidate of reviews) {
     const { trial_id: trial, ...scope } = candidate;
     try {
       parent =
@@ -43,9 +45,14 @@ const claimAutomaticReview = async (loop: ControllerLoop) => {
         break;
       }
     } catch (error) {
+      // Set aside for a while, so the execution's next review is tried.
+      retryAfter.set(automaticReviewKey(scope.execution_id, trial), Date.now() + 10000);
       await report(error, scope);
     }
   }
+  // A full page with nothing to claim: look past it next pass, so held executions cannot hide others.
+  loop.reviewsPassedOver =
+    !parent && listed.length === reviewPageSize ? [...loop.reviewsPassedOver, ...listed] : [];
   return parent;
 };
 
