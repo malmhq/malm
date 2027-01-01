@@ -50,7 +50,8 @@ Values are encrypted with AES-256-GCM, bound to `[org_id, id, revision]`
 (`secrets/encryption.ts`). The key file at `SECRET_KEYS_FILE` is JSON
 `{ "active": "<id>", "keys": { "<id>": "<64 hex>" } }`. Startup fails if it is
 not a regular file, is over 16 KiB, or is readable by group or others. With no
-key file, routes that encrypt a value return `503 SECRET_UNAVAILABLE`.
+key file, every route that writes a secret, including deleting one and
+disconnecting an AI provider, returns `503 SECRET_UNAVAILABLE`.
 
 The stored payload keeps up to 128 earlier values so that old values are still
 redacted from reports and public runs.

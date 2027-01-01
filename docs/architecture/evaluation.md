@@ -101,8 +101,10 @@ rate is off-peak. A self-hosted controller that blocks the request falls back.
 ## Recovery
 
 `controller/recovery.ts` stops the sandbox an attempt recorded and requeues the
-attempt from the start; nothing resumes. `controller/release.ts` pins the sealed
-runtime, so an upgrade never changes the code behind existing evidence.
+attempt from the start; nothing resumes. An attempt that never launched
+is released; a start that fails three times, or with an unrecoverable code, ends
+with its cause. `controller/release.ts` pins the sealed runtime, so an upgrade
+never changes the code behind existing evidence.
 
 ## Where data lands
 

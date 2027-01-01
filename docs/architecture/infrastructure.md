@@ -154,8 +154,9 @@ again from the start.
 `POST /v1/orgs/:orgId/executions/:id/cancel` records the request on the
 execution; the controller reads it and stops that execution's work. After a
 restart, `recoverControllerAttempt` (`controller/recovery.ts`) stops the
-recorded sandbox and requeues the attempt from the start. A trial's sandbox is
-released only after its capture is verified and acknowledged in Postgres.
+recorded sandbox and requeues the attempt from the start. An attempt that never
+launched is released; a start that fails three times, or with an unrecoverable
+code, ends with its cause. A trial's sandbox is released only after its capture is verified and acknowledged in Postgres.
 
 ## Other folders
 
