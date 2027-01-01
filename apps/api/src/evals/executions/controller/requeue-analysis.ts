@@ -14,6 +14,7 @@ import type { ExecutionControllerConfig } from './config.schema.ts';
 import type { Database } from '../../../database/connection.ts';
 import { scopeControllerSecrets } from './credential-gates.ts';
 import { stopProviderReviews } from './reviewers/provider.ts';
+import { requeueAllowed } from './requeue-rows.ts';
 
 type AnalysisRow = z.infer<typeof analysisRowSchema>;
 
@@ -95,6 +96,7 @@ export const requeueAnalysis = async (
           eq(analyses.org_id, org_id),
           eq(analyses.id, analysis_id),
           eq(analyses.controller_id, controller_id),
+          requeueAllowed(analyses.controller_id, config),
           isNull(analyses.released_at),
         ),
       )

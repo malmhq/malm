@@ -8,7 +8,7 @@ import { runControllerPreparation } from './preparation/main.ts';
 import { runControllerReport } from './report/main.ts';
 import { settleFailingControllerReport } from './actions/report.ts';
 import { describeControllerFailure, isUnrecoverableControllerError } from './diagnostics.ts';
-import { requeueAction } from './requeue.ts';
+import { requeueFailedAction } from './requeue-pass.ts';
 import { activeAutomaticReviews, automaticReviewKey } from './reviews.ts';
 import { failExhaustedSavedAction, runControllerSaved } from './saved/main.ts';
 import { ReviewRefusedForRoom } from './saved/publish.ts';
@@ -132,12 +132,8 @@ const settleFailedParentAction = async (
       });
       return;
     }
-    await requeueAction(config, pool, {
-      org_id: action.scope.org_id,
-      execution_id: action.scope.execution_id,
-      trial_id: reviewTrial,
-      ownedBy: config.CONTROLLER_ID,
-    });
+    const { org_id, execution_id } = action.scope;
+    await requeueFailedAction(loop, { org_id, execution_id, trial_id: reviewTrial }, action.scope);
   } catch (settleError) {
     await report(settleError, action.scope, reviewTrial ?? undefined);
   }

@@ -18,6 +18,7 @@ import {
   ended,
   executionRow,
   now,
+  requeueAllowed,
   resetAttempt,
   stateRow,
   type AttemptRef,
@@ -78,11 +79,11 @@ export const requeueAttempt = async (
   }
   await pool.transaction(async (client) => {
     await scopeControllerSecrets(client, scope.org_id);
-    await resetAttempt(client, scope);
+    await resetAttempt(client, config, scope);
   });
 };
 
-type JobRef = { org_id: string; execution_id: string; trial_id: string | null };
+export type JobRef = { org_id: string; execution_id: string; trial_id: string | null };
 type Action = z.infer<typeof controllerExecutionActionSchema>;
 
 /** Where a parent action keeps its private work files. */
@@ -123,7 +124,8 @@ const readHeldAction = (pool: Database, job: JobRef) =>
 /** Put the held work back in the queue: finished trial results stay, unfinished ones start over. */
 const resetHeldAction = async (
   client: Transaction,
-  { job, action, adopter }: { job: JobRef; action: Action; adopter: string },
+  config: ExecutionControllerConfig,
+  { job, action }: { job: JobRef; action: Action },
 ) => {
   const { scope } = action;
   await client
@@ -138,16 +140,17 @@ const resetHeldAction = async (
     job.trial_id ? eq(trialActions.trial_id, job.trial_id) : undefined,
   );
   const read = JSON.stringify(toJsonValue(action));
+  const allowed = requeueAllowed(sql`${scope.controller_id}`, config);
   // Another controller may have reset and reclaimed this action since it was read.
   const unchanged = job.trial_id
     ? await client
         .select({ id: trialActions.execution_id })
         .from(trialActions)
-        .where(and(rows, sql`${trialActions.automatic_action}=${read}::jsonb`))
+        .where(and(rows, allowed, sql`${trialActions.automatic_action}=${read}::jsonb`))
     : await client
         .select({ id: executionStates.execution_id })
         .from(executionStates)
-        .where(and(stateRow(scope), sql`${executionStates.action}=${read}::jsonb`));
+        .where(and(stateRow(scope), allowed, sql`${executionStates.action}=${read}::jsonb`));
   if (!unchanged.length) {
     return false;
   }
@@ -171,7 +174,7 @@ const resetHeldAction = async (
     action.phase === 'report'
       ? controllerExecutionActionSchema.parse({
           protocol: action.protocol,
-          scope: { ...scope, controller_id: adopter },
+          scope: { ...scope, controller_id: config.CONTROLLER_ID },
           phase: 'trials',
           state: 'finished',
           artifact_sha256: action.artifact_sha256,
@@ -201,9 +204,8 @@ const resetHeldAction = async (
 export const requeueAction = async (
   config: ExecutionControllerConfig,
   pool: Database,
-  job: JobRef & { ownedBy?: string },
+  job: JobRef,
 ) => {
-  const { ownedBy } = job;
   const action = await readHeldAction(pool, job);
   // A finished action and a report that settled on lost evidence are final; nothing reclaims them.
   if (
@@ -213,15 +215,11 @@ export const requeueAction = async (
   ) {
     return false;
   }
-  // A failed job resets only what it still holds, never a job another controller reclaimed.
-  if (ownedBy && action.scope.controller_id !== ownedBy) {
-    return false;
-  }
   const directory = actionDirectory(config, action);
   await stopProviderReviews(config, directory);
   await rm(directory, { recursive: true, force: true });
   return pool.transaction(async (client) => {
     await scopeControllerSecrets(client, job.org_id);
-    return resetHeldAction(client, { job, action, adopter: config.CONTROLLER_ID });
+    return resetHeldAction(client, config, { job, action });
   });
 };

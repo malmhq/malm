@@ -46,7 +46,7 @@ describe.skipIf(!dbUrl)('a deploy while a run is finishing', () => {
     });
     const loop = controllerLoop({ config, pool: suite.controllerDb, store: suite.store });
     // The new controller's first pass, in the loop's order.
-    await requeueOwnJobs(config, suite.controllerDb);
+    await requeueOwnJobs(loop);
     await endReplacedReleaseExecutions(loop);
     await claimNewParentAction(loop);
     await rm(directory, { recursive: true });

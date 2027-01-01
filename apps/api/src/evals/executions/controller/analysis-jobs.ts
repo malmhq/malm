@@ -14,9 +14,19 @@ const claimAndStartAnalysis = async (
   loop: ControllerLoop,
   pending: Awaited<ReturnType<typeof pendingAnalyses>>[number],
 ) => {
-  const { config, pool, store, shutdown, parentActions, parentJobs, retryAfter, report } = loop;
+  const {
+    config,
+    pool,
+    store,
+    shutdown,
+    parentActions,
+    parentJobs,
+    retryAfter,
+    report,
+    waitingJobs,
+  } = loop;
   const key = 'analysis:' + pending.id;
-  if (parentJobs.has(key) || retryAfter.has(key)) {
+  if (parentJobs.has(key) || retryAfter.has(key) || waitingJobs.has(key)) {
     return false;
   }
   const claimed = await claimAnalysis(pool, pending, {

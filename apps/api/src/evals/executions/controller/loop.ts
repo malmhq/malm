@@ -17,8 +17,8 @@ import { endReplacedReleaseExecutions } from './release-replaced.ts';
 import {
   requeueOwnAttempts,
   requeueOwnJobs,
-  requeueStaleAttempts,
   requeueStaleJobs,
+  retryWaitingJobs,
 } from './requeue-pass.ts';
 import { controllerAttemptsDirectory } from './runtime.ts';
 import { removeLeftoverCredentials } from './runtime/credentials.ts';
@@ -79,12 +79,14 @@ const runControllerIteration = async (loop: ControllerLoop) => {
   clearExpiredRetries(retryAfter);
   refreshControllerCounts(loop);
   if (!loop.ownAttemptsRequeued) {
-    await requeueOwnAttempts(config, pool);
-    await requeueOwnJobs(config, pool);
+    await requeueOwnAttempts(loop);
     loop.ownAttemptsRequeued = true;
   }
-  await requeueStaleAttempts(config, pool);
-  await requeueStaleJobs(config, pool);
+  if (!loop.ownJobsRequeued) {
+    loop.ownJobsRequeued = await requeueOwnJobs(loop);
+  }
+  await requeueStaleJobs(loop);
+  retryWaitingJobs(loop);
   // Before any work starts: an upgrade strands executions pinned to the replaced release.
   await endReplacedReleaseExecutions(loop);
   const parent = await claimNewParentAction(loop);

@@ -18,6 +18,7 @@ import { providerControl } from '../../../apps/api/src/evals/executions/controll
 import { controllerConfig } from '../../../apps/api/src/evals/executions/controller/config.fixture.ts';
 import { dbUrl } from '../../support/disposable-postgres.fixture.ts';
 import { controller, id, org, trial, useActionsSuite } from './actions.fixture.ts';
+import { controllerLoop } from './controller-loop.fixture.ts';
 
 /** Controller facts must be root-owned, which a test user cannot create; only the uid is stubbed. */
 vi.mock('node:fs/promises', async (importOriginal) => {
@@ -165,7 +166,9 @@ describe.skipIf(!dbUrl)('stale job requeue through PostgreSQL', () => {
         await chmod(folder, 0o500);
       }
       try {
-        await requeueOwnAttempts(config, suite.controllerDb);
+        await requeueOwnAttempts(
+          controllerLoop({ config, pool: suite.controllerDb, store: suite.store }),
+        );
         await expect(readdir(root)).rejects.toMatchObject({ code: 'ENOENT' });
         const run = await suite.admin.execute(
           sql`SELECT status FROM malm.executions WHERE id=${execution}::uuid`,

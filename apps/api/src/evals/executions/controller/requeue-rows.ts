@@ -1,9 +1,20 @@
-import { and, eq, exists, isNotNull, isNull, notInArray, sql, type SQL } from 'drizzle-orm';
+import {
+  and,
+  eq,
+  exists,
+  isNotNull,
+  isNull,
+  notInArray,
+  sql,
+  type SQL,
+  type SQLWrapper,
+} from 'drizzle-orm';
 import type { ControllerScope } from '@malm/eval-contracts';
 import type { Transaction } from '../../../database/connection.ts';
 import { attempts } from '../../database/tables/attempts.ts';
 import { executionStates } from '../../database/tables/execution-states.ts';
 import { executions } from '../../database/tables/executions.ts';
+import type { ExecutionControllerConfig } from './config.schema.ts';
 
 export type AttemptRef = Pick<ControllerScope, 'org_id' | 'execution_id' | 'trial_id' | 'attempt'>;
 
@@ -26,6 +37,13 @@ export const stateRow = (scope: Pick<ControllerScope, 'org_id' | 'execution_id'>
     eq(executionStates.org_id, scope.org_id),
     eq(executionStates.execution_id, scope.execution_id),
   );
+
+/**
+ * A job is reset only while it is this controller's or its controller is gone: one that came back
+ * during the provider call may be running the job again.
+ */
+export const requeueAllowed = (holder: SQLWrapper, config: ExecutionControllerConfig) =>
+  sql`((${holder})::uuid=${config.CONTROLLER_ID}::uuid OR NOT malm.controller_lock_held((${holder})::uuid))`;
 
 /** Return the capture reservation the old run held before its row is reset. */
 const returnReservation = async (client: Transaction, scope: AttemptRef, held: SQL | undefined) => {
@@ -50,10 +68,15 @@ const returnReservation = async (client: Transaction, scope: AttemptRef, held: S
 };
 
 /** Put a held attempt back in the queue, or end it when its execution was cancelled. */
-export const resetAttempt = async (client: Transaction, scope: AttemptRef) => {
+export const resetAttempt = async (
+  client: Transaction,
+  config: ExecutionControllerConfig,
+  scope: AttemptRef,
+) => {
   const held = and(
     attemptRow(scope),
     isNotNull(attempts.controller_id),
+    requeueAllowed(attempts.controller_id, config),
     isNull(attempts.released_at),
     notInArray(attempts.status, [...ended]),
   );

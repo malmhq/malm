@@ -113,6 +113,8 @@ const stoppedLoop = (
     startFailures: new Map(),
     materializationFailures: new Map(),
     ownAttemptsRequeued: false,
+    ownJobsRequeued: false,
+    waitingJobs: new Map(),
     recoveryAfter: undefined,
     replacedReleasesSettled: false,
     counts: [],

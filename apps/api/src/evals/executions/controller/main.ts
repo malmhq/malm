@@ -127,6 +127,8 @@ const loop: ControllerLoop = {
   parentActions: new Set(),
   parentJobs: new Map(),
   ownAttemptsRequeued: false,
+  ownJobsRequeued: false,
+  waitingJobs: new Map(),
   recoveryAfter: undefined,
   replacedReleasesSettled: false,
   counts: [],

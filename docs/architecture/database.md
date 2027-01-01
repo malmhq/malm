@@ -54,6 +54,10 @@ mark is stale when its controller no longer holds its session advisory lock
 restarted, has its sandboxes stopped by label and its work directory deleted,
 and the row is reset in place and requeued from the start. A report that was
 already published stays published. Nothing resumes and nothing renews.
+A job whose sandbox is not confirmed stopped keeps its mark and its directory, so
+no second run starts beside it: the controller reports it, goes on with every
+other job and tries it again every 10 seconds or later. A trial that never started
+ends `failed` after five failures over 30 minutes.
 A trial whose start fails is requeued the same way, up to three starts; then, or
 at once when its error code cannot succeed on a retry, it ends `failed` with
 that cause.

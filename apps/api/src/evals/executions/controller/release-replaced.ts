@@ -12,6 +12,7 @@ import type { ExecutionControllerConfig } from './config.schema.ts';
 import { isUnrecoverableControllerError } from './diagnostics.ts';
 import type { ControllerLoop } from './loop-state.ts';
 import { pinnedControllerRuntime } from './release.ts';
+import { replacedPrefix, runHeldJobs } from './requeue-pass.ts';
 import { controllerLaunchFactSchema } from './config.schema.ts';
 import { controllerAttemptDirectory } from './runtime.ts';
 import { removeDeliveredCredentials } from './runtime/credentials.ts';
@@ -190,7 +191,7 @@ const onlyNeedsReport = async (loop: ControllerLoop, action: Action, oldShape: b
 
 /** End the execution if it is pinned to a replaced release; true while that must wait. */
 const adoptExecution = async (loop: ControllerLoop, org: string, execution: string) => {
-  if (loop.retryAfter.has('replaced:' + execution)) {
+  if (loop.retryAfter.has(replacedPrefix + execution)) {
     return true;
   }
   const { action, old_shape: oldShape } = await currentAction(loop, org, execution);
@@ -223,16 +224,17 @@ export const endReplacedReleaseExecutions = async (loop: ControllerLoop) => {
   if (loop.replacedReleasesSettled) {
     return;
   }
-  let pending = false;
-  for (const [execution, org] of await replacedExecutions(loop)) {
-    // One execution's failure must never stop the controller's pass for every other one.
-    try {
-      pending = (await adoptExecution(loop, org, execution)) || pending;
-    } catch (error) {
-      pending = true;
-      loop.retryAfter.set('replaced:' + execution, Date.now() + 10000);
-      await loop.report(error);
-    }
-  }
-  loop.replacedReleasesSettled = !pending;
+  const unsettled = new Set<string>();
+  const runs = [...(await replacedExecutions(loop))].map(([execution, org]) => ({
+    key: replacedPrefix + execution,
+    org,
+    run: async () => {
+      if (await adoptExecution(loop, org, execution)) {
+        unsettled.add(execution);
+      }
+    },
+  }));
+  await runHeldJobs(loop, runs);
+  loop.replacedReleasesSettled =
+    !unsettled.size && !runs.some(({ key }) => loop.waitingJobs.has(key));
 };
