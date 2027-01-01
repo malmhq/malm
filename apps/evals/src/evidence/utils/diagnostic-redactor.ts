@@ -6,6 +6,7 @@ import {
   type Rules,
 } from '@visulima/redact';
 import { EVALUATION_REDACTION_TEXT } from '../redaction.constants.ts';
+import { secretReferenceSchema } from './secret-reference.schema.ts';
 
 const credentialName = '(?:token|password|secret|api[_-]?key|credential|private[_-]?key|[_-]pat)';
 /** Everything before the value: `--flag `, or `name=`/`name:` with an optional shell `export`. */
@@ -28,6 +29,13 @@ const redactAssignment = (match: string): string => {
   return (/^export\s+[\w-]+=/u.exec(match)?.[0] ?? '') + EVALUATION_REDACTION_TEXT;
 };
 
+/** `npm:vitest@5.1.2` is a package version; the library's URL login rule reads it as `:password@host`. */
+const packageVersion = String.raw`(?<=(?:^|[\s"'\x60=(])npm)(?=:\w+@\d+\.\d+\.\d+(?:-[a-z]+(?:\.\d+)*)?(?:$|[\s"'\x60,;)\\]|\.(?:$|\s)))`;
+
+/** `Authorization: Bearer <key>` closed by a quote or the line end. Case-sensitive, like `placeholderValue`. */
+const placeholderHeader =
+  /^(?:[Pp]roxy-)?[Aa]uthorization\s*[:=]\s*(?:(?:Bearer|Basic|Token)\s+)?(?:\.\.\.|<[A-Za-z][A-Za-z _-]{0,30}>|\$[A-Z_][A-Z0-9_]*|\$\{[A-Z_][A-Z0-9_]*\})(?=$|\\*["'`](?:$|[\s,.;:)\]}\\]))/u;
+
 const credentialRules: Rules = [
   {
     key: 'oauth-token',
@@ -35,14 +43,15 @@ const credentialRules: Rules = [
       /\b(?:eyJ[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+|sk-ant-oat\d+-[A-Za-z0-9_-]+)\b/gu,
     replacement: EVALUATION_REDACTION_TEXT,
   },
-  ...defaultCredentialRules.map((rule) =>
-    typeof rule === 'object' ? { ...rule, replacement: EVALUATION_REDACTION_TEXT } : rule,
-  ),
-  {
-    key: 'credential-header',
-    pattern: /\b(?:authorization|proxy-authorization|cookie|set-cookie)\s*[:=]\s*[^\r\n]+/giu,
-    replacement: EVALUATION_REDACTION_TEXT,
-  },
+  ...defaultCredentialRules.map((rule) => {
+    if (typeof rule !== 'object') {
+      return rule;
+    }
+    const redacted = { ...rule, replacement: EVALUATION_REDACTION_TEXT };
+    return rule.key === 'basic_auth'
+      ? { ...redacted, pattern: `(?!${packageVersion})${String(rule.pattern)}` }
+      : redacted;
+  }),
   {
     // A value follows `--flag ` or `name=`/`name:`; prose such as `my-api-key --use` is not one.
     // A `<placeholder>` such as `--secret <name>` names a value; it never holds one. `--secret NAME` and
@@ -56,21 +65,53 @@ const credentialRules: Rules = [
   },
 ];
 
+/** A header value runs to the line end. Behind a placeholder, the rest of the line is checked on its own. */
+const withHeaderRule = (base: Rules): Rules => {
+  const rules: Rules = [
+    ...base,
+    {
+      key: 'credential-header',
+      pattern: /\b(?:authorization|proxy-authorization|cookie|set-cookie)\s*[:=]\s*[^\r\n]+/giu,
+      replacement: (match: string) => {
+        const kept = placeholderHeader.exec(match)?.[0];
+        return kept
+          ? kept + stringAnonymize(match.slice(kept.length), rules)
+          : EVALUATION_REDACTION_TEXT;
+      },
+    },
+  ];
+  return rules;
+};
+
 /** One rule decides which object keys hold credentials, wherever evidence is sanitized. */
 export const sensitiveKeyPattern =
   /(?:token|password|secret|api.*key|credential|private.*key|[_-]pat)$|^(?:(?:proxy-)?authorization|(?:set-)?cookie|pat)$/iu;
+
+/** A reference survives under a credential key only when no other rule or known value touches it. */
+export const keepsReference = (
+  key: string,
+  value: JsonValue,
+  redactText: (text: string) => string,
+): boolean => {
+  if (!/^[A-Z][A-Z0-9_]*$/u.test(key) || !secretReferenceSchema.safeParse(value).success) {
+    return false;
+  }
+  const text = JSON.stringify({ [key]: value });
+  return redactText(text) === text;
+};
 
 /** Known values and common credential forms are removed before any diagnostic is persisted. */
 export const createDiagnosticRedactor = (
   secrets: string[],
   mode: 'diagnostic' | 'evidence' | 'structured' = 'diagnostic',
 ) => {
-  const rules =
+  const rules = withHeaderRule(
     mode !== 'diagnostic'
       ? credentialRules.filter(
           (rule) => typeof rule !== 'object' || !['apikey', 'awskey', 'crypto'].includes(rule.key),
         )
-      : credentialRules;
+      : credentialRules,
+  );
   const known = [...new Set(secrets.filter(Boolean).flatMap(secretValueForms))].sort(
     (a, b) => b.length - a.length,
   );
@@ -80,9 +121,16 @@ export const createDiagnosticRedactor = (
     }
     return text;
   };
+  const redactText = (text: string): string => stringAnonymize(replaceKnown(text), rules);
+  const sanitizeEntry = (key: string, item: JsonValue): JsonValue => {
+    if (keepsReference(key, item, redactText)) {
+      return item;
+    }
+    return sensitiveKeyPattern.test(key) ? EVALUATION_REDACTION_TEXT : sanitize(item);
+  };
   const sanitize = (value: JsonValue): JsonValue => {
     if (typeof value === 'string') {
-      return stringAnonymize(replaceKnown(value), rules);
+      return redactText(value);
     }
     if (Array.isArray(value)) {
       return value.map(sanitize);
@@ -91,10 +139,7 @@ export const createDiagnosticRedactor = (
       return Object.fromEntries(
         Object.entries(value)
           .filter(([key]) => replaceKnown(key) === key)
-          .map(([key, item]) => [
-            key,
-            sensitiveKeyPattern.test(key) ? EVALUATION_REDACTION_TEXT : sanitize(item),
-          ]),
+          .map(([key, item]) => [key, sanitizeEntry(key, item)]),
       );
     }
     return value;
@@ -107,6 +152,6 @@ export const createDiagnosticRedactor = (
         // Malformed output remains diagnostic text, not an invented model response.
       }
     }
-    return stringAnonymize(replaceKnown(text), rules);
+    return redactText(text);
   };
 };

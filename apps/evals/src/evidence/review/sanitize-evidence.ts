@@ -1,6 +1,7 @@
 import { extname } from 'node:path';
-import { parseJson, secretValueForms } from '@malm/contracts';
+import { parseJson, secretValueForms, type JsonValue } from '@malm/contracts';
 import {
+  keepsReference,
   sensitiveKeyPattern,
   type createDiagnosticRedactor,
 } from '../utils/diagnostic-redactor.ts';
@@ -44,21 +45,45 @@ const containsSecret = (secrets: string[], body: Buffer): boolean =>
 
 type JsonSanitization = { unsafeKey: boolean; redacted: boolean };
 
-const sanitizeJsonValue = (
+const sanitizeEntry = (
   packaging: Packaging,
   state: JsonSanitization,
-  entry: { key: string; value: string | number | boolean | null | object },
-): string | number | boolean | null | object => {
+  entry: { key: string; value: JsonValue },
+): JsonValue => {
   const { key, value } = entry;
   state.unsafeKey ||= packaging.redact(key) !== key;
+  if (keepsReference(key, value, packaging.redact)) {
+    return value;
+  }
   if (sensitiveKeyPattern.test(key)) {
     state.redacted ||= value !== '[REDACTED]';
     return '[REDACTED]';
   }
-  const sanitized =
-    typeof value === 'string' ? parseJson(packaging.redactValue(JSON.stringify(value))) : value;
-  state.redacted ||= sanitized !== value;
-  return sanitized;
+  return sanitizeJsonValue(packaging, state, value);
+};
+
+const sanitizeJsonValue = (
+  packaging: Packaging,
+  state: JsonSanitization,
+  value: JsonValue,
+): JsonValue => {
+  if (typeof value === 'string') {
+    const sanitized = parseJson(packaging.redactValue(JSON.stringify(value)));
+    state.redacted ||= sanitized !== value;
+    return sanitized;
+  }
+  if (Array.isArray(value)) {
+    return value.map((item) => sanitizeJsonValue(packaging, state, item));
+  }
+  if (value !== null && typeof value === 'object') {
+    return Object.fromEntries(
+      Object.entries(value).map(([key, item]) => [
+        key,
+        sanitizeEntry(packaging, state, { key, value: item }),
+      ]),
+    );
+  }
+  return value;
 };
 
 const sanitizeJson = (
@@ -68,9 +93,8 @@ const sanitizeJson = (
 ): string => {
   try {
     return JSON.stringify(
-      parseJson(json.text),
-      (key, value: string | number | boolean | null | object) =>
-        sanitizeJsonValue(packaging, state, { key, value }),
+      sanitizeJsonValue(packaging, state, parseJson(json.text)),
+      null,
       json.space,
     );
   } catch {
