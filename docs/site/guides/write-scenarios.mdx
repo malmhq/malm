@@ -97,7 +97,7 @@ No requirement kind checks a Skill call. For a plugin eval, use an expectation, 
 - **Set the call limit with room.** Retries count. A low pass rate on `call-limit` often means a tool name or description is unclear.
 - **Write each expectation as one statement that is plainly true or false.** "The answer names the plan" works. "The agent used the server well" doesn't.
 
-The same rules apply to a CLI or plugin. Use the `cli` and `file` checks instead. For a plugin, list each executable a `cli` check uses in `interface.commands`, or setup refuses the check.
+The same rules apply to a CLI or plugin. Use the `cli` and `file` checks instead. A plugin's own MCP servers also take `mcp` checks. For a plugin, list each executable a `cli` check uses in `interface.commands`, or setup refuses the check.
 
 ## Repeat the run
 

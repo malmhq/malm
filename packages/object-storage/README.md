@@ -10,8 +10,7 @@ processes create it with their own bucket and credentials and close it on shutdo
 - JSON reads are bounded. Streams check bytes and hashes and honor timeouts and cancellation.
 - The AWS SDK handles the S3 protocol. SDK retries are off; the caller decides what to do with an
   uncertain result.
-- Authorization, publication approval and evidence selection belong to the calling feature. A
-  signed download link does not make a bucket public.
+- Authorization, publication approval and evidence selection belong to the calling feature.
 
 The implementation is in [`src/objects.ts`](src/objects.ts) and
 [`src/object-stream.ts`](src/object-stream.ts). Build it with
