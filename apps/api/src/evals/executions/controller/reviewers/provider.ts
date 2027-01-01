@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { access, readdir, readFile, writeFile } from 'node:fs/promises';
 import { basename, join } from 'node:path';
-import { InvariantError, parseJson } from '@malm/contracts';
+import { dockerSandboxProvider, InvariantError, parseJson } from '@malm/contracts';
 import { providerReviewRecordSchema } from './provider.schema.ts';
 import type { Database } from '../../../../database/connection.ts';
 import type { EvalAgent, ProviderReviewSandbox } from '@malm/eval-contracts';
@@ -26,11 +26,33 @@ const providerReviewRecord = 'provider-review.json';
 export const providerPreparationRecord = 'provider-preparation.json';
 
 /**
- * Rerun, never resume: stop every provider sandbox a review or preparation under `root` started,
- * found by its labels. One whose record or key file is missing started nothing this host can stop.
+ * A local review names its reviewer, proxy and network's Compose project after its scratch
+ * directory, which holds a UUID, so they stop exactly as a Docker trial's do.
+ */
+const stopLocalReviews = async (config: ExecutionControllerConfig, files: string[]) => {
+  for (const project of files
+    .map((file) => basename(file))
+    .filter((name) => name.startsWith('malm-review-attempt-'))) {
+    const stopped = await providerControl.kill(config, {
+      provider: dockerSandboxProvider,
+      sandboxId: project,
+      labels: {},
+    });
+    if (!stopped) {
+      throw sandboxProviderUnreachable(
+        'Docker did not confirm the removal of a review container; retry the requeue.',
+      );
+    }
+  }
+};
+
+/**
+ * Rerun, never resume: stop every sandbox a review or preparation under `root` started, found by
+ * its labels. One whose record or key file is missing started nothing this host can stop.
  */
 export const stopProviderReviews = async (config: ExecutionControllerConfig, root: string) => {
   const files = await readdir(root, { recursive: true }).catch(() => []);
+  await stopLocalReviews(config, files);
   for (const file of files.filter((name) =>
     [providerReviewRecord, providerPreparationRecord].includes(basename(name)),
   )) {

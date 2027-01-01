@@ -13,7 +13,12 @@ import { readReviewerLogs } from './read-reviewer-logs.ts';
 import { ReviewCleanupError, openReviewNetwork } from './runtime/network.ts';
 import { reviewTimeouts } from './limits.ts';
 import { watchReviewSubmissions } from './watch-submissions.ts';
-import { environmentArguments, hardeningArguments, mountArguments } from './docker-arguments.ts';
+import {
+  environmentArguments,
+  hardeningArguments,
+  labelArguments,
+  mountArguments,
+} from './docker-arguments.ts';
 import { forwardedReviewerLifecycle } from './forwarding/lifecycle.ts';
 import {
   reviewBackendResultSchema,
@@ -165,7 +170,7 @@ const runAttempt = async (
   await writeRequestFiles(input, attempt.scratch);
   attempt.network = await openReviewNetwork(input.runtime, input.reviewer, {
     forwarded: attempt.forwarded,
-    executionId: input.executionId,
+    label: labelArguments(input.executionId, attempt.scratch),
   });
   await createContainer(input, attempt);
   return startAndCollect(input, attempt, credentials);
@@ -242,8 +247,9 @@ const newAttempt = async (input: ReviewExecutionInput): Promise<Attempt> => {
   const forwarded = parseForwardedReviewer(input);
   const scratchRoot = input.scratchRoot ?? tmpdir();
   await mkdir(scratchRoot, { recursive: true, mode: 0o700 });
-  const scratch = await mkdtemp(join(scratchRoot, 'malm-review-attempt-'));
-  const container = `malm-reviewer-${randomUUID()}`;
+  const attemptId = randomUUID();
+  const scratch = await mkdtemp(join(scratchRoot, `malm-review-attempt-${attemptId}-`));
+  const container = `malm-reviewer-${attemptId}`;
   const cleanupOptions = { timeout: reviewTimeouts.cleanup * 1000 };
   return {
     scratch,

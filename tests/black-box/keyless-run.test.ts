@@ -28,7 +28,6 @@ import {
   writeSourced,
   firstTrialRecord,
   leftoverContainers,
-  removeExecutionContainers,
   rerunExecution,
   executionContainers,
   otherServerContainer,
@@ -471,8 +470,6 @@ describe('keyless end-to-end run', () => {
     const crashed = Date.now();
     await crashController(stack.account.project);
     await watchExecution(stack.account, execution);
-    // A crashed controller leaves its local reviewer behind until `server down`.
-    await removeExecutionContainers(stack.account.project, execution);
     const results = await malm(stack.account, ['execution', 'results', execution]);
     const [trial] = dataOf(claimTimesSchema, results).results.execution.trials;
     expect.assert(trial);
