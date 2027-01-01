@@ -131,6 +131,10 @@ test.skipIf(!image)(
           error,
         });
         expect(stdout.includes('fixture-only-key')).toStrictEqual(false);
+        // Without the file tool, a Claude reviewer can only save a result through the shell.
+        expect(
+          parseJson(await readFile(join(work, 'review/home/.claude/settings.json'), 'utf8')),
+        ).toStrictEqual({ permissions: { allow: ['Read', 'Glob', 'Grep', 'Bash', 'Write'] } });
         if (status === 'startup-timeout') {
           continue;
         }

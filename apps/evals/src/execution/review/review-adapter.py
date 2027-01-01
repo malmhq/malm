@@ -79,7 +79,7 @@ async def main():
     Path('/review/home/.claude').mkdir(parents=True, exist_ok=True)
     # Native tools are used noninteractively inside the external container boundary.
     Path('/review/home/.claude/settings.json').write_text(json.dumps({
-        'permissions': {'allow': ['Read', 'Glob', 'Grep', 'Bash']},
+        'permissions': {'allow': ['Read', 'Glob', 'Grep', 'Bash', 'Write']},
     }))
     reviewer = MalmAgentReview(agent=request['agent'], model=request['model'], version=request['version'],
                            reasoning_effort=request.get('reasoning_effort'))
