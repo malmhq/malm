@@ -282,32 +282,57 @@ describe.skipIf(skip).concurrent('two homes on one Compose project', { timeout: 
     expect({
       up: await server(home('a'), ['up']),
       down: await server(home('a'), ['down']),
+      downWithoutValues: await rm(join(home('a'), 'server/compose/malm.env')).then(() =>
+        server(home('a'), ['down']),
+      ),
       containers: await containersOf(project),
       stored: await stored(),
     }).toStrictEqual({
       up: 'PROJECT_IN_USE',
       down: 'PROJECT_IN_USE',
+      downWithoutValues: 'COMPOSE_DOWN_FAILED',
       containers: before,
       stored: 'from-a',
     });
   });
 
-  test.each([
-    ['lost', undefined],
-    ['damaged', 'MALM_PORT=3100\nnot a value\n'],
-  ])('down still removes a server whose values file is %s', async (_state, contents) => {
-    const { project, home, server, stored } = newProject();
+  test('down deletes nothing for a home that lost its values, and a lost key does not stop it', async () => {
+    const { project, home, server, store, stored } = newProject();
     expect(await server(home('a'), ['up'])).toBe('ok');
+    await store('from-a');
     const values = join(home('a'), 'server/compose/malm.env');
+    const record = join(home('a'), 'server/state.json');
+    const [savedValues, savedRecord] = await Promise.all(
+      [values, record].map((path) => readFile(path)),
+    );
+
+    await writeFile(values, 'MALM_PORT=3100\nnot a value\n');
+    expect(await server(home('a'), ['down'])).toBe('COMPOSE_DOWN_FAILED');
     await rm(values);
-    if (contents !== undefined) {
-      await writeFile(values, contents, { mode: 0o600 });
-    }
+    expect(await server(home('a'), ['down'])).toBe('COMPOSE_DOWN_FAILED');
+    await removeContainers(project);
+    await rm(record);
+    expect(await server(home('a'), ['down'])).toBe('PROJECT_IN_USE');
+    expect(await stored()).toBe('from-a');
+
+    await writeFile(values, savedValues ?? '', { mode: 0o600 });
+    await writeFile(record, savedRecord ?? '');
+    await rm(join(home('a'), 'server/compose/secret-keys.json'));
     expect(await server(home('a'), ['down'])).toBe('ok');
-    expect({ containers: await containersOf(project), stored: await stored() }).toStrictEqual({
-      containers: [],
-      stored: 'gone',
-    });
+    expect(await stored()).toBe('gone');
+  });
+
+  test('an old record without values cannot delete the unmarked volumes of another home', async () => {
+    const { project, home, server, store, stored } = newProject();
+    expect(await server(home('a'), ['up'], { NO_MARK: '1' })).toBe('ok');
+    await removeContainers(project);
+    await removeVolumes(project);
+    expect(await server(home('b'), ['up'], { NO_MARK: '1' })).toBe('ok');
+    await store('from-b');
+    await removeContainers(project);
+    await rm(join(home('a'), 'server/compose/malm.env'));
+    expect(await server(home('a'), ['down'])).toBe('COMPOSE_DOWN_FAILED');
+    expect(await stored()).toBe('from-b');
   });
 
   test('a server from before volumes named their owner keeps working for its home', async () => {

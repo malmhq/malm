@@ -102,18 +102,17 @@ const assertVolumesOwned = async (
     ['volume', 'ls'],
     `{{.Label "${idLabel}"}} {{.Label "${directoryLabel}"}}`,
   );
-  for (const mark of new Set(marks)) {
+  if (marks.length > 0 && !home.hasContainers && (await readServerState()) === undefined) {
+    throw projectInUse(
+      'data volumes, and this MALM_HOME records no server',
+      'Run the command with the MALM_HOME that set that server up',
+    );
+  }
+  // A volume without a mark, a lone space here, is older than the marks.
+  for (const mark of new Set(marks.filter((line) => line !== ' '))) {
     const id = mark.slice(0, mark.indexOf(' '));
     const directory = mark.slice(id.length + 1);
-    if (directory === '') {
-      // Older than the marks: only a home with neither containers nor a record is refused.
-      if (!home.hasContainers && (await readServerState()) === undefined) {
-        throw projectInUse(
-          'data volumes, and this MALM_HOME records no server',
-          'Run the command with the MALM_HOME that set that server up',
-        );
-      }
-    } else if (!(await isThisComposeDirectory(directory)) || (home.id ?? id) !== id) {
+    if (!(await isThisComposeDirectory(directory)) || (home.id ?? id) !== id) {
       throw projectInUse(
         'data volumes that this MALM_HOME did not create',
         `Run the command with MALM_HOME=${dirname(dirname(directory))}`,
@@ -126,8 +125,8 @@ const assertVolumesOwned = async (
 /**
  * Refuse a project another `MALM_HOME` set up: `up` would give it new passwords and paths, and
  * `down` would delete its data. Containers name the directory that made them, and volumes carry the
- * mark `claimProject` gave them. A home that lost its values has no id to compare: it is taken for
- * the owner by its directory, because `down` is its way out.
+ * mark `claimProject` gave them. A home that lost its values has no id to compare, so its directory
+ * decides.
  */
 export const assertProjectOwned = async (run: Run, installId?: string): Promise<void> => {
   const owners = await projectLines(

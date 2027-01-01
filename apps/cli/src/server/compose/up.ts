@@ -179,7 +179,6 @@ export const composeUp = async (
     localSignIn: onlyThisMachine(context),
     firstInstall: context.existing === undefined,
   });
-  await claimProject(context.run, env.MALM_CONTROLLER_ID);
   await writeServerState(
     recordFor({
       context,
@@ -189,6 +188,7 @@ export const composeUp = async (
       status: 'in_progress',
     }),
   );
+  await claimProject(context.run, env.MALM_CONTROLLER_ID);
   await stopBeforeUpgrade(context);
   await startProject(context);
   await waitForApi({ probe: context.probe, origin: context.origin, sleep: context.sleep });
