@@ -101,6 +101,7 @@ test.skipIf(!dbUrl)('an admin invites, changes a role, removes and cancels', asy
   const own = page.getByRole('button', { name: `Role of ${owner.email}` });
   await own.click();
   await page.getByRole('menuitem', { name: 'Member' }).click();
+  await page.getByRole('button', { name: 'Change', exact: true }).click();
   await expect
     .poll(() => page.getByRole('alert').textContent())
     .toBe('You cannot leave the organization without an owner');
@@ -116,6 +117,56 @@ test.skipIf(!dbUrl)('an admin invites, changes a role, removes and cancels', asy
   await page.getByRole('button', { name: 'More' }).click();
   await page.getByRole('menuitem', { name: 'Cancel invite' }).click();
   await expect.poll(() => page.getByRole('heading', { name: 'Pending invites' }).count()).toBe(0);
+  await page.context().close();
+});
+
+test.skipIf(!dbUrl)('an admin confirms before making themselves a member', async () => {
+  expect.assert(stack);
+  const owner = await stack.createMember();
+  const admin = await stack.addMember(owner.organizationId, 'admin');
+  const other = await stack.addMember(owner.organizationId, 'admin');
+  const page = await membersPage(admin);
+  let changes = 0;
+  page.on('request', (request) => {
+    changes += request.method() === 'POST' && request.url().endsWith('/update-member-role') ? 1 : 0;
+  });
+  const own = page.getByRole('button', { name: `Role of ${admin}` });
+  const dialog = page.getByRole('dialog', { name: 'Change your role to Member?' });
+  const askWithKeyboard = async () => {
+    await own.focus();
+    await page.keyboard.press('Enter');
+    await page.getByRole('menuitem', { name: 'Admin' }).waitFor();
+    await page.keyboard.press('ArrowDown');
+    // The menu moves focus a moment after the key.
+    const member = page.getByRole('menuitem', { name: 'Member' });
+    await member.and(page.locator(':focus')).waitFor();
+    await page.keyboard.press('Enter');
+    await dialog.waitFor();
+  };
+
+  // Someone else's role still changes at once.
+  const others = page.getByRole('button', { name: `Role of ${other}` });
+  await others.click();
+  await page.getByRole('menuitem', { name: 'Member' }).click();
+  await expect.poll(() => others.textContent()).toBe('Member');
+  expect(changes).toBe(1);
+
+  // Cancel and Escape both keep the role, and nothing is sent.
+  await askWithKeyboard();
+  await dialog.getByText("You lose admin access right away and can't give it back to").waitFor();
+  await dialog.getByRole('button', { name: 'Cancel' }).press('Enter');
+  await expect.poll(() => dialog.count()).toBe(0);
+  await askWithKeyboard();
+  await page.keyboard.press('Escape');
+  await expect.poll(() => dialog.count()).toBe(0);
+  expect(await own.textContent()).toBe('Admin');
+  expect(changes).toBe(1);
+
+  await askWithKeyboard();
+  await dialog.getByRole('button', { name: 'Change' }).press('Enter');
+  await page.getByText('View only').waitFor();
+  expect(await own.count()).toBe(0);
+  expect(changes).toBe(2);
   await page.context().close();
 });
 
