@@ -1,4 +1,5 @@
 import * as oauth from 'oauth4webapi';
+import { requestDeviceToken } from './oauth-device-token.ts';
 import { ApiError, secretHttpsUrlSchema } from '@malm/contracts';
 import { readCredentialsPayload } from './encryption.ts';
 import { denied } from './oauth-errors.ts';
@@ -132,53 +133,35 @@ export const beginAuthorization = async (request: GrantRequest, actor?: OAuthAct
   return startBrowserAuthorization(request, grant, actor);
 };
 
-const slowDownSeconds = (error: unknown) => {
-  if (!(error instanceof oauth.ResponseBodyError)) {
-    return undefined;
-  }
-  if (error.error === 'slow_down') {
-    return 5;
-  }
-  return error.error === 'authorization_pending' ? 0 : undefined;
-};
-
 const pollDeviceCode = async (
   { dependencies, persist }: GrantRequest,
   grant: Grant,
   session: Session,
 ) => {
-  const { metadata, client, authentication, parameters, payload } = grant;
   if (!session.device_code) {
     throw denied();
   }
-  try {
-    const result = await oauth.processDeviceCodeResponse(
-      metadata,
-      client,
-      await oauth.deviceCodeGrantRequest(metadata, client, authentication, session.device_code, {
-        ...dependencies.settings,
-        additionalParameters: parameters,
-      }),
-    );
-    return { result };
-  } catch (error) {
-    const slowDown = slowDownSeconds(error);
-    if (slowDown === undefined) {
-      throw denied();
-    }
-    const interval = (session.interval_seconds ?? 5) + slowDown;
-    await persist({
-      ...payload,
-      oauth: {
-        session: {
-          ...session,
-          interval_seconds: interval,
-          next_poll_at: Date.now() + interval * 1000,
-        },
-      },
-    });
-    return { pending: { status: 'pending' as const, interval_seconds: interval } };
+  const polled = await requestDeviceToken(dependencies.settings, grant, session.device_code);
+  if ('result' in polled) {
+    return polled;
   }
+  const interval = (session.interval_seconds ?? 5) + polled.slowDownSeconds;
+  // A provider may ask for a longer wait, but never past the consent itself.
+  const wait = Math.max(
+    interval,
+    Math.ceil(Math.min(polled.retryAfterMs, session.expires_at - Date.now()) / 1000),
+  );
+  await persist({
+    ...grant.payload,
+    oauth: {
+      session: {
+        ...session,
+        interval_seconds: interval,
+        next_poll_at: Date.now() + wait * 1000,
+      },
+    },
+  });
+  return { pending: { status: 'pending' as const, interval_seconds: wait } };
 };
 const exchangeAuthorizationCode = async (
   { dependencies }: GrantRequest,

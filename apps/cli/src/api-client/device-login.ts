@@ -1,9 +1,10 @@
 import { setTimeout as sleep } from 'node:timers/promises';
 import type { z } from 'zod';
-import { createHttpClient, readHttpBody } from '@malm/http-client';
+import { createHttpClient, readHttpBody, retryAfterMs, withoutVerdict } from '@malm/http-client';
 import { parseJson } from '@malm/contracts';
 import { CliError, type CliErrorCode } from '../errors.ts';
 import { recordWrite } from '../presentation.ts';
+import { pollForVerdict, SLOW_DOWN_MILLISECONDS } from './device-poll.ts';
 import { cliVersionHeaders } from './client.ts';
 import {
   builtInDeviceCodeSchema,
@@ -19,8 +20,6 @@ const loginError = (code: CliErrorCode, message: string) =>
   });
 
 const BUILT_IN_CLIENT_ID = 'malm-cli';
-/** `slow_down` widens the poll interval by five seconds, as RFC 8628 requires. */
-const SLOW_DOWN_MILLISECONDS = 5000;
 
 /** A saved built-in login: the pair the device grant issued and when it stops working. */
 type DeviceTokens = {
@@ -55,7 +54,7 @@ type DevicePost = (
   path: string,
   body: Record<string, string>,
   abort?: AbortSignal,
-) => Promise<{ status: number; body: unknown }>;
+) => Promise<{ status: number; body: unknown; retryAfterMs: number }>;
 
 const devicePoster =
   (client: ReturnType<typeof createHttpClient>): DevicePost =>
@@ -74,7 +73,11 @@ const devicePoster =
     } catch {
       parsed = undefined;
     }
-    return { status: response.status, body: parsed };
+    return {
+      status: response.status,
+      body: withoutVerdict(response.status) ? undefined : parsed,
+      retryAfterMs: retryAfterMs(String(response.headers['retry-after'] ?? '')),
+    };
   };
 
 /** Requests the device code; `undefined` means the API has no built-in auth (404). */
@@ -145,10 +148,14 @@ const pollForTokens = async (
     if (Date.now() >= deadline) {
       throw loginCodeExpired();
     }
-    const polled = await post(
-      '/api/auth/cli/token',
-      { device_code: code.device_code, client_id: BUILT_IN_CLIENT_ID },
-      signal,
+    const polled = await pollForVerdict(
+      () =>
+        post(
+          '/api/auth/cli/token',
+          { device_code: code.device_code, client_id: BUILT_IN_CLIENT_ID },
+          signal,
+        ),
+      { interval, deadline, signal },
     );
     if (polled.status === 200) {
       return toDeviceTokens(builtInTokenPairSchema.parse(polled.body));
