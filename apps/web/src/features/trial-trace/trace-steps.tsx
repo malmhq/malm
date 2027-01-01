@@ -3,7 +3,7 @@ import type { ReactNode } from 'react';
 import { useCallback, useState } from 'react';
 
 import type { Text } from '#/features/trial-trace/trace-text';
-import { Message, TextBlock, Toggle } from '#/features/trial-trace/trace-text';
+import { Message, ToolContent } from '#/features/trial-trace/trace-text';
 
 export interface Entry {
   key: string;
@@ -57,38 +57,6 @@ const Tick = ({
     >
       <span className={`size-full rounded-xs ${tickColor(current, failed)}`} />
     </Button>
-  );
-};
-
-const ToolContent = ({
-  entry: { input, response, summary },
-  open,
-  onToggle,
-}: {
-  entry: Entry;
-  open: boolean;
-  onToggle: () => void;
-}) => {
-  if (input === undefined && response === undefined) {
-    return null;
-  }
-  const hasBoth = input !== undefined && response !== undefined;
-  const content = response === undefined ? 'input' : 'response';
-  return (
-    <>
-      {open && input !== undefined ? (
-        <TextBlock text={input} label={hasBoth ? 'Input' : undefined} />
-      ) : null}
-      {open && response !== undefined ? (
-        <TextBlock text={response} label={hasBoth ? 'Output' : undefined} />
-      ) : null}
-      {!open && summary !== undefined ? (
-        <p className="line-clamp-2 font-mono text-xs wrap-anywhere text-muted-foreground md:line-clamp-1">
-          {summary}
-        </p>
-      ) : null}
-      <Toggle open={open} label={`${open ? 'Hide' : 'Show'} ${content}`} onToggle={onToggle} />
-    </>
   );
 };
 
@@ -276,14 +244,19 @@ export const Steps = ({
     [choose],
   );
   const [scrollTo] = linked;
+  // Messages get their buttons in the render after they are measured, before the first paint.
+  const [isMeasured, setIsMeasured] = useState(false);
+  const measured = useCallback(() => {
+    setIsMeasured(true);
+  }, []);
   return (
     <div className="flex items-start gap-6 pl-2">
       <QuickScroll entries={entries} current={current} onSelect={select} />
-      <ol aria-label="Steps" className="flex min-w-0 flex-1 flex-col gap-1">
+      <ol ref={measured} aria-label="Steps" className="flex min-w-0 flex-1 flex-col gap-1">
         {entries.map((entry, index) => (
           <Row
             key={entry.key}
-            ref={index === scrollTo ? showRow : undefined}
+            ref={isMeasured && index === scrollTo ? showRow : undefined}
             entry={entry}
             index={index}
             current={current.has(index)}

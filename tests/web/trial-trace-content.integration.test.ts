@@ -168,9 +168,6 @@ test.skipIf(!dbUrl)('a message over six lines opens and closes from the keyboard
   await page.keyboard.press('Enter');
   await row(page, 'System prompt').getByRole('button', { name: 'Show more' }).waitFor();
   expect(await heightOf(page, 'rule 1')).toBe(120);
-  // Closing a long message leaves the reader at it, not further down the trace.
-  const box = await toggle.boundingBox();
-  expect(box?.y).toBeGreaterThanOrEqual(0);
 });
 
 test.skipIf(!dbUrl)('a tool call shows its input and output formatted, and closes', async () => {
@@ -276,6 +273,10 @@ first\u20`,
     ['extra field', `[{'type': 'input_text', 'text': 'a', 'more': 1}]`],
     ['unknown escape', String.raw`[{'type': 'input_text', 'text': 'a\q'}]`],
     ['lone surrogate', String.raw`[{'type': 'input_text', 'text': 'a\ud83d'}]`],
+    [
+      'one bad item',
+      String.raw`[{'type': 'input_text', 'text': 'good'}, {'type': 'input_text', 'text': 'a\q'}]`,
+    ],
     ['trailing text', `[{'type': 'input_text', 'text': 'a'}] and more`],
   ];
   const all: [string, string, string, boolean?][] = [
@@ -354,4 +355,89 @@ test.skipIf(!dbUrl)('a linked long message starts open', async () => {
   );
   await row(page, 'Agent').getByRole('button', { name: 'Show less' }).waitFor();
   expect(await row(page, 'User prompt').getByRole('button', { name: 'Show more' }).count()).toBe(1);
+});
+
+test.skipIf(!dbUrl).each([3, 20, 60])(
+  'a linked step lands at the top with %i long messages above it',
+  async (above) => {
+    const page = await openTrace(
+      [
+        ...Array.from({ length: above }, (_, index) =>
+          step(index + 1, [index % 2 === 0 ? 'system' : 'agent', lines(20, '- point')]),
+        ),
+        step(above + 1, ['agent', ''], [call('linked', { command: 'linked' }, { output: 'ok' })]),
+        step(above + 2, ['agent', lines(60, '- after')]),
+        step(above + 3, ['user', lines(6, 'ask')]),
+        ...Array.from({ length: 12 }, (_, index) => step(above + 4 + index, ['agent', 'Next.'])),
+      ],
+      { search: `?step=${String(above + 1)}` },
+    );
+    await page.getByRole('button', { name: 'Show more' }).first().waitFor();
+    // The same place as with no long message above: just below the pinned bar.
+    await expect.poll(async () => (await row(page, 'linked').boundingBox())?.y).toBe(104);
+  },
+);
+
+test.skipIf(!dbUrl)('the Tab key skips what a closed message hides', async () => {
+  const filler = lines(8, '- point');
+  const page = await openTrace([
+    step(1, [
+      'agent',
+      `[seen](https://a.example) first\n\n${filler}\n\n[hidden](https://b.example)\n\n\`\`\`\n${'wide '.repeat(200)}\n\`\`\``,
+    ]),
+    step(2, ['agent', '[next](https://c.example)']),
+  ]);
+  const message = page.locator('[data-message]').first();
+  const toggle = rows(page)
+    .first()
+    .getByRole('button', { name: /^Show (?:more|less)$/u });
+  await toggle.waitFor();
+  const focused = async (name: string) =>
+    await page.locator(':focus').filter({ hasText: name }).count();
+  const top = async () => await message.evaluate((node: { scrollTop: number }) => node.scrollTop);
+
+  await page.getByText('seen', { exact: true }).focus();
+  await page.keyboard.press('Tab');
+  expect(await focused('Show more')).toBe(1);
+  await page.keyboard.press('Tab');
+  expect(await focused('next')).toBe(1);
+  await page.keyboard.press('Shift+Tab');
+  await page.keyboard.press('Shift+Tab');
+  expect(await focused('seen')).toBe(1);
+  expect(await top()).toBe(0);
+  // The browser's find still reaches the hidden text.
+  expect(await page.evaluate('window.find("hidden")')).toBe(true);
+
+  await toggle.click();
+  await page.getByText('seen', { exact: true }).focus();
+  await page.keyboard.press('Tab');
+  expect(await focused('hidden')).toBe(1);
+
+  await toggle.click();
+  await page.getByText('seen', { exact: true }).focus();
+  await page.keyboard.press('Tab');
+  expect(await focused('Show more')).toBe(1);
+});
+
+test.skipIf(!dbUrl)('closing long content keeps the reader at it', async () => {
+  const page = await openTrace([
+    step(1, ['user', lines(300, 'ask')]),
+    step(2, ['agent', ''], [call('long', { command: 'long' }, { output: lines(300, 'row') })]),
+    ...Array.from({ length: 80 }, (_, index) => step(index + 3, ['agent', 'Next.'])),
+  ]);
+  for (const [title, show, hide] of [
+    ['long', 'Show response', 'Hide response'],
+    ['User prompt', 'Show more', 'Show less'],
+  ] as const) {
+    const opener = row(page, title).getByRole('button', { name: show });
+    if ((await opener.count()) > 0) {
+      await opener.click();
+    }
+    await row(page, title).getByRole('button', { name: hide }).click();
+    const box = await row(page, title).getByRole('button', { name: show }).boundingBox();
+    expect.assert(box);
+    // Below the pinned bar and inside the 720px window.
+    expect(box.y).toBeGreaterThanOrEqual(64);
+    expect(box.y).toBeLessThan(720);
+  }
 });
