@@ -16,6 +16,7 @@ import { productOrganizations } from './product-organization.ts';
 import { builtInPrincipals } from './principals.ts';
 import {
   apiKeyCreator,
+  apiKeyCreatorId,
   apiKeyVerifier,
   type CreateApiKey,
   listOrganizationApiKeys,
@@ -93,6 +94,7 @@ export const createBuiltInAuth = async (options: BuiltInAuthOptions) => {
       listOrganizationApiKeys(database, organizationId),
     revokeOrganizationApiKey: (organizationId: string, keyId: string) =>
       revokeOrganizationApiKey(database, organizationId, keyId),
+    apiKeyCreatorId: (keyId: string) => apiKeyCreatorId(database, keyId),
     cancelSupersededInvitations: (organizationId: string, email: string) =>
       cancelSupersededInvitations(database, organizationId, email),
     unlockAccount: (email: string) => unlockAccountWith(database, email),

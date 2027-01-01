@@ -30,6 +30,8 @@ export const credentialsPayloadSchema = z.strictObject({
       expires_at: z.number().optional(),
       session: z
         .strictObject({
+          /** Who started a browser sign-in; only they may finish it. */
+          user_id: z.string().max(256).optional(),
           nonce: z.string().max(256).optional(),
           verifier: z.string().max(256).optional(),
           device_code: secretValueSchema.optional(),
@@ -43,7 +45,8 @@ export const credentialsPayloadSchema = z.strictObject({
 });
 export const oauthStateSchema = z.strictObject({
   org_id: z.string(),
-  /** The Better Auth session of the admin's browser that was sent to the provider. */
+  /** Who started the sign-in, and the Better Auth session of their browser. */
+  user_id: z.string().min(1).max(256),
   session_id: z.string().min(1).max(256),
   id: z.string(),
   revision: z.number().int().positive(),

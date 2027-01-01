@@ -45,12 +45,18 @@ from a hidden prompt, an environment variable, stdin or the web page `connect`
 opens, never from arguments.
 
 `authorize` for `authorization_code` answers a Malm address that holds only ids:
-`/v1/orgs/:orgId/secrets/:secretId/oauth/consent`. The browser must have the
-Malm session of an admin of that organization; without one it goes to sign-in
-and back. Only then does it go on to the provider, with a state bound to that
-session. The callback requires the same session and a current admin role before
-it uses the code. A refused browser changes nothing, so the same link keeps
-working until it expires after 10 minutes.
+`/v1/orgs/:orgId/secrets/:secretId/oauth/consent`. Only the person who ran
+`authorize` may finish, while they are an admin of that organization; for an API
+key that is its creator, and a key with no recorded creator is refused at once.
+Their user id is saved with the pending sign-in. The browser must have their Malm
+session; without one it goes to sign-in and back. Only then does it go on to the
+provider, with a state bound to that session. The callback checks the person, the
+session and the admin role again before it uses the code. Opening the link in
+another browser changes nothing. A callback from another browser ends the pending
+sign-in, so `authorize` must run again. A sign-in expires after 10 minutes.
+
+Request traces never hold a query string (`observability/instrument.ts`), because
+a callback's query carries its code and state.
 
 ## Encryption
 

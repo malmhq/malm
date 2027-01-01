@@ -853,7 +853,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Send a signed-in admin to the provider to authorize a secret. */
+        /** Send the admin who started a secret authorization to the provider. */
         get: {
             parameters: {
                 query?: never;

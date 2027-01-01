@@ -30743,7 +30743,7 @@
     },
     "/v1/orgs/{orgId}/secrets/{secretId}/oauth/consent": {
       "get": {
-        "summary": "Send a signed-in admin to the provider to authorize a secret.",
+        "summary": "Send the admin who started a secret authorization to the provider.",
         "parameters": [
           {
             "schema": {

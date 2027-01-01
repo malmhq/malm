@@ -1,7 +1,7 @@
 import * as oauth from 'oauth4webapi';
 import { ApiError, secretHttpsUrlSchema } from '@malm/contracts';
-import { readCredentialsPayload, type SecretCipher } from './encryption.ts';
-import { denied } from './oauth-errors.ts';
+import { readCredentialsPayload } from './encryption.ts';
+import { BrowserRefusedError, denied, starterUnknown } from './oauth-errors.ts';
 import {
   oauthGrant,
   requestClientCredentials,
@@ -12,7 +12,7 @@ import {
   type Payload,
   type Secret,
 } from './oauth-grant.ts';
-import { decodeCallbackState, sealCallbackState } from './oauth-state.ts';
+import { sealCallbackState, sentState } from './oauth-state.ts';
 
 /** Where a browser authorization starts: on Malm, with nothing but ids in the address. */
 export const secretOAuthConsentPath = '/v1/orgs/:orgId/secrets/:secretId/oauth/consent';
@@ -100,6 +100,7 @@ const callbackUnavailable = () =>
 const startBrowserAuthorization = async (
   { dependencies, row, persist }: GrantRequest,
   grant: Grant,
+  userId: string | undefined,
 ) => {
   const { redirectUri } = dependencies;
   if (!redirectUri || !grant.metadata.authorization_endpoint) {
@@ -110,6 +111,7 @@ const startBrowserAuthorization = async (
     ...grant.payload,
     oauth: {
       session: {
+        user_id: userId,
         nonce: oauth.generateRandomState(),
         verifier: oauth.generateRandomCodeVerifier(),
         expires_at: expires,
@@ -123,14 +125,20 @@ const startBrowserAuthorization = async (
   };
 };
 
-/** The provider address for one admin's Malm session. It saves nothing. */
+/** A signed-in person and the Malm session of their browser. */
+type Browser = { user_id: string; session_id: string };
+
+/** The provider address for the browser of the person who started the sign-in. It saves nothing. */
 export const consentUrl = async (
   dependencies: OAuthDependencies,
   row: Secret,
-  sessionId: string,
+  browser: Browser,
 ) => {
   const { cipher, redirectUri } = dependencies;
   const session = liveSession(readCredentialsPayload(cipher, row));
+  if (session.user_id !== browser.user_id) {
+    throw new BrowserRefusedError();
+  }
   const grant = await oauthGrant(dependencies, row);
   const { authorization_endpoint: endpoint } = grant.metadata;
   if (!redirectUri || !endpoint) {
@@ -143,7 +151,8 @@ export const consentUrl = async (
     org_id: row.org_id,
     id: row.id,
     revision: row.revision,
-    session_id: sessionId,
+    user_id: browser.user_id,
+    session_id: browser.session_id,
     nonce: session.nonce,
     expires_at: session.expires_at,
   });
@@ -155,8 +164,12 @@ export const consentUrl = async (
   return url.href;
 };
 
-/** Start consent, or finish a client-credentials grant at once. */
-export const beginAuthorization = async (request: GrantRequest) => {
+/** Start consent for the person asking, or finish a client-credentials grant at once. */
+export const beginAuthorization = async (request: GrantRequest, userId?: string) => {
+  const { auth } = request.row;
+  if (!userId && auth.type === 'oauth2' && auth.flow === 'authorization_code') {
+    throw starterUnknown();
+  }
   const grant = await oauthGrant(request.dependencies, request.row, true);
   // Reauthorizing a delivered grant requires an explicit credential replacement.
   if (grant.payload.oauth?.access_token) {
@@ -169,7 +182,7 @@ export const beginAuthorization = async (request: GrantRequest) => {
   if (grant.auth.flow === 'device_code') {
     return startDeviceAuthorization(request, grant);
   }
-  return startBrowserAuthorization(request, grant);
+  return startBrowserAuthorization(request, grant, userId);
 };
 
 const slowDownSeconds = (error: unknown) => {
@@ -220,13 +233,14 @@ const pollDeviceCode = async (
     return { pending: { status: 'pending' as const, interval_seconds: interval } };
   }
 };
-/** The returned state, once it is known to carry this sign-in's nonce. */
-const sentState = (cipher: SecretCipher, session: Session, query: URLSearchParams) => {
-  const state = query.get('state') ?? '';
-  if (!session.nonce || decodeCallbackState(cipher, state).nonce !== session.nonce) {
-    throw denied();
-  }
-  return state;
+/** End the sign-in a returned state belongs to, so its code and state are worth nothing. */
+export const cancelAuthorization = async (
+  { dependencies, row, persist }: GrantRequest,
+  query: URLSearchParams,
+) => {
+  const payload = readCredentialsPayload(dependencies.cipher, row);
+  sentState(dependencies.cipher, liveSession(payload), query);
+  await persist({ ...payload, oauth: undefined });
 };
 const exchangeAuthorizationCode = async (
   { dependencies }: GrantRequest,

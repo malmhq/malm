@@ -32,6 +32,8 @@ export type OrganizationApiKeys = {
   ) => Promise<ApiKeyCreated>;
   list: (organizationId: string) => Promise<ApiKeyList>;
   revoke: (organizationId: string, keyId: string) => Promise<void>;
+  /** The id of the user who created a key; undefined when it was not recorded. */
+  creator: (keyId: string) => Promise<string | undefined>;
 };
 
 /**

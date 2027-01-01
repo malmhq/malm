@@ -5,15 +5,15 @@ import type { Database } from '../database/connection.ts';
 import { inOrganization, inOrganizationWrite } from '../database/client.ts';
 import type { BrowserReportAccess } from '../auth/built-in/browser-session.ts';
 import { secretOAuth } from './oauth.ts';
-import { secretChanged } from './oauth-errors.ts';
+import { BrowserRefusedError, denied, secretChanged } from './oauth-errors.ts';
 import { consentLink, secretOAuthConsentPath } from './oauth-consent.ts';
 import { readSecret } from './service.ts';
 import { oauthConsentParamsSchema } from './secrets.schema.ts';
 import type { SecretCipher } from './encryption.ts';
 
-/** What a browser sees when it has no Malm session of an admin of the organization. */
+/** What a browser sees when it does not belong to the admin who started the sign-in. */
 export const oauthRefusal =
-  'This browser is not signed in to Malm as an admin of this organization. Sign in as an admin, then open the same link again. Nothing was saved.';
+  'This browser is not signed in to Malm as the person who started this sign-in. Sign in as that person, then open the same link again. Nothing was saved.';
 
 type Options = {
   pool: Database;
@@ -51,8 +51,6 @@ const clientRoute = (publicApi: ZodApp, options: Options) => {
   );
 };
 
-class BrowserRefusedError extends Error {}
-
 const requireAdmin = async (options: Options, orgId: string, userId: string) => {
   try {
     await options.requireAdmin(orgId, userId);
@@ -63,7 +61,7 @@ const requireAdmin = async (options: Options, orgId: string, userId: string) => 
   }
 };
 
-/** The Malm session of a browser whose person is an admin of the organization now. */
+/** The person and Malm session of a browser, when they are an admin of the organization now. */
 const adminSession = async (request: FastifyRequest, options: Options, orgId: string) => {
   // Only the cookie counts, and it is read on the API's own address.
   const browser = new Request(new URL('/', options.secretRedirectUri), {
@@ -100,7 +98,6 @@ const userScope = (orgId: string, userId: string) => ({
 /** Runs one step of the browser sign-in; a failure is a plain page that names no cause. */
 const browserStep = async (reply: FastifyReply, step: () => Promise<FastifyReply>) => {
   reply
-    .header('Cache-Control', 'no-store')
     .header('Referrer-Policy', 'no-referrer')
     .header('Content-Security-Policy', "default-src 'none'; frame-ancestors 'none'");
   try {
@@ -118,7 +115,7 @@ const browserStep = async (reply: FastifyReply, step: () => Promise<FastifyReply
   }
 };
 
-/** Where the printed link leads: an admin goes on to the provider; opening it saves nothing. */
+/** Where the printed link leads: the person who started it goes on to the provider. It saves nothing. */
 const consentRoute = (publicApi: ZodApp, options: Options) => {
   publicApi.get(
     secretOAuthConsentPath,
@@ -126,7 +123,7 @@ const consentRoute = (publicApi: ZodApp, options: Options) => {
       exposeHeadRoute: false,
       config: { access: 'browser_session' },
       schema: {
-        summary: 'Send a signed-in admin to the provider to authorize a secret.',
+        summary: 'Send the admin who started a secret authorization to the provider.',
         params: oauthConsentParamsSchema,
       },
     },
@@ -141,9 +138,26 @@ const consentRoute = (publicApi: ZodApp, options: Options) => {
         const row = await inOrganization(options.pool, userScope(orgId, admin.user_id), (db) =>
           readSecret(db, orgId, secretId),
         );
-        return reply.redirect(await service.consentUrl(row, admin.session_id));
+        return reply.redirect(await service.consentUrl(row, admin));
       }),
   );
+};
+
+/** Whether this is the browser the state was made for, and its person is still an admin. */
+const isStarter = async (
+  request: FastifyRequest,
+  options: Options,
+  state: { org_id: string; user_id: string; session_id: string },
+) => {
+  try {
+    const admin = await adminSession(request, options, state.org_id);
+    return admin.user_id === state.user_id && admin.session_id === state.session_id;
+  } catch (error) {
+    if (error instanceof BrowserRefusedError) {
+      return false;
+    }
+    throw error;
+  }
 };
 
 const callbackRoute = (publicApi: ZodApp, options: Options) => {
@@ -164,13 +178,9 @@ const callbackRoute = (publicApi: ZodApp, options: Options) => {
         }
         const query = new URL(request.url, 'https://callback.invalid').searchParams;
         const state = service.decodeState(query.get('state') ?? '');
-        // The state is bound to the Malm session it was made for (RFC 9700 section 2.1). Every
-        // check runs before the code is used, so a refused browser leaves the sign-in waiting.
-        const admin = await adminSession(request, options, state.org_id);
-        if (admin.signInUrl || admin.session_id !== state.session_id) {
-          throw new BrowserRefusedError();
-        }
-        const scope = userScope(state.org_id, admin.user_id);
+        const scope = userScope(state.org_id, state.user_id);
+        const write = <T>(work: Parameters<typeof inOrganizationWrite<T>>[2]) =>
+          inOrganizationWrite(options.pool, scope, work);
         // Read and bind the callback state in one short transaction, exchange
         // the code with no transaction open, then save in a second one. The
         // save is guarded by the row revision and credentials read here.
@@ -181,11 +191,13 @@ const callbackRoute = (publicApi: ZodApp, options: Options) => {
           }
           return row;
         });
-        await service.complete(
-          (work) => inOrganizationWrite(options.pool, scope, work),
-          row,
-          query,
-        );
+        // The state is bound to the browser it was made for (RFC 9700 section 2.1). Any other
+        // browser ends the sign-in: its address holds a code and a state nobody may use later.
+        if (!(await isStarter(request, options, state))) {
+          await service.cancel(write, row, query);
+          throw denied();
+        }
+        await service.complete(write, row, query);
         return reply
           .type('text/plain')
           .send('Secret authorized. Return to the Malm CLI. No evaluation was started.');

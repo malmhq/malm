@@ -37,6 +37,7 @@ const fixture = (options?: { race?: 'state' | 'replacement' | 'database'; tenant
     },
     oauth: {
       session: {
+        user_id: 'fixture-user',
         nonce: 'fixture-nonce',
         verifier: 'fixture-verifier',
         expires_at: Date.now() + 60000,
@@ -76,6 +77,7 @@ const fixture = (options?: { race?: 'state' | 'replacement' | 'database'; tenant
     id,
     revision: 1,
     session_id: 'fixture-session',
+    user_id: 'fixture-user',
     nonce: 'fixture-nonce',
     expires_at: Date.now() + 60000,
   });

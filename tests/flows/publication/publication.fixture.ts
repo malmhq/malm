@@ -76,6 +76,7 @@ export const usePublicationServer = ({ webOrigin }: { webOrigin?: string } = {})
         create: auth.createOrganizationApiKey,
         list: auth.listOrganizationApiKeys,
         revoke: auth.revokeOrganizationApiKey,
+        creator: auth.apiKeyCreatorId,
       },
       builtInCli: {
         verify: auth.verifyCliAccessToken,

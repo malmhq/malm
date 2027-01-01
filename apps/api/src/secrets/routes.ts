@@ -33,6 +33,8 @@ type SecretRouteOptions = {
   cipher?: SecretCipher | undefined;
   redirectUri?: string | undefined;
   claudeClient?: ClaudeClient | undefined;
+  /** The person behind a request: the signed-in user, or the creator of its API key. */
+  userOf: (request: FastifyRequest) => Promise<string | undefined>;
 };
 const root = '/v1/orgs/:orgId/secrets';
 
@@ -42,6 +44,7 @@ const oauthRoutes = (
   {
     redirectUri,
     requireCipher,
+    userOf,
   }: Omit<SecretRouteOptions, 'cipher'> & {
     requireCipher: () => SecretCipher;
   },
@@ -75,7 +78,9 @@ const oauthRoutes = (
         const service = secretOAuth(requireCipher(), redirectUri);
         const write = <T>(work: (tx: Transaction, org: { id: string }) => Promise<T>) =>
           tenant(request, work);
-        return action === 'authorize' ? service.start(write, row) : service.complete(write, row);
+        return action === 'authorize'
+          ? service.start(write, row, await userOf(request))
+          : service.complete(write, row);
       },
     );
   }
@@ -157,7 +162,7 @@ const aiProviderRoutes = (
 export const secretRoutes = (
   api: ZodApp,
   tenant: Tenant,
-  { cipher, redirectUri, claudeClient }: SecretRouteOptions,
+  { cipher, redirectUri, claudeClient, userOf }: SecretRouteOptions,
 ) => {
   const requireCipher = () => {
     if (!cipher) {
@@ -216,5 +221,5 @@ export const secretRoutes = (
   changeRoutes(api, tenant, requireCipher);
   aiProviderRoutes(api, tenant, { requireCipher, claudeSignIn: claudeClient !== undefined });
   planSignInRoutes(api, tenant, { cipher, claudeClient });
-  oauthRoutes(api, tenant, { redirectUri, requireCipher });
+  oauthRoutes(api, tenant, { redirectUri, requireCipher, userOf });
 };

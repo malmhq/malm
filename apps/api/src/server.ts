@@ -260,6 +260,10 @@ export const buildServers = async (options: ServerOptions) => {
     cipher: options.secrets,
     redirectUri: options.secretRedirectUri,
     claudeClient: options.claudeClient,
+    userOf: async (request) => {
+      const actor = principals.get(request)?.actor;
+      return actor?.kind === 'api-key' ? options.builtInApiKeys.creator(actor.id) : actor?.id;
+    },
   });
   sandboxRoutes(publicApi, withTenant, {
     cipher: options.secrets,
