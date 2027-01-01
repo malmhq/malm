@@ -49,11 +49,13 @@ install_tarball() { # url sha256 extract-arguments...
 install_tarball "https://nodejs.org/dist/v${NODE_VERSION}/node-v${NODE_VERSION}-linux-${node_arch}.tar.xz" \
   "$node_sha" -C /usr/local --strip-components=1 --no-same-owner
 install_tarball "https://go.dev/dl/go${GO_VERSION}.linux-${go_arch}.tar.gz" \
-  "$go_sha" -C /usr/local --no-same-owner
+  "$go_sha" -C /usr/local --no-same-owner --anchored --exclude=go/test --exclude=go/api --exclude=go/doc
 mkdir "$work/rust"
 install_tarball "https://static.rust-lang.org/dist/rust-${RUST_VERSION}-${rust_arch}-unknown-linux-gnu.tar.xz" \
   "$rust_sha" -C "$work/rust" --strip-components=1
-"$work/rust/install.sh" --prefix=/usr/local --without=rust-docs --disable-ldconfig
+"$work/rust/install.sh" --prefix=/usr/local \
+  --without=rust-docs,rust-docs-json-preview,rust-analyzer-preview,rls-preview,llvm-tools-preview,llvm-bitcode-linker-preview \
+  --disable-ldconfig
 
 # Reuse uid 1000 when it is free; a VM image may already give it to another user.
 if ! id malm >/dev/null 2>&1; then

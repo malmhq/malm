@@ -38,6 +38,23 @@ runpy.run_path('/adapter.py')
 loaded = lambda: any(name.startswith('litellm.') for name in sys.modules)
 `;
 
+// Trial and reviewer images share the base runtime-base.sh installs, so this covers both.
+test.skipIf(!image)('the shared base has no Rust or Go parts that builds do not use', async () => {
+  expect.assert(image);
+  const script = `sed 's/-[^-]*-unknown-linux-gnu$//' /usr/local/lib/rustlib/components
+cd /usr/local/go && ls -d api doc test src/go/doc 2>/dev/null || true`;
+  const { stdout } = await execute('docker', ['run', '--rm', image, 'sh', '-c', script]);
+  expect(stdout.trim().split('\n')).toStrictEqual([
+    'rustc',
+    'rust-std',
+    'cargo',
+    'rustfmt-preview',
+    'clippy-preview',
+    'rust-analysis',
+    'src/go/doc',
+  ]);
+});
+
 test.skipIf(!image)('the adapter starts without loading litellm', async () => {
   expect(await inReviewer(`${loadAdapter}print(json.dumps(loaded()))`)).toBe(false);
 });
