@@ -18,6 +18,11 @@ test('a sign-in link is https, or http on a loopback host only', () => {
     'http://127.0.0.1.example.com/consent',
     'http://user:password@127.0.0.1/consent',
     'ftp://127.0.0.1/consent',
+    'http://127.1/consent',
+    'http://2130706433/consent',
+    'http://127.0.0.1\\@evil.example/consent',
+    'http://LOCALHOST/consent',
+    'http://127.0.0.1/consent\u001B[2J',
   ];
   expect(refused.filter(accepts)).toStrictEqual([]);
 });

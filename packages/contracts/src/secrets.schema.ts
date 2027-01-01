@@ -222,12 +222,16 @@ export const secretOAuthStartReceiptSchema = z.strictObject({
   authorization_url: z
     .union([
       secretHttpsUrlSchema,
-      z.url().refine((value) => {
-        const url = new URL(value);
-        return (
-          url.protocol === 'http:' && isLoopbackHost(url.hostname) && !url.username && !url.password
-        );
-      }, secretHttpsUrlMessage),
+      // Only the text the URL parser writes back: no other spelling of the host.
+      urlSchema(
+        secretHttpsUrlMessage,
+        (url, value) =>
+          url.protocol === 'http:' &&
+          isLoopbackHost(url.hostname) &&
+          !url.username &&
+          !url.password &&
+          url.href === value,
+      ),
     ])
     .optional(),
   verification_uri: secretHttpsUrlSchema.optional(),
