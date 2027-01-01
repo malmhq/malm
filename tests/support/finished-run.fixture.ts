@@ -305,7 +305,7 @@ export const createFinishedExecution = async ({
           status: 'completed',
           created_at: createdAt,
           finished_at: createdAt,
-          config: { ...fixtureConfig, evaluation_id: evaluationId },
+          config: { ...fixtureConfig, evaluation_id: evaluationId, settings: config.settings },
           grading_policy: 'independent-v1',
           candidate,
           trials: [own],

@@ -12,7 +12,7 @@ import { claimNewParentAction } from '../../../apps/api/src/evals/executions/con
 import { launchParentAction } from '../../../apps/api/src/evals/executions/controller/parent-jobs.ts';
 import {
   stageControllerSavedFiles,
-  uploadControllerSavedFile,
+  uploadControllerSavedFiles,
 } from '../../../apps/api/src/evals/executions/controller/saved/files.ts';
 import { runSavedTrial } from '../../../apps/api/src/evals/executions/controller/saved/trial.ts';
 import { runControllerSaved } from '../../../apps/api/src/evals/executions/controller/saved/main.ts';
@@ -51,7 +51,7 @@ vi.mock(
 vi.mock('../../../apps/api/src/evals/executions/controller/saved/files.ts', async (original) => ({
   ...(await original<object>()),
   stageControllerSavedFiles: vi.fn(),
-  uploadControllerSavedFile: vi.fn(),
+  uploadControllerSavedFiles: vi.fn(),
 }));
 vi.mock('../../../apps/api/src/evals/executions/controller/saved/context.ts', async (original) => ({
   ...(await original<object>()),
@@ -269,7 +269,7 @@ describe.skipIf(!dbUrl)('automatic reviews the provider or a trial holds back', 
       expect(rows.rows).toStrictEqual([{ state: 'queued', unclaimed: true }]);
     }
     expect(reported).not.toHaveBeenCalled();
-    expect(uploadControllerSavedFile).not.toHaveBeenCalled();
+    expect(uploadControllerSavedFiles).not.toHaveBeenCalled();
     const failWhenFull = () =>
       vi.mocked(startProviderReview).mock.calls.map(([options]) => options.failWhenFull);
     expect(failWhenFull()).toStrictEqual([true, true, true, true]);
@@ -288,13 +288,13 @@ describe.skipIf(!dbUrl)('automatic reviews the provider or a trial holds back', 
       return Promise.resolve({ code: 0, stdout: '', stderr: '' });
     });
     await tryAgain();
-    expect(uploadControllerSavedFile).not.toHaveBeenCalled();
+    expect(uploadControllerSavedFiles).not.toHaveBeenCalled();
     // The next one, however long the review was held, waits for a sandbox; a refusal then is
     // published.
     await tryAgain();
     clock.mockRestore();
     expect(failWhenFull()).toStrictEqual([true, true, true, true, true, false]);
-    expect(uploadControllerSavedFile).toHaveBeenCalled();
+    expect(uploadControllerSavedFiles).toHaveBeenCalled();
     await suite.admin.execute(
       sql`DELETE FROM malm.trial_actions WHERE execution_id=${execution}::uuid`,
     );

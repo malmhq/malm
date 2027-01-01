@@ -5,7 +5,7 @@ import type { Database } from '../../../../database/connection.ts';
 import type { checkpointFileSchema, controllerActionClaimSchema } from '@malm/eval-contracts';
 import { capturePrefix } from '../../../execution-workers/evidence/allocation.ts';
 import { grantControllerSavedTransfer } from '../actions/saved-grade.ts';
-import { stageCapturedFiles, uploadCapturedFile } from '../capture/transfers.ts';
+import { stageCapturedFiles, uploadCapturedFiles } from '../capture/transfers.ts';
 
 type Scope = z.infer<typeof controllerActionClaimSchema>;
 /** The saved action's database, storage and claim; the controller run context satisfies it. */
@@ -37,6 +37,13 @@ export const controllerSavedStore = (
     }) + '/objects/';
   const inventory = new Map(pinned.files.map((file) => [prefix + file.sha256, file]));
   const grant = grantFor(storage, pinned.trial);
+  // The first read charges the whole inventory, so reads do not each wait for a transaction.
+  let charged: Promise<void> | undefined;
+  const charge = () =>
+    (charged ??= grant(
+      pinned.files.reduce((bytes, file) => bytes + file.bytes, 0),
+      pinned.files.length,
+    ));
   const check = (reference: { bucket: string; key: string }) => {
     const file = inventory.get(reference.key);
     if (reference.bucket !== bucket || !file) {
@@ -51,7 +58,7 @@ export const controllerSavedStore = (
       if (reference.bytes !== file.bytes || reference.sha256 !== file.sha256) {
         throw new InvariantError('Saved verification changed its source inventory.');
       }
-      await grant(file.bytes, 1);
+      await charge();
       return store.verify(reference, signal);
     },
     readVerified: async (reference, signal) => {
@@ -59,7 +66,7 @@ export const controllerSavedStore = (
       if (reference.bytes !== file.bytes || reference.sha256 !== file.sha256) {
         throw new InvariantError('Saved read changed its source inventory.');
       }
-      await grant(file.bytes, 1);
+      await charge();
       return store.readVerified(reference, signal);
     },
     readJson: async <S extends z.ZodType>(
@@ -72,7 +79,7 @@ export const controllerSavedStore = (
       if (file.bytes > maxBytes) {
         throw new InvariantError('Saved metadata exceeds its pinned read bound.');
       }
-      await grant(file.bytes, 1);
+      await charge();
       const source = await store.readVerified({ bucket, key: reference.key, ...file }, signal);
       const chunks: Buffer[] = [];
       let size = 0;
@@ -122,21 +129,21 @@ export const stageControllerSavedFiles = (
     files: target.files,
     signal,
   });
-export const uploadControllerSavedFile = (
+export const uploadControllerSavedFiles = (
   storage: SavedStorage,
   target: {
     directory: string;
-    file: CheckpointFile;
+    files: CheckpointFile[];
     staging: string | undefined;
     trial: string;
   },
   signal: AbortSignal,
 ) =>
-  uploadCapturedFile({
+  uploadCapturedFiles({
     store: storage.store,
     bucket: storage.config.S3_BUCKET,
     transfer: transfer(storage, target),
     directory: target.directory,
-    file: target.file,
+    files: target.files,
     signal,
   });

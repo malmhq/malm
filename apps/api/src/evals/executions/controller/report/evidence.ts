@@ -116,16 +116,18 @@ const checkpointDiffers = (
   );
 };
 
+/** The trial's graded checkpoint when it was graded again, else its own. */
+const latestCheckpoint = (entry: ReportEntry) =>
+  entry.checkpoint && (entry.grading_revision?.checkpoint ?? entry.checkpoint);
+
 const readReportCheckpoint = async (
   read: ReportEvidenceRead,
   entry: ReportEntry,
-  indexed: NonNullable<ReportEntry['checkpoint']>,
+  reference: NonNullable<ReportEntry['checkpoint']>,
 ) => {
-  const reference = entry.grading_revision?.checkpoint ?? indexed;
   if (!reference.key.startsWith(read.transfer.prefix + '/')) {
     throw new InvariantError('Trial checkpoint escaped its frozen execution.');
   }
-  await read.transfer.grant(reference.bytes, 1);
   const checkpoint: ReportCheckpoint = entry.grading_revision
     ? await readControllerSavedMetadata({
         store: read.store,
@@ -158,10 +160,11 @@ type Selected = { entry: ReportEntry; checkpoint: ReportCheckpoint | null };
  * Null for a checkpoint that did not pass redaction: nothing of that run is staged.
  */
 const loadSelected = async (read: ReportEvidenceRead, entry: ReportEntry) => {
-  if (!entry.checkpoint) {
+  const reference = latestCheckpoint(entry);
+  if (!reference) {
     return { checkpoint: null, bytes: 0 };
   }
-  const loaded = await readReportCheckpoint(read, entry, entry.checkpoint);
+  const loaded = await readReportCheckpoint(read, entry, reference);
   const { checkpoint } = loaded;
   const native = 'source' in checkpoint ? checkpoint.source : checkpoint;
   if (native.redaction_checked) {
@@ -180,6 +183,11 @@ const selectReportCheckpoints = async (read: ReportEvidenceRead) => {
   let bytes = 0;
   while (ref) {
     const page = await readReportPage(read, ref);
+    const references = page.entries.flatMap((entry) => latestCheckpoint(entry) ?? []);
+    await read.transfer.grant(
+      references.reduce((total, reference) => total + reference.bytes, 0),
+      references.length,
+    );
     for (const entry of page.entries) {
       const loaded = await loadSelected(read, entry);
       if (!loaded) {
@@ -234,6 +242,13 @@ const writeNoEvidence = async (
 
 const writeReportEvidence = async (read: ReportEvidenceRead, selected: Selected[]) => {
   const { config, failedReviews } = await readControllerReportInputs(read.pool, read.scope);
+  // Charged once: a grant for each group of files would wait on the database longer than the copies.
+  const files = selected.flatMap(({ checkpoint }) => checkpoint?.files ?? []);
+  await read.transfer.grant(
+    files.reduce((bytes, file) => bytes + file.bytes, 0),
+    files.length,
+  );
+  const transfer = { ...read.transfer, grant: () => Promise.resolve() };
   for (const [ordinal, { entry, checkpoint }] of selected.entries()) {
     const target = join(read.directory, String(ordinal));
     if (!checkpoint) {
@@ -243,7 +258,7 @@ const writeReportEvidence = async (read: ReportEvidenceRead, selected: Selected[
     await stageCapturedFiles({
       store: read.store,
       bucket: read.bucket,
-      transfer: read.transfer,
+      transfer,
       directory: target,
       files: checkpoint.files,
       signal: read.signal,
