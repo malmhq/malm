@@ -57,6 +57,7 @@ const hiddenText: Record<string, string> = {
   'known value, JSON escaped': JSON.stringify({ note: known }),
   'known value, URL encoded': `https://x.example/?q=${encodeURIComponent(known)}`,
   'known value, Base64': `blob ${base64}`,
+  'login after a placeholder header': `curl -H "Authorization: Bearer <key>" -u admin:${live}`,
   'known value after a placeholder header': `curl -H "Authorization: Bearer $TOKEN" -d '${known}'`,
   'known value over several lines': `key:\n${pem}\n`,
   'known value over several lines, JSON escaped': JSON.stringify({ note: pem }),
@@ -100,18 +101,23 @@ const keptText: Record<string, string> = {
   'package version': 'malm eval setup --init --source npm:vitest@5.1.2 --command vitest',
   'package version in quotes': '"npm:vitest@5.1.2-beta.1"',
   'package version ending a sentence': 'It pins npm:vitest@5.1.2.',
-  'placeholder header': 'If it expects `Authorization: Bearer <key>`. Then run malm format.',
-  'variable header': 'curl -H "Authorization: Bearer $API_TOKEN" https://x.example/mcp',
-  'placeholder header at the line end': 'Authorization: Bearer <your-key>\nnext line',
 };
 
 const keptJson: Record<string, JsonValue> = {
   'env reference': {
     env: { ANTHROPIC_API_KEY: { kind: 'env', from_env: 'ANTHROPIC_API_KEY' } },
   },
-  'secret reference': { env: { SI_TOKEN: { secret: 'slashinfra-api-key' } } },
-  'secret reference under a plain name': { env: { MCP_AUTH: { secret: 'e2b-key' } } },
+  'secret reference': { env: { SI_API_KEY: { secret: 'si-api-key' } } },
 };
+
+/** Names that could be values: words, one word, short groups, and a plain name other than its key. */
+const doubtfulNames = [
+  'correct-horse-battery-staple',
+  'hunter',
+  'a1b2-c3d4-e5f6-g7h8-j9k0',
+  'abcd-efgh-ijkl-mnop',
+  'slashinfra-api-key',
+];
 
 test.each(Object.entries(hiddenText))('text hides: %s', (_name, text) => {
   const out = JSON.stringify(through(textPaths, text));
@@ -131,4 +137,29 @@ test.each(Object.entries(keptText))('text keeps: %s', (_name, text) => {
 
 test.each(Object.entries(keptJson))('JSON keeps: %s', (_name, value) => {
   expect(through(jsonPaths, value)).toStrictEqual(same(jsonPaths, value));
+});
+
+test.each(doubtfulNames)('a name that does not repeat its key is hidden: %s', (name) => {
+  const from_env = name.toUpperCase().replaceAll('-', '_');
+  const entries = { DB_PASSWORD: { secret: name }, DB_TOKEN: { kind: 'env', from_env } };
+  const hidden = '[REDACTED]';
+  const blank = { DB_PASSWORD: hidden, DB_TOKEN: hidden };
+  expect(through(jsonPaths, { env: entries, other: entries, ...entries })).toStrictEqual(
+    same(jsonPaths, {
+      env: { DB_PASSWORD: { secret: hidden }, DB_TOKEN: { kind: 'env', from_env: hidden } },
+      other: blank,
+      ...blank,
+    }),
+  );
+});
+
+test.each([
+  ['headers', 'Authorization: Bearer <key> '.repeat(1400)],
+  ['headers far apart', `Authorization: Bearer <key> ${'x '.repeat(10000)}`.repeat(50)],
+  ['package versions', 'npm:vitest@5.1.2 '.repeat(5000)],
+  ['near package versions', 'npm:vitest@5.1.2-a.1.1.1.1.1!'.repeat(5000)],
+])('a long hostile line stays fast: %s', (_name, line) => {
+  const started = performance.now();
+  through(textPaths, line);
+  expect(performance.now() - started).toBeLessThan(5000);
 });
