@@ -232,15 +232,6 @@ const sealFile = async (request: Upload) => {
   await store.seal({ bucket, key, ...file }, stagingKey(request), signal);
 };
 
-export const uploadCapturedFile = (request: Upload) =>
-  inTransferSlot(async () => {
-    const { transfer, file } = request;
-    await transfer.grant(file.bytes * 2, 2);
-    await stageFile(request);
-    await transfer.grant(file.bytes * 3, 3);
-    await sealFile(request);
-  });
-
 /**
  * Upload many files several at once under one grant per group, so the database is asked once per
  * group. Identical contents share one object, so each is sent once; every other file that claims

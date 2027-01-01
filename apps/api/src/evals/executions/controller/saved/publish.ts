@@ -22,7 +22,7 @@ import { verifyNativeFiles } from '../../../execution-workers/evidence/native/fi
 import { openCaptureFile } from '../capture/files.ts';
 import { reclaimTreeFromRuntime } from '../runtime-directory.ts';
 import { verifyControllerObservation } from '../observation-grading.ts';
-import { controllerSavedStore, uploadControllerSavedFile } from './files.ts';
+import { controllerSavedStore, uploadControllerSavedFiles } from './files.ts';
 import { closeSavedTrial, recordSavedGrade, savedOutput, type SavedTrialSite } from './context.ts';
 import { firstRefusals, grantSavedTransfer, type SavedInputs } from './launch.ts';
 import { reviewerAgent } from './reviewer-plan.ts';
@@ -85,20 +85,16 @@ const uploadNewFiles = async (
 ) => {
   const { run, trial } = site;
   const previousFiles = new Set(inputs.staged.map((f) => f.sha256));
-  for (const item of manifest.files) {
-    if (!previousFiles.has(item.sha256)) {
-      await uploadControllerSavedFile(
-        run,
-        {
-          directory: site.target,
-          file: item,
-          staging: run.parallel ? sha256(Buffer.from(trial.trial_id)) : undefined,
-          trial: trial.trial_id,
-        },
-        run.signal,
-      );
-    }
-  }
+  await uploadControllerSavedFiles(
+    run,
+    {
+      directory: site.target,
+      files: manifest.files.filter((item) => !previousFiles.has(item.sha256)),
+      staging: run.parallel ? sha256(Buffer.from(trial.trial_id)) : undefined,
+      trial: trial.trial_id,
+    },
+    run.signal,
+  );
 };
 
 const verifyGrade = async (site: SavedTrialSite, inputs: SavedInputs, manifest: SavedManifest) => {

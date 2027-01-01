@@ -1,4 +1,5 @@
-import { sql } from 'drizzle-orm';
+import { and, eq, inArray, sql } from 'drizzle-orm';
+import { executionStates, trialActions } from '../../../database/tables/index.ts';
 import type { Database, Transaction } from '../../../../database/connection.ts';
 import { canonicalJson, sameJson, toJsonValue } from '@malm/contracts';
 import {
@@ -14,7 +15,6 @@ import {
   type SavedActionTarget,
   type SavedReviewTarget,
 } from './automatic-judge.ts';
-import { copiesAtOnce } from '../capture/transfers.ts';
 import { staleSavedAction as stale } from './saved.ts';
 
 type Scope = z.infer<typeof controllerActionClaimSchema>;
@@ -23,12 +23,7 @@ type Head = z.infer<typeof controllerSavedStoredHeadSchema>;
 type Charge = { bytes: number; operations: number };
 
 const chargeInRange = ({ bytes, operations }: Charge) =>
-  Number.isSafeInteger(bytes) &&
-  bytes >= 0 &&
-  Number.isSafeInteger(operations) &&
-  operations >= 1 &&
-  // One grant covers a group of copied files; one file's upload asks for less.
-  operations <= copiesAtOnce;
+  Number.isSafeInteger(bytes) && bytes >= 0 && Number.isSafeInteger(operations) && operations >= 1;
 
 /** Every source read and output attempt is charged before leaving the organization lock. */
 const requireTransferShape = (action: Action, charge: Charge) => {
@@ -42,14 +37,33 @@ const requireTransferShape = (action: Action, charge: Charge) => {
   }
 };
 
+const ownState = (scope: Scope) =>
+  and(
+    eq(executionStates.org_id, scope.org_id),
+    eq(executionStates.execution_id, scope.execution_id),
+  );
+
+const savedTrial = (scope: Scope, trial: string) =>
+  and(
+    eq(trialActions.org_id, scope.org_id),
+    eq(trialActions.execution_id, scope.execution_id),
+    eq(trialActions.request_id, scope.request_id),
+    eq(trialActions.trial_id, trial),
+  );
+
 const chargeSavedTransfer = async (
   { client }: SavedActionHold,
   scope: Scope,
   { bytes, operations }: Charge,
 ) => {
-  await client.execute(
-    sql`UPDATE malm.execution_states SET uploaded_bytes=uploaded_bytes+${bytes},upload_operations=upload_operations+${operations},updated_at=clock_timestamp() WHERE org_id=${scope.org_id}::uuid AND execution_id=${scope.execution_id}::uuid`,
-  );
+  await client
+    .update(executionStates)
+    .set({
+      uploaded_bytes: sql`${executionStates.uploaded_bytes}+${bytes}`,
+      upload_operations: sql`${executionStates.upload_operations}+${operations}`,
+      updated_at: sql`clock_timestamp()`,
+    })
+    .where(ownState(scope));
 };
 
 export const grantControllerSavedTransfer = (
@@ -91,9 +105,10 @@ const saveRequestedAction = async (
     await persistSavedAction(client, scope, { owner, action: next });
     return;
   }
-  await client.execute(
-    sql`UPDATE malm.execution_states SET action=${toJsonValue(next)}::jsonb,updated_at=clock_timestamp() WHERE org_id=${scope.org_id}::uuid AND execution_id=${scope.execution_id}::uuid`,
-  );
+  await client
+    .update(executionStates)
+    .set({ action: next, updated_at: sql`clock_timestamp()` })
+    .where(ownState(scope));
 };
 
 export const grantControllerSavedGrade = (
@@ -112,10 +127,12 @@ export const grantControllerSavedGrade = (
     ) {
       throw stale();
     }
-    const selected = await client.execute(
-      sql`SELECT state,request_sha256 FROM malm.trial_actions WHERE org_id=${scope.org_id}::uuid AND execution_id=${scope.execution_id}::uuid AND request_id=${scope.request_id}::uuid AND trial_id=${trial} FOR UPDATE`,
-    );
-    if (selected.rows[0]?.['state'] !== 'queued') {
+    const selected = await client
+      .select({ state: trialActions.state })
+      .from(trialActions)
+      .where(savedTrial(scope, trial))
+      .for('update');
+    if (selected[0]?.state !== 'queued') {
       return false;
     }
     await saveRequestedAction(hold, scope, {
@@ -123,9 +140,10 @@ export const grantControllerSavedGrade = (
       state: 'requested' as const,
       request_sha256: canonicalJson(toJsonValue(row.work_request)).hash,
     });
-    await client.execute(
-      sql`UPDATE malm.trial_actions SET state='requested',request_sha256=${fingerprint} WHERE org_id=${scope.org_id}::uuid AND execution_id=${scope.execution_id}::uuid AND request_id=${scope.request_id}::uuid AND trial_id=${trial}`,
-    );
+    await client
+      .update(trialActions)
+      .set({ state: 'requested', request_sha256: fingerprint })
+      .where(savedTrial(scope, trial));
     return true;
   });
 
@@ -133,23 +151,40 @@ const commitSavedHead = async (client: Transaction, scope: Scope, head: Head) =>
   if (!sameJson(controllerActionClaimSchema.strip().parse(head), scope)) {
     throw stale();
   }
-  const existing = await client.execute(
-    sql`SELECT outcome FROM malm.trial_actions WHERE org_id=${scope.org_id}::uuid AND execution_id=${scope.execution_id}::uuid AND request_id=${scope.request_id}::uuid AND trial_id=${head.trial_id} AND attempt=${head.attempt} AND native_checkpoint->>'sha256'=${head.source_sha256} FOR UPDATE`,
-  );
-  if (!existing.rows.length) {
+  const existing = await client
+    .select({ outcome: trialActions.outcome })
+    .from(trialActions)
+    .where(
+      and(
+        savedTrial(scope, head.trial_id),
+        eq(trialActions.attempt, head.attempt),
+        sql`${trialActions.native_checkpoint}->>'sha256'=${head.source_sha256}`,
+      ),
+    )
+    .for('update');
+  if (!existing.length) {
     throw stale();
   }
-  const prior = existing.rows[0]?.['outcome'];
+  const prior = existing[0]?.outcome;
   if (prior) {
-    if (!sameJson(controllerSavedStoredHeadSchema.parse(prior), head)) {
+    if (!sameJson(prior, head)) {
       throw stale();
     }
     return;
   }
-  const updated = await client.execute(
-    sql`UPDATE malm.trial_actions SET state='verified',checkpoint=${toJsonValue(head.checkpoint)}::jsonb,outcome=${toJsonValue(head)}::jsonb,committed_at=COALESCE(committed_at,clock_timestamp()) WHERE org_id=${scope.org_id}::uuid AND execution_id=${scope.execution_id}::uuid AND request_id=${scope.request_id}::uuid AND trial_id=${head.trial_id} AND state IN ('requested','unknown') RETURNING trial_id`,
-  );
-  if (!updated.rows.length) {
+  const updated = await client
+    .update(trialActions)
+    .set({
+      state: 'verified',
+      checkpoint: head.checkpoint,
+      outcome: head,
+      committed_at: sql`COALESCE(${trialActions.committed_at},clock_timestamp())`,
+    })
+    .where(
+      and(savedTrial(scope, head.trial_id), inArray(trialActions.state, ['requested', 'unknown'])),
+    )
+    .returning({ trial_id: trialActions.trial_id });
+  if (!updated.length) {
     throw stale();
   }
 };
@@ -183,7 +218,13 @@ export const closeControllerSavedGrade = (
     if (action.automatic_trial_id && action.automatic_trial_id !== trial) {
       throw stale();
     }
-    await client.execute(
-      sql`UPDATE malm.trial_actions SET state=${status} WHERE org_id=${scope.org_id}::uuid AND execution_id=${scope.execution_id}::uuid AND request_id=${scope.request_id}::uuid AND trial_id=${trial} AND state IN ('queued','requested','unknown')`,
-    );
+    await client
+      .update(trialActions)
+      .set({ state: status })
+      .where(
+        and(
+          savedTrial(scope, trial),
+          inArray(trialActions.state, ['queued', 'requested', 'unknown']),
+        ),
+      );
   });
