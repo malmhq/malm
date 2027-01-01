@@ -167,7 +167,8 @@ fails, including the review of a trial that was already running. Add it again, t
   newest of these in your default project and deletes older ones, sooner when the plan is full. If
   the plan is still full, trials install as before.
 - At the start of each run, Malm fetches a pinned Git source and runs the install check in a
-  provider sandbox. Reviews and analysis run in one too. Malm doesn't list an HTTP MCP server's
+  provider sandbox. Analysis runs in one too. The reviews of a run with the same reviewer share one
+  sandbox, up to four at once, and each is a new agent session that cannot see the others. Malm doesn't list an HTTP MCP server's
   tools until the first trial runs.
 - E2B and SlashInfra store a copy of your model key in the provider's own secret store
   before the first run. The key never enters the sandbox or evidence. When you delete the model

@@ -44,6 +44,16 @@ export const providerReviewSandboxSchema = providerSandboxSettingsSchema
     protocol: z.literal('controller_provider_review_v1'),
     key_file: z.string().startsWith('/').max(4096),
     session_id: z.uuid(),
+    /** The machine a run's reviews share; an analysis has none and opens a sandbox of its own. */
+    machine: z
+      .object({
+        // The longest path a Linux unix socket takes.
+        socket: z.string().startsWith('/').max(107),
+        reviews_at_once: z.number().int().positive(),
+        memory_mb: z.number().int().positive(),
+      })
+      .strict()
+      .optional(),
   })
   .strict();
 export type ProviderReviewSandbox = z.infer<typeof providerReviewSandboxSchema>;

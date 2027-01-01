@@ -136,7 +136,8 @@ const startOver = async (work: Record<string, string[]>) => {
       await writeFile(join(directory, fact), '{}');
     }
   }
-  host.query.mockResolvedValue({ rows: [{ live: true, safe: true }] });
+  // A Drizzle select reads its rows by position, a raw query by name.
+  host.query.mockResolvedValue({ rows: [Object.assign([true], { live: true, safe: true })] });
   const pool = openDatabase('postgresql://fixture@127.0.0.1:1/malm');
   const loop = stoppedLoop({ ...config, CONTROLLER_STATE_DIRECTORY: root }, pool);
   await coordinateController(loop, pool);

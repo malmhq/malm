@@ -1,6 +1,8 @@
 import { execFile } from 'node:child_process';
 import { lstat, mkdir, mkdtemp, readFile, writeFile } from 'node:fs/promises';
+import { createConnection } from 'node:net';
 import { join } from 'node:path';
+import { text } from 'node:stream/consumers';
 import { promisify } from 'node:util';
 import type { z } from 'zod';
 import { parseJson } from '@malm/contracts';
@@ -12,6 +14,7 @@ import { evaluationRuntimeFile } from '../../../runtime-file.ts';
 import { acquireReviewCredentials, readPlanLoginSecrets } from '../credentials.ts';
 import {
   helperExitSchema,
+  machineAnswerSchema,
   providerRefusalSchema,
   reviewBackendResultSchema,
 } from '../review-runtime.schema.ts';
@@ -66,6 +69,12 @@ const adapterRequest = async (
     key_file: options.provider.key_file,
     ...(input.planLogin ? { plan_login_file: input.planLogin } : {}),
     session_id: options.provider.session_id,
+    ...(options.provider.machine
+      ? {
+          reviews_at_once: options.provider.machine.reviews_at_once,
+          memory_mb: options.provider.machine.memory_mb,
+        }
+      : {}),
     directory: options.scratch,
     snapshot: input.snapshot,
     snapshot_sha256: evidenceDigest(await readFile(join(input.snapshot, 'manifest.json'))),
@@ -184,9 +193,42 @@ const redactedResult = async (
   logs: (await readReviewerLogs(review)).map(redact),
 });
 
+/** Run the helper for this one review; it creates and deletes a sandbox of its own. */
+const runHelper = async (
+  input: ReviewExecutionInput,
+  { python, scratch, request }: { python: string; scratch: string; request: string },
+) => {
+  const started = promisify(execFile)(
+    python,
+    [evaluationRuntimeFile('execution/review/provider/execute.py')],
+    {
+      env: helperEnvironment(scratch),
+      maxBuffer: RESULT_LIMIT + 1024 ** 2,
+      ...(input.signal ? { signal: input.signal } : {}),
+    },
+  );
+  started.child.stdin?.on('error', () => {
+    started.child.kill('SIGTERM');
+  });
+  started.child.stdin?.end(request);
+  return parseJson((await started).stdout.trim());
+};
+
+/** Send the review to the run's open machine. Hanging up cancels it there. */
+const askMachine = async (socket: string, request: string, signal?: AbortSignal) => {
+  const connection = createConnection({ path: socket, ...(signal ? { signal } : {}) });
+  connection.write(request + '\n');
+  const answer = machineAnswerSchema.parse(parseJson(await text(connection)));
+  if ('reply' in answer) {
+    return answer.reply;
+  }
+  // The same last line a failed helper process leaves.
+  throw Object.assign(new Error(answer.error), { stderr: JSON.stringify(answer) });
+};
+
 /**
- * Run one reviewer in a sandbox of the organization's provider. The sandbox is built and
- * stopped by the sealed helper; a crash leaves it to the provider's sandbox lifetime.
+ * Run one reviewer in a sandbox of the organization's provider: a run's review in the machine
+ * the controller keeps open for it, an analysis in a sandbox of its own.
  */
 export const executeProviderReview = async (
   input: ReviewExecutionInput,
@@ -203,22 +245,12 @@ export const executeProviderReview = async (
   await mkdir(options.directory, { recursive: true, mode: 0o700 });
   const scratch = await mkdtemp(join(options.directory, '.provider-reviewer-'));
   const request = await adapterRequest(input, { scratch, provider: options.provider });
-  const started = promisify(execFile)(
-    options.python,
-    [evaluationRuntimeFile('execution/review/provider/execute.py')],
-    {
-      env: helperEnvironment(scratch),
-      maxBuffer: RESULT_LIMIT + 1024 ** 2,
-      ...(input.signal ? { signal: input.signal } : {}),
-    },
-  );
-  started.child.stdin?.on('error', () => {
-    started.child.kill('SIGTERM');
-  });
-  started.child.stdin?.end(request);
-  let stdout: string;
+  const { machine } = options.provider;
+  let reply;
   try {
-    stdout = (await started).stdout;
+    reply = machine
+      ? await askMachine(machine.socket, request, input.signal)
+      : await runHelper(input, { python: options.python, scratch, request });
   } catch (error) {
     return transportFailure({
       scratch,
@@ -231,10 +263,6 @@ export const executeProviderReview = async (
   if (input.submissions) {
     await publishSubmissions(review, input.submissions);
   }
-  const result = await redactedResult(
-    reviewBackendResultSchema.parse(parseJson(stdout.trim())),
-    review,
-    redact,
-  );
+  const result = await redactedResult(reviewBackendResultSchema.parse(reply), review, redact);
   return settledByCancel(result, input.signal);
 };

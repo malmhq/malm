@@ -22,6 +22,12 @@ export const providerRefusalSchema = z.object({
   error: z.string(),
 });
 
+/** What a run's review machine answers to one review. */
+export const machineAnswerSchema = z.union([
+  z.object({ reply: z.json() }),
+  z.object({ error: z.string(), code: z.string().optional() }),
+]);
+
 export const reviewRuntimeSchema = z
   .object({
     image_id: z.string(),

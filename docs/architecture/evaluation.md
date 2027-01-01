@@ -58,7 +58,10 @@ retry of a trial is a new **attempt** with the same trial ID.
    proxy adds an API key (E2B, SlashInfra), any other provider has the key delivered into the sandbox, and a plan
    login is uploaded into the sandbox. A review starts once its trial is released
    and does not take a `concurrency` slot: each execution has as many review slots
-   of its own as its `concurrency`, at most 8, and analyses take neither kind.
+   of its own as its `concurrency`, at most 8 on local Docker and 4 on a hosted
+   provider, and analyses take neither kind. On a hosted provider the reviews of
+   one execution with the same reviewer share one sandbox
+   ([infrastructure](infrastructure.md#reviews-and-analysis)).
    Trials go first, on every provider: no review starts while one of the
    organization's trials has gone 30 seconds without a sandbox, whether the
    provider is full or only slow. A review a full provider refuses is queued

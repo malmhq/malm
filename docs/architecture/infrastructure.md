@@ -144,6 +144,28 @@ does, after the same warning.
   sandbox instead, never proxied. A provider with no proxy gets the key delivered
   into the sandbox, and the controller touches the Docker daemon only for Docker.
 
+On a provider, the reviews of one execution with the same reviewer share one
+sandbox (`controller/reviewers/machine.ts`). The controller starts one helper
+process for it, `execution/review/provider/execute.py --serve`, and each review's
+child asks that helper over a private socket. An analysis has a sandbox of its own.
+
+- The sandbox opens with the first review and closes 10 seconds after the last
+  one. Once half its lifetime has passed it takes no new review, and the next
+  review opens another one.
+- It has 4096 MB and runs up to four reviews at once. If the provider's plan
+  refuses that size, it has 2048 MB and runs two.
+- Each review is a new reviewer process as a user without privileges, with its
+  own folder and its own mount, process and IPC namespaces. It cannot see
+  another review's evidence, login, output or processes. When it ends, all its
+  processes are killed, then its folder is deleted. If a process survives, the
+  sandbox takes no more reviews and closes.
+- A provider whose sandboxes refuse namespaces runs one review at a time, and
+  everything that review's user wrote or left running is removed before the next.
+- Cancelling or requeueing one review ends only that review. If the sandbox
+  dies, only the reviews it was running start again, in a new sandbox.
+- A controller that stops closes its sandboxes. One that crashed finds them by
+  label at its next start, before any work.
+
 A saved action records a controller-local stop proof (`controller_local_child_v1`):
 the child cannot outlive the controller's container, and a crashed review is
 closed failed rather than replayed.

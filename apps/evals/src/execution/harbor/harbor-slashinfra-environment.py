@@ -91,7 +91,8 @@ def _fail(response):
             'Your SlashInfra plan has no snapshot left; delete one or upgrade the plan.'
         )
     detail = body.get('message') or body.get('error') or ''
-    raise settings.ProviderError(
+    failure = settings.ProviderSizeNotAllowed if code == 'size_not_allowed' else settings.ProviderError
+    raise failure(
         f'SlashInfra answered {response.status_code} {code or ""}: {str(detail)[:200]}'.rstrip(': ')
     )
 

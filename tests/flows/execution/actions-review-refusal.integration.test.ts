@@ -17,7 +17,7 @@ import {
 import { runSavedTrial } from '../../../apps/api/src/evals/executions/controller/saved/trial.ts';
 import { runControllerSaved } from '../../../apps/api/src/evals/executions/controller/saved/main.ts';
 import { runBoundedChild } from '../../../apps/api/src/evals/executions/controller/runtime/child.ts';
-import { startProviderReview } from '../../../apps/api/src/evals/executions/controller/reviewers/provider.ts';
+import { joinReviewMachine } from '../../../apps/api/src/evals/executions/controller/reviewers/machine.ts';
 import { dbUrl } from '../../support/disposable-postgres.fixture.ts';
 import {
   config as evalConfig,
@@ -76,10 +76,10 @@ vi.mock('../../../apps/api/src/evals/executions/controller/saved/launch.ts', asy
   ),
 }));
 vi.mock(
-  '../../../apps/api/src/evals/executions/controller/reviewers/provider.ts',
+  '../../../apps/api/src/evals/executions/controller/reviewers/machine.ts',
   async (original) => ({
     ...(await original<object>()),
-    startProviderReview: vi.fn(() => Promise.resolve({ sandbox: {}, cleanup: vi.fn() })),
+    joinReviewMachine: vi.fn(() => Promise.resolve({ sandbox: {}, cleanup: vi.fn() })),
   }),
 );
 vi.mock(
@@ -271,7 +271,7 @@ describe.skipIf(!dbUrl)('automatic reviews the provider or a trial holds back', 
     expect(reported).not.toHaveBeenCalled();
     expect(uploadControllerSavedFile).not.toHaveBeenCalled();
     const failWhenFull = () =>
-      vi.mocked(startProviderReview).mock.calls.map(([options]) => options.failWhenFull);
+      vi.mocked(joinReviewMachine).mock.calls.map(([options]) => options.failWhenFull);
     expect(failWhenFull()).toStrictEqual([true, true, true, true]);
     const tryAgain = async () => {
       loop.retryAfter.clear();

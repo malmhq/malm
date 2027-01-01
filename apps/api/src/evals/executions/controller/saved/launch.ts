@@ -21,7 +21,7 @@ import { stageControllerSavedFiles } from './files.ts';
 import { closeSavedTrial, type SavedTrialSite } from './context.ts';
 import { planSavedReviewer } from './reviewer-plan.ts';
 import { deliveredModelKey } from '../runtime/provider-runtime.ts';
-import { startProviderReview } from '../reviewers/provider.ts';
+import { joinReviewMachine } from '../reviewers/machine.ts';
 import { ControllerOperationError, isUnrecoverableControllerCode } from '../diagnostics.ts';
 import { savedChildFailureSchema } from '../launch-failure.schema.ts';
 
@@ -153,7 +153,7 @@ const launchAllowed = async (site: SavedTrialSite) => {
 /** The sealed reviewer entry every saved review runs. */
 const sealedReviewEntry = 'controller-judge.js' as const;
 
-type PreparedProviderReview = Awaited<ReturnType<typeof startProviderReview>>;
+type PreparedProviderReview = Awaited<ReturnType<typeof joinReviewMachine>>;
 const noCleanup = () => Promise.resolve();
 
 /** How long after the first refusal a review is still queued again. */
@@ -166,27 +166,26 @@ export const firstRefusals = new Map<string, number>();
 export const requeuesRefusedReview = (gradeId: string) =>
   Date.now() - (firstRefusals.get(gradeId) ?? Date.now()) < reviewRoomRetryMs;
 
-/** A provider organization's reviewer runs in the sandbox its trials use. */
+/** A provider organization's reviews run on its provider, in the one machine their run shares. */
 const providerReview = (
   site: SavedTrialSite,
   agent: SavedLaunch['agent'],
   failWhenFull: boolean,
 ) => {
-  const { run, trial } = site;
+  const { run } = site;
   if (!run.sandboxProvider) {
     return Promise.resolve<PreparedProviderReview | undefined>(undefined);
   }
   if (!agent) {
     throw new InvariantError('A provider review requires its frozen reviewer agent.');
   }
-  return startProviderReview({
+  return joinReviewMachine({
     config: run.runtime,
     pool: run.pool,
     scope: run.scope,
     agent,
     provider: run.sandboxProvider,
     directory: site.directory,
-    sessionId: trial.grade_id,
     signal: run.workSignal,
     failWhenFull,
   });

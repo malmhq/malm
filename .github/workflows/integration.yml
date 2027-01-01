@@ -280,6 +280,10 @@ jobs:
           pnpm --filter @malm/eval-execution... build
           MALM_TEST_HARBOR_PYTHON="$RUNNER_TEMP/harbor/bin/python" \
             pnpm exec vitest run apps/evals/src/execution/harbor/write-job-config.test.ts
+      - name: Test the review machine in a local Linux container
+        run: |
+          MALM_TEST_HARBOR_PYTHON="$RUNNER_TEMP/harbor/bin/python" \
+            pnpm exec vitest run apps/evals/src/execution/review/tests/review-machine.integration.test.ts
 
   web-integration:
     needs: select

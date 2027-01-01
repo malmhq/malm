@@ -15,6 +15,7 @@ import {
 import type { z } from 'zod';
 import { scopeControllerSecrets } from '../credential-gates.ts';
 import { savingBound } from '../ownership.ts';
+import { reviewBound } from '../reviewers/bound.ts';
 import { lockControllerActionWork } from './ownership.ts';
 import { automaticReviewCandidateSchema } from './saved.schema.ts';
 import type { controllerActionWorkRowSchema } from './actions.schema.ts';
@@ -189,9 +190,6 @@ export const pendingAutomaticReviews = async (
   };
 };
 
-/** Reviews of one execution that may hold a sandbox at once: its concurrency, at most this. */
-const reviewBound = 8;
-
 /** Review `t` may still hold a sandbox; once its reviewer exits it is only publishing. */
 const reviewing = sql`(${trialActions.automatic_action}->'saved'->>'active')='true'`;
 
@@ -244,7 +242,7 @@ const reviewSlotsFull = async (
       ),
     )
     .having(
-      sql`count(*) FILTER (WHERE ${reviewing}) + GREATEST(count(*) FILTER (WHERE NOT ${reviewing}) - ${savingBound}, 0) >= LEAST(max((${executionRequests.resources}->>'concurrency')::int), ${reviewBound})`,
+      sql`count(*) FILTER (WHERE ${reviewing}) + GREATEST(count(*) FILTER (WHERE NOT ${reviewing}) - ${savingBound}, 0) >= LEAST(max((${executionRequests.resources}->>'concurrency')::int), ${await reviewBound(client, org_id)})`,
     );
   return held.length > 0;
 };

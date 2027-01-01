@@ -165,7 +165,7 @@ describe.skipIf(!dbUrl)('trial concurrency through PostgreSQL', () => {
     await rm(config.CONTROLLER_STATE_DIRECTORY, { recursive: true, force: true });
   });
 
-  test('reviews start beside busy trial slots, bounded by concurrency and at most eight', async () => {
+  test('reviews start beside busy trial slots, bounded by concurrency and at most eight, or four on a provider', async () => {
     // Only the first attempt is a selected trial, so it is the review that runs below.
     const [first, running, waiting, ...rest] = await queued(64, 11);
     expect.assert(first && running && waiting);
@@ -213,7 +213,16 @@ describe.skipIf(!dbUrl)('trial concurrency through PostgreSQL', () => {
     expect(await claimReview()).toBeNull();
     await suite.admin.execute(sql`UPDATE malm.execution_requests SET resources=
       jsonb_set(resources,'{concurrency}','12') WHERE execution_id=${running.execution_id}::uuid`);
-    for (let review = 2; review <= 8; review += 1) {
+    // A provider's reviews share one machine, which takes four at once.
+    await suite.admin.execute(
+      sql`INSERT INTO malm.sandbox_selections (org_id,provider) VALUES (${org}::uuid,'e2b')`,
+    );
+    for (let review = 2; review <= 4; review += 1) {
+      expect(await claimReview()).not.toBeNull();
+    }
+    expect(await claimReview()).toBeNull();
+    await suite.admin.execute(sql`DELETE FROM malm.sandbox_selections WHERE org_id=${org}::uuid`);
+    for (let review = 5; review <= 8; review += 1) {
       expect(await claimReview()).not.toBeNull();
     }
     // Nine are ready, and the ninth waits for a review slot.

@@ -1,9 +1,12 @@
 """Rewardkit backend using OpenCode's native tools and a schema-bound submission tool."""
 
 import asyncio
+import base64
 import contextlib
 import json
 import os
+import re
+import secrets
 import signal
 import shutil
 import urllib.request
@@ -43,11 +46,20 @@ class OpenCodeBackend(AgentBackend):
         self.session = None
         self.logs = Path('/review/logs')
         self.opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
+        # Another review may run beside this one and share its localhost, so the server takes a
+        # free port and answers only to this password.
+        self.address = None
+        self.password = secrets.token_urlsafe(32)
 
     def request(self, method, path, body=None, timeout=5):
         data = None if body is None else json.dumps(body).encode()
-        request = urllib.request.Request('http://127.0.0.1:4096' + path, data=data,
-                                         headers={'Content-Type': 'application/json'}, method=method)
+        if self.process.returncode is not None:
+            # Another process may have taken the port since.
+            raise RuntimeError('OpenCode server exited; inspect its saved log')
+        login = base64.b64encode(f'opencode:{self.password}'.encode()).decode()
+        request = urllib.request.Request(self.address + path, data=data, method=method,
+                                         headers={'Content-Type': 'application/json',
+                                                  'Authorization': f'Basic {login}'})
         try:
             with self.opener.open(request, timeout=timeout) as response:
                 return json.load(response)
@@ -86,16 +98,25 @@ class OpenCodeBackend(AgentBackend):
         environment = {**os.environ, 'OPENCODE_CONFIG_CONTENT': json.dumps(config),
                        'OPENCODE_DISABLE_MODELS_FETCH': 'true',
                        'OPENCODE_DISABLE_DEFAULT_PLUGINS': 'true',
-                       'OPENCODE_DISABLE_AUTOUPDATE': 'true'}
+                       'OPENCODE_DISABLE_AUTOUPDATE': 'true',
+                       'OPENCODE_SERVER_PASSWORD': self.password}
         self.process_log = open(self.logs / 'opencode-server.log', 'wb')
         try:
             self.process = await asyncio.create_subprocess_exec(
-                'opencode', '--print-logs', 'serve', '--hostname', '127.0.0.1', '--port', '4096',
+                'opencode', '--print-logs', 'serve', '--hostname', '127.0.0.1', '--port', '0',
                 cwd=self.cwd, env=environment, stdout=self.process_log,
                 stderr=asyncio.subprocess.STDOUT, start_new_session=True)
             while True:
                 if self.process.returncode is not None:
                     raise RuntimeError('OpenCode server exited during startup; inspect its saved log')
+                if self.address is None:
+                    # Its own log names the port it holds.
+                    started = re.search(r'^opencode server listening on (http://127\.0\.0\.1:\d+)$',
+                                        (self.logs / 'opencode-server.log').read_text(errors='replace'), re.M)
+                    if started is None:
+                        await asyncio.sleep(0.2)
+                        continue
+                    self.address = started[1]
                 try:
                     health = await asyncio.to_thread(self.request, 'GET', '/global/health')
                     if health.get('healthy'):

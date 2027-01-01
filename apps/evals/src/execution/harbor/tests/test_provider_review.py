@@ -103,9 +103,9 @@ class PlanLoginTest(unittest.TestCase):
         with tempfile.TemporaryDirectory() as root:
             login = Path(root) / 'claude-token'
             login.write_text('plan-token-sentinel')
-            asyncio.run(review.upload_plan_login(Environment(), login))
-        self.assertEqual(uploads, [(login, '/run/malm-plan/login')])
-        self.assertEqual([user for _, user in commands], ['root', 'root'])
+            asyncio.run(review.upload_plan_login(Environment(), login, '/room/login/login'))
+        self.assertEqual(uploads, [(login, '/room/login/login')])
+        self.assertEqual([user for _, user in commands], ['root'])
         self.assertTrue(all('plan-token-sentinel' not in command for command, _ in commands))
 
     def test_a_missing_login_file_fails_before_any_upload(self):
@@ -114,7 +114,7 @@ class PlanLoginTest(unittest.TestCase):
                 raise AssertionError('nothing may run')
 
         with self.assertRaisesRegex(RuntimeError, 'plan login file is missing'):
-            asyncio.run(review.upload_plan_login(Environment(), Path('/nonexistent/login')))
+            asyncio.run(review.upload_plan_login(Environment(), Path('/nonexistent/login'), '/room/login/login'))
 
 
 class AdapterPlanLoginTest(unittest.TestCase):
@@ -203,7 +203,9 @@ class CancellationTest(unittest.TestCase):
                 stopped.append(delete)
 
         provider = types.SimpleNamespace(Environment=FakeEnvironment, key_env=())
-        settings = types.SimpleNamespace(read_provider_settings=lambda value: value)
+        settings = types.SimpleNamespace(
+            read_provider_settings=lambda value: value, ROOM_WAIT_LIMIT_SEC=0
+        )
         harbor = {
             'harbor.models.task.config': types.SimpleNamespace(
                 EnvironmentConfig=lambda **kwargs: kwargs

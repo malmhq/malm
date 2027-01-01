@@ -21,6 +21,7 @@ import {
   requeueStaleJobs,
 } from './requeue.ts';
 import { controllerAttemptsDirectory } from './runtime.ts';
+import { closeReviewMachines, sweepReviewMachines } from './reviewers/machine.ts';
 import { removeLeftoverCredentials } from './runtime/credentials.ts';
 import { deleteHeldProviderSecrets, loadHeldProviderSecrets } from './sandbox/model-secret.ts';
 import type { HeldProviderSecret } from './sandbox/model-secret.schema.ts';
@@ -83,6 +84,10 @@ const runControllerIteration = async (loop: ControllerLoop) => {
     await requeueOwnJobs(config, pool);
     loop.ownAttemptsRequeued = true;
   }
+  if (!retryAfter.has('review-machines')) {
+    retryAfter.set('review-machines', Date.now() + 60_000);
+    await sweepReviewMachines(config).catch(report);
+  }
   await requeueStaleAttempts(config, pool);
   await requeueStaleJobs(config, pool);
   // Before any work starts: an upgrade strands executions pinned to the replaced release.
@@ -109,13 +114,12 @@ const runControllerIteration = async (loop: ControllerLoop) => {
 /** Hold the controller's advisory lock and run coordination passes until shutdown. */
 export const coordinateController = async (loop: ControllerLoop, session: DatabaseSession) => {
   const { config, pool, shutdown, active, control, parentJobs, running, report } = loop;
-  const locked = controllerGateRowSchema.parse(
-    (
-      await session.execute(
-        sql`SELECT pg_try_advisory_lock(hashtextextended(${'malm-controller:' + config.CONTROLLER_ID},0)) AS live`,
-      )
-    ).rows[0],
-  );
+  const [gate] = await session
+    .select({
+      live: sql`pg_try_advisory_lock(hashtextextended(${'malm-controller:' + config.CONTROLLER_ID},0))`,
+    })
+    .from(sql`(SELECT 1) AS one`);
+  const locked = controllerGateRowSchema.parse(gate);
   if (!locked.live) {
     throw new InvariantError('Another host already owns this execution controller.');
   }
@@ -123,7 +127,7 @@ export const coordinateController = async (loop: ControllerLoop, session: Databa
     while (running()) {
       await delay(5000, undefined, { signal: shutdown.signal }).catch(() => {});
       if (running()) {
-        await session.execute(sql`SELECT 1`);
+        await session.select({ alive: sql`1` }).from(sql`(SELECT 1) AS one`);
       }
     }
   })().catch(() => {
@@ -163,6 +167,7 @@ export const coordinateController = async (loop: ControllerLoop, session: Databa
   } finally {
     shutdown.abort();
     await Promise.allSettled([...active.values(), ...control.values(), ...parentJobs.values()]);
+    await closeReviewMachines(config);
     // A stopped controller leaves no key in the provider project; the next run pushes it again.
     await deleteHeldProviderSecrets({
       config,
