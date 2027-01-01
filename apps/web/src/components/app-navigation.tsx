@@ -62,7 +62,7 @@ const Items = ({ onNavigate }: { onNavigate: () => void }) => {
   return (
     <nav aria-label="Main" className="flex flex-col gap-1 p-4">
       <Link
-        to="/evaluations"
+        to="/executions"
         onClick={onNavigate}
         aria-current={evaluations ? 'page' : undefined}
         className={stateClass(evaluations)}

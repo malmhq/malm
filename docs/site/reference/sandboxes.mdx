@@ -57,13 +57,15 @@ Malm offers only these four providers. Any other name is refused with `SANDBOX_P
   "released, unverified": Malm cannot confirm it stopped. After a crash one may keep
   running. The trial, review and analysis still finish and say so.
 - **Lifetime.** On E2B and SlashInfra a sandbox is stopped after 1 hour, so a longer
-  trial is cut off. On Modal it lives as long as the provider's default allows.
+  trial is cut off. On Modal Malm sets no limit, and the sandbox ends after 24 hours at
+  the latest.
 - **Network.** Every sandbox has an open network and Malm cannot restrict it.
   An `eval.json` that sets `settings.network` is rejected by `malm format --check`
   and when you save it.
 - **Installing the tool under test.** Malm installs your tool at the version recorded
   during setup, plus the eval's [`setup`](/reference/eval-json) commands, inside every
-  trial's sandbox. A tool built from source is built again each time, so expect a slower start.
+  trial's sandbox, except where SlashInfra [starts from a snapshot](#on-a-hosted-provider). A tool
+  built from source is built again each time, so expect a slower start.
 
 ## Docker inside a trial
 
@@ -185,4 +187,5 @@ fails, including the review of a trial that was already running. Add it again, t
   a `SANDBOX_MODEL_SECRET_MISSING` blocker under `EXECUTION_BLOCKED`, with a `connect` or
   `secrets add` command that fixes it, and the run is refused with `EXECUTION_REJECTED`.
 
-Every public error code, with its recovery step, is in [Error codes](/reference/error-codes).
+API and CLI error codes are in [Error codes](/reference/error-codes). A failed run shows its own
+cause and next step.

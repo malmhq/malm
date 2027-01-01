@@ -15,8 +15,8 @@ To add an agent:
    [`packages/eval-contracts/src/`](../../../../packages/eval-contracts/src/).
 3. Add an agent folder with `installation.ts` and `configure-harbor-agent.ts`, and register it in
    [`configure-agent.ts`](configure-agent.ts).
-4. Use the assigned model endpoint and short-lived credential. Never inherit personal
-   subscriptions, host API keys or proxy settings.
+4. Use only the credential Malm assigns: the organization's model key or saved plan login. Never
+   inherit the host's own logins, API keys or proxy settings.
 5. Check permissions, MCP and plugin setup, cancellation, limits and teardown through the Harbor
    path.
 6. Add its evidence reader to [`read-call-observations.ts`](read-call-observations.ts). Keep

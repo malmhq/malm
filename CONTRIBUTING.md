@@ -122,11 +122,11 @@ variables each integration group uses in CI.
 Tests that spend money, use a connected account or need Docker and network access
 run only with an explicit opt-in:
 
-- `MALM_GRADING_CONTAINER_TEST=1` runs
-  `apps/evals/src/grading/container-check.integration.test.ts`, which grades CLI
-  recorder output and files produced by a real container. The first run needs
-  network access to pull the pinned Node base; the MCP and manifest evidence is
-  synthetic.
+- `MALM_GRADING_CONTAINER_TEST=1` runs the Docker tests for grading, scenario
+  preparation, trial secrets and `server down`. The first run needs network access
+  to pull the pinned Node base.
+- `MALM_TEST_HARBOR_PYTHON=<python with Harbor>` runs the SlashInfra driver part of
+  `write-job-config.test.ts`.
 
 The [local run fixtures](fixtures/local-eval-run/README.md) document how to
 verify live pass and fail grades on a local server.
@@ -168,9 +168,9 @@ represented. Zod remains the runtime source of truth.
 
 Please describe the problem, the approach, and how you verified the change. Keep pull requests small enough to review, and make sure the standard checks pass before requesting review. The [contributor overview](docs/site/contribute/index.mdx) covers review expectations, Conventional Commit titles and the licensing terms.
 
-Merges to `main` need one code-owner review ([CODEOWNERS](.github/CODEOWNERS)), squash merging and the `quality`, `api` and `title` checks. The branch ruleset is kept in [.github/main-ruleset.json](.github/main-ruleset.json); a repository admin applies it with `gh api repos/OWNER/REPO/rulesets --method POST --input .github/main-ruleset.json`.
+Merges to `main` need one approving review and the `quality`, `api` and `audit` checks. Squash the pull request. A branch ruleset is kept in [.github/main-ruleset.json](.github/main-ruleset.json) but is not applied; a repository admin applies it with `gh api repos/OWNER/REPO/rulesets --method POST --input .github/main-ruleset.json`.
 
-CI checks and the release build run on GitHub-hosted `ubuntu-latest` runners; forks need no setup.
+CI checks and the release build run on GitHub-hosted runners; forks need no setup.
 
 ### Documentation
 

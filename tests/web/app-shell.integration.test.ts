@@ -63,6 +63,34 @@ test.skipIf(!dbUrl)('signed in, the user lands on evaluations and signs out', as
   await page.context().close();
 });
 
+test.skipIf(!dbUrl).each([
+  { menu: 'sidebar', width: 1280 },
+  { menu: 'mobile menu', width: 390 },
+])('Evaluations in the $menu opens the Executions tab', async ({ width }) => {
+  expect.assert(stack);
+  expect.assert(browser);
+  const member = await stack.createMember();
+  const page = await stack.signedInPage(browser, member.email);
+  await page.setViewportSize({ width, height: 844 });
+  await page.goto(`${appOrigin}/settings`);
+  const openMenu = page.getByRole('button', { name: 'Open menu' });
+  await page.getByRole('heading', { name: 'Organization', exact: true }).waitFor();
+  if (width < 768) {
+    await openMenu.click();
+  }
+  const item = page
+    .getByRole('navigation', { name: 'Main' })
+    .getByRole('link', { name: 'Evaluations' });
+  await item.press('Enter');
+  const tab = (name: string) => page.getByRole('tab', { name, exact: true });
+  await expect.poll(() => tab('Executions').getAttribute('aria-selected')).toBe('true');
+  expect(new URL(page.url()).pathname).toBe('/executions');
+  // The Evaluations tab stays one click away.
+  await tab('Evaluations').click();
+  await page.waitForURL(`${appOrigin}/evaluations`);
+  await page.context().close();
+});
+
 test.skipIf(!dbUrl)(
   'a signed-in user with no organization goes to the API members page',
   async () => {

@@ -11,21 +11,22 @@ client.
 - Uploads land under a `staging` key; `seal` copies them server-side to the
   final key and confirms the size.
 - JSON reads are capped (256 KiB by default). Streams check bytes and hashes and
-  can time out or be cancelled. Staged artifacts are capped at 4 GiB.
+  can time out or be cancelled. One object is capped at 5 GiB.
 - SDK retries are off. The caller decides what to do after an uncertain result.
 
 ## Buckets and keys
 
 Two buckets, which must differ (the report publisher refuses the same name):
 
-- **Private** (`S3_BUCKET`, default `malm-local-evidence`). Everything sits
-  under `orgs/{org}/evaluations/{evaluation}/`:
+- **Private** (`S3_BUCKET`, default `malm-local-evidence`). Organization
+  logos sit under `organization-logos/{org}/`, everything else under
+  `orgs/{org}/evaluations/{evaluation}/`:
   - `inputs/{upload}/…`: uploaded inputs, sealed after upload completes.
   - `executions/{execution}/objects/{sha256}`: content-addressed trial evidence.
   - `executions/{execution}/controller-results/…`: rendered reports, `results.json` and one
     `traces/{trial}.json` per trial, listed in the run manifest.
   - `executions/{execution}/controller-saved/…`: saved-action checkpoints.
-  - `executions/{execution}/manifests/{hash}`: analysis manifests.
+  - `executions/{execution}/analyses/{analysis}/manifests/{hash}`: analysis manifests.
 - **Publication** (`S3_PUBLICATION_BUCKET`, default `malm-publications`):
   `orgs/{org}/executions/{execution}/results.json` and
   `traces/{trial}.json`.

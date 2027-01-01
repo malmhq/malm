@@ -5,22 +5,6 @@ happens; a human promotes or deletes them on review. Nothing here is binding.
 
 Never write directly into `rules.md` from a task — write here first.
 
-## Missing canonical content
-
-- **Design tokens not transcribed.** `interface-quality.md` and
-  `marketing-design.md` both reference `packages/design-system/styles` for
-  the spacing scale, type scale, and semantic color table without naming the
-  actual values. Extract and transcribe them, then delete this entry and the
-  matching "Coverage gap" notes in both files.
-- **No copy style guide.** `copy.md` holds only the rules that survive
-  without a brand voice. A real voice doc would let the copy rules get
-  specific.
-- **No verified shipped patterns.** `patterns.md` is empty by design until
-  Malm-HQ-authored components exist to point at.
-- **Surface map is provisional.** `SKILL.md`'s surface table lists
-  `apps/studio` as the product app; confirm its role and ports against
-  `skills/architecture/SKILL.md`, which does not yet document it.
-
 ## Unverified design decisions
 
 _(none yet — add design choices made in Shape mode that haven't shipped)_

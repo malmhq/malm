@@ -11,7 +11,7 @@ CLI → API → PostgreSQL → execution controller → trial sandboxes (this pa
 | Folder                                                 | Owns                                                       |
 | ------------------------------------------------------ | ---------------------------------------------------------- |
 | [`src/agents`](src/agents/README.md)     | Claude Code, Codex and OpenCode setup and evidence readers |
-| `src/preparation`, `src/execution`                     | Candidate images and trial runs                            |
+| `src/preparation`, `src/execution`                     | Install plans and trial runs                               |
 | [`src/evidence`](src/evidence/README.md)               | Observations read from saved evidence                      |
 | [`src/grading`](src/grading/README.md), `src/review`    | Requirement verdicts and independent reviews               |
 | `src/results`                                          | Reports, traces and analysis                               |
@@ -30,6 +30,6 @@ pnpm --filter @malm/eval-execution test
 The build produces the sealed runtime artifact that the server image consumes. To run an
 evaluation end to end, start a local server with `malm server up`; see the
 [local server guide](../../docs/site/guides/local-server.mdx), including
-[plan logins](../../docs/site/guides/local-server.mdx#plan-logins).
+[plan logins](../../docs/site/reference/sandboxes.mdx#plan-logins).
 
 A trial calls the model provider directly. Its model key reaches it the way [Sandboxes](../../docs/site/reference/sandboxes.mdx) describes.

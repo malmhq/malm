@@ -5,7 +5,7 @@
 ## Repository boundaries
 
 - `apps/cli/` is the product entry point, `apps/api/` owns authentication
-  and product APIs, and `apps/evals/` runs evaluations.
+  and product APIs, `apps/evals/` runs evaluations, and `apps/web/` is the web app.
 - Keep feature code with its owner. Shared libraries go in `packages/`,
   shared synthetic inputs in `fixtures/`, and cross-module tests in `tests/`.
 - Malm has no stable release yet, so backward compatibility isn't required.

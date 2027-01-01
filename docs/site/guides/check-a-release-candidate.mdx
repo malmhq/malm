@@ -91,6 +91,7 @@ jobs:
         env:
           MALM_API_KEY: ${{ secrets.MALM_API_KEY }}
         run: |
+          set -o pipefail
           id="$(malm --json eval execute --evaluation "$EVALUATION_ID" | jq -r .data.execution.execution_id)"
           echo "EXECUTION_ID=$id" >> "$GITHUB_ENV"
           # Exit 1 also means one status read failed, so keep watching until the deadline.

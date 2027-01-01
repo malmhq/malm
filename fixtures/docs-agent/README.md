@@ -14,7 +14,7 @@ The eval schema cannot restrict an MCP server to some of its tools. The prompt a
 files limit the agent to the read-only `search_malm` and `query_docs_filesystem_malm` tools, but
 the server still exposes the others.
 
-`malm eval setup` writes an evaluation ID into the file, so run it on a copy:
+`malm eval setup` writes `.malm/` next to the file, so run it on a copy:
 
 ```bash
 fixture_dir=$(mktemp -d)
