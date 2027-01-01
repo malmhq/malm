@@ -1,10 +1,30 @@
 """Run one Rewardkit agent attempt; credentials never enter the response protocol."""
 
 import asyncio
+import importlib
 import json
 import os
 import signal
+import sys
+import types
 from pathlib import Path
+
+
+class LazyLitellm(types.ModuleType):
+    """Stands in for litellm, which is slow to import, until rewardkit prices a review."""
+
+    # rewardkit reads only this while it is imported, to type a class that Malm never uses.
+    REASONING_EFFORT = str
+
+    def __getattr__(self, name):
+        if name.startswith('__'):
+            raise AttributeError(name)
+        if sys.modules.get('litellm') is self:
+            del sys.modules['litellm']
+        return getattr(importlib.import_module('litellm'), name)
+
+
+sys.modules['litellm'] = LazyLitellm('litellm')
 
 from rewardkit.agents import get_agent
 from rewardkit.models import AgentJudge
