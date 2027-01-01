@@ -14,6 +14,53 @@ const execute = promisify(execFile);
 const user = `${String(process.getuid?.() ?? 1000)}:${String(process.getgid?.() ?? 1000)}`;
 const image = process.env['MALM_JUDGE_TEST_IMAGE'];
 
+/** What the real adapter and library in the reviewer image print for a Python script. */
+const inReviewer = async (script: string) => {
+  expect.assert(image);
+  const { stdout } = await execute('docker', [
+    'run',
+    '--rm',
+    '--user',
+    user,
+    '--network',
+    'none',
+    '--mount',
+    `type=bind,src=${evaluationRuntimeFile('execution/review/review-adapter.py')},dst=/adapter.py,readonly`,
+    image,
+    'python',
+    '-c',
+    script,
+  ]);
+  return parseJson(stdout);
+};
+const loadAdapter = `import json, runpy, sys, typing
+adapter = runpy.run_path('/adapter.py')
+loaded = lambda: any(name.startswith('litellm.') for name in sys.modules)
+`;
+
+test.skipIf(!image)('the adapter starts without loading litellm', async () => {
+  expect(await inReviewer(`${loadAdapter}print(json.dumps(loaded()))`)).toBe(false);
+});
+
+test.skipIf(!image)('the adapter copies the effort names of the installed litellm', async () => {
+  const names = await inReviewer(`${loadAdapter}copied = adapter['LazyLitellm'].REASONING_EFFORT
+del sys.modules['litellm']
+import litellm
+print(json.dumps([typing.get_args(names) for names in (copied, litellm.REASONING_EFFORT)]))`);
+  expect.assert(Array.isArray(names));
+  expect(names[0]).toContain('medium');
+  expect(names[0]).toStrictEqual(names[1]);
+});
+
+test.skipIf(!image)('a review whose agent reports no cost still gets the estimate', async () => {
+  const price = `from rewardkit.agents import price_usage
+tokens = {'input_tokens': 1000, 'output_tokens': 100}
+print(json.dumps([price_usage({**tokens, 'models': {'openai/gpt-5': tokens}}) for _ in range(2)]))`;
+  const priced = await inReviewer(loadAdapter + price);
+  expect(priced).toMatchObject([{ cost_source: 'litellm_estimate' }, {}]);
+  expect(priced).toStrictEqual(await inReviewer(`import json\n${price}`));
+});
+
 test.skipIf(!image)(
   'API-key reviewer adapter preserves terminal outcomes without exporting credentials',
   async () => {
