@@ -1437,7 +1437,7 @@
                         "pattern": "^[a-zA-Z0-9][a-zA-Z0-9._-]*$"
                       },
                       "readiness_args": {
-                        "description": "Arguments for an offline, read-only readiness command, such as [\"--version\"]. Runs as the trial user during preparation, without credentials; on local Docker also without network access. Omit only when the CLI has no supported offline probe.",
+                        "description": "Arguments for an offline, read-only readiness command, such as [\"--version\"]. Runs as the trial user without network access or credentials during preparation. Omit only when the CLI has no supported offline probe.",
                         "minItems": 1,
                         "type": "array",
                         "items": {
@@ -3735,7 +3735,7 @@
                         "pattern": "^[a-zA-Z0-9][a-zA-Z0-9._-]*$"
                       },
                       "readiness_args": {
-                        "description": "Arguments for an offline, read-only readiness command, such as [\"--version\"]. Runs as the trial user during preparation, without credentials; on local Docker also without network access. Omit only when the CLI has no supported offline probe.",
+                        "description": "Arguments for an offline, read-only readiness command, such as [\"--version\"]. Runs as the trial user without network access or credentials during preparation. Omit only when the CLI has no supported offline probe.",
                         "minItems": 1,
                         "type": "array",
                         "items": {
@@ -6108,7 +6108,7 @@
                         "pattern": "^[a-zA-Z0-9][a-zA-Z0-9._-]*$"
                       },
                       "readiness_args": {
-                        "description": "Arguments for an offline, read-only readiness command, such as [\"--version\"]. Runs as the trial user during preparation, without credentials; on local Docker also without network access. Omit only when the CLI has no supported offline probe.",
+                        "description": "Arguments for an offline, read-only readiness command, such as [\"--version\"]. Runs as the trial user without network access or credentials during preparation. Omit only when the CLI has no supported offline probe.",
                         "minItems": 1,
                         "type": "array",
                         "items": {
@@ -13523,7 +13523,7 @@
                         "pattern": "^[a-zA-Z0-9][a-zA-Z0-9._-]*$"
                       },
                       "readiness_args": {
-                        "description": "Arguments for an offline, read-only readiness command, such as [\"--version\"]. Runs as the trial user during preparation, without credentials; on local Docker also without network access. Omit only when the CLI has no supported offline probe.",
+                        "description": "Arguments for an offline, read-only readiness command, such as [\"--version\"]. Runs as the trial user without network access or credentials during preparation. Omit only when the CLI has no supported offline probe.",
                         "minItems": 1,
                         "type": "array",
                         "items": {
@@ -18566,7 +18566,7 @@
                         "pattern": "^[a-zA-Z0-9][a-zA-Z0-9._-]*$"
                       },
                       "readiness_args": {
-                        "description": "Arguments for an offline, read-only readiness command, such as [\"--version\"]. Runs as the trial user during preparation, without credentials; on local Docker also without network access. Omit only when the CLI has no supported offline probe.",
+                        "description": "Arguments for an offline, read-only readiness command, such as [\"--version\"]. Runs as the trial user without network access or credentials during preparation. Omit only when the CLI has no supported offline probe.",
                         "minItems": 1,
                         "type": "array",
                         "items": {
@@ -26322,7 +26322,7 @@
                         "pattern": "^[a-zA-Z0-9][a-zA-Z0-9._-]*$"
                       },
                       "readiness_args": {
-                        "description": "Arguments for an offline, read-only readiness command, such as [\"--version\"]. Runs as the trial user during preparation, without credentials; on local Docker also without network access. Omit only when the CLI has no supported offline probe.",
+                        "description": "Arguments for an offline, read-only readiness command, such as [\"--version\"]. Runs as the trial user without network access or credentials during preparation. Omit only when the CLI has no supported offline probe.",
                         "minItems": 1,
                         "type": "array",
                         "items": {

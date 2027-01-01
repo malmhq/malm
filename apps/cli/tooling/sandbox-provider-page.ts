@@ -13,7 +13,7 @@ const table = (header: readonly string[], rows: readonly (readonly string[])[]):
 const shapeWords = (variable: string): string => {
   const words: Record<string, string> = {
     SI_API_KEY:
-      'Starts with `si_key_`, then the client ID, a dot and the secret. An older key with no dot no longer works: create a new one.',
+      'Starts with `si_`, then the client ID, a dot and the secret. Older keys start with `si_` alone.',
   };
   const text = words[variable];
   if (text === undefined) {

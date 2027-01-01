@@ -3610,7 +3610,7 @@ export interface components {
                     /** @constant */
                     kind: "cli";
                     command: string;
-                    /** @description Arguments for an offline, read-only readiness command, such as ["--version"]. Runs as the trial user during preparation, without credentials; on local Docker also without network access. Omit only when the CLI has no supported offline probe. */
+                    /** @description Arguments for an offline, read-only readiness command, such as ["--version"]. Runs as the trial user without network access or credentials during preparation. Omit only when the CLI has no supported offline probe. */
                     readiness_args?: string[];
                 } | {
                     /** @constant */
@@ -4259,7 +4259,7 @@ export interface components {
                     /** @constant */
                     kind: "cli";
                     command: string;
-                    /** @description Arguments for an offline, read-only readiness command, such as ["--version"]. Runs as the trial user during preparation, without credentials; on local Docker also without network access. Omit only when the CLI has no supported offline probe. */
+                    /** @description Arguments for an offline, read-only readiness command, such as ["--version"]. Runs as the trial user without network access or credentials during preparation. Omit only when the CLI has no supported offline probe. */
                     readiness_args?: string[];
                 } | {
                     /** @constant */
@@ -4915,7 +4915,7 @@ export interface components {
                     /** @constant */
                     kind: "cli";
                     command: string;
-                    /** @description Arguments for an offline, read-only readiness command, such as ["--version"]. Runs as the trial user during preparation, without credentials; on local Docker also without network access. Omit only when the CLI has no supported offline probe. */
+                    /** @description Arguments for an offline, read-only readiness command, such as ["--version"]. Runs as the trial user without network access or credentials during preparation. Omit only when the CLI has no supported offline probe. */
                     readiness_args?: string[];
                 } | {
                     /** @constant */
@@ -6566,7 +6566,7 @@ export interface components {
                     /** @constant */
                     kind: "cli";
                     command: string;
-                    /** @description Arguments for an offline, read-only readiness command, such as ["--version"]. Runs as the trial user during preparation, without credentials; on local Docker also without network access. Omit only when the CLI has no supported offline probe. */
+                    /** @description Arguments for an offline, read-only readiness command, such as ["--version"]. Runs as the trial user without network access or credentials during preparation. Omit only when the CLI has no supported offline probe. */
                     readiness_args?: string[];
                 } | {
                     /** @constant */
@@ -7801,7 +7801,7 @@ export interface components {
                     /** @constant */
                     kind: "cli";
                     command: string;
-                    /** @description Arguments for an offline, read-only readiness command, such as ["--version"]. Runs as the trial user during preparation, without credentials; on local Docker also without network access. Omit only when the CLI has no supported offline probe. */
+                    /** @description Arguments for an offline, read-only readiness command, such as ["--version"]. Runs as the trial user without network access or credentials during preparation. Omit only when the CLI has no supported offline probe. */
                     readiness_args?: string[];
                 } | {
                     /** @constant */
@@ -9507,7 +9507,7 @@ export interface components {
                     /** @constant */
                     kind: "cli";
                     command: string;
-                    /** @description Arguments for an offline, read-only readiness command, such as ["--version"]. Runs as the trial user during preparation, without credentials; on local Docker also without network access. Omit only when the CLI has no supported offline probe. */
+                    /** @description Arguments for an offline, read-only readiness command, such as ["--version"]. Runs as the trial user without network access or credentials during preparation. Omit only when the CLI has no supported offline probe. */
                     readiness_args?: string[];
                 } | {
                     /** @constant */
