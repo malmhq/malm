@@ -13,7 +13,7 @@ from pathlib import Path
 class LazyLitellm(types.ModuleType):
     """Stands in for litellm, which is slow to import, until rewardkit prices a review."""
 
-    # rewardkit reads only this while it is imported, to type LLMJudge, which Malm never uses.
+    # rewardkit reads only this while it is imported, to type a class that Malm never uses.
     REASONING_EFFORT = str
 
     def __getattr__(self, name):
