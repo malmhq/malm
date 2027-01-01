@@ -38,7 +38,6 @@ export const openAnalysisJob = async (request: AnalysisRequest) => {
   const hash = canonicalJson(toJsonValue(scope)).hash.slice(0, 32);
   const root = await analysisStateRoot(config, hash);
   const lifetime = new AbortController();
-  const heartbeatLifetime = new AbortController();
   const workSignal = AbortSignal.any([signal, lifetime.signal]);
   const sandboxRoute = await readControllerSandboxRoute(pool, row.org_id);
   return {
@@ -58,8 +57,6 @@ export const openAnalysisJob = async (request: AnalysisRequest) => {
     /** Set just before the analyst child starts, so a later failure never claims no model ran. */
     analyst: { launched: false },
     lifetime,
-    heartbeatLifetime,
-    heartbeatSignal: AbortSignal.any([signal, heartbeatLifetime.signal]),
     workSignal,
     // Preparation launches no model, so shutdown stops it at once; a restart reruns the row.
     prepareSignal: AbortSignal.any([workSignal, shutdown]),
