@@ -36,11 +36,10 @@ import { controllerLoop } from './controller-loop.fixture.ts';
 /** The jobs' own waits, ended by `nextCheck`, and a work step that runs until the test ends it. */
 const held = vi.hoisted(() => {
   const state: {
-    offset: number;
     wake?: (() => void) | undefined;
     signal?: AbortSignal | undefined;
     finish: () => void;
-  } = { offset: 0, finish: () => undefined };
+  } = { finish: () => undefined };
   const work = (signal: AbortSignal) =>
     new Promise<never>((_resolve, reject) => {
       state.signal = signal;
@@ -73,7 +72,6 @@ vi.mock('node:timers/promises', async (original) => {
             options?.signal?.addEventListener('abort', stop);
             held.state.wake = () => {
               held.state.wake = undefined;
-              held.state.offset += ms;
               resolve(value);
             };
           }),
@@ -126,20 +124,18 @@ describe.skipIf(!dbUrl)('a running job checks that it may go on', () => {
     directory = await mkdtemp(join(tmpdir(), 'malm-job-check-'));
     const url = new URL(suite.policyUrl);
     url.username = 'malm_controller';
-    // A short limit, so a check the database does not answer fails in the time of a test.
-    pool = openDatabase(url.href, { statementTimeout: 300 });
+    pool = openDatabase(url.href);
   });
-  beforeEach(() => {
-    held.state.offset = 0;
-    const now = Date.now.bind(Date);
-    vi.spyOn(Date, 'now').mockImplementation(() => now() + held.state.offset);
+  // A test claims only the work it seeded.
+  beforeEach(async () => {
+    await suite.admin.execute(sql`DELETE FROM malm.trial_actions`);
+    await suite.admin.execute(sql`DELETE FROM malm.analyses`);
   });
   afterEach(() => {
     for (const end of sessions) {
       end();
     }
     held.state.finish();
-    vi.mocked(Date.now).mockRestore();
   });
   afterAll(async () => {
     await pool.$client.end();
@@ -173,10 +169,6 @@ describe.skipIf(!dbUrl)('a running job checks that it may go on', () => {
   /** The lock a controller holds for its whole life. */
   const lockController = () =>
     openSession(`SELECT pg_advisory_lock(hashtextextended('malm-controller:${controller}',0))`);
-  /** Every check waits for a table lock until its statement times out. */
-  const databaseOutage = () =>
-    openSession('BEGIN', 'LOCK TABLE malm.organizations IN ACCESS EXCLUSIVE MODE');
-
   /** Ends the job's wait and returns once its check is over. */
   const nextCheck = async () => {
     const settled = () =>
@@ -189,6 +181,23 @@ describe.skipIf(!dbUrl)('a running job checks that it may go on', () => {
     await settled();
     held.state.wake?.();
     await settled();
+  };
+
+  /** The next check waits for a table lock, and the database ends it with an error. */
+  const missedCheck = async () => {
+    const unlock = await openSession(
+      'BEGIN',
+      'LOCK TABLE malm.organizations IN ACCESS EXCLUSIVE MODE',
+    );
+    const checked = nextCheck();
+    await vi.waitFor(async () => {
+      const { rows } = await suite.admin.execute(sql`SELECT pg_cancel_backend(pid) AS ended
+        FROM pg_stat_activity WHERE datname=current_database() AND usename='malm_controller'
+          AND wait_event_type='Lock'`);
+      expect(rows).toStrictEqual([{ ended: true }]);
+    });
+    await checked;
+    unlock();
   };
 
   const claimReview = async (controllerId: string) => {
@@ -302,11 +311,24 @@ describe.skipIf(!dbUrl)('a running job checks that it may go on', () => {
       sql`SELECT controller_id AS owner FROM malm.analyses WHERE execution_id=${execution}::uuid`,
   };
 
+  const cancelExecution = (execution: string) =>
+    sql`UPDATE malm.executions SET cancel_requested_at=now(),cancel_requested_by_kind='api-key',
+      cancel_requested_by_id='key_test' WHERE id=${execution}::uuid`;
   const jobs = [
-    { kind: 'review', job: review, number: 80 },
-    { kind: 'preparation', job: preparation, number: 84 },
-    { kind: 'analysis', job: analysis, number: 88 },
+    { kind: 'review', job: review, cancel: cancelExecution },
+    { kind: 'preparation', job: preparation, cancel: cancelExecution },
+    {
+      kind: 'analysis',
+      job: analysis,
+      cancel: (execution: string) =>
+        sql`UPDATE malm.analyses SET cancel_requested_at=now() WHERE execution_id=${execution}::uuid`,
+    },
   ];
+  let lastId = 80;
+  const freshIds = () => {
+    lastId += 1;
+    return { execution: id(lastId), request: id(lastId + 100) };
+  };
   const ownerOf = async (job: (typeof jobs)[number]['job'], execution: string) =>
     (await suite.admin.execute(job.owner(execution))).rows;
 
@@ -353,59 +375,67 @@ describe.skipIf(!dbUrl)('a running job checks that it may go on', () => {
   }, 20_000);
 
   test.each(jobs)(
-    'a $kind goes on through a check the database did not answer',
-    async ({ job, number }) => {
-      const execution = id(number);
-      const endSession = await lockController();
-      const { ended, aborted } = await started(job, execution, id(number + 100));
-      const endOutage = await databaseOutage();
-      await nextCheck();
-      await nextCheck();
+    'a $kind goes on through checks the database did not answer',
+    async ({ job }) => {
+      const { execution, request } = freshIds();
+      await lockController();
+      const { ended, aborted } = await started(job, execution, request);
+      await missedCheck();
+      await missedCheck();
       // Meanwhile another controller finds nothing to take: the lock is the ownership.
       await requeueStaleJobs(hostOf(next).config, pool);
-      endOutage();
       expect(aborted()).toBe(false);
-      for (let check = 0; check < 6; check += 1) {
-        await nextCheck();
-      }
+      await nextCheck();
       expect(aborted()).toBe(false);
       expect(await ownerOf(job, execution)).toStrictEqual([{ owner: controller }]);
       held.state.finish();
       expect(await ended).toBe('work finished');
-      endSession();
     },
     20_000,
   );
 
   test.each(jobs)(
-    'a $kind stops after a minute without an answer',
-    async ({ job, number }) => {
-      await lockController();
-      const { ended, aborted } = await started(job, id(number + 1), id(number + 101));
-      const endOutage = await databaseOutage();
-      while (!aborted() && held.state.offset < 200_000) {
-        await nextCheck();
-      }
-      const stoppedAfter = held.state.offset;
-      endOutage();
-      expect(stoppedAfter).toBe(60_000);
+    'a $kind stops at the first answer after it was cancelled',
+    async ({ job, cancel }) => {
+      const { execution, request } = freshIds();
+      const { ended, aborted } = await started(job, execution, request);
+      await suite.admin.execute(cancel(execution));
+      expect(aborted()).toBe(false);
+      await nextCheck();
+      expect(aborted()).toBe(true);
       expect(await ended).toBe('work aborted');
     },
     20_000,
   );
 
   test.each(jobs)(
+    'a $kind stops at the first answer after its organization closed',
+    async ({ job }) => {
+      const { execution, request } = freshIds();
+      const { ended, aborted } = await started(job, execution, request);
+      const setStatus = (status: string) =>
+        suite.admin.execute(sql`UPDATE malm.organizations SET status=${status}
+          WHERE id=(SELECT org_id FROM malm.executions WHERE id=${execution}::uuid)`);
+      await setStatus('suspended');
+      try {
+        expect(aborted()).toBe(false);
+        await nextCheck();
+        expect(aborted()).toBe(true);
+        expect(await ended).toBe('work aborted');
+      } finally {
+        await setStatus('active');
+      }
+    },
+    20_000,
+  );
+
+  test.each(jobs)(
     'a $kind stops at the first answer after another controller took it',
-    async ({ job, number }) => {
-      const execution = id(number + 2),
-        request = id(number + 102);
-      await suite.admin.execute(sql`DELETE FROM malm.trial_actions`);
-      await suite.admin.execute(sql`DELETE FROM malm.analyses`);
+    async ({ job }) => {
+      const { execution, request } = freshIds();
       const endSession = await lockController();
       const { ended, aborted } = await started(job, execution, request);
-      const endOutage = await databaseOutage();
-      await nextCheck();
-      endOutage();
+      await missedCheck();
       expect(aborted()).toBe(false);
       endSession();
       await vi.waitFor(async () => {

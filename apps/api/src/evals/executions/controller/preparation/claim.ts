@@ -1,8 +1,8 @@
+import { setTimeout as delay } from 'node:timers/promises';
 import { ApiError } from '@malm/contracts';
 import { checkControllerAction } from '../actions/ownership.ts';
 import { failControllerPreparation } from '../actions/preparation.ts';
 import { controllerTargetCredentials } from '../credentials.ts';
-import { watchJob } from '../job-check.ts';
 import { secretUnavailable } from '../../../../secrets/policy.ts';
 import type { ActionWork, PreparationGrant, PreparationContext } from './context.ts';
 import { reportPreparationFailure } from './refusals.ts';
@@ -54,23 +54,25 @@ export const claimCredentials = async (
 export type CredentialPolicy = NonNullable<Awaited<ReturnType<typeof claimCredentials>>>['policy'];
 
 /** Re-checks a claimed grant; a refused check aborts the preparation. */
-export const heartbeat = async (
+export const heartbeat = (
   context: PreparationContext,
   {
     work,
     policy,
     lifetime,
   }: { work: ActionWork; policy: CredentialPolicy | undefined; lifetime: AbortController },
-) => {
-  if (work.controller_action.state !== 'claimed') {
-    return;
-  }
-  await watchJob({
-    intervalMs: 15000,
-    signal: context.signal,
-    mayGoOn: () => checkControllerAction(context.pool, context.action.scope, policy),
-    stop: () => {
-      lifetime.abort();
-    },
+) =>
+  (async () => {
+    while (!context.signal.aborted && work.controller_action.state === 'claimed') {
+      await delay(15000, undefined, { signal: context.signal }).catch(() => {});
+      context.signal.throwIfAborted();
+      const live = await checkControllerAction(context.pool, context.action.scope, policy).catch(
+        (error: unknown) => !(error instanceof ApiError), // a database blip keeps the preparation running
+      );
+      if (!live) {
+        lifetime.abort();
+      }
+    }
+  })().catch(() => {
+    lifetime.abort();
   });
-};

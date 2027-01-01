@@ -1,13 +1,13 @@
 import { mkdir, rm } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
-import { InvariantError, sha256 } from '@malm/contracts';
+import { setTimeout as delay } from 'node:timers/promises';
+import { ApiError, InvariantError, sha256 } from '@malm/contracts';
 import { controllerSavedIdentity, type ControllerFailureCause } from '@malm/eval-contracts';
 import type { Database } from '../../../../database/connection.ts';
 import { readControllerSavedWork, finishControllerSavedAction } from '../actions/saved.ts';
 import { closeControllerSavedGrade } from '../actions/saved-grade.ts';
 import { checkControllerAction } from '../actions/ownership.ts';
 import { checkAutomaticReview } from '../actions/automatic-judge.ts';
-import { watchJob } from '../job-check.ts';
 import { pinnedControllerRuntime } from '../release.ts';
 import { controllerHostProof } from '../runtime/host-proof.ts';
 import { readControllerSandboxRoute } from '../sandbox/selection.ts';
@@ -50,20 +50,21 @@ export const failExhaustedSavedAction = async (
 };
 
 /** Check the action every 15 s; a refused check aborts the work signal. */
-const watchAction = (
-  { pool, scope, action, workSignal }: Omit<SavedActionContext, 'reviewing'>,
-  lifetime: AbortController,
-) =>
-  watchJob({
-    intervalMs: 15000,
-    signal: workSignal,
-    mayGoOn: () =>
-      action.automatic_trial_id
+const keepLease = (run: Omit<SavedActionContext, 'reviewing'>, lifetime: AbortController) =>
+  (async () => {
+    const { pool, scope, action } = run;
+    while (!run.workSignal.aborted) {
+      await delay(15000, undefined, { signal: run.workSignal });
+      const check = action.automatic_trial_id
         ? checkAutomaticReview(pool, scope, action.automatic_trial_id)
-        : checkControllerAction(pool, scope),
-    stop: () => {
-      lifetime.abort();
-    },
+        : checkControllerAction(pool, scope);
+      // A database blip keeps the action running.
+      if (!(await check.catch((error: unknown) => !(error instanceof ApiError)))) {
+        lifetime.abort();
+      }
+    }
+  })().catch(() => {
+    lifetime.abort();
   });
 
 /** Run the queued trials and finish the action. */
@@ -138,7 +139,7 @@ export const runControllerSaved = async (
     sandboxHeaderProxy: route.headerProxy,
     confirm: (unit: string) => controllerHostProof(host.config, { mode: sandboxMode, unit }),
   };
-  const heartbeat = watchAction(run, lifetime);
+  const heartbeat = keepLease(run, lifetime);
   try {
     const work = await readControllerSavedWork(host.pool, action.scope, action.automatic_trial_id);
     if (work.judging && !release.files['dist/controller-judge.js']) {

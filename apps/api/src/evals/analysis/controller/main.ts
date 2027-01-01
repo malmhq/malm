@@ -1,3 +1,5 @@
+import { setTimeout as delay } from 'node:timers/promises';
+import { ApiError } from '@malm/contracts';
 import {
   readOwnedAnalysis,
   finishAnalysis,
@@ -11,20 +13,23 @@ import { prepareAnalysis, type PreparedAnalysis } from './prepare.ts';
 import { openAnalysisJob, currentAnalysis, type AnalysisRequest, type AnalysisJob } from './job.ts';
 import { publishAnalysis, settleAnalysisFailure, settleUnstartedAnalysis } from './settle.ts';
 import { controllerHostProof } from '../../executions/controller/runtime/host-proof.ts';
-import { watchJob } from '../../executions/controller/job-check.ts';
 
 /** Watch the claim; stop the work when the row is cancelled or its organization is gone. */
 const watchAnalysis = (job: AnalysisJob) =>
-  watchJob({
-    intervalMs: 10000,
-    signal: job.workSignal,
-    mayGoOn: async () => {
-      const owned = await readOwnedAnalysis(job.pool, job.scope);
-      return !owned.cancel_requested_at && (await analysisOrganizationLive(job.pool, job.scope));
-    },
-    stop: () => {
-      job.lifetime.abort();
-    },
+  (async () => {
+    while (!job.heartbeatSignal.aborted) {
+      await delay(10000, undefined, { signal: job.heartbeatSignal });
+      const live = await readOwnedAnalysis(job.pool, job.scope)
+        .then(
+          (owned) => !owned.cancel_requested_at && analysisOrganizationLive(job.pool, job.scope),
+        )
+        .catch((error: unknown) => !(error instanceof ApiError)); // a database blip keeps the analysis running
+      if (!live) {
+        job.lifetime.abort();
+      }
+    }
+  })().catch(() => {
+    job.lifetime.abort();
   });
 
 /** A ready-source analysis is cancelled with its execution before its analyst starts. */
@@ -78,6 +83,7 @@ export const runControllerAnalysis = async (request: AnalysisRequest) => {
     throw error;
   } finally {
     job.lifetime.abort();
+    job.heartbeatLifetime.abort();
     await heartbeat;
   }
 };

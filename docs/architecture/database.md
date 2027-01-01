@@ -58,10 +58,10 @@ A trial whose start fails is requeued the same way, up to three starts; then, or
 at once when its error code cannot succeed on a retry, it ends `failed` with
 that cause.
 A running review, analysis or preparation asks every 10 to 15 seconds whether it
-may go on, and stops when it was cancelled or its mark is no longer its
-controller's. A database that does not answer stops it only after a minute.
-That check does not keep two controllers apart; the advisory lock does, and a
-controller that loses the lock's connection stops all its work.
+may go on, and stops when it was cancelled, its organization is no longer active
+or another controller took it. A check the database does not answer does not stop
+it. A controller that loses its lock connection stops with all its jobs, and
+every final database write also checks the owner.
 An execution prepared by a sealed release that the controller image no longer
 holds can't finish, so after an upgrade the controller ends it as `failed` with
 `CONTROLLER_RELEASE_REPLACED`. The exception is an execution with only its report

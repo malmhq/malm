@@ -27,7 +27,7 @@ export type SavedActionContext = SavedHost & {
   parallel: boolean;
   /** The shutdown signal. */
   signal: AbortSignal;
-  /** Aborts on shutdown or when the action may not go on. */
+  /** Aborts on shutdown or when the lease is lost. */
   workSignal: AbortSignal;
   trialUnit: (trial: string) => string;
   /** Trials closed as failed (not cancelled) without a grade; the action still finishes. */
