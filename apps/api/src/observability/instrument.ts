@@ -60,9 +60,16 @@ if (traces || metrics) {
       aggregation: { type: AggregationType.DROP },
     })),
     instrumentations: [
-      new HttpInstrumentation(),
+      // A query can carry one-time values, such as an OAuth code: no span of an incoming request holds one.
+      new HttpInstrumentation({ startIncomingSpanHook: () => ({ 'url.query': undefined }) }),
       new PgInstrumentation(),
-      new FastifyOtelInstrumentation({ registerOnInitialization: true, instrumentHooks: false }),
+      new FastifyOtelInstrumentation({
+        registerOnInitialization: true,
+        instrumentHooks: false,
+        requestHook: (span, request) => {
+          span.setAttribute('url.path', request.url.replace(/\?.*/su, ''));
+        },
+      }),
     ],
   }).start();
 }
