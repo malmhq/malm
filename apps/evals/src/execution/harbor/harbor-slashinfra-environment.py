@@ -504,15 +504,18 @@ class SlashInfraEnvironment(BaseEnvironment):
         )
         # One request starts the job, waits for it and answers with its result. The key makes a
         # repeat of that request find the same job instead of running the command again.
+        # Only `job --help` in the VM describes --key; SlashInfra's public docs do not.
         key = posixpath.basename(directory)
-        begin = f"n=$(/usr/bin/job -q --key {key} <<'{key}'\n{script}{key}\n) || exit"
+        # Inside `$( )`, bash 5.2 drops some control bytes of a here-document, so it is opened before.
+        begin = f"exec 3<<'{key}'\n{script}{key}\nn=$(/usr/bin/job -q --key {key} <&3 3<&-) || exit"
         deadline = None if timeout_sec is None else time.monotonic() + timeout_sec
         job = None
         timed_out = False
         while True:
             wait = WAIT_SEC if deadline is None else min(WAIT_SEC, max(1, math.ceil(deadline - time.monotonic())))
+            # Only the start needs the folder; the command may remove it while it runs.
             answer = await self._vm_request(
-                'POST', '/bin/bash', query=f'?cwd={quote(cwd)}' if cwd else '', retry=True,
+                'POST', '/bin/bash', query=f'?cwd={quote(cwd)}' if cwd and not job else '', retry=True,
                 content=(
                     f'{begin}\nexec 2>/dev/null; timeout {wait} /usr/bin/job wait $n >/dev/null; ended=$?\n'
                     f'cd {quoted} && [ -e code ] || {{ echo $n $ended; exit 0; }}\n'

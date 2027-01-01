@@ -238,6 +238,8 @@ class Handler(BaseHTTPRequestHandler):
         assert root in (None, ['root']) and not query, query
         if root:
             server.direct.append(body.decode())
+        if cwd and not os.path.isdir(cwd):
+            return self.reply(404, {'error': 'no such directory'})
         if server.direct_timeout:
             return self.reply(200, headers={'X-Timeout': '1', 'X-Exit-Code': '124'})
         body = body.replace(b'/usr/bin/job', f'{server.shims}/job'.encode())
@@ -417,6 +419,32 @@ class SlashInfraTest(unittest.IsolatedAsyncioTestCase):
         log = self.tmp / 'ran'
         result = await self.environment().exec(f'echo ran >>{log}; echo out', cwd=str(self.tmp))
         self.assertEqual((result.stdout, result.return_code, log.read_text()), ('out\n', 0, 'ran\n'))
+
+    async def test_a_folder_removed_during_the_command_does_not_lose_its_result(self):
+        folder = self.tmp / 'workspace'
+        folder.mkdir()
+        result = await self.environment().exec(f'rm -rf {folder}; sleep 1.3; echo done; exit 7', cwd=str(folder))
+        self.assertEqual((result.stdout, result.return_code), ('done\n', 7))
+        self.assertGreaterEqual(len(self.fake.state('waits')), 2)
+
+    async def test_control_bytes_reach_the_command_unchanged(self):
+        # Bash 5 drops some of these from a here-document inside a command substitution.
+        value = 'a\x01\x7fb\x01\x01c'
+        result = await self.environment().exec(
+            f"printf %s \"$VALUE\"; printf %s '{value}' >&2", cwd=str(self.tmp), env={'VALUE': value}
+        )
+        self.assertEqual((result.stdout, result.stderr), (value, value))
+
+    async def test_a_job_that_does_not_start_is_an_error_with_its_reason(self):
+        (self.tmp / 'shims/job').write_text('#!/bin/bash\necho no space left >&2; exit 3\n')
+        with self.assertRaisesRegex(settings.ProviderError, 'could not run the command: no space left'):
+            await self.environment().exec('true', cwd=str(self.tmp))
+
+    async def test_a_job_that_ends_without_its_result_is_not_a_success(self):
+        # Kill the job's own shell; the pattern does not match the command that holds it.
+        find = f"ps -eo pid=,args= | awk '/{self.tmp.name}.[j]obs.1.sh$/ {{print $1}}'"
+        result = await self.environment().exec(f'echo early; kill -9 $({find}); sleep 1', cwd=str(self.tmp))
+        self.assertEqual((result.stdout, result.return_code), ('early\n', 137))
 
     async def test_a_vm_that_dies_during_the_wait_is_an_error(self):
         environment = self.environment()
