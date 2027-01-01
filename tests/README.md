@@ -45,7 +45,7 @@ The strongest boundary test for each core flow. Paths are under `tests/` unless 
 | Key hand-off: the `connect` commands print the Settings page, wait for the person and exit once saved | `secrets/connect.integration.test.ts` | CA |
 | Local one-time sign-in: single use, two minutes, hashed, own origin only, never on a public server; the page lands on the dialog | `web/local-sign-in.integration.test.ts` | CA |
 | Web app Settings links: each opens its dialog, also after signing in; a member gets none | `web/settings-deep-links.integration.test.ts` | CA |
-| Web app signed in: the navigation shows the organization name and the user, and sign out returns to `/sign-in` | `web/app-shell.integration.test.ts` | CA |
+| Web app signed in: the navigation shows the organization name and the user, its Evaluations item opens the Executions tab, and sign out returns to `/sign-in` | `web/app-shell.integration.test.ts` | CA |
 | Web app trial reviews tab: a finished trial's reviews are listed with the reviewer's explanation | `web/trial-reviews.integration.test.ts` | CA |
 | Web app served by the API image, and its same-origin session cookie on `/v1` over http (app at the server URL, page routes return the app, unknown `/v1` stays JSON) | `black-box/web-app.test.ts` | BB |
 | Shared sandbox suite                  | `acceptance/sandbox-suite` (manual; needs Docker, or an E2B or SlashInfra key, and model tokens)                                                                              | —     |
