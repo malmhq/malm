@@ -7,6 +7,9 @@ COPY --from=node /usr/local/bin/node /usr/local/bin/node
 COPY --from=node /usr/local/lib/node_modules/npm /usr/local/lib/node_modules/npm
 RUN ln -s ../lib/node_modules/npm/bin/npm-cli.js /usr/local/bin/npm \
     && rm -f /usr/local/lib/node_modules/npm/.npmrc
+# The Python image ships its standard library without bytecode, and no process here writes any,
+# so every start compiled it again. Checked hashes stay valid whatever happens to file times.
+RUN python -m compileall -q --invalidation-mode checked-hash -x site-packages /usr/local/lib/python3.12
 ENV MALM_HOME=/opt/malm HOME=/tmp PYTHONDONTWRITEBYTECODE=1
 WORKDIR /opt/malm/eval
 RUN apt-get update && apt-get install -y --no-install-recommends tini=0.19.0-1+b3 \
