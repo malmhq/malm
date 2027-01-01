@@ -48,7 +48,7 @@ describe('server down on Docker Compose', () => {
     const { calls, run } = runner(() => ({}));
     const result = await serverDown({}, { run });
 
-    const stopped = calls[1] ?? [];
+    const stopped = calls.find((argv) => argv[1] === 'compose') ?? [];
     expect(stopped.slice(0, 2)).toStrictEqual(['docker', 'compose']);
     expect(stopped).toContain('down');
     expect(stopped).toContain('--volumes');
@@ -79,10 +79,10 @@ describe('server down on Docker Compose', () => {
           ]),
         };
       }
-      return argv[2] === 'ls' ? { stdout: 'malm-review-1\n' } : {};
+      return argv[1] === 'network' && argv[2] === 'ls' ? { stdout: 'malm-review-1\n' } : {};
     });
     await serverDown({}, { run });
-    expect(calls.slice(2)).toStrictEqual([
+    expect(calls.slice(3)).toStrictEqual([
       ['docker', 'ps', '--all', '--quiet', '--filter', 'label=com.malm.evaluation-run'],
       ['docker', 'inspect', 'abc123', 'def456'],
       [
@@ -138,7 +138,7 @@ describe('server down on Docker Compose', () => {
     const { calls, run } = runner(() => ({}));
     await serverDown({}, { run });
 
-    const stopped = calls[1] ?? [];
+    const stopped = calls.find((argv) => argv[1] === 'compose') ?? [];
     expect(stopped).toContain('down');
     expect(stopped).not.toContain('--env-file');
   });

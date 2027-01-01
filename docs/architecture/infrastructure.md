@@ -57,7 +57,11 @@ route merges after the API that has it is live. Previews call the production API
 | `controller` | The execution controller, with Harbor beside it |
 
 Every image is pinned by digest. Postgres and SeaweedFS keep their data in named
-volumes, so `up` again keeps it. Source builds are for a checkout only: a release
+volumes, so `up` again keeps it. Just before it starts anything, `up` creates
+those volumes itself, labelled with the home's directory and install id. `up`,
+`down` and `reset` refuse a project whose containers or volumes are another
+home's (`PROJECT_IN_USE`). The labels stay out of `compose.yaml`: Compose offers
+to recreate, and so empty, a volume whose definition changed. Source builds are for a checkout only: a release
 install pulls the images.
 
 ### Images

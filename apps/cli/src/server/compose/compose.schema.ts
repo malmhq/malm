@@ -52,6 +52,19 @@ export const composeServiceSchema = z.looseObject({
 
 export type ComposeService = z.infer<typeof composeServiceSchema>;
 
+/** What `docker volume inspect` says about who made a volume, and when. */
+export const composeVolumesSchema = z.array(
+  z.object({
+    CreatedAt: z.string().optional(),
+    Labels: z
+      .record(z.string(), z.string())
+      .nullable()
+      .transform((labels) => labels ?? {}),
+  }),
+);
+
+export type ComposeVolume = z.infer<typeof composeVolumesSchema>[number];
+
 const composeStatusServiceSchema = z.strictObject({
   name: z.string(),
   service: z.string(),

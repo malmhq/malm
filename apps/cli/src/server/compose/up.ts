@@ -1,7 +1,7 @@
 import type { z } from 'zod';
 import { CliError } from '../../errors.ts';
 import { publishedWarning } from '../address.ts';
-import { redactToolOutput, serverError } from '../failures.ts';
+import { redactToolOutput, required, serverError } from '../failures.ts';
 import type { ServerAdminIdentity } from '../lifecycle/admin.ts';
 import { serverAdminFor } from '../lifecycle/admin.ts';
 import type { ComposeServerState, serverUpOptionsSchema } from '../server.schema.ts';
@@ -13,7 +13,13 @@ import type { ComposeImages } from './images.ts';
 import { preflight } from './preflight.ts';
 import type { ComposeContext } from './preflight.ts';
 import { composeArgv, composeDirectory } from './project.ts';
-import { composeProcess, listComposeServices, waitForApi } from './services.ts';
+import {
+  claimProject,
+  composeProcess,
+  listComposeServices,
+  notStarted,
+  waitForApi,
+} from './services.ts';
 import { secretsFor } from './settings.ts';
 
 export type ComposeUpResult = {
@@ -69,15 +75,7 @@ const startProject = async (context: ComposeContext): Promise<void> => {
     context.run,
     await composeArgv('up', '--detach', '--remove-orphans', '--quiet-pull'),
   );
-  if (started.code !== 0) {
-    const stderr = redactToolOutput(started.stderr);
-    throw new CliError({
-      code: 'COMPOSE_UP_FAILED',
-      message: 'The local server did not start.',
-      hint: 'Run malm server logs api, or docker logs malm-server-migrate-1 if the migration failed, fix what it reports, then run malm server up again.',
-      details: stderr ? { stderr } : {},
-    });
-  }
+  required(started, notStarted);
 };
 
 /**
@@ -177,6 +175,8 @@ export const composeUp = async (
     localSignIn: onlyThisMachine(context),
     firstInstall: context.existing === undefined,
   });
+  // Another home may have taken the project while this one pulled or built its images.
+  await claimProject(context.run, env.MALM_CONTROLLER_ID);
   await writeServerState(
     recordFor({
       context,
