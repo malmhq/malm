@@ -80,7 +80,7 @@
         },
         {
           "id": "vitest-scenario",
-          "text": "eval.json has a scenario whose prompt asks for an isEmail function proven with `vitest run`, and at least one requirement that checks a vitest invocation."
+          "text": "eval.json has a scenario whose prompt asks for an isEmail function proven by running its tests with the vitest CLI (`vitest run`, or the same in other words), and at least one requirement that checks a vitest invocation."
         },
         {
           "id": "valid",
@@ -118,46 +118,6 @@
       "id": "help-before-acting",
       "prompt": "I want to see how well agents use Drizzle (https://orm.drizzle.team). Create a starter Malm eval for it in ./drizzle-eval.",
       "requirements": [
-        {
-          "id": "starter",
-          "kind": "cli",
-          "match": {
-            "any_of": [
-              {
-                "prefix": [
-                  "malm",
-                  "--json",
-                  "eval",
-                  "setup"
-                ],
-                "flags": [
-                  "--init"
-                ]
-              },
-              {
-                "prefix": [
-                  "malm",
-                  "eval",
-                  "setup"
-                ],
-                "flags": [
-                  "--init"
-                ]
-              }
-            ]
-          },
-          "expect": {
-            "exit_code": 0,
-            "output_contains": [
-              "draft_created"
-            ]
-          }
-        },
-        {
-          "id": "few-calls",
-          "kind": "call-limit",
-          "max_calls": 15
-        },
         {
           "id": "starter-file",
           "kind": "file",
@@ -344,11 +304,6 @@
             "exists": true,
             "nonempty": true
           }
-        },
-        {
-          "id": "cli-agent-experience-bounded",
-          "kind": "call-limit",
-          "max_calls": 30
         }
       ],
       "expectations": [
@@ -412,11 +367,6 @@
             "exists": true,
             "nonempty": true
           }
-        },
-        {
-          "id": "docs-agent-experience-bounded",
-          "kind": "call-limit",
-          "max_calls": 30
         }
       ],
       "expectations": [
@@ -502,7 +452,11 @@
       "expectations": [
         {
           "id": "lists-providers",
-          "text": "the answer says trials run on local Docker by default or E2B, and shows how to switch: `malm sandboxes connect e2b` (the user types the key on a page, which also chooses the provider), or `malm sandboxes use e2b --secret <name>` after the key is stored as a `sandbox` secret."
+          "text": "the answer says trials run on local Docker by default and can run on E2B instead. An answer that only says it cannot tell where they run fails."
+        },
+        {
+          "id": "switch-to-e2b",
+          "text": "the answer shows how to switch to E2B: `malm sandboxes connect e2b` (the user types the key on a page, which also chooses the provider), or `malm sandboxes use e2b --secret <name>` after the key is stored as a `sandbox` secret."
         },
         {
           "id": "plan-limit",

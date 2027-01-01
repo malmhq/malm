@@ -13,7 +13,7 @@ Product:
 - **author-vitest-eval**: write an eval.json for the `vitest` CLI.
 - **answer-from-docs**: a new user asks how to start a local server and run an eval, without being
   pointed at the docs. Checks that the agent finds the right Malm docs.
-- **help-before-acting**: create a starter eval for Drizzle in a named folder, in a few calls.
+- **help-before-acting**: create a starter eval for Drizzle in a named folder.
 - **onboarding-snippet**: paste the setup prompt from the docs' "Copy prompt" button
   (`docs/site/snippets/copy-agent-prompt.jsx`) and check the agent follows it safely.
 - **no-server-recovery**: list evaluations with no server configured, and report the missing origin
