@@ -10,9 +10,15 @@ import { toJsonValue } from '@malm/contracts';
 import { controllerExecutionActionSchema, controllerSavedIdentity } from '@malm/eval-contracts';
 import { afterAll, beforeAll, describe, expect, test, vi } from 'vitest';
 import { controllerConfig } from '../../../apps/api/src/evals/executions/controller/config.fixture.ts';
-import { requeueOwnJobs } from '../../../apps/api/src/evals/executions/controller/requeue.ts';
+import {
+  requeueAction,
+  requeueOwnJobs,
+} from '../../../apps/api/src/evals/executions/controller/requeue.ts';
 import { dbUrl } from '../../support/disposable-postgres.fixture.ts';
 import { controller, evaluation, id, org, useActionsSuite } from './actions.fixture.ts';
+
+// Opt in explicitly: needs Docker and a first-run image pull.
+const skipDocker = process.env['MALM_GRADING_CONTAINER_TEST'] !== '1';
 
 const image =
   'mirror.gcr.io/library/node:22.23.5-bookworm-slim@sha256:be979e5523c76fa4d5ca4ebd3099078f220aa47ec39c48ad5b5df9314debd6eb';
@@ -51,6 +57,28 @@ describe.skipIf(!dbUrl)('a controller killed during a local review', () => {
   beforeAll(async () => {
     directory = await realpath(await mkdtemp(join(tmpdir(), 'malm-leftovers-')));
     bin = join(directory, 'bin');
+  });
+
+  afterAll(async () => {
+    if (!skipDocker) {
+      await removeContainers();
+    }
+    await rm(directory, { recursive: true, force: true });
+  }, 120_000);
+
+  const removeContainers = async () => {
+    await Promise.all(children.map(kill));
+    const left = await containers();
+    if (left.length) {
+      await docker('rm', '--force', ...left);
+    }
+    const leftNetworks = await networks();
+    if (leftNetworks.length) {
+      await docker('network', 'rm', ...leftNetworks);
+    }
+  };
+
+  const writeCommands = async () => {
     await mkdir(bin);
     const { stdout } = await execute('which', ['docker']);
     // The reviewer and its proxy sleep instead of running Python, so no reviewer image is built.
@@ -75,20 +103,7 @@ exec python3 "$@"
     );
     await chmod(join(bin, 'docker'), 0o700);
     await chmod(join(bin, 'python'), 0o700);
-  });
-
-  afterAll(async () => {
-    await Promise.all(children.map(kill));
-    const left = await containers();
-    if (left.length) {
-      await docker('rm', '--force', ...left);
-    }
-    const leftNetworks = await networks();
-    if (leftNetworks.length) {
-      await docker('network', 'rm', ...leftNetworks);
-    }
-    await rm(directory, { recursive: true, force: true });
-  }, 120_000);
+  };
 
   /** Starts one review and returns its process once the reviewer runs beside its proxy. */
   const startReview = async (execution: string, work: string) => {
@@ -138,9 +153,10 @@ exec python3 "$@"
     return child;
   };
 
-  test('removes the reviewer, its proxy and its network on restart, and no other review', async () => {
-    const execution = id(80),
-      request = id(180);
+  /** An execution whose saved review this controller holds. */
+  const claimedReview = async (number: number) => {
+    const execution = id(number),
+      request = id(number + 100);
     await suite.insertExecution({ execution, request, status: 'running' });
     const action = controllerExecutionActionSchema.parse({
       protocol: 'controller_execution_action_v1',
@@ -167,45 +183,87 @@ exec python3 "$@"
     await suite.admin.execute(
       sql`UPDATE malm.execution_states SET action=${toJsonValue(action)}::jsonb WHERE execution_id=${execution}::uuid`,
     );
-    const runtime = join(directory, 'runtime');
-    const harbor = join(runtime, 'dist/eval-runtime/execution/harbor');
-    await mkdir(dirname(harbor), { recursive: true });
-    await symlink(resolve('apps/evals/src/execution/harbor'), harbor);
-    const state = join(directory, 'state');
+    return { execution, action };
+  };
+
+  test.skipIf(skipDocker)(
+    'removes the reviewer, its proxy and its network on restart, and no other review',
+    async () => {
+      await writeCommands();
+      const { execution, action } = await claimedReview(80);
+      const runtime = join(directory, 'runtime');
+      const harbor = join(runtime, 'dist/eval-runtime/execution/harbor');
+      await mkdir(dirname(harbor), { recursive: true });
+      await symlink(resolve('apps/evals/src/execution/harbor'), harbor);
+      const state = join(directory, 'state');
+      const config = controllerConfig({
+        CONTROLLER_ID: controller,
+        CONTROLLER_STATE_DIRECTORY: state,
+        CONTROLLER_RUNTIME_DIRECTORY: runtime,
+        CONTROLLER_PYTHON: join(bin, 'python'),
+      });
+      const saved = join(state, 'saved');
+      const own = join(saved, controllerSavedIdentity(action).id);
+
+      // Another review of the same execution, in its own work directory, is running and healthy.
+      await startReview(execution, join(saved, 'another-review'));
+      const healthyContainers = await containers();
+      const healthyNetworks = await networks();
+      await kill(await startReview(execution, join(own, 'trial')));
+      expect({
+        containers: kinds(await containers()),
+        networks: kinds(await networks()),
+      }).toStrictEqual({
+        containers: ['malm-review-proxy', 'malm-review-proxy', 'malm-reviewer', 'malm-reviewer'],
+        networks: ['malm-review', 'malm-review'],
+      });
+
+      await requeueOwnJobs(config, suite.controllerDb);
+
+      expect({
+        containers: await containers(),
+        running: (await docker('ps', '--format', '{{.Names}}', ...filter)).length,
+        networks: await networks(),
+        work: await readdir(saved),
+      }).toStrictEqual({
+        containers: healthyContainers,
+        running: 2,
+        networks: healthyNetworks,
+        work: ['another-review'],
+      });
+    },
+    600_000,
+  );
+
+  test('queues the review again when Docker does not answer', async () => {
+    const { execution, action } = await claimedReview(81);
+    const state = join(directory, 'unanswered');
+    const work = join(state, 'saved', controllerSavedIdentity(action).id);
+    await mkdir(join(work, 'trial/review-scratch', `malm-review-attempt-${randomUUID()}-abc123`), {
+      recursive: true,
+    });
     const config = controllerConfig({
       CONTROLLER_ID: controller,
       CONTROLLER_STATE_DIRECTORY: state,
-      CONTROLLER_RUNTIME_DIRECTORY: runtime,
-      CONTROLLER_PYTHON: join(bin, 'python'),
-    });
-    const saved = join(state, 'saved');
-    const own = join(saved, controllerSavedIdentity(action).id);
-
-    // Another review of the same execution, in its own work directory, is running and healthy.
-    await startReview(execution, join(saved, 'another-review'));
-    const healthyContainers = await containers();
-    const healthyNetworks = await networks();
-    await kill(await startReview(execution, join(own, 'trial')));
-    expect({
-      containers: kinds(await containers()),
-      networks: kinds(await networks()),
-    }).toStrictEqual({
-      containers: ['malm-review-proxy', 'malm-review-proxy', 'malm-reviewer', 'malm-reviewer'],
-      networks: ['malm-review', 'malm-review'],
+      // The helper that asks Docker fails, as it does while the daemon is down.
+      CONTROLLER_PYTHON: '/usr/bin/false',
     });
 
-    await requeueOwnJobs(config, suite.controllerDb);
-
-    expect({
-      containers: await containers(),
-      running: (await docker('ps', '--format', '{{.Names}}', ...filter)).length,
-      networks: await networks(),
-      work: await readdir(saved),
-    }).toStrictEqual({
-      containers: healthyContainers,
-      running: 2,
-      networks: healthyNetworks,
-      work: ['another-review'],
+    // A job that fails on a live controller is requeued once, and nothing retries it.
+    const requeued = await requeueAction(config, suite.controllerDb, {
+      org_id: org,
+      execution_id: execution,
+      trial_id: null,
+      ownedBy: controller,
     });
-  }, 600_000);
+
+    const { rows } = await suite.admin.execute(
+      sql`SELECT e.status,s.action FROM malm.executions e
+        JOIN malm.execution_states s ON s.execution_id=e.id WHERE e.id=${execution}::uuid`,
+    );
+    expect({ requeued, rows }).toStrictEqual({
+      requeued: true,
+      rows: [{ status: 'queued', action: null }],
+    });
+  });
 });

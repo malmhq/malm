@@ -25,23 +25,35 @@ import { sandboxProviderUnreachable } from '../sandbox/provider-errors.ts';
 const providerReviewRecord = 'provider-review.json';
 export const providerPreparationRecord = 'provider-preparation.json';
 
+/** The scratch directory `executeReview` creates for one local review. */
+const localReviewScratch =
+  /^malm-review-attempt-[\da-f]{8}(?:-[\da-f]{4}){3}-[\da-f]{12}-[\da-zA-Z]{6}$/u;
+
+/** The directories directly in `path`, or none when it is missing. */
+const directoriesIn = async (path: string) =>
+  (await readdir(path, { withFileTypes: true }).catch(() => []))
+    .filter((entry) => entry.isDirectory())
+    .map((entry) => entry.name);
+
 /**
  * A local review names its reviewer, proxy and network's Compose project after its scratch
- * directory, which holds a UUID, so they stop exactly as a Docker trial's do.
+ * directory, so they stop as a Docker trial's do. An analysis keeps its scratch under `root`, a
+ * saved review under its trial. A leftover cannot disturb the next try, so it never holds that up.
  */
-const stopLocalReviews = async (config: ExecutionControllerConfig, files: string[]) => {
-  for (const project of files
-    .map((file) => basename(file))
-    .filter((name) => name.startsWith('malm-review-attempt-'))) {
-    const stopped = await providerControl.kill(config, {
-      provider: dockerSandboxProvider,
-      sandboxId: project,
-      labels: {},
-    });
-    if (!stopped) {
-      throw sandboxProviderUnreachable(
-        'Docker did not confirm the removal of a review container; retry the requeue.',
-      );
+const stopLocalReviews = async (config: ExecutionControllerConfig, root: string) => {
+  for (const parent of ['', ...(await directoriesIn(root))]) {
+    const scratches = await directoriesIn(join(root, parent, 'review-scratch'));
+    for (const project of scratches.filter((name) => localReviewScratch.test(name))) {
+      const stopped = await providerControl
+        .kill(config, { provider: dockerSandboxProvider, sandboxId: project, labels: {} })
+        .catch(() => false);
+      if (!stopped) {
+        controllerLogger.warn({
+          event: 'controller_sandbox_leftover_unverified',
+          provider: dockerSandboxProvider,
+          labels: { 'com.docker.compose.project': project },
+        });
+      }
     }
   }
 };
@@ -51,8 +63,8 @@ const stopLocalReviews = async (config: ExecutionControllerConfig, files: string
  * its labels. One whose record or key file is missing started nothing this host can stop.
  */
 export const stopProviderReviews = async (config: ExecutionControllerConfig, root: string) => {
+  await stopLocalReviews(config, root);
   const files = await readdir(root, { recursive: true }).catch(() => []);
-  await stopLocalReviews(config, files);
   for (const file of files.filter((name) =>
     [providerReviewRecord, providerPreparationRecord].includes(basename(name)),
   )) {
