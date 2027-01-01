@@ -302,6 +302,7 @@ describe.skipIf(!dbUrl)('the browser must belong to the admin who finishes the s
       ...['--oauth-config', 'oauth.json'],
     );
     const started = await malm('authorize', 'from-cli');
+    expect(await malm('authorize', 'from-cli', '--poll')).toMatchObject({ status: 'pending' });
     // The admin did not start it: an API key did. Any admin of the organization may finish.
     const cookie = await signIn('colleague');
     const finished = await open(String(started['authorization_url']), { cookie });

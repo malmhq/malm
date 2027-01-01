@@ -258,11 +258,16 @@ const exchangeAuthorizationCode = async (
   );
 };
 
-/** A device code that is missing or polled before its interval stays pending. */
-const devicePollNotDue = (flow: string, session: Session) =>
-  flow === 'device_code' && (!session.device_code || Date.now() < (session.next_poll_at ?? 0))
+/** A device code that is missing or polled too early waits; so does a browser sign-in until its callback. */
+const stillPending = (flow: string, session: Session, query?: URLSearchParams) => {
+  if (flow === 'authorization_code' && !query) {
+    return { status: 'pending' as const };
+  }
+  return flow === 'device_code' &&
+    (!session.device_code || Date.now() < (session.next_poll_at ?? 0))
     ? { status: 'pending' as const, interval_seconds: session.interval_seconds ?? 5 }
     : undefined;
+};
 /** The live consent session, or an immediate answer when none is needed or due. */
 const consentSession = ({ dependencies, row }: GrantRequest, query?: URLSearchParams) => {
   const retained = readCredentialsPayload(dependencies.cipher, row);
@@ -273,7 +278,7 @@ const consentSession = ({ dependencies, row }: GrantRequest, query?: URLSearchPa
     return { answer: { status: 'authorized' as const } };
   }
   const session = liveSession(retained);
-  const pending = devicePollNotDue(row.auth.flow, session);
+  const pending = stillPending(row.auth.flow, session, query);
   return pending ? { answer: pending } : { session };
 };
 /** Poll a device code or exchange a browser callback code, then store the token. */
