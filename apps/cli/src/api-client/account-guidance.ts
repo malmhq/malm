@@ -4,7 +4,12 @@ import type { z } from 'zod';
 import { accountOptionsSchema, defaultProfile } from './account.schema.ts';
 import { shellArgument } from '../presentation.ts';
 import { CliError, type CliErrorCode } from '../errors.ts';
-import { localServerProfile, resolveApiOrigin, resolveOriginSource } from './origin.ts';
+import {
+  localServerProfile,
+  parsedLoopback,
+  resolveApiOrigin,
+  resolveOriginSource,
+} from './origin.ts';
 
 export type AccountOptions = z.infer<typeof accountOptionsSchema>;
 
@@ -73,15 +78,25 @@ export const accountOptionCommand = async (
   options: z.input<typeof accountOptionsSchema>,
   ...args: readonly string[]
 ) => ['malm', ...(await accountOptionArguments(options)), ...args].map(shellArgument).join(' ');
-/** The server flags the person typed: for help and offline commands, which choose no server. */
+/**
+ * The valid server flags the person typed: for help, offline commands and refusals, which
+ * choose no server. An unusable address may hold a password, so it is never repeated.
+ */
 export const typedArguments = (command: Command) => {
   let program = command;
   while (program.parent) {
     program = program.parent;
   }
-  const typed = accountOptionsSchema.safeParse(program.opts()).data;
-  const profile = program.getOptionValueSource('profile') === 'cli' ? typed?.profile : undefined;
-  return originArguments(typed?.apiOrigin, profile, typed?.org);
+  const typed = program.opts();
+  const { apiOrigin, profile, org } = accountOptionsSchema.shape;
+  const address = apiOrigin.safeParse(typed['apiOrigin']).data;
+  return originArguments(
+    address === undefined ? undefined : parsedLoopback(address),
+    program.getOptionValueSource('profile') === 'cli'
+      ? profile.safeParse(typed['profile']).data
+      : undefined,
+    org.safeParse(typed['org']).data,
+  );
 };
 export const typedCommand = (command: Command) =>
   ['malm', ...typedArguments(command)].map(shellArgument).join(' ');

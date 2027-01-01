@@ -6,7 +6,7 @@ import {
 } from '@malm/eval-contracts';
 import type { z } from 'zod';
 import { CliError } from '../../../errors.ts';
-import { accountOptionCommand, loadAccount } from '../../account.ts';
+import { loadAccount } from '../../account.ts';
 import type { accountOptionsSchema } from '../../account.schema.ts';
 import { apiClientError, requestApiJson } from '../../client.ts';
 import { executionIdSchema } from './execution.schema.ts';
@@ -61,14 +61,13 @@ export const publicAddress = async (
 
 /** Ask once, unless `--yes`; a caller that cannot answer a prompt must pass `--yes`. */
 export const confirmPublish = async (
-  options: z.infer<typeof accountOptionsSchema>,
+  malm: string,
   execution: string,
   { yes, interactive }: { yes: boolean | undefined; interactive: boolean },
 ): Promise<void> => {
   if (yes) {
     return;
   }
-  const malm = await accountOptionCommand(options);
   if (!interactive) {
     throw new CliError({
       code: 'PUBLISH_CONFIRMATION_REQUIRED',

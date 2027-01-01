@@ -1,5 +1,5 @@
 import type { Command } from 'commander';
-import { accountOptionCommand } from '../account.ts';
+import { accountOptionCommand, typedCommand } from '../account.ts';
 import { printResult } from '../../presentation.ts';
 import { confirmPublish, publicAddress, setVisibility } from './execution/visibility.ts';
 import type { EvaluationCommandContext } from './command-context.ts';
@@ -15,8 +15,8 @@ export const registerExecutionVisibility = (
     )
     .argument('<execution-id>', 'Execution ID')
     .option('--yes', 'Skip the confirmation prompt')
-    .action(async (execution: string, { yes }: { yes?: boolean }) => {
-      await confirmPublish(account(), execution, {
+    .action(async (execution: string, { yes }: { yes?: boolean }, command: Command) => {
+      await confirmPublish(typedCommand(command), execution, {
         yes,
         interactive: mode() === 'human' && process.stdin.isTTY,
       });

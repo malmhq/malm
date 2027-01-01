@@ -273,6 +273,51 @@ test('printed commands reach the server of the command that printed them (#943)'
   expect(hosted.requests).toStrictEqual([]);
 }, 300_000);
 
+test('a printed command never repeats an unusable address, and keeps the other valid flags', async () => {
+  const password = 'made-up-password';
+  const unusable = ['--api-origin', `https://user:${password}@b.example`, '--profile', 'stage'];
+  // An earlier setup added the Skills here; without them a terminal also shows the Skills hint.
+  for (const folder of ['.agents', '.claude', '.malm']) {
+    await rm(join(scratch, 'project', folder), { recursive: true, force: true });
+  }
+  const cases: [string[], string][] = [
+    [['format', '--check'], 'malm --profile stage eval setup --config <file>'],
+    [['whoam'], 'malm --profile stage whoami'],
+    [['secrets', 'add', '--help'], 'malm --profile stage secrets'],
+    [['eval', 'setup', '--help'], 'malm --profile stage eval execute'],
+    [['eval', 'execute', '--help'], 'malm --profile stage secrets add'],
+    [['sandboxes', 'connect', 'docker'], 'malm --profile stage sandboxes use docker'],
+    [['execution', 'publish', keyId], `malm --profile stage execution publish ${keyId} --yes`],
+  ];
+  const check = ({ stdout, stderr }: Awaited<ReturnType<typeof run>>, printed: string) => {
+    // A terminal message is wrapped and has a bar before each line.
+    const output = `${stdout}${String(stderr)}`.replaceAll(/[\s│]+/gu, ' ');
+    expect.soft(output, printed).not.toContain(password);
+    expect.soft(output, printed).toContain(printed);
+  };
+  for (const [args, printed] of cases) {
+    check(await run('default', ['--json', ...unusable, ...args]), printed);
+  }
+  check(
+    await run('default', [...unusable, 'format', '--check'], { FAKE_TTY: '1' }),
+    'malm --profile stage eval setup --config ./eval.json adds them',
+  );
+
+  // One invalid flag does not drop the valid ones.
+  const server = ['--api-origin', 'https://b.example'];
+  for (const [flag, value] of [
+    ['--org', 'nope'],
+    ['--profile', '!'],
+  ] as const) {
+    expect(await malm('default', [...server, flag, value, 'whoam'])).toMatchObject({
+      error: {
+        code: 'INVALID_ARGUMENTS',
+        details: { next_action: { argv: ['malm', ...server, 'whoami'] } },
+      },
+    });
+  }
+}, 300_000);
+
 test('a reused home keeps its own server after another home signs in elsewhere', async () => {
   await login('test', staging);
   await login('default', hosted);
