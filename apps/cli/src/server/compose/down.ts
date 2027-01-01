@@ -17,6 +17,7 @@ import { composeArgv, composeDirectory, composeFile, composeProject } from './pr
 import { executionContainersSchema } from './down.schema.ts';
 import type { ExecutionContainer } from './down.schema.ts';
 import { assertProjectOwned, composeProcess } from './services.ts';
+import { readComposeEnv } from './settings.ts';
 
 type Run = typeof runProcessType;
 
@@ -87,9 +88,14 @@ const stopProject = async (run: Run, warnings: string[], recorded: boolean): Pro
     }
     return false;
   }
+  const down = ['down', '--volumes', '--remove-orphans'];
+  // Without its values the project file does not parse, so Compose goes by the project's labels.
+  const hasValues = (await readComposeEnv().catch(() => undefined)) !== undefined;
   const stopped = await composeProcess(
     run,
-    await composeArgv('down', '--volumes', '--remove-orphans'),
+    hasValues
+      ? await composeArgv(...down)
+      : ['docker', 'compose', '--project-name', composeProject, ...down],
   );
   if (stopped.code !== 0) {
     const stderr = redactToolOutput(stopped.stderr);

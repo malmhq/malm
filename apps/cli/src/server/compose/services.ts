@@ -3,18 +3,12 @@ import { dirname } from 'node:path';
 import { parseJson } from '@malm/contracts';
 import { createHttpClient } from '@malm/http-client';
 import type { runProcess } from '../process.ts';
-import type { ComposeEnv, ComposeService, ComposeVolume } from './compose.schema.ts';
-import { composeServiceSchema, composeVolumesSchema } from './compose.schema.ts';
-import {
-  composeArgv,
-  composeDirectory,
-  composeDirectoryIn,
-  composeProject,
-  composeSecretKeysFile,
-} from './project.ts';
+import type { ComposeService } from './compose.schema.ts';
+import { composeServiceSchema } from './compose.schema.ts';
+import { composeArgv, composeDirectory, composeProject } from './project.ts';
 import { required, serverError } from '../failures.ts';
 import { CliError } from '../../errors.ts';
-import { serverStateChangedAt } from '../state.ts';
+import { readServerState } from '../state.ts';
 import { readComposeEnv } from './settings.ts';
 
 type Run = typeof runProcess;
@@ -99,86 +93,31 @@ const directoryLabel = 'com.malm.server.directory';
 /** The install's own id: two machines on one Docker can have a home at the same path. */
 const idLabel = 'com.malm.server.id';
 
-/** What this home can show for itself: its values, when it was set up and last recorded a server. */
-type HomeProof = {
-  env: ComposeEnv | undefined;
-  setUpAt: number;
-  recordedAt: number | undefined;
-  hasContainers: boolean;
-};
-
-/** Docker gives a volume's time in whole seconds, from a clock that can be a little behind. */
-const clockToleranceMs = 60_000;
-
-/**
- * A volume without a mark is older than the marks. It is ours beside our containers, or when it was
- * made after this home was set up and before it last recorded a server, and the home has not been
- * moved or copied since.
- */
-const isOurUnmarkedVolume = async (volume: ComposeVolume, proof: HomeProof): Promise<boolean> => {
-  const { env, setUpAt, recordedAt, hasContainers } = proof;
-  if (recordedAt === undefined || hasContainers) {
-    return recordedAt !== undefined;
-  }
-  const createdAt = Date.parse(volume.CreatedAt ?? '');
-  return (
-    env !== undefined &&
-    setUpAt - clockToleranceMs <= createdAt &&
-    createdAt <= recordedAt &&
-    (await isThisComposeDirectory(composeDirectoryIn(env.MALM_HOME)))
+const assertVolumesOwned = async (
+  run: Run,
+  home: { id: string | undefined; hasContainers: boolean },
+): Promise<void> => {
+  const marks = await projectLines(
+    run,
+    ['volume', 'ls'],
+    `{{.Label "${idLabel}"}} {{.Label "${directoryLabel}"}}`,
   );
-};
-
-const isOurVolume = async (volume: ComposeVolume, proof: HomeProof): Promise<boolean> => {
-  const directory = volume.Labels[directoryLabel];
-  if (directory === undefined) {
-    return isOurUnmarkedVolume(volume, proof);
-  }
-  const sameInstall = proof.env
-    ? volume.Labels[idLabel] === proof.env.MALM_CONTROLLER_ID
-    : proof.recordedAt !== undefined;
-  return sameInstall && (await isThisComposeDirectory(directory));
-};
-
-const projectVolumes = async (run: Run): Promise<ComposeVolume[]> => {
-  const names = await projectLines(run, ['volume', 'ls'], '{{.Name}}');
-  if (names.length === 0) {
-    return [];
-  }
-  const inspected = await composeProcess(run, ['docker', 'volume', 'inspect', ...names]);
-  if (inspected.code !== 0) {
-    throw dockerUnavailable();
-  }
-  try {
-    return composeVolumesSchema.parse(parseJson(inspected.stdout));
-  } catch {
-    throw unreadable();
-  }
-};
-
-const assertVolumesOwned = async (run: Run, hasContainers: boolean): Promise<void> => {
-  const volumes = await projectVolumes(run);
-  if (volumes.length === 0) {
-    return;
-  }
-  const proof = {
-    // `down` is the way out of a values file that cannot be read, so that is not an error here.
-    env: await readComposeEnv().catch(() => undefined),
-    // The key file is written once, before the first volume.
-    setUpAt: await stat(composeSecretKeysFile()).then(
-      (file) => file.mtimeMs,
-      () => Infinity,
-    ),
-    recordedAt: await serverStateChangedAt(),
-    hasContainers,
-  };
-  for (const volume of volumes) {
-    if (!(await isOurVolume(volume, proof))) {
+  for (const mark of new Set(marks)) {
+    const id = mark.slice(0, mark.indexOf(' '));
+    const directory = mark.slice(id.length + 1);
+    if (directory === '') {
+      // Older than the marks: only a home with neither containers nor a record is refused.
+      if (!home.hasContainers && (await readServerState()) === undefined) {
+        throw projectInUse(
+          'data volumes, and this MALM_HOME records no server',
+          'Run the command with the MALM_HOME that set that server up',
+        );
+      }
+    } else if (!(await isThisComposeDirectory(directory)) || (home.id ?? id) !== id) {
       throw projectInUse(
-        proof.recordedAt === undefined
-          ? 'data volumes, and this MALM_HOME records no server'
-          : 'data volumes that this MALM_HOME did not create',
-        'Run the command with the MALM_HOME that set that server up',
+        'data volumes that this MALM_HOME did not create',
+        `Run the command with MALM_HOME=${dirname(dirname(directory))}`,
+        { compose_directory: directory },
       );
     }
   }
@@ -187,10 +126,10 @@ const assertVolumesOwned = async (run: Run, hasContainers: boolean): Promise<voi
 /**
  * Refuse a project another `MALM_HOME` set up: `up` would give it new passwords and paths, and
  * `down` would delete its data. Containers name the directory that made them, and volumes carry the
- * mark `claimProject` gave them. A record in this home alone proves nothing: it can outlive its
- * server.
+ * mark `claimProject` gave them. A home that lost its values has no id to compare: it is taken for
+ * the owner by its directory, because `down` is its way out.
  */
-export const assertProjectOwned = async (run: Run): Promise<void> => {
+export const assertProjectOwned = async (run: Run, installId?: string): Promise<void> => {
   const owners = await projectLines(
     run,
     ['ps', '--all'],
@@ -206,7 +145,8 @@ export const assertProjectOwned = async (run: Run): Promise<void> => {
       );
     }
   }
-  await assertVolumesOwned(run, owners.length > 0);
+  const id = installId ?? (await readComposeEnv().catch(() => undefined))?.MALM_CONTROLLER_ID;
+  await assertVolumesOwned(run, { id, hasContainers: owners.length > 0 });
 };
 
 export const notStarted = {
@@ -226,7 +166,6 @@ export const claimProject = async (run: Run, id: string): Promise<void> => {
     await composeProcess(run, await composeArgv('config', '--volumes')),
     notStarted,
   );
-  await assertProjectOwned(run);
   for (const volume of listed.stdout.split('\n').filter(Boolean).sort()) {
     const labels = [
       `com.docker.compose.project=${composeProject}`,
@@ -244,7 +183,7 @@ export const claimProject = async (run: Run, id: string): Promise<void> => {
       ]),
       notStarted,
     );
-    await assertProjectOwned(run);
+    await assertProjectOwned(run, id);
   }
 };
 

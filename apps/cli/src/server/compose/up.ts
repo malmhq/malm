@@ -14,6 +14,7 @@ import { preflight } from './preflight.ts';
 import type { ComposeContext } from './preflight.ts';
 import { composeArgv, composeDirectory } from './project.ts';
 import {
+  assertProjectOwned,
   claimProject,
   composeProcess,
   listComposeServices,
@@ -168,6 +169,9 @@ export const composeUp = async (
   assertValuesPresent(context);
   context.progress('images');
   const env = environmentFor(context, context.install.images);
+  // Another home may have taken the project while this one pulled or built its images. Refused
+  // here, this home keeps no values of its own that would later shut its owner out.
+  await assertProjectOwned(context.run, env.MALM_CONTROLLER_ID);
   await writeComposeProject({
     templateDirectory: context.install.templateDirectory,
     env,
@@ -175,7 +179,6 @@ export const composeUp = async (
     localSignIn: onlyThisMachine(context),
     firstInstall: context.existing === undefined,
   });
-  // Another home may have taken the project while this one pulled or built its images.
   await claimProject(context.run, env.MALM_CONTROLLER_ID);
   await writeServerState(
     recordFor({

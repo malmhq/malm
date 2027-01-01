@@ -4,17 +4,7 @@
  */
 import { execFile } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
-import {
-  cp,
-  mkdir,
-  mkdtemp,
-  readFile,
-  rename,
-  rm,
-  symlink,
-  utimes,
-  writeFile,
-} from 'node:fs/promises';
+import { cp, mkdir, mkdtemp, readFile, rename, rm, symlink, writeFile } from 'node:fs/promises';
 import { tmpdir, userInfo } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -43,7 +33,7 @@ const idle = `{ image: '${image}', init: true, stop_grace_period: 0s, command: [
 const composeFile = `name: malm-server
 # As in the real file, every service holds a value its home generated, so another home replaces it.
 x-own: &own
-  OWN: \${MALM_POSTGRES_MIGRATOR_PASSWORD}
+  OWN: \${MALM_POSTGRES_MIGRATOR_PASSWORD:?}
 services:
   postgresql:
     image: '${image}'
@@ -86,12 +76,13 @@ volumes:
 `;
 
 /**
- * The real Docker, except: HOLD stops `up` after its first check, where a source build spends
- * minutes, and NO_MARK leaves the volumes to Compose, as the CLI did before it marked them.
+ * The real Docker, except: HOLD stops `up` at the command HOLD_AT names, and NO_MARK leaves the volumes to Compose, as the CLI did before it marked them.
  */
 const pausingDocker = `#!/bin/sh
 case "$*" in
-  *OSType*) if [ -n "$HOLD" ]; then touch "$HOLD.waiting"; until [ -e "$HOLD" ]; do sleep 0.1; done; fi ;;
+  "$HOLD_AT"*) if [ -n "$HOLD" ]; then touch "$HOLD.waiting"; until [ -e "$HOLD" ]; do sleep 0.1; done; fi ;;
+esac
+case "$*" in
   "volume create"*) if [ -n "$NO_MARK" ]; then exit 0; fi ;;
 esac
 PATH="$REAL_PATH" exec docker "$@"
@@ -161,7 +152,7 @@ const newProject = () => {
     server: async (home: string, args: string[], env: NodeJS.ProcessEnv = {}) => {
       const chosen = ports.get(home) ?? (await freePort());
       ports.set(home, chosen);
-      const port = args[0] === 'up' ? ['--port', String(chosen)] : [];
+      const port = args[0] === 'up' && args.length === 1 ? ['--port', String(chosen)] : [];
       const { envelope } = await malm(
         { home, project, origin: '', apiKey: null },
         ['server', ...args, ...port],
@@ -225,10 +216,15 @@ describe.skipIf(skip).concurrent('two homes on one Compose project', { timeout: 
     expect(await stored()).toBe('from-b');
   });
 
-  test('of two first installs at once, the one that starts second changes nothing', async () => {
+  test.each([
+    // Where a source build spends minutes: after the first check, before the next.
+    ['while the other still builds', 'info --format {{.OSType}}'],
+    // After every check but the one that follows each `volume create`.
+    ['at the same moment', 'volume create'],
+  ])('of two first installs %s, the late one changes nothing', async (_when, holdAt) => {
     const { project, home, server, store, stored } = newProject();
     const hold = join(scratch, `${project}.hold`);
-    const late = server(home('b'), ['up'], { HOLD: hold });
+    const late = server(home('b'), ['up'], { HOLD: hold, HOLD_AT: holdAt });
     await expect
       .poll(() => readFile(`${hold}.waiting`, 'utf8').catch(() => 'no'), { timeout: 60_000 })
       .toBe('');
@@ -271,10 +267,18 @@ describe.skipIf(skip).concurrent('two homes on one Compose project', { timeout: 
 
   test('another home at the same path, as on a shared remote Docker, is another home', async () => {
     const { project, home, server, store, stored } = newProject();
+    const other = newProject();
     expect(await server(home('a'), ['up'])).toBe('ok');
     await store('from-a');
     const before = await containersOf(project);
     await rename(home('a'), home('elsewhere'));
+    // Nothing recorded here, beside running containers.
+    expect(await server(home('a'), ['up', '--port', String(await freePort())])).toBe(
+      'PROJECT_IN_USE',
+    );
+    expect(await server(home('a'), ['down'])).toBe('ok');
+    // The same with an install of its own, so a record and an id.
+    expect(await other.server(home('a'), ['up'])).toBe('ok');
     expect({
       up: await server(home('a'), ['up']),
       down: await server(home('a'), ['down']),
@@ -288,24 +292,33 @@ describe.skipIf(skip).concurrent('two homes on one Compose project', { timeout: 
     });
   });
 
-  test('a server from before volumes named their owner keeps working for its own home only', async () => {
+  test.each([
+    ['lost', undefined],
+    ['damaged', 'MALM_PORT=3100\nnot a value\n'],
+  ])('down still removes a server whose values file is %s', async (_state, contents) => {
+    const { project, home, server, stored } = newProject();
+    expect(await server(home('a'), ['up'])).toBe('ok');
+    const values = join(home('a'), 'server/compose/malm.env');
+    await rm(values);
+    if (contents !== undefined) {
+      await writeFile(values, contents, { mode: 0o600 });
+    }
+    expect(await server(home('a'), ['down'])).toBe('ok');
+    expect({ containers: await containersOf(project), stored: await stored() }).toStrictEqual({
+      containers: [],
+      stored: 'gone',
+    });
+  });
+
+  test('a server from before volumes named their owner keeps working for its home', async () => {
     const { project, home, server, store, stored } = newProject();
-    const other = newProject();
     expect(await server(home('a'), ['up'], { NO_MARK: '1' })).toBe('ok');
     await store('from-a');
     expect(await server(home('a'), ['up'])).toBe('ok');
     await removeContainers(project);
-    await cp(home('a'), home('copy'), { recursive: true });
-    expect(await server(home('copy'), ['down'])).toBe('PROJECT_IN_USE');
-
-    // A home set up later, for a server of its own, whose record is newer than these volumes.
-    expect(await other.server(home('later'), ['up'])).toBe('ok');
-    const later = new Date(Date.now() + 120_000);
-    await utimes(join(home('later'), 'server/compose/secret-keys.json'), later, later);
-    await utimes(join(home('later'), 'server/state.json'), later, later);
-    expect(await server(home('later'), ['down'])).toBe('PROJECT_IN_USE');
-    expect(await stored()).toBe('from-a');
+    expect(await server(home('b'), ['down'])).toBe('PROJECT_IN_USE');
     expect(await server(home('a'), ['up'])).toBe('ok');
+    expect(await stored()).toBe('from-a');
     expect(await server(home('a'), ['down'])).toBe('ok');
     expect(await stored()).toBe('gone');
   });

@@ -1,9 +1,8 @@
 import { join } from 'node:path';
-import { malmHome, pathIsFile } from '../state.ts';
+import { pathIsFile, serverDirectory } from '../state.ts';
 
 /** Where `up` renders the compose project: one directory, everything the daemon reads. */
-export const composeDirectoryIn = (home: string): string => join(home, 'server', 'compose');
-export const composeDirectory = (): string => composeDirectoryIn(malmHome());
+export const composeDirectory = (): string => join(serverDirectory(), 'compose');
 export const composeFile = (): string => join(composeDirectory(), 'compose.yaml');
 export const composeEnvFile = (): string => join(composeDirectory(), 'malm.env');
 export const composeSecretKeysFile = (): string => join(composeDirectory(), 'secret-keys.json');
