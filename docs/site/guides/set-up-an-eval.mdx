@@ -252,11 +252,11 @@ Use `setup` or a scenario's `preparation.script`:
 | Runs   | every trial, after `source` installs | that scenario's trials, before the task |
 | Use it | to install or change the product     | to prepare the task's workspace         |
 
-- Commands run in each trial, so the same setup always precedes the same task. Use them for an extra install step or a config file the interface needs.
+- Commands run in each trial, except where SlashInfra [starts from a snapshot](/reference/sandboxes#on-a-hosted-provider), so the same setup always precedes the same task. Use them for an extra install step or a config file the interface needs.
 - They run as root in the sandbox and can see the trial's own `trial` secrets under the names in `env`. Never put a secret value in `setup`.
 - On the local Docker sandbox, a setup command or script can't install system packages with `apt-get`, because the container drops the privileges `apt` needs. `npm install -g` and other installs that need no extra privileges work.
 - A non-zero exit stops that trial as a setup failure with its log (`TRIAL_SETUP_FAILED`). It is never graded as a failed task.
-- There is no setup timeout: the sandbox's lifetime is the only limit. Setting up once and copying the result into every trial is not supported yet, so keep `setup` fast.
+- There is no setup timeout: the sandbox's lifetime is the only limit. Except from a SlashInfra snapshot, `setup` runs again in every trial, so keep it fast.
 - Before an execution's first trial, preparation runs the install and these commands once, in a container on the server's machine or in the selected provider's sandbox. A broken install stops the execution with `PREPARATION_INSTALL_FAILED` and the end of the log, before any trial runs.
 
 `setup` without `source` is allowed for a CLI.
@@ -274,11 +274,11 @@ The agent interface under test.
 
 The local server loads a plugin from one of the [plugin sources](#plugin-sources), in the format the agent loads natively. Malm never converts a plugin, and every agent in the eval must support its `format`. Leave `format` out and Malm detects it from the package files; set it when detection is ambiguous.
 
-| `format`                   | Loaded by   | Agent `kind` that supports it |
-| -------------------------- | ----------- | ----------------------------- |
-| `claude`                   | Claude Code | `claude`                      |
-| `codex` or `agent-plugins` | Codex       | `codex`                       |
-| `opencode`                 | OpenCode    | `opencode`                    |
+| `format`                   | Loaded by   | Agent `harness` that supports it |
+| -------------------------- | ----------- | -------------------------------- |
+| `claude`                   | Claude Code | `claude`                         |
+| `codex` or `agent-plugins` | Codex       | `codex`                          |
+| `opencode`                 | OpenCode    | `opencode`                       |
 
 For an OpenCode plugin, set `entry` to the module path inside the package when it has no main export.
 
@@ -461,6 +461,8 @@ Every value a trial needs, by name. Never a raw secret.
 `{ "kind": "env", "from_env": "NAME" }` is only for an agent's model key (`auth.key_env`). The Malm server supplies it, not your shell.
 
 For a CLI or an MCP server, `{ "secret": "..." }` passes a stored token. See [Secrets](/reference/secrets). A plugin eval can't use trial secrets.
+
+The key for `mcp-http` `auth` must be one of these secrets, and the secret's `--destination` must be the origin of `url`. With `{ "kind": "env" }` there, `--dry-run` fails with `EXECUTION_PROFILE_UNAVAILABLE`.
 
 Create each secret before you run the eval, in the web app or your own terminal (`malm secrets add <name> --use trial --destination <product origin>`), never in a chat. An agent that writes `eval.json` for you should run [`malm secrets connect <name>`](/reference/secrets#hand-a-key-to-the-person) for every secret the file names and give you the link. With no Malm server yet, it should tell you that the product needs an account and a key, and give you that command to run once a server is set up.
 

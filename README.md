@@ -64,7 +64,7 @@ malm sandboxes use e2b --secret e2b
 For SlashInfra, run the same two commands with `slashinfra` and `SI_API_KEY` ([steps](docs/site/reference/sandbox-providers/slashinfra.mdx)). Every other hosted provider has its own page in [`docs/site/reference/sandbox-providers/`](docs/site/reference/sandbox-providers).
 
 **Linux:** Ubuntu's apt Node is too old: use [nodejs.org](https://nodejs.org)
-or nvm, and run `sudo apt install libatomic1 docker.io`. Then run
+or nvm, and run `sudo apt install libatomic1 docker.io docker-compose-v2`. Then run
 `sudo usermod -aG docker $USER` and log in again.
 
 The [Quickstart](https://docs.malmhq.com/getting-started) walks through your

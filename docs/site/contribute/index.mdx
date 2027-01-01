@@ -15,6 +15,7 @@ requests are open to everyone.
 | `apps/cli`   | The `malm` command, its bundled Skills and the local server commands |
 | `apps/api`   | Authentication and the product API                                   |
 | `apps/evals` | Eval execution: preparation, trials, evidence, grading and results   |
+| `apps/web`   | The web app                                                          |
 | `packages/`  | Code shared across modules, such as `contracts` and `eval-contracts` |
 | `fixtures/`  | Synthetic inputs for evals and tests                                 |
 | `tests/`     | Tests that cross modules. Unit tests sit next to the code they cover |
@@ -58,8 +59,8 @@ lint of staged files. Run `pnpm format` to fix formatting.
 - Update affected docs in the same pull request, or say why they still apply.
 - Do not include credentials, customer data or eval evidence.
 
-Merging to `main` needs one code-owner review, a squash merge and passing
-`quality`, `api` and `title` checks. The title must be a
+Merging to `main` needs one approving review and passing `quality`, `api` and
+`audit` checks. Squash the pull request. The title must be a
 [Conventional Commit](https://www.conventionalcommits.org/en/v1.0.0/).
 
 The full rules are in

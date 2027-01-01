@@ -14,7 +14,7 @@ for product data and `auth` for Better Auth.
 | Executions               | `executions`, `execution_requests`, `execution_states`                                                                                                         |
 | Trials                   | `attempts`, keyed by `(execution_id, trial_id, attempt)`; there is no separate trials table                                                                    |
 | Grades, reviews, reports | `trial_actions`, `analyses`, `report_timings`                                                                                                                  |
-| Secrets                  | `secrets`                                                                                                                                                      |
+| Secrets                  | `secrets`, `plan_sign_ins`                                                                                                                                     |
 | Sandboxes                | `sandbox_selections`                                                                                                                                           |
 
 ## Organization ownership
@@ -39,12 +39,12 @@ run look the same.
 
 Each process connects with its own role (`apps/api/src/evals/database/tables/roles.ts`):
 
-| Role              | Writes                                                                                   |
-| ----------------- | ---------------------------------------------------------------------------------------- |
-| `malm_api`        | evaluations, uploads, publications, secrets, sandbox selections, executions and requests |
-| `malm_controller` | execution states, attempts, trial actions, analyses                                      |
-| `malm_auth`       | the `auth` schema                                                                        |
-| `malm_operator`   | organizations; reads executions and publications                                         |
+| Role              | Writes                                                                                                                                            |
+| ----------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `malm_api`        | evaluations, uploads, publications, secrets, sandbox selections, executions and requests, and the attempt and trial action rows a request creates |
+| `malm_controller` | execution states and status, attempts, trial actions, analyses, report timings                                                                    |
+| `malm_auth`       | the `auth` schema                                                                                                                                 |
+| `malm_operator`   | organizations; reads executions and publications                                                                                                  |
 
 The controller marks a trial attempt, a preparation, a saved action, a report
 or an analysis as taken with its `controller_id` (or the action's scope) under

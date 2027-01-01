@@ -11,11 +11,11 @@ structure, vocabulary and eval-field lints, `knip` for unused code, and the Pret
 CI runs it in the `quality` job. Run it locally when you change exported types,
 lint, format, TypeScript or build configuration, or dependencies.
 
-A pull request that changes only `docs/site` or Markdown files runs just the docs tests, formatting and vocabulary checks, and skips the black-box flows.
+A pull request that changes only `docs/site` or Markdown files runs just the docs tests, formatting and vocabulary checks, and skips the black-box flows. A pull request that changes only `apps/web` also skips `pnpm check` and `pnpm test`; `web.yml` checks it.
 
 ## Tests
 
-`pnpm test` runs the whole Vitest suite. Build first. It needs no provider keys
+`pnpm test` runs the Vitest suite except the black-box and browser tests. Build first. It needs no provider keys
 or running services, but it calls `python3` and `docker compose`.
 
 Run one file or folder:
@@ -48,22 +48,23 @@ modules are in `tests/`:
 | `tests/sandboxes`  | Sandbox selection                           |
 | `tests/server`     | `malm server` commands                      |
 | `tests/support`    | Shared test fixtures                        |
+| `tests/web`        | The web app against a real API              |
 
 [`tests/README.md`](https://github.com/malmhq/malm/blob/main/tests/README.md)
 maps each core flow to its tests.
 
 ## Acceptance evals
 
-Both evals spend model tokens. Run by hand, they need a Docker setup with 6 GiB of memory.
+Both evals spend model tokens. Run by hand against a local server, they need a Docker setup with 6 GiB of memory.
 CI never runs the canary. It runs Malm on Malm on pull requests labelled `malm-eval` and on
 release candidates.
 
 - **Canary:** committed evals with one trial each, except `claude-cli-slashinfra` (three). Run one by hand against a
   local server, or three of them through the shared sandbox suite. See the
   [canary README](https://github.com/malmhq/malm/tree/main/tests/acceptance/canary).
-- **Malm on Malm:** one eval where Claude Code, Codex and OpenCode each run 17 scenarios
-  against the Malm CLI: product questions, five user stories on real open-source products
-  and four docs-page questions. With a Malm server signed in and the three plan
+- **Malm on Malm:** one eval where Claude Code, Codex and OpenCode each run 16 scenarios
+  against the Malm CLI: product questions, five user stories on real open-source products,
+  a one-prompt setup and two docs-page questions. With a Malm server signed in and the three plan
   logins added:
 
   ```sh

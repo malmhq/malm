@@ -20,9 +20,9 @@ combines one call's output with another call's exit code.
 | No passing call, and missing evidence could change that    | Ungradable |
 | The grading code throws                                    | Error      |
 
-A failed attempt followed by a successful retry passes; both count toward call budgets. An
-`interface-call-count` above `expect.max_calls` fails even with partial coverage; at or below it
-passes only with complete coverage. `call_coverage` covers only the evidence source's scope (for
+A failed attempt followed by a successful retry passes; both count toward call budgets. A
+`call-limit` above its `max_calls` fails even with partial coverage; at or below it passes only
+with complete coverage, and no interface call at all fails. `call_coverage` covers only the evidence source's scope (for
 the CLI, retained [recorder](../evidence/cli-recorder/README.md) invocations), not every process
 in the container.
 
@@ -32,21 +32,22 @@ in the container.
   `--opt value` and `--opt=value` both match. No aliases are guessed, so list every valid form.
   The code is in [`cli/`](cli/).
 - MCP: `match.tool`, optional `match.arguments` (call inputs) and, for plugins, `match.server`.
-  `expect.success`, `expect.output_contains` and `expect.fields` check the result. Text output
+  `expect.success`, `expect.output_contains` and `expect.output` check the result. Text output
   never satisfies a JSON field check. The code is in [`mcp/`](mcp/).
-- `kind: "native-tool"` matches OpenCode custom tools with the same fields, without `match.server`.
-- A field can reference an earlier requirement with
-  `matches: { requirement_id, source, field }`. That requirement must select exactly one call.
+- `kind: "tool"` matches OpenCode custom tools with the same fields, without `match.server`.
+- A value can reference an earlier requirement with
+  `{ "kind": "same-as", "path", "requirement_id", "from", "from_path" }`. That requirement must
+  select exactly one call.
 
 Keep candidate-specific names and flags in the config, never in the grader.
 
 ## Call sequences
 
 ```json
-{ "id": "onboarding", "kind": "call-sequence", "steps": ["init", "setup", "execute", "results"] }
+{ "id": "onboarding", "kind": "sequence", "steps": ["init", "setup", "execute", "results"] }
 ```
 
-`steps` lists at least two distinct CLI, MCP or native-tool requirement IDs from the same
+`steps` lists at least two distinct CLI, MCP or tool requirement IDs from the same
 scenario. The sequence passes when one successful call per step completes before the next starts;
 unrelated calls and retries may come between. It fails only with complete coverage and enough
 ordering evidence, and is otherwise ungradable. Ordering follows the
@@ -63,7 +64,7 @@ reviews cannot pass, and reviewer errors never fall back to self-review. Agent f
 
 ## Trial results and pass rate
 
-A trial is Failed if any requirement fails, else Error, Not graded or Ungradable, and Passed only
-when every requirement passes. Pass rate = passed / all scheduled trials, and unknown until one
+A trial is Failed if any requirement or expectation fails, else Error, Not graded or Ungradable, and
+Passed only when every one passes. Pass rate = passed / all scheduled trials, and unknown until one
 trial has passed or failed; coverage = (passed + failed) / all scheduled trials. A saved execution keeps the configuration it ran with;
 offline regrading writes a new grade revision.

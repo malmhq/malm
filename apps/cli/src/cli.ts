@@ -23,7 +23,7 @@ const createProgram = () =>
     .version(MALM_CLI_VERSION)
     .option(
       '--json',
-      'Print one JSON result; automatic without a terminal. execution show --watch and server logs print progress lines first',
+      'Print one JSON result; automatic without a terminal. execution show --watch, connect --wait and server logs print progress lines first',
     )
     .option(
       '--api-origin <origin>',

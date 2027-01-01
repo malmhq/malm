@@ -1,6 +1,6 @@
 # Runtime images
 
-`malm server up` builds the runtime image bundle with these files.
+The release workflow builds the runtime image bundle with these files.
 
 - `local-runtime-images.ts` builds the bundle and `runtime-images.ts` exports a
   pinned image into it.
