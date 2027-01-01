@@ -364,17 +364,17 @@ class SlashInfraTest(unittest.IsolatedAsyncioTestCase):
 
     async def test_a_start_request_sent_again_runs_the_command_once(self):
         environment = self.environment()
-        runs = self.tmp / 'runs'
+        log = self.tmp / 'ran'
         # Refused before any work, then lost after the command ran to its end, then lost while it runs.
         for failures, pause in [([503], 0), (['late'], 0), (['late', 503, 'late'], 1)]:
-            runs.unlink(missing_ok=True)
+            log.unlink(missing_ok=True)
             self.fake.failures = [('POST', '/bin/bash', status) for status in failures]
             with patch.object(module, 'RETRY_MAX_SEC', 0):
                 result = await environment.exec(
-                    f'echo ran >>{runs}; sleep {pause}; echo out; echo err >&2; exit 7', cwd=str(self.tmp)
+                    f'echo ran >>{log}; sleep {pause}; echo out; echo err >&2; exit 7', cwd=str(self.tmp)
                 )
             self.assertEqual((result.stdout, result.stderr, result.return_code), ('out\n', 'err\n', 7))
-            self.assertEqual((runs.read_text(), self.fake.failures), ('ran\n', []))
+            self.assertEqual((log.read_text(), self.fake.failures), ('ran\n', []))
 
     async def test_output_around_the_inline_limit_is_whole(self):
         environment = self.environment()
@@ -414,9 +414,9 @@ class SlashInfraTest(unittest.IsolatedAsyncioTestCase):
 
     async def test_a_request_cut_at_the_limit_is_sent_again(self):
         self.fake.cut = 2
-        runs = self.tmp / 'runs'
-        result = await self.environment().exec(f'echo ran >>{runs}; echo out', cwd=str(self.tmp))
-        self.assertEqual((result.stdout, result.return_code, runs.read_text()), ('out\n', 0, 'ran\n'))
+        log = self.tmp / 'ran'
+        result = await self.environment().exec(f'echo ran >>{log}; echo out', cwd=str(self.tmp))
+        self.assertEqual((result.stdout, result.return_code, log.read_text()), ('out\n', 0, 'ran\n'))
 
     async def test_a_vm_that_dies_during_the_wait_is_an_error(self):
         environment = self.environment()
