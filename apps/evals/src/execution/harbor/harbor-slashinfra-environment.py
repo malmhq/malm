@@ -4,8 +4,8 @@ The first part, `SlashInfraEnvironment`, knows nothing about Malm so that Harbor
 own SlashInfra class can replace it. It talks to SlashInfra over raw HTTP (no SDK):
 a Dockerfile limited to FROM, COPY, RUN, ENV, WORKDIR and USER is replayed once on a
 build VM and snapshotted, and each trial VM starts from that snapshot. One request may
-last 30 seconds at most, so commands run as background jobs; only the driver's own
-short ones run directly in a single request.
+last 30 seconds at most, so commands run as background jobs that a request starts and
+waits for; only the driver's own short ones run directly.
 
 The second part adds what only Malm needs: the lifetime cap, labels, the `malm`
 agent user, the key-proxy rule for the model host and the sandbox report.
@@ -43,7 +43,8 @@ DEFAULT_API_URL = 'https://api.slashinfra.com'
 DEFAULT_AUTH_URL = 'https://auth.slashinfra.com'
 # SlashInfra refuses a file transfer above 95 MiB; larger ones travel as parts.
 TRANSFER_LIMIT = 95 * 1024 * 1024
-WAIT_SEC = 30  # the longest one request may block
+WAIT_SEC = 20  # SlashInfra ends a request at 30 seconds
+INLINE_LIMIT = 256 * 1024  # SlashInfra cuts a long direct answer; larger output is fetched as files
 STAGING = '/home/user/.harbor-transfer'
 JOB_ROOT = '/tmp'
 JOB_SCRIPTS = '/var/log/jobs'  # where SlashInfra keeps each job's script, readable by every user
@@ -472,12 +473,6 @@ class SlashInfraEnvironment(BaseEnvironment):
             vm=self._vm['origin'], **kwargs,
         )
 
-    async def _job(self, args, *, params=(), body=None, retry=None):
-        query = '?' + '&'.join(f'arg={quote(arg)}' for arg in args) + ''.join(
-            f'&{quote(key)}={quote(value)}' for key, value in params
-        )
-        return await self._vm_request('POST', '/usr/bin/job', query=query, content=body, retry=retry)
-
     async def _run(self, command, *, user, cwd=None, env=None, timeout_sec=None):
         """Run a command as a background job; return (exit code, stdout, stderr)."""
         directory = f'{JOB_ROOT}/harbor-job-{uuid.uuid4().hex}'
@@ -507,33 +502,53 @@ class SlashInfraEnvironment(BaseEnvironment):
             f'{prefix} bash -c \'eval "$(cat)"\' >{quoted}/stdout 2>{quoted}/stderr\n'
             f'echo $? >{quoted}/code.tmp; mv {quoted}/code.tmp {quoted}/code\n'
         )
-        params = []
-        if cwd:
-            params.append(('cwd', cwd))
-        started = await self._job(['-q'], params=params, body=script.encode())
-        job = started.text.strip()
+        # One request starts the job, waits for it and answers with its result. The key makes a
+        # repeat of that request find the same job instead of running the command again.
+        # Only `job --help` in the VM describes --key; SlashInfra's public docs do not.
+        key = posixpath.basename(directory)
+        # Inside `$( )`, bash 5.2 drops some control bytes of a here-document, so it is opened before.
+        begin = f"exec 3<<'{key}'\n{script}{key}\nn=$(/usr/bin/job -q --key {key} <&3 3<&-) || exit"
         deadline = None if timeout_sec is None else time.monotonic() + timeout_sec
+        job = None
         timed_out = False
         while True:
             wait = WAIT_SEC if deadline is None else min(WAIT_SEC, max(1, math.ceil(deadline - time.monotonic())))
-            answer = await self._job(['wait', job], params=[('timeout', str(wait))], retry=True)
-            if (await self._vm_request('GET', f'{directory}/code', ok=(404,))).status_code == 200:
-                break
-            if answer.headers.get('X-Timeout') != '1':
-                break  # the job ended without its code file, e.g. the VM restarted
-            if deadline is not None and time.monotonic() >= deadline:
-                await self._job(['kill', job])
+            # Only the start needs the folder; the command may remove it while it runs.
+            answer = await self._vm_request(
+                'POST', '/bin/bash', query=f'?cwd={quote(cwd)}' if cwd and not job else '', retry=True,
+                content=(
+                    f'{begin}\nexec 2>/dev/null; timeout {wait} /usr/bin/job wait $n >/dev/null; ended=$?\n'
+                    f'cd {quoted} && [ -e code ] || {{ echo $n $ended; exit 0; }}\n'
+                    'set -- $(cat code) $(wc -c <stdout) $(wc -c <stderr); echo $n $ended $*\n'
+                    f'[ $((${{2:-0}} + ${{3:-0}})) -gt {INLINE_LIMIT} ] || cat stdout stderr; exit 0\n'
+                ).encode(),
+            )
+            result, output = [], b''
+            if answer.headers.get('X-Timeout') != '1':  # a busy VM can hold a request until it is cut
+                if answer.headers.get('X-Exit-Code', '0') != '0':
+                    raise settings.ProviderError(f'SlashInfra could not run the command: {answer.text[-500:]}')
+                head, _, output = answer.content.partition(b'\n')
+                job, ended, *result = head.decode().split()
+                if result or ended != '124':
+                    break  # without a result the job ended before its code file, e.g. the VM restarted
+                begin = f'n={job}'
+            if job and deadline is not None and time.monotonic() >= deadline:
+                await self._vm_request('POST', '/usr/bin/job', query=f'?arg=kill&arg={job}')
                 timed_out = True
                 break
-        files = {}
-        for name in ('stdout', 'stderr', 'code'):
-            response = await self._vm_request('GET', f'{directory}/{name}', ok=(404,))
-            files[name] = response.content if response.status_code == 200 else b''
+        if len(result) == 3 and int(result[1]) + int(result[2]) == len(output):
+            size = int(result[1])
+            files = {'code': result[0].encode(), 'stdout': output[:size], 'stderr': output[size:]}
+        else:
+            files = {}
+            for name in ('stdout', 'stderr', 'code'):
+                response = await self._vm_request('GET', f'{directory}/{name}', ok=(404,))
+                files[name] = response.content if response.status_code == 200 else b''
         if files['code'].strip() == b'kept':
             raise settings.ProviderError(
                 'SlashInfra kept the job script, which holds the env values, so the command was not run.'
             )
-        code = 124 if timed_out else int(files['code'].strip() or answer.headers.get('X-Exit-Code', 1))
+        code = 124 if timed_out else int(files['code'].strip() or ended)
         return code, files['stdout'].decode(errors='replace'), files['stderr'].decode(errors='replace')
 
     async def _run_ok(self, command, *, user='root', cwd=None, env=None, timeout_sec=120):
