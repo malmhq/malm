@@ -85,7 +85,8 @@ longer read it and fails.
 
 The Compose project mounts `secret-keys.json` as `SECRET_KEYS_FILE` for the
 API, report publisher and controller. OAuth sign-in needs
-`SECRET_OAUTH_REDIRECT_URI` set to the API's `/v1/secrets/oauth/callback`. The
+`SECRET_OAUTH_REDIRECT_URI` set to the API's `/v1/secrets/oauth/callback`;
+`malm server up` fills it from the server's own address. The
 API accepts a loopback `http://127.0.0.1:<port>` callback only in its local
 mode (`LOCAL_PLAN_SECRETS=1`, which `malm server up` sets), and it registers a native client dynamically
 (RFC 8252) instead of publishing a client metadata document. It accepts an
