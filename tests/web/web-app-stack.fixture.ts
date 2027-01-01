@@ -1,4 +1,5 @@
 import { execFileSync } from 'node:child_process';
+import { createHash, X509Certificate } from 'node:crypto';
 import { readFileSync, existsSync, mkdtempSync, rmSync } from 'node:fs';
 import {
   createServer as createPlainServer,
@@ -59,7 +60,13 @@ const selfSignedCert = (directory: string) => {
       .concat(['-keyout', key, '-out', cert]),
     { stdio: 'ignore' },
   );
-  return { key: readFileSync(key), cert: readFileSync(cert) };
+  const publicKey = new X509Certificate(readFileSync(cert)).publicKey;
+  const spki = publicKey.export({ type: 'spki', format: 'der' });
+  return {
+    key: readFileSync(key),
+    cert: readFileSync(cert),
+    keyHash: createHash('sha256').update(spki).digest('base64'),
+  };
 };
 
 const serveApp = (url: string, response: ServerResponse) => {
@@ -298,7 +305,8 @@ export const startWebAppStack = async ({
     },
   });
   const apiPort = Number(new URL(await servers.publicApi.listen({ host: '127.0.0.1', port })).port);
-  const edge = createServer(selfSignedCert(certDirectory), (from, to) => {
+  const { keyHash, ...certificate } = selfSignedCert(certDirectory);
+  const edge = createServer(certificate, (from, to) => {
     if (from.headers.host?.startsWith('api.')) {
       proxy(apiPort, from, to);
     } else {
@@ -365,7 +373,7 @@ export const startWebAppStack = async ({
 
   /** A page on the app origin, signed in as the user: the session cookie is set for the API host. */
   const signedInPage = async (browser: Browser, email: string) => {
-    const context = await browser.newContext({ ignoreHTTPSErrors: true });
+    const context = await browser.newContext();
     const cookies = (await signInCookie(email)).split('; ').map((pair) => {
       const split = pair.indexOf('=');
       return { name: pair.slice(0, split), value: pair.slice(split + 1), url: apiOrigin };
@@ -436,8 +444,13 @@ export const startWebAppStack = async ({
     },
     admin,
     resetLink,
-    /** Chromium flags that send both hosts to the one HTTPS listener. */
+    /**
+     * Chromium flags that send both hosts to the one HTTPS listener and trust its key. Not
+     * `ignoreHTTPSErrors`: that restarts a request on each certificate error, and Chromium drops
+     * the request after 32, which left pages without their stylesheet.
+     */
     browserArgs: [
+      `--ignore-certificate-errors-spki-list=${keyHash}`,
       `--host-resolver-rules=MAP app.${parent} 127.0.0.1:${String(edgePort)}, MAP api.${parent} 127.0.0.1:${String(edgePort)}`,
     ],
     createMember,

@@ -23,7 +23,7 @@ test.skipIf(!dbUrl)('a new person signs up with the code from their email', asyn
   expect.assert(stack);
   expect.assert(browser);
   const email = `new-${String(Date.now())}@sign-in-test.example`;
-  const context = await browser.newContext({ ignoreHTTPSErrors: true });
+  const context = await browser.newContext();
   const page = await context.newPage();
   // An off-origin redirect is ignored: the person still lands on evaluations.
   await page.goto(`${appOrigin}/sign-in?redirect=//evil.test/x`);
@@ -52,7 +52,7 @@ test.skipIf(!dbUrl)('a deep link signed out comes back after sign-in', async () 
   expect.assert(stack);
   expect.assert(browser);
   const member = await stack.createMember();
-  const context = await browser.newContext({ ignoreHTTPSErrors: true });
+  const context = await browser.newContext();
   const page = await context.newPage();
   await page.goto(`${appOrigin}/executions`);
   await page.waitForURL(`${appOrigin}/sign-in?redirect=%2Fexecutions`);
