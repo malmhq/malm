@@ -10,10 +10,11 @@ import { openCaptureFile } from './files.ts';
 import { reclaimTreeFromRuntime } from '../runtime-directory.ts';
 
 type CheckpointFile = z.infer<typeof checkpointFileSchema>;
+type Grant = (bytes: number, operations: number) => Promise<void>;
 type Transfer = {
   prefix: string;
   staging: string;
-  grant: (bytes: number, operations: number) => Promise<void>;
+  grant: Grant;
 };
 type Request = {
   store: ObjectStore;
@@ -145,6 +146,20 @@ const inTransferSlot = async <T>(transfer: () => Promise<T>) => {
       freeSlots++;
     }
   }
+};
+
+/**
+ * Charge a whole list at once and return the grant for moving it, which asks the database nothing:
+ * a grant for each group of files would wait on the database longer than the copies.
+ */
+export const chargeOnce = async (grant: Grant, files: readonly { bytes: number }[]) => {
+  if (files.length) {
+    await grant(
+      files.reduce((bytes, file) => bytes + file.bytes, 0),
+      files.length,
+    );
+  }
+  return () => Promise.resolve();
 };
 
 /** Every started transfer settles before the first failure is thrown. */
