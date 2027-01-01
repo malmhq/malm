@@ -97,7 +97,6 @@ test('reviews share a machine only within one organization, run and reviewer', a
   expect(first.sandbox.machine).toStrictEqual({
     socket: second.socket,
     reviews_at_once: 4,
-    memory_mb: 4096,
   });
   const others = [
     await joinAs({ review: 3, org: 2 }),

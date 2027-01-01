@@ -7,7 +7,7 @@ import { v4 as randomUUID } from 'uuid';
 import { InvariantError, canonicalJson, toJsonValue } from '@malm/contracts';
 import type { ExecutionControllerConfig } from '../config.schema.ts';
 import { controllerChildEnvironment } from '../control.ts';
-import { reviewMachineSize } from './bound.ts';
+import { machineReviewBound } from './bound.ts';
 import { prepareProviderReview, startProviderReview, stopProviderReviews } from './provider.ts';
 
 /** How long a machine without a review stays open for the run's next one. */
@@ -149,7 +149,7 @@ export const joinReviewMachine = async (input: ReviewInput) => {
     // Checked for each review, so a sandbox choice or key the organization took back stops it.
     const { sandbox, cleanup } = await prepareProviderReview({ ...input, sessionId: machine.id });
     return {
-      sandbox: { ...sandbox, machine: { socket, ...reviewMachineSize } },
+      sandbox: { ...sandbox, machine: { socket, reviews_at_once: machineReviewBound } },
       cleanup: async () => {
         leave();
         await cleanup();

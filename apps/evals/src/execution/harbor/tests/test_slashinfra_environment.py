@@ -21,7 +21,6 @@ from threading import Thread
 from unittest.mock import patch
 from urllib.parse import parse_qs, unquote, urlsplit
 
-import httpx
 from harbor.models.task.config import EnvironmentConfig, NetworkMode, NetworkPolicy
 from harbor.models.trial.paths import TrialPaths
 
@@ -568,11 +567,6 @@ class SlashInfraTest(unittest.IsolatedAsyncioTestCase):
             await environment._create_vm(snapshot=None, labels={}, ttl_sec=60, egress=None, injections=[])
         self.assertGreater(self.fake.creates, 2)
         self.assertEqual(self.fake.created, [])
-
-    async def test_a_plan_that_refuses_the_size_is_a_provider_error_of_its_own(self):
-        response = httpx.Response(403, json={'code': 'size_not_allowed'})
-        with self.assertRaisesRegex(settings.ProviderSizeNotAllowed, 'size_not_allowed'):
-            module._fail(response)
 
     async def start_with_install(self, install, snapshots_full=False, stored=(), limit=None):
         """A cold start of a task whose Dockerfile carries `install` as its candidate install."""

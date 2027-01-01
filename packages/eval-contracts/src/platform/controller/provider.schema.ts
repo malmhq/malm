@@ -50,7 +50,6 @@ export const providerReviewSandboxSchema = providerSandboxSettingsSchema
         // The longest path a Linux unix socket takes.
         socket: z.string().startsWith('/').max(107),
         reviews_at_once: z.number().int().positive(),
-        memory_mb: z.number().int().positive(),
       })
       .strict()
       .optional(),

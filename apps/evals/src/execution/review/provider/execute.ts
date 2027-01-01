@@ -70,10 +70,7 @@ const adapterRequest = async (
     ...(input.planLogin ? { plan_login_file: input.planLogin } : {}),
     session_id: options.provider.session_id,
     ...(options.provider.machine
-      ? {
-          reviews_at_once: options.provider.machine.reviews_at_once,
-          memory_mb: options.provider.machine.memory_mb,
-        }
+      ? { reviews_at_once: options.provider.machine.reviews_at_once }
       : {}),
     directory: options.scratch,
     snapshot: input.snapshot,

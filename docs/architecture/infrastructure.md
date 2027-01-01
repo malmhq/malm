@@ -152,8 +152,7 @@ child asks that helper over a private socket. An analysis has a sandbox of its o
 - The sandbox opens with the first review and closes 10 seconds after the last
   one. Once half its lifetime has passed it takes no new review, and the next
   review opens another one.
-- It has 4096 MB and runs up to four reviews at once. If the provider's plan
-  refuses that size, it has 2048 MB and runs two.
+- It has 2048 MB and runs up to four reviews at once.
 - Each review is a new reviewer process as a user without privileges, with its
   own folder and its own mount, process and IPC namespaces. It cannot see
   another review's evidence, login, output or processes. When it ends, all its

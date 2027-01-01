@@ -59,7 +59,6 @@ const openMachine = async ({ atOnce = 4, lifetime = 3600, environment = {} }: Op
     return {
       opened: named('open'),
       closed: named('close'),
-      memory: lines.filter((line) => line.startsWith('open')).map((line) => line.split(' ')[2]),
     };
   };
   const inSandbox = async (script: string) => {
@@ -132,7 +131,7 @@ const openMachine = async ({ atOnce = 4, lifetime = 3600, environment = {} }: Op
           labels: { 'malm.io/room-wait': 'none' },
           key_file: join(root, 'key'),
           session_id: randomUUID(),
-          ...(own ? {} : { machine: { socket, reviews_at_once: atOnce, memory_mb: 4096 } }),
+          ...(own ? {} : { machine: { socket, reviews_at_once: atOnce } }),
         },
       },
     );
@@ -298,27 +297,6 @@ test.skipIf(!harborPython)(
     const { opened, closed } = await machine.sandboxes();
     expect(opened).toHaveLength(2);
     expect(closed).toStrictEqual(opened.slice(0, 1));
-  },
-);
-
-test.skipIf(!harborPython)(
-  'a plan that allows only small sandboxes gets one that takes two reviews at once',
-  async () => {
-    const machine = await openMachine({ environment: { MALM_FAKE_LARGEST_MB: '2048' } });
-    const reviews = [1, 2, 3].map(() =>
-      machine.review('touch /review/ready; until [ -e /review/go ]; do sleep 0.1; done; echo done'),
-    );
-    const ready = 'ls /tmp/malm-reviews/*/review/ready | wc -l';
-    await machine.until(`[ $(${ready}) = 2 ] && echo two`);
-    await delay(3000);
-    expect(await machine.inSandbox(ready)).toStrictEqual('2');
-    await machine.inSandbox(
-      `until [ -z "$(ls -d /tmp/malm-reviews/*-*)" ]; do for room in /tmp/malm-reviews/*-*/review; do touch $room/go; done; sleep 0.2; done 2>/dev/null`,
-    );
-    for (const result of await Promise.all(reviews)) {
-      expect(result).toMatchObject({ status: 'completed', output: 'done\n' });
-    }
-    expect((await machine.sandboxes()).memory).toStrictEqual(['2048']);
   },
 );
 

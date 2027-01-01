@@ -139,10 +139,6 @@ class ProviderQuotaExceeded(ProviderError):
     code = 'SANDBOX_PROVIDER_QUOTA_EXCEEDED'
 
 
-class ProviderSizeNotAllowed(ProviderError):
-    """The plan does not allow a sandbox this large; a smaller one may open."""
-
-
 class ProviderSdkMissing(ProviderError):
     code = 'SANDBOX_PROVIDER_SDK_MISSING'
 

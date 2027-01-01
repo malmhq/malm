@@ -114,9 +114,6 @@ def assert_environment(environment):
             raise ValueError('The reviewer environment names an unusable variable.')
 
 
-# What a provider plan that refuses larger sandboxes still gives, and the reviews that fit in it.
-SMALL_MEMORY_MB = 2048
-SMALL_REVIEWS_AT_ONCE = 2
 ROOMS = '/tmp/malm-reviews'
 PLAN_LOGIN_TARGET = '/run/malm-plan/login'
 # Longest wait for the sandbox to answer a trivial command before it counts as lost.
@@ -221,20 +218,7 @@ class Machine:
 
     @classmethod
     async def open(cls, request):
-        """The caller's size, or the small one where the provider's plan does not allow that."""
         module, settings = load_environment_module(request['sandbox_provider'])
-        memory_mb = request.get('memory_mb', SMALL_MEMORY_MB)
-        reviews_at_once = request.get('reviews_at_once', 1)
-        try:
-            return await cls._open(module, settings, request, memory_mb, reviews_at_once)
-        except Exception as error:
-            if memory_mb <= SMALL_MEMORY_MB or not isinstance(error, settings.ProviderSizeNotAllowed):
-                raise
-        reviews_at_once = min(reviews_at_once, SMALL_REVIEWS_AT_ONCE)
-        return await cls._open(module, settings, request, SMALL_MEMORY_MB, reviews_at_once)
-
-    @classmethod
-    async def _open(cls, module, settings, request, memory_mb, reviews_at_once):
         from harbor.models.task.config import EnvironmentConfig
         from harbor.models.trial.paths import TrialPaths
 
@@ -247,10 +231,10 @@ class Machine:
         write_definition(definition, request['dockerfile'], request['files'])
         paths = TrialPaths(Path(home.name) / 'harbor')
         paths.mkdir()
-        # A template is named after its definition and memory, so another reviewer kind's or
-        # size's template is never reused for this one.
+        # A template is named after its definition, so another reviewer kind's template is
+        # never reused for this one.
         definition_digest = hashlib.sha256(
-            f'{memory_mb}{request["dockerfile"]}{json.dumps(request["files"], sort_keys=True)}'.encode()
+            (request['dockerfile'] + json.dumps(request['files'], sort_keys=True)).encode()
         ).hexdigest()[:12]
         room_wait, settings.ROOM_WAIT_LIMIT_SEC = (
             settings.ROOM_WAIT_LIMIT_SEC,
@@ -263,7 +247,7 @@ class Machine:
                 session_id=request['session_id'],
                 trial_paths=paths,
                 task_env_config=EnvironmentConfig(
-                    docker_image=None, cpus=2, memory_mb=memory_mb, workdir='/review'
+                    docker_image=None, cpus=2, memory_mb=2048, workdir='/review'
                 ),
                 malm_provider=provider,
             )
@@ -272,7 +256,7 @@ class Machine:
         machine = cls(environment, home)
         try:
             await environment.start(force_build=False)
-            await machine._prepare(reviews_at_once)
+            await machine._prepare(request.get('reviews_at_once', 1))
         except BaseException:
             await machine.close()
             raise
