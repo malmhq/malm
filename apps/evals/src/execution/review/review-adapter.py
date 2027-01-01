@@ -8,14 +8,13 @@ import signal
 import sys
 import types
 from pathlib import Path
-from typing import Literal
 
 
 class LazyLitellm(types.ModuleType):
     """Stands in for litellm, which is slow to import, until rewardkit prices a review."""
 
-    # rewardkit reads only this while it is imported; a test compares it with litellm's own list.
-    REASONING_EFFORT = Literal['none', 'minimal', 'low', 'medium', 'high', 'xhigh', 'max']
+    # rewardkit reads only this while it is imported, to type LLMJudge, which Malm never uses.
+    REASONING_EFFORT = str
 
     def __getattr__(self, name):
         if name.startswith('__'):

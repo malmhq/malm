@@ -33,23 +33,13 @@ const inReviewer = async (script: string) => {
   ]);
   return parseJson(stdout);
 };
-const loadAdapter = `import json, runpy, sys, typing
-adapter = runpy.run_path('/adapter.py')
+const loadAdapter = `import json, runpy, sys
+runpy.run_path('/adapter.py')
 loaded = lambda: any(name.startswith('litellm.') for name in sys.modules)
 `;
 
 test.skipIf(!image)('the adapter starts without loading litellm', async () => {
   expect(await inReviewer(`${loadAdapter}print(json.dumps(loaded()))`)).toBe(false);
-});
-
-test.skipIf(!image)('the adapter copies the effort names of the installed litellm', async () => {
-  const names = await inReviewer(`${loadAdapter}copied = adapter['LazyLitellm'].REASONING_EFFORT
-del sys.modules['litellm']
-import litellm
-print(json.dumps([typing.get_args(names) for names in (copied, litellm.REASONING_EFFORT)]))`);
-  expect.assert(Array.isArray(names));
-  expect(names[0]).toContain('medium');
-  expect(names[0]).toStrictEqual(names[1]);
 });
 
 test.skipIf(!image)('a review whose agent reports no cost still gets the estimate', async () => {
