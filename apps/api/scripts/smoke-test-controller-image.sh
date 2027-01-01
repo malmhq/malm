@@ -53,6 +53,17 @@ echo "Checking Harbor's Python environment..." >&2
 run /opt/malm/runtime/harbor-0.22.0/.venv/bin/python -c 'import harbor'
 echo "  harbor imported"
 
+echo "Checking the standard library's bytecode..." >&2
+# `-v` names the file each module's code came from; a .py there was compiled at this start.
+loaded=$(docker run --rm --user 2000:2000 --entrypoint /opt/malm/runtime/harbor-0.22.0/.venv/bin/python \
+  "$image" -v -c 'import asyncio, email, json' 2>&1 | grep "^# code object from '\{0,1\}/usr/local/lib/")
+if grep -q '\.py$' <<<"$loaded"; then
+  echo "error: Python compiles its standard library at every start:" >&2
+  grep '\.py$' <<<"$loaded" | head -5 >&2
+  exit 1
+fi
+echo "  $(wc -l <<<"$loaded" | tr -d ' ') standard library modules loaded from bytecode"
+
 echo "Checking the malm-runtime identity..." >&2
 runtime_uid=$(run /usr/bin/id -u malm-runtime)
 runtime_gid=$(run /usr/bin/id -g malm-runtime)
