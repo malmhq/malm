@@ -104,6 +104,17 @@ describe.skipIf(!dbUrl)('the return needs the browser that left', () => {
     expect(await stored()).toMatchObject({ check_status: 'not-checked' });
   });
 
+  test('an old return in another browser does not end a newer sign-in of the same secret', async () => {
+    const { link, authorize } = await startSignIn('newer');
+    const cookie = await signIn('admin');
+    const old = await approve(link, cookie);
+    const newer = await authorize();
+    expect(answer(await open(old, { cookie: await signIn('colleague') }))).toStrictEqual(
+      notCompleted,
+    );
+    expect(answer(await open(newer.authorization_url ?? '', { cookie }))).toStrictEqual(authorized);
+  });
+
   test('a state made for another admin, in their own browser, does not finish the sign-in', async () => {
     const { link, stored } = await startSignIn('saved-person');
     const { database, people, provider } = fixture();

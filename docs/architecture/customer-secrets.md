@@ -53,7 +53,8 @@ session; without one it goes to sign-in and back. Only then does it go on to the
 provider, with a state bound to that session. The callback checks the person, the
 session and the admin role again before it uses the code. Opening the link in
 another browser changes nothing. A callback from another browser ends the pending
-sign-in, so `authorize` must run again. A sign-in expires after 10 minutes.
+sign-in its valid state belongs to, so `authorize` must run again. A sign-in
+expires after 10 minutes.
 
 Request traces never hold a query string (`observability/instrument.ts`), because
 a callback's query carries its code and state.
