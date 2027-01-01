@@ -75,18 +75,18 @@ describe.skipIf(!dbUrl)('files move without a database transaction for each one'
   });
 
   /** The real store, noting whether a transaction is open when a file starts to move. */
-  const watched = (onTransfer: () => unknown = () => undefined): ObjectStore => {
-    const moving = async <T>(work: () => Promise<T>) => {
+  const watched = (onTransfer: (key: string) => unknown = () => undefined): ObjectStore => {
+    const moving = async <T>({ key }: { key: string }, work: () => Promise<T>) => {
       seen.openDuringTransfer = Math.max(seen.openDuringTransfer, seen.open);
-      await onTransfer();
+      await onTransfer(key);
       return work();
     };
     return {
       ...s3.store,
-      readVerified: (...input) => moving(() => s3.store.readVerified(...input)),
-      verify: (...input) => moving(() => s3.store.verify(...input)),
-      writeStaging: (...input) => moving(() => s3.store.writeStaging(...input)),
-      seal: (...input) => moving(() => s3.store.seal(...input)),
+      readVerified: (...input) => moving(input[0], () => s3.store.readVerified(...input)),
+      verify: (...input) => moving(input[0], () => s3.store.verify(...input)),
+      writeStaging: (...input) => moving(input[0], () => s3.store.writeStaging(...input)),
+      seal: (...input) => moving(input[0], () => s3.store.seal(...input)),
     };
   };
   const counted = async (work: () => Promise<unknown>) => {
@@ -132,26 +132,34 @@ describe.skipIf(!dbUrl)('files move without a database transaction for each one'
     expect(count).toStrictEqual({ transactions: 4, openDuringTransfer: 0 });
   });
 
-  test('a controller that lost the report while staging cannot commit it', async () => {
+  // Two trials have six files to copy.
+  test.each([
+    { when: 'before the files are copied', copied: 0, staged: false },
+    { when: 'in the middle of the file copy', copied: 4, staged: true },
+  ])('a controller that lost the report $when cannot commit it', async ({ copied, staged }) => {
     let execution = '';
-    const other = randomUUID();
+    const progress = { copies: 0, taken: false, staged: false };
     await expect(
       finish(2, async (input) => {
         execution = input.summary.execution_id;
-        let taken = false;
         await stageEvidence(
           input,
-          watched(async () => {
-            if (!taken) {
-              taken = true;
+          watched(async (key) => {
+            progress.copies += Number(key.includes('/objects/'));
+            if (!progress.taken && progress.copies >= copied) {
+              progress.taken = true;
               await database.admin.execute(sql`UPDATE malm.execution_states
-                SET action=jsonb_set(action,'{scope,controller_id}',to_jsonb(${other}::text))
+                SET action=jsonb_set(action,'{scope,controller_id}',to_jsonb(${randomUUID()}::text))
                 WHERE execution_id=${execution}::uuid`);
             }
           }),
         );
+        progress.staged = true;
       }),
     ).rejects.toMatchObject({ code: 'EXECUTION_ACTION_STALE' });
+    // A loss during the copy is only noticed by the commit, after every file is staged.
+    expect(progress).toMatchObject({ taken: true, staged });
+    expect(progress.copies > copied).toBe(staged);
     const { rows } = await database.admin.execute(sql`SELECT e.status,s.result_head
       FROM malm.executions e JOIN malm.execution_states s ON s.execution_id=e.id
       WHERE e.id=${execution}::uuid`);

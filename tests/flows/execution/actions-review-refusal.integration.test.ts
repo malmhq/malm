@@ -294,7 +294,10 @@ describe.skipIf(!dbUrl)('automatic reviews the provider or a trial holds back', 
     await tryAgain();
     clock.mockRestore();
     expect(failWhenFull()).toStrictEqual([true, true, true, true, true, false]);
-    expect(uploadControllerSavedFiles).toHaveBeenCalled();
+    const uploaded = vi
+      .mocked(uploadControllerSavedFiles)
+      .mock.calls.map(([, { files }]) => files.map(({ path }) => path));
+    expect(uploaded).toStrictEqual([[`grades/${trial.trial_id}/${gradeId}.json`]]);
     await suite.admin.execute(
       sql`DELETE FROM malm.trial_actions WHERE execution_id=${execution}::uuid`,
     );
