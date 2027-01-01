@@ -9,6 +9,7 @@ import base64
 import hashlib
 import json
 import os
+import signal
 import subprocess
 import sys
 import tempfile
@@ -36,7 +37,6 @@ spec = spec_from_file_location(
 module = module_from_spec(spec)
 spec.loader.exec_module(module)
 
-WAIT_CAP_SEC = 0.5
 SHIMS = {
     'sudo': 'echo "$*" >>"$(dirname "$0")/sudo.log"\n'
     'while :; do case "$1" in -u) shift 2;; -H|-E) shift;; *) break;; esac; done\n'
@@ -47,6 +47,18 @@ SHIMS = {
     '"$@"; code=$?; chmod u+w "$d"; exit $code\n',
     'chown': 'exit 0\n',
     'useradd': 'exit 0\n',
+    # Like SlashInfra: a job outlives its request, keeps its script in a file and has one number per key.
+    'job': 'cd "$JOB_STATE"\n'
+    'if [ "$1" = wait ]; then until [ -e "$2.code" ]; do sleep 0.02; done; exit "$(cat "$2.code")"; fi\n'
+    'until mkdir lock 2>/dev/null; do sleep 0.01; done\n'
+    'if [ ! -e "$3.key" ]; then\n'
+    '  n=$(($(cat next 2>/dev/null || echo 0) + 1)); echo $n >next; echo $n >"$3.key"; cat >"$JOB_SCRIPTS/$n.sh"\n'
+    '  set -m; (cd "$OLDPWD"; bash "$JOB_SCRIPTS/$n.sh"; echo $? >"$JOB_STATE/$n.code") >/dev/null 2>&1 & echo $! >$n.pid\n'
+    'fi\n'
+    'rmdir lock; cat "$3.key"\n',
+    # A wait ends after half a second, whatever the driver asked for.
+    'timeout': 'echo "$1" >>"$JOB_STATE/waits"; shift; "$@" & i=0\n'
+    'while kill -0 $! 2>/dev/null; do i=$((i + 1)); [ $i -lt 25 ] || { kill $!; exit 124; }; sleep 0.02; done; wait $!\n',
 }
 
 
@@ -59,12 +71,11 @@ class Fake(ThreadingHTTPServer):
         self.created = []
         self.requests = []
         self.token_requests = []
-        self.waits = []
         self.transfers = []
-        self.jobs = []
         self.job_scripts = None  # the directory that holds each job's script file
         self.direct = []  # the scripts run in one request
         self.direct_timeout = False
+        self.cut = 0  # cut this many job requests at SlashInfra's own limit
         self.full = False
         self.full_times = 0  # refuse this many creates, then have room
         self.creates = 0
@@ -73,8 +84,16 @@ class Fake(ThreadingHTTPServer):
         self.snapshot_limit = None  # refuse a capture once this many are stored
         self.root = None  # stands in for the VM's /opt/malm and /workspace
         self.captures = []  # the body of each snapshot create
-        self.failures = []  # (method, path part, status); status None drops the connection
+        self.failures = []  # (method, path part, status); None drops the connection, 'late' after the work
         self.origin = f'http://127.0.0.1:{self.server_address[1]}'
+
+    def state(self, name):
+        path = self.shims / 'state' / name
+        return path.read_text().split() if path.exists() else []
+
+    @property
+    def jobs(self):
+        return int((self.state('next') or [0])[0])
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -118,7 +137,9 @@ class Handler(BaseHTTPRequestHandler):
             method, part, status = failure
             if method == self.command and part in self.path:
                 server.failures.remove(failure)
-                if status is None:
+                if status == 'late':
+                    self.shell(query, body, lost=True)
+                if status in (None, 'late'):
                     self.close_connection = True
                     return None
                 return self.reply(status, {'code': 'svm_unreachable'}, {'Retry-After': '0'})
@@ -204,38 +225,33 @@ class Handler(BaseHTTPRequestHandler):
         return self.reply(200, vm)
 
     def job(self, query, body):
-        server = self.server
         args = query['arg']
-        if args[0] == '-q':
-            # COPYFILE_DISABLE keeps macOS tar from adding `._*` files.
-            env = {**os.environ, 'PATH': f'{server.shims}:{os.environ["PATH"]}', 'COPYFILE_DISABLE': '1'}
-            env.update(item.split('=', 1) for item in query.get('env', []))
-            # Like SlashInfra, keep the script in a file and run that file.
-            script = server.job_scripts / f'{len(server.jobs) + 1}.sh'
-            script.write_bytes(body)
-            process = subprocess.Popen(['bash', str(script)], env=env, cwd=(query.get('cwd') or [None])[0])
-            server.jobs.append(process)
-            return self.reply(200, str(len(server.jobs)).encode())
-        process = server.jobs[int(args[1]) - 1]
-        if args[0] == 'kill':
-            process.kill()
-            return self.reply(200)
-        server.waits.append(query['timeout'][0])
-        try:
-            code = process.wait(timeout=min(float(query['timeout'][0]), WAIT_CAP_SEC))
-        except subprocess.TimeoutExpired:
-            return self.reply(200, headers={'X-Timeout': '1', 'X-Exit-Code': '124'})
-        return self.reply(200, headers={'X-Exit-Code': str(code)})
+        assert args[0] == 'kill', args
+        os.killpg(int(self.server.state(f'{args[1]}.pid')[0]), signal.SIGKILL)
+        return self.reply(200)
 
-    def shell(self, query, body):
+    def shell(self, query, body, lost=False):
         # The direct exec: stderr arrives with stdout, and a command over the limit is killed.
         server = self.server
-        assert query == {'user': ['root']}, query
-        server.direct.append(body.decode())
+        root = query.pop('user', None)
+        cwd = query.pop('cwd', [None])[0]
+        assert root in (None, ['root']) and not query, query
+        if root:
+            server.direct.append(body.decode())
         if server.direct_timeout:
             return self.reply(200, headers={'X-Timeout': '1', 'X-Exit-Code': '124'})
-        env = {**os.environ, 'PATH': f'{server.shims}:{os.environ["PATH"]}'}
-        done = subprocess.run(['bash', '-c', body.decode()], env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+        body = body.replace(b'/usr/bin/job', f'{server.shims}/job'.encode())
+        # COPYFILE_DISABLE keeps macOS tar from adding `._*` files.
+        env = {
+            **os.environ, 'PATH': f'{server.shims}:{os.environ["PATH"]}', 'COPYFILE_DISABLE': '1',
+            'JOB_STATE': str(server.shims / 'state'), 'JOB_SCRIPTS': str(server.job_scripts),
+        }
+        done = subprocess.run(['bash'], input=body, env=env, cwd=cwd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+        if lost:
+            return None
+        if not root and server.cut:
+            server.cut -= 1
+            return self.reply(200, headers={'X-Timeout': '1', 'X-Exit-Code': '124'})
         return self.reply(200, done.stdout, {'X-Exit-Code': str(done.returncode)})
 
     def file(self, path, body):
@@ -259,7 +275,7 @@ class SlashInfraTest(unittest.IsolatedAsyncioTestCase):
     def setUp(self):
         self.tmp = Path(tempfile.mkdtemp())
         shims = self.tmp / 'shims'
-        shims.mkdir()
+        (shims / 'state').mkdir(parents=True)
         for name, text in SHIMS.items():
             (shims / name).write_text('#!/bin/bash\n' + text)
             (shims / name).chmod(0o755)
@@ -312,8 +328,8 @@ class SlashInfraTest(unittest.IsolatedAsyncioTestCase):
         self.assertEqual((result.stdout, result.stderr, result.return_code), ('out s3cr3t value 1\n', 'err\n', 7))
         # Env values can be credentials: none may appear in a URL the provider logs.
         self.assertFalse([path for _, path, _ in self.fake.requests if 's3cr3t' in path or 's3cr3t' in unquote(path)])
-        self.assertGreaterEqual(len(self.fake.waits), 2)
-        self.assertEqual(set(self.fake.waits), {'30'})
+        self.assertGreaterEqual(len(self.fake.state('waits')), 2)
+        self.assertEqual(set(self.fake.state('waits')), {'20'})
 
     async def test_exec_keeps_the_command_and_env_out_of_sudo(self):
         # sudo copies its arguments into SUDO_COMMAND, which a plain `env` in the agent prints.
@@ -345,6 +361,83 @@ class SlashInfraTest(unittest.IsolatedAsyncioTestCase):
             with self.assertRaisesRegex(settings.ProviderError, 'was not run'):
                 await environment.exec(f'touch {marker}', cwd=str(self.tmp))
         self.assertFalse(marker.exists())
+
+    async def test_a_start_request_sent_again_runs_the_command_once(self):
+        environment = self.environment()
+        runs = self.tmp / 'runs'
+        # Refused before any work, then lost after the command ran to its end, then lost while it runs.
+        for failures, pause in [([503], 0), (['late'], 0), (['late', 503, 'late'], 1)]:
+            runs.unlink(missing_ok=True)
+            self.fake.failures = [('POST', '/bin/bash', status) for status in failures]
+            with patch.object(module, 'RETRY_MAX_SEC', 0):
+                result = await environment.exec(
+                    f'echo ran >>{runs}; sleep {pause}; echo out; echo err >&2; exit 7', cwd=str(self.tmp)
+                )
+            self.assertEqual((result.stdout, result.stderr, result.return_code), ('out\n', 'err\n', 7))
+            self.assertEqual((runs.read_text(), self.fake.failures), ('ran\n', []))
+
+    async def test_output_around_the_inline_limit_is_whole(self):
+        environment = self.environment()
+        for size, fetched in [(module.INLINE_LIMIT - 4, False), (module.INLINE_LIMIT - 3, True)]:
+            self.fake.requests.clear()
+            result = await environment.exec(
+                f"head -c {size} /dev/zero | tr '\\0' x; echo err >&2; exit 3", cwd=str(self.tmp)
+            )
+            self.assertEqual(
+                (result.stdout == 'x' * size, result.stderr, result.return_code), (True, 'err\n', 3)
+            )
+            self.assertEqual(any(path.endswith('/stdout') for _, path, _ in self.fake.requests), fetched)
+
+    async def test_output_that_is_not_utf8_keeps_stdout_and_stderr_apart(self):
+        result = await self.environment().exec(
+            "printf 'a\\377\\n\\303'; printf '\\251b' >&2", cwd=str(self.tmp)
+        )
+        self.assertEqual((result.stdout, result.stderr), ('a\ufffd\n\ufffd', '\ufffdb'))
+
+    async def test_a_secret_in_the_output_is_in_no_url_or_log(self):
+        environment = self.environment()
+        with self.assertLogs(level='DEBUG') as logs:
+            result = await environment.exec('echo $TOKEN', cwd=str(self.tmp), env={'TOKEN': 's3cr3t'})
+        self.assertEqual(result.stdout, 's3cr3t\n')
+        self.assertNotIn('s3cr3t', '\n'.join(logs.output))
+        self.assertFalse([path for _, path, _ in self.fake.requests if 's3cr3t' in path])
+        self.assertNotIn('s3cr3t', (self.tmp / 'shims/sudo.log').read_text())
+
+    async def test_a_timeout_ends_the_command_and_keeps_its_output(self):
+        marker = self.tmp / 'finished'
+        result = await self.environment().exec(
+            f'echo early; sleep 3; touch {marker}', cwd=str(self.tmp), timeout_sec=1
+        )
+        self.assertEqual((result.stdout, result.return_code), ('early\n', 124))
+        await asyncio.sleep(2.5)
+        self.assertFalse(marker.exists())
+
+    async def test_a_request_cut_at_the_limit_is_sent_again(self):
+        self.fake.cut = 2
+        runs = self.tmp / 'runs'
+        result = await self.environment().exec(f'echo ran >>{runs}; echo out', cwd=str(self.tmp))
+        self.assertEqual((result.stdout, result.return_code, runs.read_text()), ('out\n', 0, 'ran\n'))
+
+    async def test_a_vm_that_dies_during_the_wait_is_an_error(self):
+        environment = self.environment()
+        running = asyncio.create_task(environment.exec('sleep 2', cwd=str(self.tmp)))
+        await asyncio.sleep(0.2)
+        self.fake.failures = [('POST', '/bin/bash', 404)]
+        with self.assertRaisesRegex(settings.ProviderError, 'answered 404'):
+            await running
+
+    async def test_a_cancelled_command_ends_at_once_and_its_vm_is_deleted(self):
+        environment = self.environment()
+        self.fake.vms['vm1'] = {'id': 'vm1', 'labels': {}}
+        running = asyncio.create_task(environment.exec('sleep 2', cwd=str(self.tmp)))
+        await asyncio.sleep(0.2)
+        started = time.monotonic()
+        running.cancel()
+        with self.assertRaises(asyncio.CancelledError):
+            await running
+        await environment.stop(True)
+        self.assertLess(time.monotonic() - started, 1)
+        self.assertEqual(self.fake.vms, {})
 
     async def test_files_over_the_limit_move_in_parts(self):
         environment = self.environment()
@@ -384,12 +477,12 @@ class SlashInfraTest(unittest.IsolatedAsyncioTestCase):
         await environment._wait_ready()
         await environment.upload_file(source, str(target))
         self.assertEqual(target.read_bytes(), source.read_bytes())
-        self.assertEqual((len(self.fake.direct), self.fake.jobs), (3, []))  # ready, staging, move
+        self.assertEqual((len(self.fake.direct), self.fake.jobs), (3, 0))  # ready, staging, move
         # A file over one transfer may take long to move, and caller commands always may.
         with patch.object(module, 'TRANSFER_LIMIT', 10):
             await environment.upload_file(source, str(target))
         await environment.exec('true', cwd=str(self.tmp))
-        self.assertEqual((len(self.fake.direct), len(self.fake.jobs)), (3, 3))  # join, move, exec
+        self.assertEqual((len(self.fake.direct), self.fake.jobs), (3, 3))  # join, move, exec
 
     async def test_a_failed_or_cut_short_command_is_an_error(self):
         environment = self.environment()
@@ -881,9 +974,10 @@ class SlashInfraTest(unittest.IsolatedAsyncioTestCase):
 
     async def test_repeatable_requests_survive_transient_errors_and_creates_are_sent_once(self):
         environment = self.environment()
-        self.fake.failures = [('POST', 'arg=wait', 503), ('GET', '/code', 429), ('GET', '/stdout', None)]
+        self.fake.failures = [('GET', '/code', 429), ('GET', '/stdout', None)]
         with patch.object(module, 'RETRY_MAX_SEC', 0):
-            result = await environment.exec('echo out', cwd=str(self.tmp))
+            with patch.object(module, 'INLINE_LIMIT', 0):
+                result = await environment.exec('echo out', cwd=str(self.tmp))
             self.assertEqual((result.stdout, result.return_code, self.fake.failures), ('out\n', 0, []))
             self.fake.vms['a1'] = {'id': 'a1', 'labels': {}}
             self.fake.failures = [('DELETE', '/svms/a1', 503)]
