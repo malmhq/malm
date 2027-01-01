@@ -12,6 +12,8 @@ const jsonOf = (text: string) => {
 const jsonStart = /^\s*[[{]/u;
 const jsonToken = /"(?:[^"\\]|\\.)*"|\s+|\{\s*\}|\[\s*\]|[[\]{},:]/gu;
 const space = /\s/gu;
+// Indentation grows with depth: 16,000 characters nested 1,000 deep would become 16 million.
+const maxDepth = 50;
 
 /** Re-indents a JSON object or array. Only the space between tokens changes, never a value. */
 const indentJson = (text: string) => {
@@ -19,11 +21,13 @@ const indentJson = (text: string) => {
     return text;
   }
   let depth = 0;
+  let deepest = 0;
   const line = (change: number) => {
     depth += change;
-    return `\n${'  '.repeat(depth)}`;
+    deepest = Math.max(deepest, depth);
+    return `\n${'  '.repeat(Math.min(depth, maxDepth))}`;
   };
-  return text.replaceAll(jsonToken, (token) => {
+  const indented = text.replaceAll(jsonToken, (token) => {
     if (token.startsWith('"')) {
       return token;
     }
@@ -48,6 +52,7 @@ const indentJson = (text: string) => {
       }
     }
   });
+  return deepest > maxDepth ? text : indented;
 };
 
 const item =

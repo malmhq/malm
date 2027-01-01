@@ -441,3 +441,11 @@ test.skipIf(!dbUrl)('closing long content keeps the reader at it', async () => {
     expect(box.y).toBeLessThan(720);
   }
 });
+
+test.skipIf(!dbUrl)('deeply nested JSON stays as saved', async () => {
+  const deep = `${'['.repeat(51)}1${']'.repeat(51)}`;
+  const page = await openTrace([
+    step(1, ['agent', ''], [call('deep', { command: 'deep' }, { output: deep })]),
+  ]);
+  expect(await row(page, 'deep').locator('pre').allTextContents()).toStrictEqual([deep]);
+});
