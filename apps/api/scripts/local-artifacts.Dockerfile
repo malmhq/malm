@@ -30,7 +30,7 @@ FROM scratch AS controller
 COPY --from=controller-build /workspace/.local/controller-artifact /controller-artifact
 COPY --from=controller-build /workspace/.local/eval-artifact /eval-artifact
 
-FROM docker.io/library/docker:29.9.2-cli@sha256:5e6baf67325a79f64ed3bed6863954d5e05d0f3d4e57cbdb14809346814bbfdb AS runtime-docker
+FROM mirror.gcr.io/library/docker:29.9.2-cli@sha256:5e6baf67325a79f64ed3bed6863954d5e05d0f3d4e57cbdb14809346814bbfdb AS runtime-docker
 FROM mirror.gcr.io/library/python:3.12-slim-bookworm@sha256:e697c81897302a4c4333bade000d98038fbb21eb064f8ee1fd42d02ebcd9d337 AS runtime-python
 
 FROM workspace AS runtime-tool-build
