@@ -43,6 +43,14 @@ mismatch.
 The CLI is `malm secrets list|add|replace|delete|authorize`. Values come
 from an environment variable or stdin, never from arguments.
 
+`authorize` for `authorization_code` answers a Malm address that holds only ids:
+`/v1/orgs/:orgId/secrets/:secretId/oauth/consent`. The browser must have the
+Malm session of an admin of that organization; without one it goes to sign-in
+and back. Only then does it go on to the provider, with a state bound to that
+session. The callback requires the same session and a current admin role before
+it uses the code. A refused browser changes nothing, so the same link keeps
+working until it expires after 10 minutes.
+
 ## Encryption
 
 Values are encrypted with AES-256-GCM, bound to `[org_id, id, revision]`

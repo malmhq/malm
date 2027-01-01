@@ -9,3 +9,9 @@ export const composeApiSchema = z
 
 /** A successful `--json` answer of the CLI. */
 export const cliOutputSchema = z.object({ data: z.record(z.string(), z.unknown()) });
+
+/** What these tests read from the secrets API: a saved secret or a started sign-in. */
+export const secretAnswerSchema = z.object({
+  id: z.string().optional(),
+  authorization_url: z.string().optional(),
+});

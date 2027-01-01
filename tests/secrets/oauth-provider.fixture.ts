@@ -31,8 +31,8 @@ const refused: Answer = { status: 400, body: { error: 'invalid_grant' } };
 const provider = () => {
   const redirects = new Map<string, string>();
   const codes = new Map<string, URLSearchParams>();
-  const live = { access: '', refresh: '' };
-  const issued: string[] = [];
+  const issued: Record<'codes' | 'tokens', string[]> = { codes: [], tokens: [] };
+  const visits: string[] = [];
 
   const register = (body: string): Answer => {
     const client: unknown = JSON.parse(body);
@@ -56,7 +56,7 @@ const provider = () => {
     }
     const code = randomUUID();
     codes.set(code, query);
-    issued.push(code);
+    issued.codes.push(code);
     const location = new URL(redirect);
     location.searchParams.set('code', code);
     location.searchParams.set('state', query.get('state') ?? '');
@@ -79,26 +79,19 @@ const provider = () => {
     );
   };
   const token = (form: URLSearchParams): Answer => {
-    const isRefresh = form.get('grant_type') === 'refresh_token';
-    if (isRefresh ? form.get('refresh_token') !== live.refresh : !exchanges(form)) {
+    if (!exchanges(form)) {
       return refused;
     }
-    live.access = `access-${randomUUID()}`;
-    live.refresh = `refresh-${randomUUID()}`;
-    issued.push(live.access, live.refresh);
-    // The first token is too short for a trial, so the trial has to refresh it.
-    const body = { access_token: live.access, refresh_token: live.refresh, token_type: 'Bearer' };
-    return { status: 200, body: { ...body, expires_in: isRefresh ? 3600 : 60 } };
+    const tokens = { access_token: `access-${randomUUID()}`, refresh_token: randomUUID() };
+    issued.tokens.push(...Object.values(tokens));
+    return { status: 200, body: { ...tokens, token_type: 'Bearer', expires_in: 3600 } };
   };
-  const mcp = (authorization: string | undefined): Answer =>
-    authorization === `Bearer ${live.access}`
-      ? { status: 200, body: { jsonrpc: '2.0', id: 1, result: { tools: [] } } }
-      : { status: 401, headers: { 'www-authenticate': 'Bearer' } };
   const answer = async (request: IncomingMessage): Promise<Answer> => {
     const url = new URL(request.url ?? '/', `https://${request.headers.host ?? ''}`);
     const body = await text(request);
+    visits.push(url.pathname);
     const routes: Record<string, () => Answer> = {
-      [resource]: () => mcp(request.headers.authorization),
+      [resource]: () => ({ status: 401, headers: { 'www-authenticate': 'Bearer' } }),
       [`${mcpOrigin}/.well-known/oauth-protected-resource/mcp`]: () => ({
         status: 200,
         body: { resource, authorization_servers: [issuer] },
@@ -119,13 +112,13 @@ const provider = () => {
     };
     return routes[url.origin + url.pathname]?.() ?? { status: 404 };
   };
-  return { answer, issued };
+  return { answer, issued, visits };
 };
 
 /** Serves the fake provider on loopback; `oauth-provider.preload.ts` sends HTTPS calls to it. */
 export const startOAuthProvider = async (directory: string) => {
   const { ca, ...tls } = certificate(directory);
-  const { answer, issued } = provider();
+  const { answer, issued, visits } = provider();
   const server = createServer(tls, (request, response) => {
     void answer(request).then(
       ({ status, body, headers }) => {
@@ -142,8 +135,9 @@ export const startOAuthProvider = async (directory: string) => {
   expect.assert(address && typeof address !== 'string');
   return {
     env: { FAKE_PROVIDER_PORT: String(address.port), FAKE_PROVIDER_CA: ca },
-    /** Every code and token the provider gave out. */
+    /** Every code and token the provider gave out, and every path it was asked for. */
     issued,
+    visits,
     close: () => new Promise((done) => server.close(done)),
   };
 };

@@ -1,6 +1,6 @@
 /**
  * The documented MCP sign-in on a local server: the built CLI, the real API process with the
- * settings `malm server up` gives it, a browser redirect, and the refresh at trial start.
+ * settings `malm server up` gives it, and browsers with and without the right Malm session.
  */
 import { execFile, spawn } from 'node:child_process';
 import { chmod, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
@@ -9,14 +9,10 @@ import { createServer } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { promisify } from 'node:util';
-import { expect, onTestFinished, test, vi } from 'vitest';
+import { sql } from 'drizzle-orm';
+import { afterAll, beforeAll, describe, expect, test, vi } from 'vitest';
 import { parse } from 'yaml';
 import { runAuthAdmin } from '../../apps/api/src/auth/built-in/admin.ts';
-import { scopeControllerSecrets } from '../../apps/api/src/evals/executions/controller/credential-gates.ts';
-import type { Transaction } from '../../apps/api/src/database/connection.ts';
-import { secretCipher } from '../../apps/api/src/secrets/encryption.ts';
-import { secretOAuth } from '../../apps/api/src/secrets/oauth.ts';
-import { readSecret } from '../../apps/api/src/secrets/service.ts';
 import { buildCliArtifact } from '../../apps/cli/build.ts';
 import { adminPasswordOutputSchema } from '../api/built-in-auth.schema.ts';
 import { childOutputSchema } from '../cli/named-server.schema.ts';
@@ -26,9 +22,10 @@ import {
   openDisposablePostgres,
   rolePassword,
 } from '../support/disposable-postgres.fixture.ts';
-import { mcpOrigin, resource, startOAuthProvider } from './oauth-provider.fixture.ts';
+import { issuer, mcpOrigin, resource, startOAuthProvider } from './oauth-provider.fixture.ts';
+import { oauthRefusal } from '../../apps/api/src/secrets/oauth-public-routes.ts';
 import './oauth-provider.preload.ts';
-import { cliOutputSchema, composeApiSchema } from './oauth-sign-in.schema.ts';
+import { cliOutputSchema, composeApiSchema, secretAnswerSchema } from './oauth-sign-in.schema.ts';
 
 const root = join(import.meta.dirname, '../..');
 const keyring = { active: 'test', keys: { test: 'ab'.repeat(32) } };
@@ -58,10 +55,29 @@ const composeEnvironment = async (origin: string) => {
   return Object.fromEntries(filled);
 };
 
+const password = 'synthetic-oauth-password';
+const cleanups: (() => Promise<unknown>)[] = [];
+
+/** An organization with an admin who has a password, as `malm server up` makes one. */
+const createOrganization = async (auth: Record<string, string>, name: string) => {
+  const email = `${name}@example.test`;
+  const created = await runAuthAdmin(
+    ['create-admin', '--email', email, '--name', name, '--org', name].concat([
+      '--password-source',
+      'stdin',
+    ]),
+    auth,
+    () => Promise.resolve(password),
+  );
+  expect.assert(created.ok);
+  const { apiKey, organization } = adminPasswordOutputSchema.parse(created.output);
+  return { email, apiKey, orgId: organization.id };
+};
+
 /** The API as its own process; only what differs outside a container is replaced. */
 const startApi = async (scratch: string, provider: NodeJS.ProcessEnv) => {
   const database = await openDisposablePostgres('oauth-sign-in');
-  onTestFinished(database.close);
+  cleanups.push(database.close);
   const roleUrl = async (role: string) => {
     await enableRoleLogin(role);
     return Object.assign(new URL(database.url), { username: role, password: rolePassword }).href;
@@ -99,7 +115,7 @@ const startApi = async (scratch: string, provider: NodeJS.ProcessEnv) => {
     },
   );
   const exited = new Promise((done) => api.once('exit', done));
-  onTestFinished(async () => {
+  cleanups.push(async () => {
     api.kill();
     await exited;
   });
@@ -107,126 +123,274 @@ const startApi = async (scratch: string, provider: NodeJS.ProcessEnv) => {
   for (const stream of [api.stdout, api.stderr]) {
     stream.setEncoding('utf8').on('data', (chunk: string) => log.push(chunk));
   }
-  await expect
-    .poll(
-      () =>
-        fetch(`${origin}/v1/me`).then(
-          ({ status }) => status,
-          () => log.join(''),
-        ),
-      {
-        timeout: 30_000,
-      },
-    )
-    .toBe(401);
-  const admin = await runAuthAdmin(
-    ['create-admin', '--email', 'oauth@example.test', '--name', 'OAuth', '--org', 'OAuth'].concat([
-      '--password-source',
-      'stdin',
-    ]),
-    auth,
-    () => Promise.resolve('synthetic-oauth-password'),
+  await vi.waitFor(
+    async () => {
+      const { status } = await fetch(`${origin}/v1/me`).catch(() => ({ status: log.join('') }));
+      expect(status).toBe(401);
+    },
+    { timeout: 30_000, interval: 200 },
   );
-  expect.assert(admin.ok);
-  const { apiKey, organization } = adminPasswordOutputSchema.parse(admin.output);
-  return { origin, apiKey, orgId: organization.id, database, log };
+  return { origin, auth, database, log };
 };
 
-const cli = async (scratch: string, env: NodeJS.ProcessEnv) => {
-  await buildCliArtifact(join(scratch, 'cli'));
-  return async (...args: string[]) => {
-    const done = await promisify(execFile)(
-      process.execPath,
-      [join(scratch, 'cli/dist/index.js'), '--json', ...args],
-      { cwd: scratch, env: { PATH: '', HOME: scratch, MALM_HOME: join(scratch, 'home'), ...env } },
-    ).catch((error: unknown) => error);
-    const output: unknown = JSON.parse(childOutputSchema.parse(done).stdout);
-    const parsed = cliOutputSchema.safeParse(output);
-    expect.assert(parsed.success, JSON.stringify(output));
-    return parsed.data.data;
+const startStack = async () => {
+  const scratch = await mkdtemp(join(tmpdir(), 'malm-oauth-sign-in-'));
+  cleanups.push(() => rm(scratch, { recursive: true, force: true }));
+  const provider = await startOAuthProvider(scratch);
+  cleanups.push(provider.close);
+  for (const [name, value] of Object.entries(provider.env)) {
+    vi.stubEnv(name, value);
+  }
+  const api = await startApi(scratch, provider.env);
+  const home = await createOrganization(api.auth, 'home');
+  const people = {
+    admin: home.email,
+    outsider: (await createOrganization(api.auth, 'outsider')).email,
+    member: (await createOrganization(api.auth, 'member')).email,
+    colleague: (await createOrganization(api.auth, 'colleague')).email,
   };
+  const setRole = (person: 'member' | 'colleague', role: string) =>
+    api.database.admin
+      .execute(sql`INSERT INTO auth.member(id, organization_id, user_id, role, created_at)
+      SELECT gen_random_uuid(), ${home.orgId}::uuid, id, ${role}, now() FROM auth."user"
+      WHERE email = ${people[person]}`);
+  await setRole('member', 'member');
+  await setRole('colleague', 'admin');
+  return { ...api, ...home, people, provider, scratch };
+};
+let stack: Awaited<ReturnType<typeof startStack>> | undefined;
+const fixture = () => {
+  expect.assert(stack);
+  return stack;
 };
 
-/** A GET the preload sends to the fake provider: the person's browser, and the agent in a trial. */
-const visit = (url: string, headers: Record<string, string> = {}) =>
-  new Promise<{ status: number | undefined; location: string }>((done, fail) => {
-    get(url, { headers }, (response) => {
+/** A new browser session for one person: the cookie their browser sends to Malm. */
+const signIn = async (person: keyof ReturnType<typeof fixture>['people']) => {
+  const { origin, people } = fixture();
+  const response = await fetch(`${origin}/api/auth/sign-in/email`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json', origin },
+    body: JSON.stringify({ email: people[person], password }),
+  });
+  expect(response.status).toBe(200);
+  return response.headers
+    .getSetCookie()
+    .map((entry) => entry.split(';')[0])
+    .join('; ');
+};
+
+/** One request to the provider; the preload sends it to the fake one. */
+const visitProvider = (url: string) =>
+  new Promise<string>((done, fail) => {
+    get(url, (response) => {
       response.resume();
-      done({ status: response.statusCode, location: response.headers.location ?? '' });
+      done(response.headers.location ?? '');
     }).on('error', fail);
   });
 
-/** What the controller does at trial start, with its own database role. */
-const tokenForTrial = async (
-  { database, orgId }: Awaited<ReturnType<typeof startApi>>,
-  secretId: string,
-) => {
-  const controller = await database.connect('malm_controller');
-  const tenant = <T>(work: (tx: Transaction, org: { id: string }) => Promise<T>) =>
-    controller.transaction(async (tx) => {
-      await scopeControllerSecrets(tx, orgId);
-      return work(tx, { id: orgId });
-    });
-  const row = await tenant((tx) => readSecret(tx, orgId, secretId));
-  const payload = await secretOAuth(secretCipher(keyring)).runtime(tenant, row, 20 * 60);
-  return payload.oauth?.access_token ?? '';
+type Visit = { cookie?: string; method?: string; until?: string };
+type Page = { url: string; status: number; body: string };
+
+/** One stop of a browser: where it is sent next, or the page it ends on. */
+const stop = async (
+  url: string,
+  { cookie = '', method = 'GET' }: Visit,
+): Promise<string | Page> => {
+  const { origin } = fixture();
+  if (!url.startsWith(origin)) {
+    return visitProvider(url);
+  }
+  const response = await fetch(url, { method, redirect: 'manual', headers: { cookie } });
+  return (
+    response.headers.get('location') ?? {
+      url,
+      status: response.status,
+      body: await response.text(),
+    }
+  );
 };
 
-test.skipIf(!dbUrl)(
-  'malm secrets authorize signs in to an MCP server from a local server, and a trial gets a fresh token',
-  async () => {
-    const scratch = await mkdtemp(join(tmpdir(), 'malm-oauth-sign-in-'));
-    onTestFinished(() => rm(scratch, { recursive: true, force: true }));
-    const provider = await startOAuthProvider(scratch);
-    onTestFinished(async () => {
-      await provider.close();
-      vi.unstubAllEnvs();
-    });
-    for (const [name, value] of Object.entries(provider.env)) {
-      vi.stubEnv(name, value);
+/** Follows a link as a browser does, up to sign-in or `until`; Malm alone gets its cookie. */
+const open = async (link: string, visit: Visit = {}): Promise<Page> => {
+  const ends = [`${fixture().origin}/sign-in`].concat(visit.until ?? []);
+  let url = link;
+  do {
+    const next = await stop(url, visit);
+    if (typeof next !== 'string') {
+      return next;
     }
-    const api = await startApi(scratch, provider.env);
-    const malm = await cli(scratch, { MALM_API_KEY: api.apiKey, MALM_API_ORIGIN: api.origin });
-    await writeFile(
-      join(scratch, 'oauth.json'),
-      JSON.stringify({ type: 'oauth2', flow: 'authorization_code', resource }),
+    url = next;
+  } while (!ends.some((end) => url.startsWith(end)));
+  return { url, status: 302, body: '' };
+};
+
+const callApi = async (path: string, body: object) => {
+  const { origin, apiKey, orgId } = fixture();
+  const response = await fetch(`${origin}/v1/orgs/${orgId}/secrets${path}`, {
+    method: 'POST',
+    headers: { authorization: `Bearer ${apiKey}`, 'content-type': 'application/json' },
+    body: JSON.stringify(body),
+  });
+  return secretAnswerSchema.parse(await response.json());
+};
+const oauthConfig = { type: 'oauth2', flow: 'authorization_code', resource };
+
+/** A secret whose sign-in was started and waits for a browser. */
+const startSignIn = async (name: string) => {
+  const input = { name, use: 'trial', destinations: [mcpOrigin], auth: oauthConfig };
+  const { id } = await callApi('', input);
+  const { authorization_url: link } = await callApi(`/${id ?? ''}/oauth/authorize`, {
+    expected_revision: 1,
+  });
+  expect.assert(link);
+  const stored = async () => {
+    const { rows } = await fixture().database.admin.execute(
+      sql`SELECT encrypted_token, check_status FROM malm.secrets WHERE name = ${name}`,
     );
-    const secret = await malm(
-      ...['secrets', 'add', 'example-mcp', '--use', 'trial', '--destination', mcpOrigin],
+    return rows[0];
+  };
+  return { link, stored, before: await stored() };
+};
+
+const authorized = {
+  status: 200,
+  body: 'Secret authorized. Return to the Malm CLI. No evaluation was started.',
+};
+const refused = { status: 403, body: oauthRefusal };
+const answer = ({ status, body }: Page) => ({
+  status,
+  body,
+});
+
+describe.skipIf(!dbUrl)('the browser must belong to the admin who finishes the sign-in', () => {
+  beforeAll(async () => {
+    stack = await startStack();
+  }, 120_000);
+  afterAll(async () => {
+    vi.unstubAllEnvs();
+    for (const cleanup of cleanups.toReversed()) {
+      await cleanup();
+    }
+  });
+
+  test('malm secrets authorize prints a link that an admin finishes in the browser, once', async () => {
+    const { scratch, apiKey, origin, provider, log } = fixture();
+    await buildCliArtifact(join(scratch, 'cli'));
+    const malm = async (...args: string[]) => {
+      const done = await promisify(execFile)(
+        process.execPath,
+        [join(scratch, 'cli/dist/index.js'), '--json', 'secrets', ...args],
+        {
+          cwd: scratch,
+          env: {
+            PATH: '',
+            HOME: scratch,
+            MALM_HOME: join(scratch, 'home'),
+            MALM_API_KEY: apiKey,
+            MALM_API_ORIGIN: origin,
+          },
+        },
+      ).catch((error: unknown) => error);
+      const output: unknown = JSON.parse(childOutputSchema.parse(done).stdout);
+      const parsed = cliOutputSchema.safeParse(output);
+      expect.assert(parsed.success, JSON.stringify(output));
+      return parsed.data.data;
+    };
+    await writeFile(join(scratch, 'oauth.json'), JSON.stringify(oauthConfig));
+    await malm(
+      ...['add', 'from-cli', '--use', 'trial', '--destination', mcpOrigin],
       ...['--oauth-config', 'oauth.json'],
     );
+    const started = await malm('authorize', 'from-cli');
+    // The admin did not start it: an API key did. Any admin of the organization may finish.
+    const cookie = await signIn('colleague');
+    const finished = await open(String(started['authorization_url']), { cookie });
+    expect(answer(finished)).toStrictEqual(authorized);
+    const callback = new URL(finished.url);
+    expect(callback.origin + callback.pathname).toBe(`${origin}/v1/secrets/oauth/callback`);
+    expect(await malm('authorize', 'from-cli', '--poll')).toMatchObject({ status: 'authorized' });
+    const replayed = await open(finished.url, { cookie });
+    expect(replayed.status).toBe(400);
 
-    const started = await malm('secrets', 'authorize', 'example-mcp');
-    const consent = new URL(String(started['authorization_url']));
-    expect(consent.searchParams.get('redirect_uri')).toBe(
-      `${api.origin}/v1/secrets/oauth/callback`,
+    const values = [...provider.issued.codes, ...provider.issued.tokens].concat(
+      callback.searchParams.get('state') ?? '',
     );
-    const approved = await visit(consent.href);
-    const callback = new URL(approved.location);
-    expect(callback.origin + callback.pathname).toBe(`${api.origin}/v1/secrets/oauth/callback`);
+    expect(values.filter((value) => log.join('').includes(value))).toStrictEqual([]);
+  }, 60_000);
 
-    // A callback whose state Malm did not seal changes nothing; the real one works once.
-    const forged = new URL(callback);
-    forged.searchParams.set('state', 'forged');
-    expect((await fetch(forged)).status).toBe(400);
-    const finished = await fetch(callback, { redirect: 'manual' });
-    expect({ status: finished.status, body: await finished.text() }).toStrictEqual({
-      status: 200,
-      body: 'Secret authorized. Return to the Malm CLI. No evaluation was started.',
-    });
-    expect((await fetch(callback)).status).toBe(400);
-    expect(await malm('secrets', 'authorize', 'example-mcp', '--poll')).toMatchObject({
-      status: 'authorized',
-    });
+  test.each(['GET', 'HEAD'])(
+    'a browser with no Malm session reaches no provider and changes nothing (%s)',
+    async (method) => {
+      const { link, stored, before } = await startSignIn(`nobody-${method.toLowerCase()}`);
+      const { provider, origin } = fixture();
+      const visits = provider.visits.length;
+      const opened = await open(link, { method });
+      expect(provider.visits.slice(visits)).toStrictEqual([]);
+      expect(await stored()).toStrictEqual(before);
+      if (method === 'GET') {
+        // The sign-in page gets the same link to come back to, which holds no code and no state.
+        const signInPage = new URL(opened.url);
+        expect(signInPage.origin + signInPage.pathname).toBe(`${origin}/sign-in`);
+        expect(signInPage.searchParams.get('redirect')).toBe(link);
+        expect(new URL(link).search).toBe('');
+      }
+      expect(answer(await open(link, { cookie: await signIn('admin') }))).toStrictEqual(authorized);
+    },
+  );
 
-    const token = await tokenForTrial(api, String(secret['id']));
-    expect((await visit(resource)).status).toBe(401);
-    expect((await visit(resource, { authorization: `Bearer ${token}` })).status).toBe(200);
+  test.each(['outsider', 'member'] as const)(
+    'the link refuses a signed-in %s before the provider, and still works for the admin',
+    async (person) => {
+      const { link, stored, before } = await startSignIn(`link-${person}`);
+      const visits = fixture().provider.visits.length;
+      const opened = await open(link, { cookie: await signIn(person) });
+      expect(answer(opened)).toStrictEqual(refused);
+      expect(fixture().provider.visits.slice(visits)).toStrictEqual([]);
+      expect(await stored()).toStrictEqual(before);
+      expect(answer(await open(link, { cookie: await signIn('admin') }))).toStrictEqual(authorized);
+    },
+  );
 
-    // One code, then an access and a refresh token from the sign-in and again from the refresh.
-    expect(provider.issued).toHaveLength(5);
-    const secrets = [...provider.issued, callback.searchParams.get('state') ?? ''];
-    expect(secrets.filter((value) => api.log.join('').includes(value))).toStrictEqual([]);
-  },
-  120_000,
-);
+  test('the return is refused in every browser but the one that left, before the code is used', async () => {
+    const { link, stored, before } = await startSignIn('other-browser');
+    const { issued } = fixture().provider;
+    const cookie = await signIn('admin');
+    const left = await open(link, { cookie, until: issuer });
+    const { url: callback } = await open(left.url, { until: `${fixture().origin}/v1/` });
+    const tokens = issued.tokens.length;
+    const others = ['', await signIn('outsider'), await signIn('member')].concat(
+      // Another admin, and the same admin in another browser.
+      [await signIn('colleague'), await signIn('admin')],
+    );
+    for (const other of others) {
+      expect(answer(await open(callback, { cookie: other }))).toStrictEqual(refused);
+    }
+    expect(issued.tokens).toHaveLength(tokens);
+    expect(await stored()).toStrictEqual(before);
+    expect(answer(await open(callback, { cookie }))).toStrictEqual(authorized);
+  });
+
+  test.each(['signed out', 'no longer an admin'])(
+    'an admin who is %s before the return is refused',
+    async (change) => {
+      const { link, stored, before } = await startSignIn(change.replaceAll(' ', '-'));
+      const { origin, people, database } = fixture();
+      const cookie = await signIn('colleague');
+      const left = await open(link, { cookie, until: issuer });
+      const { url: callback } = await open(left.url, { until: `${origin}/v1/` });
+      const setRole = (role: string) =>
+        database.admin.execute(sql`UPDATE auth.member SET role = ${role}
+          WHERE organization_id = ${fixture().orgId}
+            AND user_id = (SELECT id FROM auth."user" WHERE email = ${people.colleague})`);
+      if (change === 'signed out') {
+        await fetch(`${origin}/api/auth/sign-out`, { method: 'POST', headers: { cookie, origin } });
+      } else {
+        await setRole('member');
+      }
+      const returned = await open(callback, { cookie });
+      await setRole('admin');
+      expect(answer(returned)).toStrictEqual(refused);
+      expect(await stored()).toStrictEqual(before);
+    },
+  );
+});

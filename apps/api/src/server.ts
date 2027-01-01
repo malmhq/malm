@@ -260,13 +260,6 @@ export const buildServers = async (options: ServerOptions) => {
     cipher: options.secrets,
     redirectUri: options.secretRedirectUri,
     claudeClient: options.claudeClient,
-    actor: (request) => {
-      const principal = principals.get(request);
-      if (!principal?.oauth_role) {
-        return undefined;
-      }
-      return { id: principal.actor.id };
-    },
   });
   sandboxRoutes(publicApi, withTenant, {
     cipher: options.secrets,
@@ -281,6 +274,7 @@ export const buildServers = async (options: ServerOptions) => {
     pool: options.pool,
     secrets: options.secrets,
     secretRedirectUri: options.secretRedirectUri,
+    browserSession: options.browserReport?.authenticate,
     requireAdmin: options.builtInCli.requireAdmin,
   });
   evaluationRoutes(publicApi, withTenant);

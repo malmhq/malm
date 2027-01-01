@@ -10,12 +10,15 @@ const sessionCookie = '__Secure-better-auth.session_token=signed-value';
 
 const session = (
   options: {
-    getSession?: (headers: Headers) => Promise<{ user: { id: string } } | null>;
+    getSession?: (
+      headers: Headers,
+    ) => Promise<{ user: { id: string }; session: { id: string } } | null>;
     membershipRole?: (userId: string, orgId: string) => Promise<string | undefined>;
   } = {},
 ) => {
   const getSession = vi.fn(
-    options.getSession ?? (() => Promise.resolve({ user: { id: 'user_a' } })),
+    options.getSession ??
+      (() => Promise.resolve({ user: { id: 'user_a' }, session: { id: 'session_a' } })),
   );
   const membershipRole = vi.fn(options.membershipRole ?? (() => Promise.resolve('member')));
   return {
@@ -54,6 +57,7 @@ test('a valid Better Auth cookie resolves the signed-in user', async () => {
   expect(await browser.authenticate(request(sessionCookie))).toStrictEqual({
     status: 'signed-in',
     user_id: 'user_a',
+    session_id: 'session_a',
   });
   expect(getSession).toHaveBeenCalledOnce();
   expect(

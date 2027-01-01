@@ -97,7 +97,12 @@ test.skipIf(!dbUrl)(
       );
       if (flow === 'authorization_code') {
         expect.assert('authorization_url' in start);
-        const authorization = new URL(start.authorization_url);
+        const authorization = new URL(
+          await service.consentUrl(
+            await inOrganization(runtime, principal, (tx) => readSecret(tx, orgA, secretId)),
+            'synthetic-session',
+          ),
+        );
         expect(authorization.searchParams.get('code_challenge_method')).toBe('S256');
         expect(authorization.searchParams.get('resource')).toBe('https://api.example.com/mcp');
         const state = authorization.searchParams.get('state');
@@ -318,7 +323,12 @@ test.skipIf(!dbUrl)(
       await inOrganization(runtime, principal, (tx) => readSecret(tx, orgA, secretId)),
     );
     expect.assert('authorization_url' in start);
-    const authorization = new URL(start.authorization_url);
+    const authorization = new URL(
+      await service.consentUrl(
+        await inOrganization(runtime, principal, (tx) => readSecret(tx, orgA, secretId)),
+        'synthetic-session',
+      ),
+    );
     expect(authorization.searchParams.get('client_id')).toBe(
       'https://api.example.com/v1/public/oauth-client',
     );

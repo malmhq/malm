@@ -8,6 +8,7 @@ import { expect, test, vi } from 'vitest';
 import type { secrets } from '../evals/database/tables/secrets.ts';
 import { secretCipher, readCredentialsPayload } from './encryption.ts';
 import { secretOAuth } from './oauth.ts';
+import { sealCallbackState } from './oauth-state.ts';
 
 const provider = vi.hoisted(() => vi.fn());
 vi.mock(import('@malm/http-client'), async (importOriginal) => ({
@@ -36,7 +37,7 @@ const fixture = (options?: { race?: 'state' | 'replacement' | 'database'; tenant
     },
     oauth: {
       session: {
-        state: 'fixture-state',
+        nonce: 'fixture-nonce',
         verifier: 'fixture-verifier',
         expires_at: Date.now() + 60000,
       },
@@ -70,7 +71,15 @@ const fixture = (options?: { race?: 'state' | 'replacement' | 'database'; tenant
     created_at: new Date(),
     updated_at: new Date(),
   };
-  const query = new URLSearchParams({ code: 'fixture-code', state: 'fixture-state' });
+  const state = sealCallbackState(cipher, {
+    org_id: org.id,
+    id,
+    revision: 1,
+    session_id: 'fixture-session',
+    nonce: 'fixture-nonce',
+    expires_at: Date.now() + 60000,
+  });
+  const query = new URLSearchParams({ code: 'fixture-code', state });
 
   const phases: string[] = [];
   const repositoryError = new Error('synthetic database failure');
