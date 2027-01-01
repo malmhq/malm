@@ -7,10 +7,8 @@ import { sql } from 'drizzle-orm';
 import { withDatabaseSession } from '../../../apps/api/src/database/connection.ts';
 import { holdTrialFinalization } from '../../../apps/api/src/evals/executions/controller/ownership-release.ts';
 import { claimTrialAttempt } from '../../../apps/api/src/evals/executions/controller/ownership.ts';
-import {
-  requeueAttempt,
-  requeueOwnAttempts,
-} from '../../../apps/api/src/evals/executions/controller/requeue.ts';
+import { requeueAttempt } from '../../../apps/api/src/evals/executions/controller/requeue.ts';
+import { requeueOwnAttempts } from '../../../apps/api/src/evals/executions/controller/requeue-pass.ts';
 import { ControllerOperationError } from '../../../apps/api/src/evals/executions/controller/diagnostics.ts';
 import { recordControllerLaunchFailure } from '../../../apps/api/src/evals/executions/controller/launch-failure.ts';
 import { recoverControllerAttempt } from '../../../apps/api/src/evals/executions/controller/recovery.ts';
@@ -93,6 +91,47 @@ describe.skipIf(!dbUrl)('stale job requeue through PostgreSQL', () => {
     ]);
     // It is offered again and the next claim takes it for a new controller.
     expect(await claimTrialAttempt(suite.controllerDb, claim)).toStrictEqual(claimed);
+  });
+
+  test('requeueing a trial of a cancelled run ends it and returns its upload reservation', async () => {
+    const execution = id(46),
+      request = id(146);
+    await insertExecution({ execution, request, status: 'queued', queuedAttempt: true });
+    const claimed = await claimTrialAttempt(suite.controllerDb, {
+      org_id: org,
+      execution_id: execution,
+      trial_id: trial.trial_id,
+      attempt: 1,
+      request_id: request,
+      controller_id: controller,
+    });
+    expect.assert(claimed);
+    await suite.admin.execute(sql`UPDATE malm.attempts SET
+      capture='{"reserved_bytes":70,"reserved_operations":3}'::jsonb
+      WHERE execution_id=${execution}::uuid`);
+    await suite.admin.execute(sql`UPDATE malm.execution_states SET reserved_bytes=100,
+      reserved_operations=5 WHERE execution_id=${execution}::uuid`);
+    await suite.admin.execute(sql`UPDATE malm.executions SET cancel_requested_at=now(),
+      cancel_requested_by_kind='api-key',cancel_requested_by_id='key_test'
+      WHERE id=${execution}::uuid`);
+    await requeueAttempt(
+      controllerConfig({ CONTROLLER_STATE_DIRECTORY: tmpdir() }),
+      suite.controllerDb,
+      claimed,
+    );
+    const row = await suite.admin.execute(sql`SELECT a.status,a.controller_id,
+      a.released_at IS NOT NULL AS released,s.reserved_bytes::int,s.reserved_operations
+      FROM malm.attempts a JOIN malm.execution_states s ON s.execution_id=a.execution_id
+      WHERE a.execution_id=${execution}::uuid`);
+    expect(row.rows).toStrictEqual([
+      {
+        status: 'cancelled',
+        controller_id: null,
+        released: true,
+        reserved_bytes: 30,
+        reserved_operations: 2,
+      },
+    ]);
   });
 
   // Root may delete inside a read-only folder, so only another user shows the failure.

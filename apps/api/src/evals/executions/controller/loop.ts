@@ -19,7 +19,7 @@ import {
   requeueOwnJobs,
   requeueStaleAttempts,
   requeueStaleJobs,
-} from './requeue.ts';
+} from './requeue-pass.ts';
 import { controllerAttemptsDirectory } from './runtime.ts';
 import { removeLeftoverCredentials } from './runtime/credentials.ts';
 import { deleteHeldProviderSecrets, loadHeldProviderSecrets } from './sandbox/model-secret.ts';
@@ -123,7 +123,7 @@ export const coordinateController = async (loop: ControllerLoop, session: Databa
     while (running()) {
       await delay(5000, undefined, { signal: shutdown.signal }).catch(() => {});
       if (running()) {
-        await session.execute(sql`SELECT 1`);
+        await session.execute(sql`SELECT pg_backend_pid()`);
       }
     }
   })().catch(() => {

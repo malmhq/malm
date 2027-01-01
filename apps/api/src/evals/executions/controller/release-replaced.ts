@@ -1,15 +1,15 @@
 import { join } from 'node:path';
-import { sql } from 'drizzle-orm';
-import type { z } from 'zod';
-import { toJsonValue } from '@malm/contracts';
+import { and, eq, notInArray, sql } from 'drizzle-orm';
+import { alias } from 'drizzle-orm/pg-core';
 import { controllerExecutionActionSchema } from '@malm/eval-contracts';
-import type { Transaction } from '../../../database/connection.ts';
+import { executionRequests } from '../../database/tables/execution-requests.ts';
+import { executionStates } from '../../database/tables/execution-states.ts';
+import { executions } from '../../database/tables/executions.ts';
 import { withControllerAction } from './actions/ownership.ts';
 import { onlyReportRemains } from './actions/report.ts';
 import { scopeControllerSecrets } from './credential-gates.ts';
 import type { ExecutionControllerConfig } from './config.schema.ts';
 import { isUnrecoverableControllerError } from './diagnostics.ts';
-import { ensureControllerExecutionState } from './execution-state.ts';
 import type { ControllerLoop } from './loop-state.ts';
 import { pinnedControllerRuntime } from './release.ts';
 import { controllerLaunchFactSchema } from './config.schema.ts';
@@ -18,127 +18,23 @@ import { removeDeliveredCredentials } from './runtime/credentials.ts';
 import { optionalControllerFact } from './state.ts';
 import { removeProviderSandbox } from './release-replaced-provider.ts';
 import {
+  closeExecution,
+  readHeldAttempts,
+  releaseQueuedAttempts,
+  releaseReplaced,
+  replacedAction,
+  settleReplacedExecution,
+  type Action,
+  type Failure,
+} from './release-replaced-records.ts';
+import {
   controllerReleaseReplacedCause,
   currentActionRowSchema,
-  heldAttemptRowSchema,
-  releasedAttemptRowSchema,
   unclaimedExecutionRowSchema,
 } from './release-replaced.schema.ts';
 import { controllerLogger } from '../../../observability/logger.ts';
 
-type Action = z.infer<typeof controllerExecutionActionSchema>;
-
-/** Attempts this controller still holds for the execution, including unacknowledged releases. */
-const readHeldAttempts = async (pool: ControllerLoop['pool'], { scope }: Action) =>
-  pool.transaction(async (client) => {
-    await scopeControllerSecrets(client, scope.org_id);
-    const rows = await client.execute(sql`SELECT org_id,execution_id,trial_id,attempt,request_id,
-      controller_id,sandbox,launch_intent FROM malm.attempts
-      WHERE org_id=${scope.org_id}::uuid AND execution_id=${scope.execution_id}::uuid
-        AND controller_id=${scope.controller_id}::uuid
-        AND (released_at IS NULL OR capture->>'release_receipt_pending'='true')
-      ORDER BY trial_id,attempt`);
-    return heldAttemptRowSchema
-      .array()
-      .parse(rows.rows)
-      .map(({ sandbox, launch_intent, ...held }) => ({
-        scope: held,
-        sandbox,
-        launch_intent,
-      }));
-  });
-
-/** Release queued attempts so admission never starts more work for this execution. */
-const releaseQueuedAttempts = (client: Transaction, scope: Action['scope'], status: string) =>
-  client.execute(
-    sql`UPDATE malm.attempts SET status=${status},released_at=clock_timestamp(),updated_at=clock_timestamp() WHERE org_id=${scope.org_id}::uuid AND execution_id=${scope.execution_id}::uuid AND request_id=${scope.request_id}::uuid AND status='queued' AND controller_id IS NULL AND released_at IS NULL`,
-  );
-
-/** Release each held attempt with the cause and return its capture reservation. */
-const releaseHeldAttempts = async (client: Transaction, scope: Action['scope'], status: string) => {
-  const held = await client.execute(sql`SELECT trial_id,attempt,
-    COALESCE((capture->>'reserved_bytes')::bigint,0) AS bytes,
-    COALESCE((capture->>'reserved_operations')::int,0) AS operations
-    FROM malm.attempts WHERE org_id=${scope.org_id}::uuid AND execution_id=${scope.execution_id}::uuid
-      AND controller_id=${scope.controller_id}::uuid AND released_at IS NULL FOR UPDATE`);
-  for (const attempt of releasedAttemptRowSchema.array().parse(held.rows)) {
-    const failure = {
-      protocol: 'trial_execution_failed_v1',
-      scope: {
-        org_id: scope.org_id,
-        execution_id: scope.execution_id,
-        trial_id: attempt.trial_id,
-        attempt: attempt.attempt,
-        request_id: scope.request_id,
-        controller_id: scope.controller_id,
-      },
-      cause: controllerReleaseReplacedCause,
-    };
-    await client.execute(
-      sql`UPDATE malm.execution_states SET reserved_bytes=reserved_bytes-${attempt.bytes},reserved_operations=reserved_operations-${attempt.operations},updated_at=clock_timestamp() WHERE org_id=${scope.org_id}::uuid AND execution_id=${scope.execution_id}::uuid`,
-    );
-    await client.execute(
-      sql`UPDATE malm.attempts SET status=${status},retention_state='lost',failure=${toJsonValue(failure)}::jsonb,
-        capture=CASE WHEN capture IS NULL THEN NULL ELSE capture||'{"reserved_bytes":0,"reserved_operations":0}'::jsonb END,
-        released_at=clock_timestamp(),updated_at=clock_timestamp()
-        WHERE org_id=${scope.org_id}::uuid AND execution_id=${scope.execution_id}::uuid
-          AND trial_id=${attempt.trial_id} AND attempt=${attempt.attempt}`,
-    );
-  }
-  // A committed release whose acknowledgement needs the old runtime is settled here.
-  await client.execute(
-    sql`UPDATE malm.attempts SET capture=jsonb_set(capture,'{release_receipt_pending}','false'::jsonb),updated_at=clock_timestamp() WHERE org_id=${scope.org_id}::uuid AND execution_id=${scope.execution_id}::uuid AND controller_id=${scope.controller_id}::uuid AND capture->>'release_receipt_pending'='true'`,
-  );
-};
-
-const replacedAction = (action: Action) => action.failure === 'release_replaced';
-
-type Failure = Pick<Action, 'failure' | 'failure_cause'>;
-
-const releaseReplaced: Failure = {
-  failure: 'release_replaced',
-  failure_cause: controllerReleaseReplacedCause,
-};
-
-/** Record the cause on the action and end the execution with it. */
-const closeExecution = async (
-  client: Transaction,
-  action: Action,
-  { status, failure }: { status: string; failure: Failure },
-) => {
-  const { scope } = action;
-  // A terminal execution with an `unknown` report action is settled; nothing reclaims it.
-  const next = controllerExecutionActionSchema.parse({
-    ...action,
-    phase: 'report',
-    state: 'unknown',
-    ...failure,
-  });
-  await ensureControllerExecutionState(client, scope);
-  await client.execute(
-    sql`UPDATE malm.execution_states SET action=${toJsonValue(next)}::jsonb,updated_at=clock_timestamp() WHERE org_id=${scope.org_id}::uuid AND execution_id=${scope.execution_id}::uuid`,
-  );
-  await client.execute(
-    sql`UPDATE malm.executions SET status=${status},updated_at=clock_timestamp() WHERE org_id=${scope.org_id}::uuid AND id=${scope.execution_id}::uuid`,
-  );
-};
-
-/** Release every held attempt and close the action and execution with the cause. Idempotent. */
-const settleReplacedExecution = (pool: ControllerLoop['pool'], action: Action) =>
-  withControllerAction(pool, action.scope, async (client, row, current) => {
-    if (replacedAction(current)) {
-      return;
-    }
-    const { scope } = current;
-    const status = row.cancelled ? 'cancelled' : 'failed';
-    await releaseQueuedAttempts(client, scope, status);
-    await releaseHeldAttempts(client, scope, status);
-    // A review still waiting would be offered to the controller forever.
-    await client.execute(
-      sql`UPDATE malm.trial_actions SET state=${status},automatic_action=NULL WHERE org_id=${scope.org_id}::uuid AND execution_id=${scope.execution_id}::uuid AND request_id=${scope.request_id}::uuid AND state IN ('queued','requested','unknown')`,
-    );
-    await closeExecution(client, current, { status, failure: releaseReplaced });
-  });
+const ended = ['completed', 'failed', 'cancelled'] as const;
 
 /**
  * End a run that holds no sandbox, whatever action it has: one no controller had claimed, or one
@@ -151,16 +47,29 @@ export const endExecutionWithoutSandbox = (
 ) =>
   pool.transaction(async (client) => {
     await scopeControllerSecrets(client, org);
-    const rows = await client.execute(sql`SELECT e.org_id,e.evaluation_id,e.id AS execution_id,
-        r.id AS request_id,(r.request->>'action_revision')::int AS action_revision,r.resources,
-        e.cancel_requested_at IS NOT NULL AS cancelled
-      FROM malm.executions e JOIN malm.execution_requests r ON r.org_id=e.org_id AND r.id=e.current_request_id
-      WHERE e.org_id=${org}::uuid AND e.id=${execution}::uuid
-        AND e.status NOT IN ('completed','failed','cancelled') FOR UPDATE OF e`);
-    if (!rows.rows.length) {
+    // Aliased so `FOR UPDATE OF` can name it: Postgres refuses a schema-qualified name there.
+    const e = alias(executions, 'e');
+    const rows = await client
+      .select({
+        org_id: e.org_id,
+        evaluation_id: e.evaluation_id,
+        execution_id: e.id,
+        request_id: executionRequests.id,
+        action_revision: sql`(${executionRequests.request}->>'action_revision')::int`,
+        resources: executionRequests.resources,
+        cancelled: sql`${e.cancel_requested_at} IS NOT NULL`,
+      })
+      .from(e)
+      .innerJoin(
+        executionRequests,
+        and(eq(executionRequests.org_id, e.org_id), eq(executionRequests.id, e.current_request_id)),
+      )
+      .where(and(eq(e.org_id, org), eq(e.id, execution), notInArray(e.status, [...ended])))
+      .for('update', { of: e });
+    if (!rows.length) {
       return;
     }
-    const { resources, cancelled, ...claim } = unclaimedExecutionRowSchema.parse(rows.rows[0]);
+    const { resources, cancelled, ...claim } = unclaimedExecutionRowSchema.parse(rows[0]);
     const action = controllerExecutionActionSchema.parse({
       protocol: 'controller_execution_action_v1',
       scope: { ...claim, controller_id: config.CONTROLLER_ID },
@@ -245,13 +154,23 @@ const replacedExecutions = async ({ config, pool }: ControllerLoop) => {
 const currentAction = (loop: ControllerLoop, org: string, execution: string) =>
   loop.pool.transaction(async (client) => {
     await scopeControllerSecrets(client, org);
-    const rows = await client.execute(sql`SELECT s.action,
-        e.sealed_config_sha256 IS NOT NULL AS old_shape FROM malm.executions e
-      LEFT JOIN malm.execution_states s ON s.org_id=e.org_id AND s.execution_id=e.id
-        AND s.action->'scope'->>'request_id'=e.current_request_id::text
-        AND s.action->'scope'->>'controller_id'=${loop.config.CONTROLLER_ID}
-      WHERE e.org_id=${org}::uuid AND e.id=${execution}::uuid`);
-    return currentActionRowSchema.parse(rows.rows[0]);
+    const rows = await client
+      .select({
+        action: executionStates.action,
+        old_shape: sql`${executions.sealed_config_sha256} IS NOT NULL`,
+      })
+      .from(executions)
+      .leftJoin(
+        executionStates,
+        and(
+          eq(executionStates.org_id, executions.org_id),
+          eq(executionStates.execution_id, executions.id),
+          sql`${executionStates.action}->'scope'->>'request_id'=${executions.current_request_id}::text`,
+          sql`${executionStates.action}->'scope'->>'controller_id'=${loop.config.CONTROLLER_ID}`,
+        ),
+      )
+      .where(and(eq(executions.org_id, org), eq(executions.id, execution)));
+    return currentActionRowSchema.parse(rows[0]);
   });
 
 /** Saved actions count too: a running one was already requeued unpinned, and a finished one may still have trials or reviews left. */
