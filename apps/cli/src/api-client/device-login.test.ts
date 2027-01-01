@@ -179,6 +179,16 @@ test('slow_down widens the poll interval by five seconds', async () => {
   expect((second ?? 0) - (first ?? 0)).toBeGreaterThanOrEqual(5_900);
 }, 20_000);
 
+test('a throttled poll keeps the longer interval for the polls after it', async () => {
+  const server = await deviceServer({
+    polls: [json(429, { error: 'slow_down' }), json(400, { error: 'authorization_pending' }), pair],
+  });
+  await builtInDeviceLogin(server.origin, () => undefined);
+  expect(server.polls).toHaveLength(3);
+  const [, second, third] = server.polls;
+  expect((third ?? 0) - (second ?? 0)).toBeGreaterThanOrEqual(5_900);
+}, 20_000);
+
 test('a poll without a verdict is asked again more slowly while the code is valid', async () => {
   const replies: Array<[Reply, number]> = [
     [json(429, { error: 'Too many requests' }), 5_900],

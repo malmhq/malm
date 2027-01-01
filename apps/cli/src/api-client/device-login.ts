@@ -4,7 +4,6 @@ import { createHttpClient, readHttpBody, retryAfterMs, withoutVerdict } from '@m
 import { parseJson } from '@malm/contracts';
 import { CliError, type CliErrorCode } from '../errors.ts';
 import { recordWrite } from '../presentation.ts';
-import { pollForVerdict, SLOW_DOWN_MILLISECONDS } from './device-poll.ts';
 import { cliVersionHeaders } from './client.ts';
 import {
   builtInDeviceCodeSchema,
@@ -20,6 +19,8 @@ const loginError = (code: CliErrorCode, message: string) =>
   });
 
 const BUILT_IN_CLIENT_ID = 'malm-cli';
+/** `slow_down` widens the poll interval by five seconds, as RFC 8628 requires. */
+const SLOW_DOWN_MILLISECONDS = 5000;
 
 /** A saved built-in login: the pair the device grant issued and when it stops working. */
 type DeviceTokens = {
@@ -50,11 +51,12 @@ const loginCancelled = () =>
     exitCode: 130,
   });
 
+type DeviceReply = { status: number; body: unknown; retryAfterMs: number };
 type DevicePost = (
   path: string,
   body: Record<string, string>,
   abort?: AbortSignal,
-) => Promise<{ status: number; body: unknown; retryAfterMs: number }>;
+) => Promise<DeviceReply>;
 
 const devicePoster =
   (client: ReturnType<typeof createHttpClient>): DevicePost =>
@@ -75,7 +77,7 @@ const devicePoster =
     }
     return {
       status: response.status,
-      body: withoutVerdict(response.status) ? undefined : parsed,
+      body: parsed,
       retryAfterMs: retryAfterMs(String(response.headers['retry-after'] ?? '')),
     };
   };
@@ -101,6 +103,23 @@ const startDeviceCode = async (post: DevicePost, signal: AbortSignal | undefined
     );
   }
   return builtInDeviceCodeSchema.parse(start.body);
+};
+
+/**
+ * A throttled, failing or unreachable API gave no verdict on the code. That counts as `slow_down`
+ * (RFC 8628 section 3.5), and `failure` keeps what happened.
+ */
+const settlePoll = (reply: Promise<DeviceReply>): Promise<DeviceReply & { failure?: unknown }> => {
+  const body = { error: 'slow_down' };
+  return reply.then(
+    (polled) => {
+      const message = `The API answered the device login poll with HTTP ${String(polled.status)}.`;
+      return withoutVerdict(polled.status)
+        ? { ...polled, body, failure: loginError('DEVICE_LOGIN_UNAVAILABLE', message) }
+        : polled;
+    },
+    (failure: unknown) => ({ status: 0, body, retryAfterMs: 0, failure }),
+  );
 };
 
 /** Reads a failed poll: `'wait'` and `'slow'` keep polling, everything else throws. */
@@ -143,25 +162,29 @@ const pollForTokens = async (
 ): Promise<DeviceTokens> => {
   const deadline = Date.now() + code.expires_in * 1000;
   let interval = code.interval * 1000;
+  let wait = interval;
   for (;;) {
-    await sleep(interval, undefined, signal === undefined ? {} : { signal });
+    await sleep(wait, undefined, signal === undefined ? {} : { signal });
     if (Date.now() >= deadline) {
       throw loginCodeExpired();
     }
-    const polled = await pollForVerdict(
-      () =>
-        post(
-          '/api/auth/cli/token',
-          { device_code: code.device_code, client_id: BUILT_IN_CLIENT_ID },
-          signal,
-        ),
-      { interval, deadline, signal },
+    const polled = await settlePoll(
+      post(
+        '/api/auth/cli/token',
+        { device_code: code.device_code, client_id: BUILT_IN_CLIENT_ID },
+        signal,
+      ),
     );
     if (polled.status === 200) {
       return toDeviceTokens(builtInTokenPairSchema.parse(polled.body));
     }
     if (pollVerdict(polled) === 'slow') {
       interval += SLOW_DOWN_MILLISECONDS;
+    }
+    wait = Math.max(interval, polled.retryAfterMs);
+    // No time is left for another poll, so the last failure stands.
+    if ('failure' in polled && Date.now() + wait >= deadline) {
+      throw polled.failure;
     }
   }
 };
