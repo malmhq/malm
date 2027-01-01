@@ -152,11 +152,15 @@ const inTransferSlot = async <T>(transfer: () => Promise<T>) => {
  * Charge a whole list at once and return the grant for moving it, which asks the database nothing:
  * a grant for each group of files would wait on the database longer than the copies.
  */
-export const chargeOnce = async (grant: Grant, files: readonly { bytes: number }[]) => {
+export const chargeOnce = async (
+  grant: Grant,
+  files: readonly { bytes: number }[],
+  movesPerFile = 1,
+) => {
   if (files.length) {
     await grant(
-      files.reduce((bytes, file) => bytes + file.bytes, 0),
-      files.length,
+      files.reduce((bytes, file) => bytes + file.bytes * movesPerFile, 0),
+      files.length * movesPerFile,
     );
   }
   return () => Promise.resolve();
@@ -222,6 +226,9 @@ export const verifySealedFiles = async ({
   }
 };
 
+/** Staging moves a file twice and sealing three times. */
+export const movesPerUpload = 5;
+
 type Upload = Request & { file: CheckpointFile };
 
 const stagingKey = ({ transfer, file }: Upload) =>
@@ -265,11 +272,7 @@ export const uploadCapturedFiles = async (request: Request & { files: Checkpoint
   for (let start = 0; start < files.length; start += copiesAtOnce) {
     request.signal.throwIfAborted();
     const group = files.slice(start, start + copiesAtOnce);
-    // Staging moves a file twice and sealing three times.
-    await request.transfer.grant(
-      group.reduce((bytes, file) => bytes + file.bytes * 5, 0),
-      group.length * 5,
-    );
+    await chargeOnce(request.transfer.grant, group, movesPerUpload);
     await settleAll(
       group.map((file) =>
         inTransferSlot(async () => {

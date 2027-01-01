@@ -1,21 +1,29 @@
 import { randomUUID } from 'node:crypto';
 import { constants } from 'node:fs';
 import type * as Fs from 'node:fs/promises';
-import { mkdtemp, open, rm } from 'node:fs/promises';
+import { mkdir, mkdtemp, open, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { buffer } from 'node:stream/consumers';
 import { sql } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, test, vi } from 'vitest';
-import { canonicalJson, parseJson, toJsonValue } from '@malm/contracts';
-import { controllerExecutionCheckpointSchema, hostedEvalConfigSchema } from '@malm/eval-contracts';
+import { canonicalJson, parseJson, sha256, toJsonValue } from '@malm/contracts';
+import {
+  analysisCheckpointSchema,
+  controllerExecutionCheckpointSchema,
+  hostedEvalConfigSchema,
+} from '@malm/eval-contracts';
 import type { ObjectStore } from '@malm/object-storage';
 import type { Database } from '../../../apps/api/src/database/connection.ts';
 import { analysisRowSchema } from '../../../apps/api/src/evals/analysis/analysis.schema.ts';
 import {
   analysisControllerScope,
   claimAnalysis,
+  finishAnalysis,
+  grantAnalysisTransfer,
 } from '../../../apps/api/src/evals/analysis/controller.ts';
+import { analysisPrefix } from '../../../apps/api/src/evals/analysis/artifacts.ts';
+import { publishAnalysisOutput } from '../../../apps/api/src/evals/analysis/controller/output.ts';
 import { stageAnalysisInputs } from '../../../apps/api/src/evals/analysis/controller/inputs.ts';
 import { controllerConfig } from '../../../apps/api/src/evals/executions/controller/config.fixture.ts';
 import { requeueAnalysis } from '../../../apps/api/src/evals/executions/controller/requeue-analysis.ts';
@@ -203,5 +211,141 @@ describe.skipIf(!dbUrl)('an analysis moves files without a transaction for each 
       'Analysis transfer allowance exhausted. Preserve its acknowledged evidence.',
     );
     expect(seen.files).toBe(0);
+  });
+
+  /** One controller's analyst output: 20 files every controller writes alike and 20 of its own. */
+  const output = async (row: Awaited<ReturnType<Awaited<ReturnType<typeof claimed>>['read']>>) => {
+    const controllerId = row.controller_id ?? '';
+    const directory = join(root, 'output', controllerId);
+    await mkdir(directory, { recursive: true });
+    const files = await Promise.all(
+      Array.from({ length: 40 }, async (_, index) => {
+        const path = `file-${String(index)}`;
+        const body = Buffer.from(`${index < 20 ? 'same' : controllerId} ${path}`);
+        await writeFile(join(directory, path), body);
+        return { path, bytes: body.length, sha256: sha256(body) };
+      }),
+    );
+    const manifest = analysisCheckpointSchema.parse({
+      protocol: 'evaluation_analysis_v1',
+      org_id: row.org_id,
+      evaluation_id: row.evaluation_id,
+      execution_id: row.execution_id,
+      analysis_id: row.id,
+      source_request_id: row.request_id,
+      source_sha256: 'a'.repeat(64),
+      input_sha256: 'd'.repeat(64),
+      settings_sha256: 'c'.repeat(64),
+      status: 'completed',
+      files,
+    });
+    const scope = analysisControllerScope(row, controllerId);
+    const prefix = analysisPrefix(row, row.id);
+    const publish = (store: ObjectStore) =>
+      publishAnalysisOutput({
+        store,
+        bucket,
+        prefix,
+        output: { directory, manifest },
+        grant: (bytes, operations) =>
+          grantAnalysisTransfer(controller, scope, { bytes, operations, publication: true }),
+        signal,
+      });
+    const commit = (reference: Awaited<ReturnType<typeof publish>>) =>
+      finishAnalysis(controller, scope, { status: 'completed', output: reference });
+    return { files, prefix, publish, commit };
+  };
+  /** The real store, calling `during` once, after the first file is sealed. */
+  const interrupted = (during: () => Promise<unknown>): ObjectStore => {
+    let done = false;
+    return {
+      ...s3.store,
+      seal: async (...input) => {
+        const sealed = await s3.store.seal(...input);
+        if (!done) {
+          done = true;
+          await during();
+        }
+        return sealed;
+      },
+    };
+  };
+  const frozen = async () => {
+    const analysis = await claimed(2);
+    await database.admin.execute(
+      sql`UPDATE malm.analyses SET input_sha256=${'d'.repeat(64)} WHERE id=${analysis.id}`,
+    );
+    return analysis;
+  };
+
+  test('saves the analyst output in two transactions, none open while a file moves', async () => {
+    const analysis = await frozen();
+    const { publish, commit } = await output(await analysis.read());
+    let openDuringTransfer = 0;
+    reset();
+    const reference = await publish({
+      ...s3.store,
+      writeStaging: (...input) => {
+        openDuringTransfer = Math.max(openDuringTransfer, seen.open);
+        return s3.store.writeStaging(...input);
+      },
+    });
+    expect({ transactions: seen.transactions, openDuringTransfer }).toStrictEqual({
+      transactions: 2,
+      openDuringTransfer: 0,
+    });
+    expect(await analysis.charged()).toMatchObject({ operations: 40 * 5 + 2 });
+    await commit(reference);
+    expect(await analysis.read()).toMatchObject({ status: 'completed', output: reference });
+  });
+
+  test('a controller that lost the analysis while saving changes nothing of the new owner', async () => {
+    const analysis = await frozen();
+    const old = await output(await analysis.read());
+    const taken: { owner?: typeof old; reference?: Awaited<ReturnType<typeof old.publish>> } = {};
+    await expect(
+      old.publish(
+        interrupted(async () => {
+          await database.admin.execute(
+            sql`UPDATE malm.analyses SET controller_id=${randomUUID()} WHERE id=${analysis.id}`,
+          );
+          taken.owner = await output(await analysis.read());
+          taken.reference = await taken.owner.publish(s3.store);
+        }),
+      ),
+    ).rejects.toMatchObject({ code: 'ANALYSIS_OWNER_LOST' });
+    const { owner, reference } = taken;
+    expect.assert(owner && reference);
+    await expect(old.commit(reference)).rejects.toMatchObject({ code: 'ANALYSIS_OWNER_LOST' });
+
+    // Every file the new owner saved still has its bytes, and only its manifest exists.
+    await s3.store.verify({ bucket, ...reference });
+    for (const { bytes, sha256: hash } of owner.files) {
+      await s3.store.verify({
+        bucket,
+        key: `${owner.prefix}/objects/${hash}`,
+        bytes,
+        sha256: hash,
+      });
+    }
+    expect(s3.keys().filter((key) => key.startsWith(`${owner.prefix}/manifests/`))).toStrictEqual([
+      reference.key,
+    ]);
+    await owner.commit(reference);
+    expect(await analysis.read()).toMatchObject({ status: 'completed', output: reference });
+  });
+
+  test('an analysis cancelled while its output is saved cannot complete', async () => {
+    const analysis = await frozen();
+    const { publish, commit } = await output(await analysis.read());
+    const reference = await publish(
+      interrupted(() =>
+        database.admin.execute(
+          sql`UPDATE malm.analyses SET cancel_requested_at=now() WHERE id=${analysis.id}`,
+        ),
+      ),
+    );
+    await expect(commit(reference)).rejects.toMatchObject({ code: 'ANALYSIS_OUTPUT_UNAVAILABLE' });
+    expect(await analysis.read()).toMatchObject({ status: 'preparing', output: null });
   });
 });
