@@ -101,7 +101,7 @@ test.each(cases)(
           ['Signed in as', line],
           ['Organization', 'Malm'],
         ],
-        next: 'Run malm eval list to see this organization’s evaluations.',
+        next: `Run malm --api-origin https://api.malmhq.com --profile default --org ${organization.id} eval list to see this organization’s evaluations.`,
       },
     ]);
     expect(boundary.identity.mock.calls).toStrictEqual([
@@ -171,7 +171,7 @@ test('the login success message names the signed-in user', async () => {
         ['Signed in as', 'duc@example.com (org:admin)'],
         ['Organization', 'Malm'],
       ],
-      next: 'Run malm eval setup --init in an evaluation project.',
+      next: `Run malm --api-origin https://api.malmhq.com --profile default --org ${organization.id} eval setup --init in an evaluation project.`,
     },
   ]);
   const signal: unknown = expect.any(AbortSignal);
@@ -217,7 +217,7 @@ test('login replaces a retired v2 profile with the built-in sign-in', async () =
   const written: unknown = expect.any(String);
   expect(boundary.save).toHaveBeenCalledExactlyOnceWith(name, written);
   expect(boundary.builtIn).toHaveBeenCalledExactlyOnceWith(
-    origin,
+    { origin, login: `malm --api-origin ${origin} --profile migration login` },
     expect.any(Function),
     expect.any(AbortSignal),
   );

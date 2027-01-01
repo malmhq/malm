@@ -1,4 +1,5 @@
 import type { Command } from 'commander';
+import { accountOptionCommand } from '../account.ts';
 import { printResult } from '../../presentation.ts';
 import { confirmPublish, publicAddress, setVisibility } from './execution/visibility.ts';
 import type { EvaluationCommandContext } from './command-context.ts';
@@ -15,8 +16,12 @@ export const registerExecutionVisibility = (
     .argument('<execution-id>', 'Execution ID')
     .option('--yes', 'Skip the confirmation prompt')
     .action(async (execution: string, { yes }: { yes?: boolean }) => {
-      await confirmPublish(execution, yes, mode() === 'human' && process.stdin.isTTY);
+      await confirmPublish(account(), execution, {
+        yes,
+        interactive: mode() === 'human' && process.stdin.isTTY,
+      });
       const result = await setVisibility(account(), execution, 'public');
+      const malm = await accountOptionCommand(account());
       const lost = result.visibility === 'private';
       const address = lost ? undefined : await publicAddress(account(), execution);
       printResult(
@@ -31,8 +36,8 @@ export const registerExecutionVisibility = (
             ...(address ? [['Public address', address] as const] : []),
           ],
           next: lost
-            ? `Run malm execution publish ${execution} again to share it.`
-            : `Anyone with the address can read this run’s results and traces without signing in. To make it private again, run malm execution unpublish ${execution}. The address works once the copy is ready; until then malm execution show ${execution} reports the run as private.`,
+            ? `Run ${malm} execution publish ${execution} again to share it.`
+            : `Anyone with the address can read this run’s results and traces without signing in. To make it private again, run ${malm} execution unpublish ${execution}. The address works once the copy is ready; until then ${malm} execution show ${execution} reports the run as private.`,
         },
       );
     });
@@ -49,7 +54,7 @@ export const registerExecutionVisibility = (
           ['Execution', execution],
           ['Visibility', result.visibility],
         ],
-        next: `Run malm execution publish ${execution} to share it again.`,
+        next: `Run ${await accountOptionCommand(account(), 'execution', 'publish', execution)} to share it again.`,
       });
     });
 };

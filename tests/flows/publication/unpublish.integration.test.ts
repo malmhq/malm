@@ -20,9 +20,10 @@ describe.skipIf(!dbUrl)('publication flows on disposable PostgreSQL', () => {
       return publishOutputSchema.parse(JSON.parse(result.stdout));
     };
     try {
+      const malm = `malm --api-origin ${flow.server().origin} --profile default --allow-loopback-http`;
       const published = await cli(['execution', 'publish', executionId, '--yes']);
       expect(published.next).toBe(
-        `Anyone with the address can read this run’s results and traces without signing in. To make it private again, run malm execution unpublish ${executionId}. The address works once the copy is ready; until then malm execution show ${executionId} reports the run as private.`,
+        `Anyone with the address can read this run’s results and traces without signing in. To make it private again, run ${malm} execution unpublish ${executionId}. The address works once the copy is ready; until then ${malm} execution show ${executionId} reports the run as private.`,
       );
       expect((await cli(['execution', 'show', executionId])).data.visibility).toBe('private');
       expect((await run.get('results')).status).toBe(404);

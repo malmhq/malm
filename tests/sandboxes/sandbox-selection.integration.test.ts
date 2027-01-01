@@ -105,7 +105,7 @@ test.skipIf(!dbUrl)('a fresh organization lists the local Docker selection', asy
     ready: false,
     secret: null,
   });
-  expect(cli['next']).toContain('malm sandboxes use');
+  expect(cli['next']).toContain(' sandboxes use <provider>');
   expect(exitCode).toBeUndefined();
 });
 

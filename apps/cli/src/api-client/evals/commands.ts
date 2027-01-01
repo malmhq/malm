@@ -3,7 +3,7 @@ import { cliErrors } from '../../errors.ts';
 import type { Command } from 'commander';
 import type { z } from 'zod';
 import type { evaluationListQuerySchema } from '@malm/eval-contracts';
-import { loadAccount } from '../account.ts';
+import { accountCommand, accountOptionCommand, loadAccount } from '../account.ts';
 import { listEvaluations } from './list.ts';
 import { readTrend, trendFields } from './trend.ts';
 import { printResult } from '../../presentation.ts';
@@ -34,9 +34,10 @@ const registerEvaluationReads = (
         ...rest
       }: { search?: string } & z.input<typeof evaluationListQuerySchema>) => {
         const page = await listEvaluations(account(), { ...rest, q: search });
+        const malm = await accountOptionCommand(account());
         const firstStep = page.items.length
-          ? 'Run malm eval show --evaluation <id> to read one evaluation.'
-          : 'Run malm eval setup --init in an evaluation project to create one.';
+          ? `Run ${malm} eval show --evaluation <id> to read one evaluation.`
+          : `Run ${malm} eval setup --init in an evaluation project to create one.`;
         printResult(page, mode(), {
           title: page.items.length ? 'Evaluations' : 'No evaluations',
           fields: page.items.map((evaluation) => [
@@ -44,7 +45,7 @@ const registerEvaluationReads = (
             `${evaluation.name.replaceAll(/\p{Cc}/gu, ' ')} · revision ${String(evaluation.revision)} · ${String(evaluation.scenario_count)} scenarios · ${evaluation.agents.map((agent) => `${agent.harness} ${agentModelLabel(agent)}`).join(', ')} · ${evaluation.last_execution_status ? `last run ${evaluation.last_execution_status}${evaluation.last_execution_verdict ? ` (${evaluation.last_execution_verdict})` : ''} ${evaluation.last_executed_at ?? ''}`.trim() : 'never run'}`,
           ]),
           next: page.next_cursor
-            ? `Continue with malm eval list${search ? ` --search ${JSON.stringify(search)}` : ''} --cursor ${page.next_cursor}.`
+            ? `Continue with ${malm} eval list${search ? ` --search ${JSON.stringify(search)}` : ''} --cursor ${page.next_cursor}.`
             : firstStep,
         });
       },
@@ -61,10 +62,11 @@ const registerEvaluationReads = (
           `${issue?.path.map(String).join('.') || 'evaluation'}: ${issue?.message ?? 'Invalid evaluation ID.'}`,
         );
       }
-      const evaluation = await readDefinition(await loadAccount(account()), parsed.data.evaluation);
+      const selected = await loadAccount(account());
+      const evaluation = await readDefinition(selected, parsed.data.evaluation);
       printResult(evaluation, mode(), {
         title: evaluation.name,
-        next: `Run malm eval execute --evaluation ${evaluation.id} to run it.`,
+        next: `Run ${accountCommand(selected, 'eval', 'execute', '--evaluation', evaluation.id)} to run it.`,
         fields: [
           ['Evaluation', evaluation.id],
           ['Revision', String(evaluation.revision)],
@@ -94,13 +96,14 @@ const registerEvaluationTrend = (
     .option('--base-branch <name>', 'Branch whose latest finished run is the base')
     .action(async (options: Parameters<typeof readTrend>[1]) => {
       const trend = await readTrend(account(), options);
+      const malm = await accountOptionCommand(account());
       const latest = trend.executions.at(-1);
       printResult(trend, mode(), {
         title: latest ? 'Trend, oldest run first' : 'No ended runs',
         fields: trendFields(trend),
         next: latest
-          ? `Run malm execution results ${options.execution ?? latest.id} to read the ${options.execution ? 'run' : 'latest run'}.`
-          : `Run malm eval execute --evaluation ${options.evaluation} to run it.`,
+          ? `Run ${malm} execution results ${options.execution ?? latest.id} to read the ${options.execution ? 'run' : 'latest run'}.`
+          : `Run ${malm} eval execute --evaluation ${options.evaluation} to run it.`,
       });
     });
 };

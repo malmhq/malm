@@ -8,6 +8,7 @@ import { readServerApiKey } from '../server/api-key-file.ts';
 import { CliError } from '../errors.ts';
 import { localServerProfile } from './origin.ts';
 import {
+  accountOptionCommand,
   credentialError,
   notSignedIn,
   originProfile,
@@ -88,6 +89,7 @@ const refreshedDeviceKey = async (
 ): Promise<string> => {
   const { origin, organization, reused } = target;
   const name = profileEntryName(origin, await originProfile(origin, options.profile));
+  const login = await accountOptionCommand(options, 'login');
   const { writeCredentialProfile } = await import('../credentials/credentials.ts');
   const { withCredentialProfileLock } = await import('../credentials/lock.ts');
   return withCredentialProfileLock(
@@ -108,7 +110,7 @@ const refreshedDeviceKey = async (
         return deviceAccessKey(account);
       }
       // Not the command's signal: once the server rotates, losing the answer spends the family.
-      const pair = await refreshDeviceTokens(origin, account.refresh_token);
+      const pair = await refreshDeviceTokens({ origin, login }, account.refresh_token);
       try {
         await writeCredentialProfile(
           name,
@@ -124,7 +126,7 @@ const refreshedDeviceKey = async (
       } catch {
         // The old pair is already spent, so finish this command with the new one.
         process.stderr.write(
-          'Malm could not save the refreshed sign-in. Run malm login before your next command.\n',
+          `Malm could not save the refreshed sign-in. Run ${login} before your next command.\n`,
         );
       }
       return `oauth:${pair.access_token}`;

@@ -1,3 +1,4 @@
+import type { Command } from 'commander';
 import { isErrorCode } from '../error-codes.ts';
 import type { z } from 'zod';
 import { accountOptionsSchema, defaultProfile } from './account.schema.ts';
@@ -45,12 +46,11 @@ export const originProfile = async (origin: string, selected: string): Promise<s
   selected === defaultProfile ? ((await localServerProfile(origin)) ?? selected) : selected;
 export const originArguments = (
   origin: string | undefined,
-  profile: string,
+  profile: string | undefined,
   org: string | undefined,
 ) => [
   ...(origin === undefined ? [] : ['--api-origin', origin]),
-  '--profile',
-  profile,
+  ...(profile === undefined ? [] : ['--profile', profile]),
   ...(org ? ['--org', org] : []),
   ...(origin?.startsWith('http:') ? ['--allow-loopback-http'] : []),
 ];
@@ -68,6 +68,23 @@ export const accountOptionArguments = async (
   });
   return originArguments(origin, options.profile, options.org);
 };
+/** `accountCommand` for a command that holds its options but not the loaded account. */
+export const accountOptionCommand = async (
+  options: z.input<typeof accountOptionsSchema>,
+  ...args: readonly string[]
+) => ['malm', ...(await accountOptionArguments(options)), ...args].map(shellArgument).join(' ');
+/** The server flags the person typed: for help and offline commands, which choose no server. */
+export const typedArguments = (command: Command) => {
+  let program = command;
+  while (program.parent) {
+    program = program.parent;
+  }
+  const typed = accountOptionsSchema.safeParse(program.opts()).data;
+  const profile = program.getOptionValueSource('profile') === 'cli' ? typed?.profile : undefined;
+  return originArguments(typed?.apiOrigin, profile, typed?.org);
+};
+export const typedCommand = (command: Command) =>
+  ['malm', ...typedArguments(command)].map(shellArgument).join(' ');
 const loginAction = (argv: string[], cwd = process.cwd()) => ({ argv: [...argv, 'login'], cwd });
 export const accountGuidance = async (
   options: z.input<typeof accountOptionsSchema> = {},
@@ -79,7 +96,7 @@ export const accountGuidance = async (
   const credentials = [...argv, 'login', '--api-key-env', agentCredentialEnv];
   const serverChosen = argv.includes('--api-origin');
   return {
-    instructions: `${serverChosen ? '' : 'No Malm server is selected. Start the local server with malm server up, or run malm login --api-origin <origin> for another server.\n'}Interactive access where browser login is enabled: ${login.argv.map(shellArgument).join(' ')}. Approve the sign-in in your browser and select your organization.\nFor API-key access, an organization admin can create an organization key with malm api-keys create after signing in; members ask an admin or their server administrator for one; set it in a secret environment variable, then verify and save it: ${credentials.map(shellArgument).join(' ')}.\nAgents: supply ${agentCredentialEnv} through an approved secret environment. Keep its value in the secret store.`,
+    instructions: `${serverChosen ? '' : 'No Malm server is selected. Start the local server with malm server up, or run malm login --api-origin <origin> for another server.\n'}Interactive access where browser login is enabled: ${login.argv.map(shellArgument).join(' ')}. Approve the sign-in in your browser and select your organization.\nFor API-key access, an organization admin can create an organization key with ${[...argv, 'api-keys', 'create'].map(shellArgument).join(' ')} after signing in; members ask an admin or their server administrator for one; set it in a secret environment variable, then verify and save it: ${credentials.map(shellArgument).join(' ')}.\nAgents: supply ${agentCredentialEnv} through an approved secret environment. Keep its value in the secret store.`,
     credential_action: { argv: credentials, cwd },
     verification_action: { argv: [...argv, 'whoami'], cwd },
     agent_credential_env: agentCredentialEnv,

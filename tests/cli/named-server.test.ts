@@ -17,7 +17,7 @@ import {
 } from 'node:fs/promises';
 import { createServer, type Server } from 'node:http';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { basename, join } from 'node:path';
 import { promisify } from 'node:util';
 import { afterAll, beforeAll, expect, test, vi } from 'vitest';
 import { jsonObjectSchema, parseJson } from '@malm/contracts';
@@ -32,6 +32,45 @@ import { childOutputSchema } from './named-server.schema.ts';
 const organization = '20000000-0000-4000-8000-000000000001';
 const keyId = '20000000-0000-4000-8000-000000000002';
 const missingKeyId = '20000000-0000-4000-8000-000000000003';
+const sandboxes = {
+  selection: { provider: 'docker', secret: null },
+  rejected: false,
+  providers: [
+    {
+      name: 'modal',
+      credentials: [
+        {
+          name: 'MODAL_TOKEN_ID',
+          description: 'Token.',
+          createAt: 'https://modal.com',
+          shape: null,
+          required: true,
+        },
+      ],
+      options: { secretNameMax: 64 },
+      keepsKeyOut: false,
+      capsLifetime: true,
+      canFindAndDelete: true,
+      runLive: null,
+      ready: false,
+      secret: null,
+      blocker: 'secret_missing',
+    },
+  ],
+};
+const emptyPage = { items: [], next_cursor: null };
+/** The reads that answer something else than who the key is, by the last word of their path. */
+const answers: Record<string, unknown> = {
+  'api-keys': emptyPage,
+  secrets: emptyPage,
+  evaluations: emptyPage,
+  executions: emptyPage,
+  sandbox: sandboxes,
+};
+const identity = {
+  actor: { kind: 'api-key', id: 'fixture' },
+  organization: { id: organization, name: 'Fixture', status: 'active' },
+};
 let scratch: string;
 const servers: Server[] = [];
 
@@ -39,9 +78,10 @@ const servers: Server[] = [];
 const standIn = async () => {
   const requests: string[] = [];
   const server = createServer((request, response) => {
-    requests.push(`${request.method ?? ''} ${request.url ?? ''}`);
+    const url = request.url ?? '';
+    requests.push(`${request.method ?? ''} ${url}`);
     response.setHeader('Content-Type', 'application/json');
-    if (request.url?.endsWith(missingKeyId)) {
+    if (url.endsWith(missingKeyId)) {
       response.writeHead(404).end(
         JSON.stringify({
           error: {
@@ -58,12 +98,8 @@ const standIn = async () => {
       response.writeHead(204).end();
       return;
     }
-    response.end(
-      JSON.stringify({
-        actor: { kind: 'api-key', id: 'fixture' },
-        organization: { id: organization, name: 'Fixture', status: 'active' },
-      }),
-    );
+    const last = basename(new URL(url, 'http://127.0.0.1').pathname);
+    response.end(JSON.stringify(answers[last] ?? identity));
   });
   servers.push(server);
   await new Promise<void>((listening) => server.listen(0, '127.0.0.1', listening));
@@ -166,6 +202,75 @@ test('a write names the server it acted on, on success and on failure; a read do
   expect(succeeded.stdout).toContain(`Server         ${hosted.origin}`);
   const failed = await run('default', ['api-keys', 'delete', missingKeyId], person);
   expect(failed['stderr']).toContain(`Server           ${hosted.origin}`);
+}, 300_000);
+
+/** Every `malm …` in an output that reaches a server, as the words after `malm`. */
+const serverCommands = (output: unknown) => {
+  const command =
+    /malm ((?:--(?:api-origin|profile|org) \S+ |--allow-loopback-http )*)((?:login|whoami|api-keys|secrets|sandboxes|ai-providers|execution|eval (?:setup|execute|list|show))\b[^.,;"`]*)/gu;
+  return [...JSON.stringify(output).matchAll(command)].map(([, flags = '', words = '']) => ({
+    flags: flags.trim(),
+    words,
+  }));
+};
+
+test('printed commands reach the server of the command that printed them (#943)', async () => {
+  await login('default', hosted);
+  const profile = ['--profile', 'stage'];
+  const loopback = '--allow-loopback-http';
+  const selected = ['--api-origin', staging.origin, ...profile, loopback];
+  await malm('default', [...selected, 'login', '--api-key-env', 'FIXTURE_KEY']);
+  hosted.requests.length = 0;
+  const server = `--api-origin ${staging.origin} --profile stage`;
+  const signedIn = `${server} --org ${organization} ${loopback}`;
+  const chosen = `${server} ${loopback}`;
+  const wrong: Record<string, unknown> = {};
+  const check = async (args: readonly string[], flags: string) => {
+    const printed = serverCommands(await malm('default', [...selected, ...args]));
+    if (printed.length === 0 || printed.some((command) => command.flags !== flags)) {
+      wrong[args.join(' ')] = printed;
+    }
+  };
+  const cases = [
+    [['whoami'], signedIn],
+    [['api-keys', 'list'], signedIn],
+    [['api-keys', 'delete', keyId], signedIn],
+    [['secrets', 'list'], signedIn],
+    [['sandboxes', 'list'], signedIn],
+    [['sandboxes', 'show', 'modal'], signedIn],
+    [['sandboxes', 'show', 'nope'], signedIn],
+    [['sandboxes', 'use', 'modal'], signedIn],
+    [['eval', 'list'], chosen],
+    [['execution', 'list'], chosen],
+    [['execution', 'publish', keyId], chosen],
+    [['execution', 'cancel', keyId], signedIn],
+    [['format', '--check'], chosen],
+    [['whoam'], chosen],
+    [['eval', 'setup', '--help'], chosen],
+    [['eval', 'execute', '--help'], chosen],
+    [['secrets', 'add', '--help'], chosen],
+    [['sandboxes', 'connect', 'docker'], chosen],
+  ] as const;
+  // Four at a time: each one starts a Node process.
+  await Promise.all(
+    [0, 1, 2, 3].map(async (lane) => {
+      for (const [args, flags] of cases.filter((_, index) => index % 4 === lane)) {
+        await check(args, flags);
+      }
+    }),
+  );
+  await check(['logout'], chosen);
+  expect(wrong).toStrictEqual({});
+
+  // Word for word, a printed command acts on the second server, not on the default one.
+  await malm('default', [...selected, 'login', '--api-key-env', 'FIXTURE_KEY']);
+  const [next] = serverCommands(await malm('default', [...selected, 'api-keys', 'delete', keyId]));
+  expect.assert(next);
+  staging.requests.length = 0;
+  const followed = next.words.split(' to ')[0] ?? '';
+  await malm('default', `${next.flags} ${followed}`.trim().split(' '));
+  expect(staging.requests).toContain(`GET /v1/orgs/${organization}/api-keys`);
+  expect(hosted.requests).toStrictEqual([]);
 }, 300_000);
 
 test('a reused home keeps its own server after another home signs in elsewhere', async () => {
