@@ -175,6 +175,7 @@ test.skipIf(!dbUrl)('a tab opened again after a save shows what was saved', asyn
   await page.getByRole('tab', { name: 'Members' }).click();
   await page.getByRole('button', { name: `Role of ${admin}` }).click();
   await page.getByRole('menuitem', { name: 'Member' }).click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Change' }).click();
   await expect.poll(() => page.getByText('View only').count()).toBe(1);
   await page.getByRole('tab', { name: 'Secrets' }).click();
   await expect.poll(() => page.getByText('saved-key').count()).toBe(1);
