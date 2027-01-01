@@ -116,11 +116,14 @@ test.each(sandboxProviderNames)('%s: show prints each variable and the commands'
   const commands = printed.slice(printed.indexOf('"commands"'));
   const names = (text: string) => new Set(text.match(/[A-Z][A-Z0-9_]*/gu));
   // The last command chooses the provider; any before it create the secret from the variables.
-  expect(commands).toContain(` sandboxes use ${name}`);
+  const malm = `malm --api-origin https://fixture.invalid --profile default --org ${org}`;
+  expect(commands).toContain(`${malm} sandboxes use ${name}`);
   for (const credential of credentials) {
     expect(names(printed)).toContain(credential.name);
     expect(names(commands)).toContain(credential.name);
-    expect(commands.indexOf(' secrets add')).toBeLessThan(commands.indexOf(' sandboxes use'));
+    expect(commands.indexOf(`${malm} secrets add`)).toBeLessThan(
+      commands.indexOf(`${malm} sandboxes use`),
+    );
   }
   expect(JSON.stringify(result['next'])).toContain('Run, in order');
 });

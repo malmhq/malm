@@ -71,6 +71,10 @@ const malm = async (argv: string[], key = 'malm_synthetic-a') => {
   return { cli: jsonObjectSchema.parse(JSON.parse(stdout.join(''))), exitCode };
 };
 
+/** `malm` as the CLI prints it for organization A: with the server flags of this suite's commands. */
+const printed = () =>
+  `malm --api-origin ${fixture().origin} --profile default --org ${orgA} --allow-loopback-http`;
+
 const createSecret = async (org: string, name: string, use: 'trial' | 'model' | 'sandbox') => {
   const { origin } = fixture();
   const id = uuid();
@@ -105,7 +109,9 @@ test.skipIf(!dbUrl)('a fresh organization lists the local Docker selection', asy
     ready: false,
     secret: null,
   });
-  expect(cli['next']).toContain(' sandboxes use <provider>');
+  expect(cli['next']).toContain(
+    `Run ${printed()} sandboxes show <provider> to see what a provider needs, then ${printed()} sandboxes use <provider>.`,
+  );
   expect(exitCode).toBeUndefined();
 });
 
@@ -258,7 +264,9 @@ test.skipIf(!dbUrl)('a blank or misshapen credential is refused without echoing 
   const unnamed = await malm(['sandboxes', 'use', 'slashinfra']);
   expect(unnamed.cli['error']).toMatchObject({ code: 'SANDBOX_NOT_READY' });
   expect(JSON.stringify(unnamed.cli)).toContain('wrong shape');
-  expect(JSON.stringify(unnamed.cli)).toContain('malm secrets replace <name>');
+  expect(JSON.stringify(unnamed.cli)).toContain(
+    `run ${printed()} secrets replace <name> --secret-stdin.`,
+  );
 
   await putSandboxSecret('modal-blank', '{"MODAL_TOKEN_ID":" ","MODAL_TOKEN_SECRET":"  "}');
   const blank = await malm(['sandboxes', 'use', 'modal', '--secret', 'modal-blank']);
