@@ -1,5 +1,8 @@
 import { register } from 'node:module';
+import { trace } from '@opentelemetry/api';
 import { serviceVersion } from './logger.ts';
+import { removeQueryValues } from './query-values.ts';
+import { proxyProviderSchema, sdkProviderSchema, spanProcessorSchema } from './telemetry.schema.ts';
 
 /**
  * Loaded with `node --import` by the API, controller and publisher. It does nothing unless an OTLP
@@ -72,4 +75,9 @@ if (traces || metrics) {
       }),
     ],
   }).start();
+  const provider = proxyProviderSchema.parse(trace.getTracerProvider()).getDelegate();
+  // No SDK provider when traces are off. An SDK that changed its inside stops the start instead.
+  if (sdkProviderSchema.safeParse(provider).success) {
+    spanProcessorSchema.parse(provider)._activeSpanProcessor.onEnding = removeQueryValues;
+  }
 }
