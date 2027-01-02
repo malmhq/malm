@@ -1,4 +1,5 @@
 import { setTimeout as delay } from 'node:timers/promises';
+import { ApiError } from '@malm/contracts';
 import {
   readOwnedAnalysis,
   finishAnalysis,
@@ -18,11 +19,12 @@ const watchAnalysis = (job: AnalysisJob) =>
   (async () => {
     while (!job.heartbeatSignal.aborted) {
       await delay(10000, undefined, { signal: job.heartbeatSignal });
-      const owned = await readOwnedAnalysis(job.pool, job.scope);
-      if (
-        !job.workSignal.aborted &&
-        (owned.cancel_requested_at || !(await analysisOrganizationLive(job.pool, job.scope)))
-      ) {
+      const live = await readOwnedAnalysis(job.pool, job.scope)
+        .then(
+          (owned) => !owned.cancel_requested_at && analysisOrganizationLive(job.pool, job.scope),
+        )
+        .catch((error: unknown) => !(error instanceof ApiError)); // a database blip keeps the analysis running
+      if (!live) {
         job.lifetime.abort();
       }
     }
