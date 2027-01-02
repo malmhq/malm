@@ -12,7 +12,7 @@ import {
 import { selectAnalysisInventory } from '../../../apps/api/src/evals/analysis/selection.ts';
 import { trialCapturePrefix } from '../../../apps/api/src/evals/executions/controller/capture/verify.ts';
 import { analysisFixture, readySourceAround } from './analysis.fixture.ts';
-import { storeFor } from './inventory.fixture.ts';
+import { meteredStore, storeFor } from './inventory.fixture.ts';
 
 test('the stored ready source accepts one entry per selected trial and legacy finalized rows are unchanged', async () => {
   const directory = await mkdtemp(join(tmpdir(), 'malm-analysis-inventory-'));
@@ -99,12 +99,17 @@ test('the selector verifies a frozen ready source with the same per-entry checks
   const directory = await mkdtemp(join(tmpdir(), 'malm-analysis-inventory-'));
   try {
     const fixture = await analysisFixture(join(directory, 'fixture'));
-    const store = storeFor(new Map([[fixture.native.hash, fixture.native.bytes]]));
+    const { store, grant, served, charged } = meteredStore(
+      new Map([[fixture.native.hash, fixture.native.bytes]]),
+    );
     const selection = await selectAnalysisInventory(fixture.readySource, {
       store: store,
       bucket: 'fixture',
       signal: new AbortController().signal,
+      grant,
     });
+    expect(served.operations).toBe(1);
+    expect(charged).toStrictEqual(served);
     const native = controllerTrialCheckpointSchema.parse(
       parseJson(Buffer.from(fixture.native.bytes).toString('utf8')),
     );
