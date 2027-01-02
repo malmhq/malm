@@ -414,7 +414,7 @@ test('a locked evaluation the server no longer returns is a conflict, not a reje
   }).toStrictEqual({
     code: 'SETUP_CONFLICT',
     message: 'The locked evaluation no longer exists on the server.',
-    hint: 'Remove the .malm/eval.lock.json entry for this configuration, then run malm eval setup without --evaluation to create a new evaluation.',
+    hint: `Remove the .malm/eval.lock.json entry for this configuration, then run malm --api-origin https://api.malmhq.com --profile default --org ${id} eval setup without --evaluation to create a new evaluation.`,
     retryable: false,
     exitCode: 1,
     details: {

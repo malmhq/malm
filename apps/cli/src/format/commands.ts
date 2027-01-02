@@ -1,6 +1,7 @@
 import { relative } from 'node:path';
 
 import { CliError, cliErrors } from '../errors.ts';
+import { typedCommand } from '../api-client/account-guidance.ts';
 import { formatWorkflowJson } from '../json.ts';
 import type { Command } from 'commander';
 
@@ -72,12 +73,12 @@ export const registerFormatCommand = (program: Command, mode: () => OutputMode):
       const inputs = paths.length === 0 ? ['eval.json'] : paths;
       const files = [...new Set((await Promise.all(inputs.map(evalFiles))).flat())];
       const secrets = await formatFiles(files, check);
-      const save =
-        'run malm eval setup --config <file> to save the evaluation. Setup needs a server: with none yet, run malm server up first.';
+      const malm = typedCommand(command);
+      const save = `run ${malm} eval setup --config <file> to save the evaluation. Setup needs a server: with none yet, run malm server up first.`;
       const next =
         secrets.length === 0
           ? `R${save.slice(1)}`
-          : `The files need a key or token from the user's account with the product. Say so in your final answer, and that the user saves it themselves on the page this prints once a Malm server is set up: ${secrets.map((name) => `malm secrets connect ${name}`).join(', ')}. Signed in to a Malm server, run it for them and give them the link; skip a secret malm secrets list shows. Then ${save}`;
+          : `The files need a key or token from the user's account with the product. Say so in your final answer, and that the user saves it themselves on the page this prints once a Malm server is set up: ${secrets.map((name) => `${malm} secrets connect ${name}`).join(', ')}. Signed in to a Malm server, run it for them and give them the link; skip a secret ${malm} secrets list shows. Then ${save}`;
       printResult({ files, valid: true, ...(check ? {} : { formatted: true }) }, mode(), {
         title: check ? 'Workflow JSON is valid' : 'Workflow JSON validated and formatted',
         fields: files.map((file) => ['File', file]),

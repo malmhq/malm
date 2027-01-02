@@ -8,7 +8,7 @@ import {
   type SecretUse,
 } from '@malm/contracts';
 import type { AccountOptions } from '../connect.ts';
-import { loadAccount, accountArguments } from '../account.ts';
+import { accountArguments, accountCommand, loadAccount, typedCommand } from '../account.ts';
 import { registerSecretConnect } from './connect.ts';
 import { readLocalJson } from '../files/local.ts';
 import { requestApiJson } from '../client.ts';
@@ -72,7 +72,8 @@ const registerList = (command: Command, accountOptions: AccountOptions, mode: ()
     .command('list')
     .description('Show names, uses, destinations and authorization status')
     .action(async () => {
-      const result = await listSecrets(await loadAccount(accountOptions()));
+      const account = await loadAccount(accountOptions());
+      const result = await listSecrets(account);
       printResult(result, mode(), {
         title: 'Organization secrets',
         fields: result.items.map((item) => [
@@ -85,7 +86,7 @@ const registerList = (command: Command, accountOptions: AccountOptions, mode: ()
             ...item.destinations,
           ].join(' · '),
         ]),
-        next: 'Reference a secret by name in eval setup, or run malm secrets authorize <name> to authorize one.',
+        next: `Reference a secret by name in eval setup, or run ${accountCommand(account, 'secrets', 'authorize')} <name> to authorize one.`,
       });
     });
 };
@@ -186,15 +187,16 @@ const saveInput = async (options: SaveOptions) => ({
 const savedNext = (
   action: SaveAction,
   result: { name: string; use: string; auth: { type: string } },
+  account: Awaited<ReturnType<typeof loadAccount>>,
 ) => {
   if (action === 'delete') {
-    return 'Run malm secrets list to check the remaining secrets.';
+    return `Run ${accountCommand(account, 'secrets', 'list')} to check the remaining secrets.`;
   }
   if (result.use === 'sandbox') {
-    return `Run malm sandboxes use <provider> --secret ${result.name} to run trials on a provider.`;
+    return `Run ${accountCommand(account, 'sandboxes', 'use')} <provider> --secret ${result.name} to run trials on a provider.`;
   }
   if (result.use !== 'trial') {
-    return 'eval.json cannot reference this secret. Run malm ai-providers list to check it.';
+    return `eval.json cannot reference this secret. Run ${accountCommand(account, 'ai-providers', 'list')} to check it.`;
   }
   return result.auth.type === 'oauth2'
     ? 'Complete secrets authorize, then rerun eval setup. Actual interface access is checked separately.'
@@ -211,19 +213,19 @@ const saveCommand = (command: Command, action: SaveAction) => {
     );
   if (action === 'add') {
     item
-      .addHelpText(
-        'after',
-        [
+      .addHelpText('after', () => {
+        const malm = typedCommand(command);
+        return [
           '',
           'The value is never an argument. Give it in one of these ways:',
           '  At a hidden prompt, in your own terminal:',
-          '    malm secrets add anthropic --use model',
+          `    ${malm} secrets add anthropic --use model`,
           '  From an environment variable:',
-          '    malm secrets add anthropic --use model --from-env ANTHROPIC_API_KEY',
+          `    ${malm} secrets add anthropic --use model --from-env ANTHROPIC_API_KEY`,
           '  From a pipe:',
-          '    printenv EXAMPLE_API_TOKEN | malm secrets add example-api --use trial --destination https://api.example.com --secret-stdin',
-        ].join('\n'),
-      )
+          `    printenv EXAMPLE_API_TOKEN | ${malm} secrets add example-api --use trial --destination https://api.example.com --secret-stdin`,
+        ].join('\n');
+      })
       .requiredOption(
         '--use <use>',
         'Who receives the value: trial, model or sandbox. Name a model secret after its provider: anthropic, openai, deepseek or opencode-go',
@@ -262,7 +264,7 @@ const registerSave = (
         ['Use', result.use],
         ['Authorization', result.check_status],
       ],
-      next: savedNext(action, result),
+      next: savedNext(action, result, account),
     });
   });
 };

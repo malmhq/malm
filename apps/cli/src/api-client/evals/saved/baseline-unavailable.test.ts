@@ -15,6 +15,7 @@ import { requestSavedEvaluation } from './request.ts';
 
 const id = '20000000-0000-4000-8000-000000000001';
 const account = { profile: 'fixture', allowLoopbackHttp: false };
+const execute = `malm --api-origin https://fixture.invalid --profile fixture --org ${id} eval execute`;
 const options = { evaluation: id, execution: id, trial: [] };
 
 beforeEach(() => {
@@ -38,7 +39,7 @@ test('a rerun without saved evidence points the user to a new execution', async 
   await expect(requestSavedEvaluation('rerun', account, options)).rejects.toMatchObject({
     code: 'RERUN_BASELINE_UNAVAILABLE',
     message: 'Saved actions require a finalized execution and its verified saved native evidence.',
-    hint: 'This execution cannot be rerun. Start a new execution with `malm eval execute`.',
+    hint: `This execution cannot be rerun. Start a new execution with \`${execute}\`.`,
   });
 });
 
@@ -47,9 +48,7 @@ test('other saved actions keep the generic refusal hint', async () => {
     (caught: unknown) => caught,
   );
   expect(error).toMatchObject({ code: 'GRADING_BASELINE_UNAVAILABLE' });
-  expect(error instanceof Error && 'hint' in error ? error.hint : '').not.toContain(
-    'malm eval execute',
-  );
+  expect(error instanceof Error && 'hint' in error ? error.hint : '').not.toContain('eval execute');
 });
 
 test.each([{ dryRun: true }, { dryRun: false }])(
@@ -71,7 +70,7 @@ test.each([{ dryRun: true }, { dryRun: false }])(
     ).rejects.toMatchObject({
       code: 'RERUN_NOT_PREPARED',
       message: 'This execution ended before preparation finished, so there is nothing to rerun.',
-      hint: 'Run `malm eval execute` again to start a new execution.',
+      hint: `Run \`${execute}\` again to start a new execution.`,
     });
   },
 );

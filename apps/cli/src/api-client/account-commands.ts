@@ -1,7 +1,9 @@
 import type { Command } from 'commander';
 import type { AccountOptions } from './connect.ts';
 import {
+  accountCommand,
   accountIdentityLine,
+  accountOptionCommand,
   loginAccount,
   logoutAccount,
   saveAccount,
@@ -47,6 +49,12 @@ const identityFields = (identity: Awaited<ReturnType<typeof whoAmI>>) => [
   ['Organization', identity.organization.name ?? identity.organization.id] as const,
 ];
 
+/** A next step for the account just signed in or checked. */
+const identityCommand = (
+  identity: Awaited<ReturnType<typeof whoAmI>>,
+  ...args: readonly string[]
+) => accountCommand({ ...identity, identity }, ...args);
+
 const browserLogin = async (options: AccountOptions, mode: () => OutputMode) => {
   const controller = new AbortController();
   const interrupt = () => {
@@ -66,7 +74,7 @@ const browserLogin = async (options: AccountOptions, mode: () => OutputMode) => 
     printResult(identity, mode(), {
       title: 'Signed in to Malm',
       fields: identityFields(identity),
-      next: 'Run malm eval setup --init in an evaluation project.',
+      next: `Run ${identityCommand(identity, 'eval', 'setup', '--init')} in an evaluation project.`,
     });
   } finally {
     process.removeListener('SIGINT', interrupt);
@@ -104,7 +112,7 @@ export const registerAccountCommands = (
       printResult(identity, mode(), {
         title: 'Signed in to Malm with an API key',
         fields: identityFields(identity),
-        next: 'Run malm eval setup --init in an evaluation project.',
+        next: `Run ${identityCommand(identity, 'eval', 'setup', '--init')} in an evaluation project.`,
       });
     });
   program
@@ -113,10 +121,12 @@ export const registerAccountCommands = (
       'Revoke the selected sign-in and remove it from this machine\n\nA built-in sign-in is revoked with the server before the local profile is removed. If the server cannot be reached, the local profile is removed anyway and the result says the server session was not revoked. A saved API key is only removed from this machine; revoke it on the server with malm api-keys delete. A remote server is forgotten with its sign-in. On the local server, logout deletes the API key file; malm server up saves a new one.',
     )
     .action(async () => {
+      // Read first: logout forgets which server this was.
+      const login = await accountOptionCommand(options(), 'login');
       const result = await logoutAccount(options());
       printResult(result, mode(), {
         title: logoutTitle(result),
-        next: 'Run malm login to sign in again.',
+        next: `Run ${login} to sign in again.`,
         ...(result.server_revocation === undefined
           ? {}
           : {
@@ -139,7 +149,7 @@ export const registerAccountCommands = (
       printResult(identity, mode(), {
         title: 'Account',
         fields: identityFields(identity),
-        next: 'Run malm eval list to see this organization’s evaluations.',
+        next: `Run ${identityCommand(identity, 'eval', 'list')} to see this organization’s evaluations.`,
       });
     });
 };

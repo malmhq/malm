@@ -54,7 +54,7 @@ test('whoami says not signed in with no saved login and names the cause when it 
   expect(failed).toStrictEqual({
     code: 'CREDENTIAL_UNAVAILABLE',
     message: 'The selected secure credential is unavailable.',
-    hint: `Interactive access where browser login is enabled: malm ${origin.join(' ')} login. Approve the sign-in in your browser and select your organization.\nFor API-key access, an organization admin can create an organization key with malm api-keys create after signing in; members ask an admin or their server administrator for one; set it in a secret environment variable, then verify and save it: malm ${origin.join(' ')} login --api-key-env MALM_API_KEY.\nAgents: supply MALM_API_KEY through an approved secret environment. Keep its value in the secret store.`,
+    hint: `Interactive access where browser login is enabled: malm ${origin.join(' ')} login. Approve the sign-in in your browser and select your organization.\nFor API-key access, an organization admin can create an organization key with malm ${origin.join(' ')} api-keys create after signing in; members ask an admin or their server administrator for one; set it in a secret environment variable, then verify and save it: malm ${origin.join(' ')} login --api-key-env MALM_API_KEY.\nAgents: supply MALM_API_KEY through an approved secret environment. Keep its value in the secret store.`,
     details: {
       required: 'organization_api_key',
       next_action: { argv: ['malm', ...origin, 'login', '--api-key-env', 'MALM_API_KEY'], cwd },

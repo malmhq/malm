@@ -3,7 +3,7 @@ import type { Command } from 'commander';
 import type { z } from 'zod';
 import { CliError } from '../../errors.ts';
 import { printResult, shellArgument } from '../../presentation.ts';
-import { loadAccount } from '../account.ts';
+import { accountOptionCommand, loadAccount, typedCommand } from '../account.ts';
 import { listSandboxes } from '../sandboxes/client.ts';
 import { sandboxFactWarnings } from '../sandboxes/fact-warnings.ts';
 import { planLoginInSandboxWarning } from '../sandboxes/plan-login-warning.ts';
@@ -46,7 +46,7 @@ export const sandboxWarnings = async (
     throw new CliError({
       code: 'SANDBOX_SELECTION_UNREADABLE',
       message: 'The organization sandbox could not be read, so no execution was submitted.',
-      hint: 'Run malm sandboxes list to check the selection and the server, then retry.',
+      hint: `Run ${await accountOptionCommand(accountOptions, 'sandboxes', 'list')} to check the selection and the server, then retry.`,
     });
   }
 };
@@ -175,7 +175,8 @@ export const registerEvaluationExecute = (
     .description('Submit one durable server execution; does not wait or run locally')
     .addHelpText(
       'after',
-      '\nModel key: add it once with `malm secrets add <provider> --use model --from-env <VARIABLE>`.',
+      ({ command }) =>
+        `\nModel key: add it once with \`${typedCommand(command)} secrets add <provider> --use model --from-env <VARIABLE>\`.`,
     )
     .requiredOption('--evaluation <id>', 'Evaluation ID')
     .option('--dry-run', 'Preview the saved revision without creating an execution or receipt')

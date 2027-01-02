@@ -3,7 +3,12 @@ import { originArguments } from './account-guidance.ts';
 import { shellArgument } from '../presentation.ts';
 import type { loadAccount } from './saved-account.ts';
 
-export { accountGuidance, accountOptionArguments } from './account-guidance.ts';
+export {
+  accountGuidance,
+  accountOptionArguments,
+  accountOptionCommand,
+  typedCommand,
+} from './account-guidance.ts';
 export { loadAccount, profileEntryName, whoAmI } from './saved-account.ts';
 export { loginAccount, logoutAccount, saveAccount } from './account-login.ts';
 

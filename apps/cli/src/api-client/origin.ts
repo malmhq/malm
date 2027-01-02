@@ -30,7 +30,8 @@ const sameOrigin = (a: string, b: string) => {
   return canonical(a) === canonical(b);
 };
 
-const parsedLoopback = (value: string) => {
+/** The origin of a usable server address; undefined for any other, such as one with a password. */
+export const parsedLoopback = (value: string) => {
   try {
     return apiOrigin(value, true);
   } catch {
