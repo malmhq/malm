@@ -17,7 +17,7 @@ import { capturePrefix } from '../../../apps/api/src/evals/execution-workers/evi
 import { controllerSavedKey } from '../../../apps/api/src/evals/results/controller-saved.ts';
 import { trialCaptureKey } from '../../../apps/api/src/evals/executions/controller/capture/verify.ts';
 import { analysisFixture } from './analysis.fixture.ts';
-import { orderByCodePoint, storeFor, withPage } from './inventory.fixture.ts';
+import { meteredStore, orderByCodePoint, storeFor, withPage } from './inventory.fixture.ts';
 
 test('an acknowledged grading revision supplies the selected files and prefix', async () => {
   const directory = await mkdtemp(join(tmpdir(), 'malm-analysis-inventory-'));
@@ -89,17 +89,22 @@ test('an acknowledged grading revision supplies the selected files and prefix', 
         manifest.action_revision = revisionScope.action_revision;
       },
     );
+    const { store, grant, served, charged } = meteredStore(
+      new Map([
+        [rebuilt.page.hash, rebuilt.page.bytes],
+        [fixture.native.hash, fixture.native.bytes],
+        [baselineEncoded.hash, baselineEncoded.bytes],
+      ]),
+    );
     const selection = await selectAnalysisInventory(rebuilt.source, {
-      store: storeFor(
-        new Map([
-          [rebuilt.page.hash, rebuilt.page.bytes],
-          [fixture.native.hash, fixture.native.bytes],
-          [baselineEncoded.hash, baselineEncoded.bytes],
-        ]),
-      ),
+      store,
       bucket: 'fixture',
       signal: new AbortController().signal,
+      grant,
     });
+    // The page, the trial's own checkpoint and its graded one.
+    expect(served.operations).toBe(3);
+    expect(charged).toStrictEqual(served);
     expect(selection.trials[0]?.baseline).toStrictEqual(baseline);
     expect(selection.trials[0]?.files).toStrictEqual(
       [...native.files, grade].toSorted((left, right) => orderByCodePoint(left.path, right.path)),

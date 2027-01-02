@@ -66,7 +66,10 @@ export const heartbeat = (
     while (!context.signal.aborted && work.controller_action.state === 'claimed') {
       await delay(15000, undefined, { signal: context.signal }).catch(() => {});
       context.signal.throwIfAborted();
-      if (!(await checkControllerAction(context.pool, context.action.scope, policy))) {
+      const live = await checkControllerAction(context.pool, context.action.scope, policy).catch(
+        (error: unknown) => !(error instanceof ApiError), // a database blip keeps the preparation running
+      );
+      if (!live) {
         lifetime.abort();
       }
     }

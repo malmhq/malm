@@ -40,6 +40,7 @@ const account = {
     organization: { id: org, name: 'Fixture', status: 'active' as const },
   },
 };
+const malm = `malm --api-origin ${origin} --profile default --org ${org}`;
 const settings = (
   provider: string,
   secret: string | null,
@@ -107,7 +108,7 @@ test('list reads the organization sandbox and names the next step', async () => 
     ok: true,
     data: { selection: { provider: 'e2b', secret: 'e2b' } },
   });
-  expect(result['next']).toContain('malm sandboxes show <provider>');
+  expect(result['next']).toContain(`${malm} sandboxes show <provider>`);
   expect(result['next']).not.toContain('Warning');
 });
 
@@ -173,8 +174,8 @@ test('show prints the credentials, facts and the commands in order', async () =>
       blocker: 'secret_missing',
       runLive: null,
       commands: [
-        "jq -n '{MODAL_TOKEN_ID: env.MODAL_TOKEN_ID, MODAL_TOKEN_SECRET: env.MODAL_TOKEN_SECRET}' | malm secrets add modal --use sandbox --secret-stdin",
-        'malm sandboxes use modal --secret modal',
+        `jq -n '{MODAL_TOKEN_ID: env.MODAL_TOKEN_ID, MODAL_TOKEN_SECRET: env.MODAL_TOKEN_SECRET}' | ${malm} secrets add modal --use sandbox --secret-stdin`,
+        `${malm} sandboxes use modal --secret modal`,
       ],
     },
   });
@@ -190,7 +191,7 @@ test('use says what is missing and the command that fixes it, before any change'
   boundary.request.mockResolvedValue(settings('docker', null, 'secret_missing'));
   await expect(run('use', 'modal')).rejects.toMatchObject({
     code: 'SANDBOX_NOT_READY',
-    hint: "Run, in order: jq -n '{MODAL_TOKEN_ID: env.MODAL_TOKEN_ID, MODAL_TOKEN_SECRET: env.MODAL_TOKEN_SECRET}' | malm secrets add modal --use sandbox --secret-stdin ; malm sandboxes use modal --secret modal",
+    hint: `Run, in order: jq -n '{MODAL_TOKEN_ID: env.MODAL_TOKEN_ID, MODAL_TOKEN_SECRET: env.MODAL_TOKEN_SECRET}' | ${malm} secrets add modal --use sandbox --secret-stdin ; ${malm} sandboxes use modal --secret modal`,
   });
   expect(boundary.request).toHaveBeenCalledTimes(1);
 });

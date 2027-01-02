@@ -244,7 +244,7 @@ test('every browser denial returns one uniform page with no report data', async 
   });
   bodies.push(await denied());
 
-  authenticate.mockResolvedValue({ status: 'signed-in', user_id: userId });
+  authenticate.mockResolvedValue({ status: 'signed-in', user_id: userId, session_id: 'session_a' });
   member.mockResolvedValue(null);
   bodies.push(await denied());
   bodies.push(await denied(reportUrl.replace(org, 'org_other')));

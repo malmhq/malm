@@ -6,9 +6,10 @@ import type { runProcess } from '../process.ts';
 import type { ComposeService } from './compose.schema.ts';
 import { composeServiceSchema } from './compose.schema.ts';
 import { composeArgv, composeDirectory, composeProject } from './project.ts';
-import { serverError } from '../failures.ts';
+import { required, serverError } from '../failures.ts';
 import { CliError } from '../../errors.ts';
 import { readServerState } from '../state.ts';
+import { readComposeEnv } from './settings.ts';
 
 type Run = typeof runProcess;
 
@@ -88,12 +89,46 @@ const projectInUse = (found: string, wayOut: string, details: Record<string, str
     details: { project: composeProject, ...details },
   });
 
+const directoryLabel = 'com.malm.server.directory';
+/** The install's own id: two machines on one Docker can have a home at the same path. */
+const idLabel = 'com.malm.server.id';
+
+const assertVolumesOwned = async (
+  run: Run,
+  home: { id: string | undefined; hasContainers: boolean },
+): Promise<void> => {
+  const marks = await projectLines(
+    run,
+    ['volume', 'ls'],
+    `{{.Label "${idLabel}"}} {{.Label "${directoryLabel}"}}`,
+  );
+  if (marks.length > 0 && !home.hasContainers && (await readServerState()) === undefined) {
+    throw projectInUse(
+      'data volumes, and this MALM_HOME records no server',
+      'Run the command with the MALM_HOME that set that server up',
+    );
+  }
+  // A volume without a mark, a lone space here, is older than the marks.
+  for (const mark of new Set(marks.filter((line) => line !== ' '))) {
+    const id = mark.slice(0, mark.indexOf(' '));
+    const directory = mark.slice(id.length + 1);
+    if (!(await isThisComposeDirectory(directory)) || (home.id ?? id) !== id) {
+      throw projectInUse(
+        'data volumes that this MALM_HOME did not create',
+        `Run the command with MALM_HOME=${dirname(dirname(directory))}`,
+        { compose_directory: directory },
+      );
+    }
+  }
+};
+
 /**
  * Refuse a project another `MALM_HOME` set up: `up` would give it new passwords and paths, and
- * `down` would delete its data. Containers name the directory that made them. Volumes name none, so
- * with no container left only a home that records a server may use them.
+ * `down` would delete its data. Containers name the directory that made them, and volumes carry the
+ * mark `claimProject` gave them. A home that lost its values has no id to compare, so its directory
+ * decides.
  */
-export const assertProjectOwned = async (run: Run): Promise<void> => {
+export const assertProjectOwned = async (run: Run, installId?: string): Promise<void> => {
   const owners = await projectLines(
     run,
     ['ps', '--all'],
@@ -109,15 +144,45 @@ export const assertProjectOwned = async (run: Run): Promise<void> => {
       );
     }
   }
-  if (
-    owners.length === 0 &&
-    (await readServerState()) === undefined &&
-    (await projectLines(run, ['volume', 'ls'], '{{.Name}}')).length > 0
-  ) {
-    throw projectInUse(
-      'data volumes, and this MALM_HOME records no server',
-      'Run the command with the MALM_HOME that set that server up',
+  const id = installId ?? (await readComposeEnv().catch(() => undefined))?.MALM_CONTROLLER_ID;
+  await assertVolumesOwned(run, { id, hasContainers: owners.length > 0 });
+};
+
+export const notStarted = {
+  code: 'COMPOSE_UP_FAILED',
+  message: 'The local server did not start.',
+  hint: 'Run malm server logs api, or docker logs malm-server-migrate-1 if the migration failed, fix what it reports, then run malm server up again.',
+} as const;
+
+/**
+ * Take the project for this home, just before anything starts. Docker keeps the labels of the first
+ * `volume create` of a name, so of two installs at once one wins and the other is refused.
+ * The mark is not in compose.yaml: Compose offers to recreate, and so empty, a volume whose
+ * definition changed.
+ */
+export const claimProject = async (run: Run, id: string): Promise<void> => {
+  const listed = required(
+    await composeProcess(run, await composeArgv('config', '--volumes')),
+    notStarted,
+  );
+  for (const volume of listed.stdout.split('\n').filter(Boolean).sort()) {
+    const labels = [
+      `com.docker.compose.project=${composeProject}`,
+      `com.docker.compose.volume=${volume}`,
+      `${directoryLabel}=${composeDirectory()}`,
+      `${idLabel}=${id}`,
+    ].flatMap((label) => ['--label', label]);
+    required(
+      await composeProcess(run, [
+        'docker',
+        'volume',
+        'create',
+        ...labels,
+        `${composeProject}_${volume}`,
+      ]),
+      notStarted,
     );
+    await assertProjectOwned(run, id);
   }
 };
 

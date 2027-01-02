@@ -40,8 +40,24 @@ admins can create, replace (`PUT`), disable (`DELETE`) and start or poll OAuth.
 Writes carry `expected_revision` and fail with `409 SECRET_CHANGED` on a
 mismatch.
 
-The CLI is `malm secrets list|add|replace|delete|authorize`. Values come
-from an environment variable or stdin, never from arguments.
+The CLI is `malm secrets list|add|connect|replace|delete|authorize`. Values come
+from a hidden prompt, an environment variable, stdin or the web page `connect`
+opens, never from arguments.
+
+`authorize` for `authorization_code` answers a Malm address that holds only ids:
+`/v1/orgs/:orgId/secrets/:secretId/oauth/consent`. Only the person who ran
+`authorize` may finish, while they are an admin of that organization; for an API
+key that is its creator, and a key with no recorded creator is refused at once.
+Their user id is saved with the pending sign-in. The browser must have their Malm
+session; without one it goes to sign-in and back. Only then does it go on to the
+provider, with a state bound to that session. The callback checks the person, the
+session and the admin role again before it uses the code. Opening the link in
+another browser changes nothing. A callback from another browser ends the pending
+sign-in its valid state belongs to, so `authorize` must run again. A sign-in
+expires after 10 minutes.
+
+Request traces never hold a query string (`observability/instrument.ts`), because
+a callback's query carries its code and state.
 
 ## Encryption
 
@@ -49,7 +65,8 @@ Values are encrypted with AES-256-GCM, bound to `[org_id, id, revision]`
 (`secrets/encryption.ts`). The key file at `SECRET_KEYS_FILE` is JSON
 `{ "active": "<id>", "keys": { "<id>": "<64 hex>" } }`. Startup fails if it is
 not a regular file, is over 16 KiB, or is readable by group or others. With no
-key file, secret routes return `503 SECRET_UNAVAILABLE`.
+key file, every route that writes a secret, including deleting one and
+disconnecting an AI provider, returns `503 SECRET_UNAVAILABLE`.
 
 The stored payload keeps up to 128 earlier values so that old values are still
 redacted from reports and public runs.
@@ -84,12 +101,13 @@ longer read it and fails.
 ## Configuration
 
 The Compose project mounts `secret-keys.json` as `SECRET_KEYS_FILE` for the
-API, report publisher and controller. OAuth sign-in needs
-`SECRET_OAUTH_REDIRECT_URI` set to the API's `/v1/secrets/oauth/callback`. The
+API and controller. OAuth sign-in needs
+`SECRET_OAUTH_REDIRECT_URI` set to the API's `/v1/secrets/oauth/callback`;
+`malm server up` fills it from the server's own address. The
 API accepts a loopback `http://127.0.0.1:<port>` callback only in its local
 mode (`LOCAL_PLAN_SECRETS=1`, which `malm server up` sets), and it registers a native client dynamically
 (RFC 8252) instead of publishing a client metadata document. It accepts an
 `https` callback anywhere. With no callback configured, `malm secrets authorize`
 fails with `SECRET_OAUTH_CALLBACK_UNAVAILABLE`.
 
-The API, report publisher and controller each need the key file.
+The API and controller each need the key file.

@@ -6,7 +6,7 @@ import { describe, expect, test } from 'vitest';
 import { controllerConfig } from '../../../apps/api/src/evals/executions/controller/config.fixture.ts';
 import { claimNewParentAction } from '../../../apps/api/src/evals/executions/controller/parent-claims.ts';
 import { endReplacedReleaseExecutions } from '../../../apps/api/src/evals/executions/controller/release-replaced.ts';
-import { requeueOwnJobs } from '../../../apps/api/src/evals/executions/controller/requeue.ts';
+import { requeueOwnJobs } from '../../../apps/api/src/evals/executions/controller/requeue-pass.ts';
 import { dbUrl } from '../../support/disposable-postgres.fixture.ts';
 import { controller, id, useActionsSuite } from './actions.fixture.ts';
 import { controllerLoop } from './controller-loop.fixture.ts';
@@ -46,7 +46,7 @@ describe.skipIf(!dbUrl)('a deploy while a run is finishing', () => {
     });
     const loop = controllerLoop({ config, pool: suite.controllerDb, store: suite.store });
     // The new controller's first pass, in the loop's order.
-    await requeueOwnJobs(config, suite.controllerDb);
+    await requeueOwnJobs(loop);
     await endReplacedReleaseExecutions(loop);
     await claimNewParentAction(loop);
     await rm(directory, { recursive: true });

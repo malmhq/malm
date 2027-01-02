@@ -109,6 +109,16 @@ export const createHttpClient = (origin: string, ca?: string, destination?: Dest
   };
 };
 
+/** A failing or throttling server: its answer says nothing about what was asked. */
+export const withoutVerdict = (status: number) => status === 429 || status >= 500;
+
+/** How long a `Retry-After` header asks to wait, as seconds or as a date; 0 without a usable one. */
+export const retryAfterMs = (header: string | null) => {
+  const value = header?.trim() ?? '';
+  const wait = /^\d+$/u.test(value) ? Number(value) * 1000 : Date.parse(value) - Date.now();
+  return Number.isFinite(wait) ? Math.max(0, wait) : 0;
+};
+
 /** Bound buffered responses independently of Content-Length and always close their stream. */
 export const readHttpBody = async (body: Readable, maxBytes: number): Promise<Buffer> => {
   const chunks: Buffer[] = [];

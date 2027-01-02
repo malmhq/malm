@@ -11,7 +11,8 @@ and its neighbours).
 
 | Field | Meaning |
 | --- | --- |
-| `interface` | `cli`, `mcp-stdio`, `mcp-http` or `plugin`, with a `source` (npm, PyPI, local, download, git repository or marketplace) except for `mcp-http`. |
+| `interface` | `cli`, `mcp-stdio`, `mcp-http` or `plugin`. |
+| `source` | What to install: npm, PyPI, Go, Cargo, local, package, download, git repository or marketplace. `mcp-http` has none. |
 | `setup` | Optional shell commands that install or configure the interface inside every trial, after Malm installs `source` and before the agent starts. |
 | `agents` | `trials[]`: `harness` `claude`, `codex` or `opencode`, a `model` as `lab/model`, a `host` (the lab unless set) and `auth` (`api-key`, `claude-plan`, `chatgpt-plan` or `opencode-go-plan`). Each harness, model and host appears once. Optional `reviewer` and `analyst` override who reviews and analyses. |
 | `scenarios[]` | `id`, `prompt`, optional `preparation`, and at least one requirement or expectation. |
@@ -37,7 +38,8 @@ retry of a trial is a new **attempt** with the same trial ID.
    source kind and the `setup` commands and hashes its script. Before any trial,
    preparation runs that script once in a sandbox-like container and refuses a
    failed install with `PREPARATION_INSTALL_FAILED` and its log. Nothing builds
-   an image per eval.
+   an image per eval. On SlashInfra an install that can read no trial secret is
+   kept in a snapshot and reused.
 4. **Run trials.** `controller/runtime/` runs one attempt per Harbor job in its
    own container (`apps/evals/src/execution/provider/main.ts`), after recording the
    sandbox name and intent. Harbor starts the sandbox from the shared runtime
@@ -69,8 +71,8 @@ retry of a trial is a new **attempt** with the same trial ID.
    the 32 after them, so held reviews do not hide others.
 8. **Report.** `controller/report/` renders the report from stored results
    (`apps/evals/src/results/`); it never runs trial code or calls a model.
-9. **Analysis.** Committing a report queues one analysis, by the first agent,
-   that asks a model for a report-level summary (`apps/api/src/evals/analysis/`).
+9. **Analysis.** Committing a report queues one analysis, by `agents.analyst`
+   or else the chosen trial agent, that asks a model for a report-level summary (`apps/api/src/evals/analysis/`).
    A later report from a rerun, grade or render replaces it, and cancelling the
    execution stops it. The analyst follows the same rule as a review: a
    controller-local child that uses a container on the controller's Docker
@@ -87,7 +89,7 @@ re-run the agent. Rerun runs only the selected trials, as new attempts.
 The model is set in the agent's configuration in `eval.json`. Model calls
 go straight from the sandbox to the model provider: on a provider,
 the provider's proxy adds the organization's `model` secret named after the
-model's provider; on local Docker and any provider without a proxy the controller delivers the key into the sandbox. Reports show each
+agent's `host`; on local Docker and any provider without a proxy the controller delivers the key into the sandbox. Reports show each
 run's own token counts and cost.
 
 The controller prices a trial when it captures it, from
@@ -98,9 +100,11 @@ rate is off-peak. A self-hosted controller that blocks the request falls back.
 
 ## Recovery
 
-`controller/recovery.ts` recovers only the resource an attempt recorded and
-never restarts the agent's work. `controller/release.ts` pins the sealed
-runtime, so an upgrade never changes the code behind existing evidence.
+`controller/recovery.ts` stops the sandbox an attempt recorded and requeues the
+attempt from the start; nothing resumes. An attempt that never launched
+is released; a start that fails three times, or with an unrecoverable code, ends
+with its cause. `controller/release.ts` pins the sealed runtime, so an upgrade
+never changes the code behind existing evidence.
 
 ## Where data lands
 
@@ -112,7 +116,7 @@ and analysis files. See [Database](database.md) and [Storage](storage.md).
 
 - **Agent**: follow the checklist in `apps/evals/src/agents/README.md`.
 - **Interface kind**: add it to `evalInterfaceSchema` and the rules in
-  `eval-config.schema.ts`, add readiness checks in
+  `eval-config-issues.schema.ts`, add readiness checks in
   `apps/evals/src/preparation/interfaces/`, then capture and grading support.
 - **Requirement kind**: add it to `evalRequirementSchema`, then a grader under
   `apps/evals/src/grading/` wired into `grade-trial.ts`.

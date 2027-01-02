@@ -1,7 +1,7 @@
 import { mkdir, rm } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
-import { InvariantError, sha256 } from '@malm/contracts';
+import { ApiError, InvariantError, sha256 } from '@malm/contracts';
 import { controllerSavedIdentity, type ControllerFailureCause } from '@malm/eval-contracts';
 import type { Database } from '../../../../database/connection.ts';
 import { readControllerSavedWork, finishControllerSavedAction } from '../actions/saved.ts';
@@ -55,10 +55,11 @@ const keepLease = (run: Omit<SavedActionContext, 'reviewing'>, lifetime: AbortCo
     const { pool, scope, action } = run;
     while (!run.workSignal.aborted) {
       await delay(15000, undefined, { signal: run.workSignal });
-      const renewed = action.automatic_trial_id
-        ? await checkAutomaticReview(pool, scope, action.automatic_trial_id)
-        : await checkControllerAction(pool, scope);
-      if (!renewed) {
+      const check = action.automatic_trial_id
+        ? checkAutomaticReview(pool, scope, action.automatic_trial_id)
+        : checkControllerAction(pool, scope);
+      // A database blip keeps the action running.
+      if (!(await check.catch((error: unknown) => !(error instanceof ApiError)))) {
         lifetime.abort();
       }
     }

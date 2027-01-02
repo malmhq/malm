@@ -61,9 +61,9 @@ export const publicAddress = async (
 
 /** Ask once, unless `--yes`; a caller that cannot answer a prompt must pass `--yes`. */
 export const confirmPublish = async (
+  malm: string,
   execution: string,
-  yes: boolean | undefined,
-  interactive: boolean,
+  { yes, interactive }: { yes: boolean | undefined; interactive: boolean },
 ): Promise<void> => {
   if (yes) {
     return;
@@ -72,18 +72,18 @@ export const confirmPublish = async (
     throw new CliError({
       code: 'PUBLISH_CONFIRMATION_REQUIRED',
       message: 'Publishing makes this run’s results and traces readable by anyone.',
-      hint: `Read it with malm execution results ${execution}, then run malm execution publish ${execution} --yes.`,
+      hint: `Read it with ${malm} execution results ${execution}, then run ${malm} execution publish ${execution} --yes.`,
     });
   }
   const approved =
     (await confirm({
-      message: `Anyone will be able to read this run’s results and traces. You can check them with malm execution results ${execution}. Publish?`,
+      message: `Anyone will be able to read this run’s results and traces. You can check them with ${malm} execution results ${execution}. Publish?`,
     })) === true;
   if (!approved) {
     throw new CliError({
       code: 'PUBLISH_CANCELLED',
       message: 'Publishing was cancelled; the run stays private.',
-      hint: `Run malm execution publish ${execution} again and confirm, or pass --yes.`,
+      hint: `Run ${malm} execution publish ${execution} again and confirm, or pass --yes.`,
     });
   }
 };

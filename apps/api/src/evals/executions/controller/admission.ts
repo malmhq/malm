@@ -5,7 +5,8 @@ import { startControllerJob } from './jobs.ts';
 import { recordControllerLaunchFailure } from './launch-failure.ts';
 import type { ControllerLoop } from './loop-state.ts';
 import { claimTrialWithinBudget } from './execution-budget.ts';
-import { runControllerTrials } from './runtime.ts';
+import { jobWaits } from './requeue-pass.ts';
+import { controllerAttemptDirectory, runControllerTrials } from './runtime.ts';
 import { controllerTelemetry, measureControllerPhase } from './telemetry.ts';
 import { controllerTraceparent, pendingControllerAttempts } from './work.ts';
 
@@ -93,6 +94,10 @@ const admitPending = async (
   pass: AdmissionPass,
 ): Promise<'admitted' | 'skipped'> => {
   const { admission } = pass;
+  const directory = controllerAttemptDirectory(loop.config, pending);
+  if (jobWaits(loop, directory, pending.execution_id)) {
+    return 'skipped';
+  }
   await selectionFor(loop, pending.org_id);
   const scope = await claimTrialWithinBudget(loop.pool, pending);
   if (!scope) {

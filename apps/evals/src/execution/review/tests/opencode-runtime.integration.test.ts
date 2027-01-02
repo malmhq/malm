@@ -125,6 +125,12 @@ const retryTooBig = {
   recommendations: [],
 };
 
+// Shell syntax quoted from a trial must reach the file as text, so the file tool has to be allowed.
+const writtenFile = {
+  filePath: '/review/submission-0.pending',
+  content: '{"explanation":"The answer says to run `id` and $(id)."}',
+};
+
 const retryModel = `
 import { createServer } from "node:http";
 import { readFileSync } from "node:fs";
@@ -132,6 +138,16 @@ const fixtures = JSON.parse(readFileSync(process.env.MALM_MODEL_FIXTURE, "utf8")
 let calls = 0;
 const reply = (input) => {
   const history = JSON.stringify(input.messages.filter((message) => message.role === "tool"));
+  if (history === "[]") {
+    return {
+      message: {
+        role: "assistant",
+        content: null,
+        tool_calls: [{ id: "fixture-write", type: "function", function: { name: "write", arguments: JSON.stringify(fixtures.file) } }],
+      },
+      finish: "tool_calls",
+    };
+  }
   if (history.includes("Final result recorded")) {
     return { message: { role: "assistant", content: "Submitted." }, finish: "stop" };
   }
@@ -312,7 +328,7 @@ asyncio.run(main())
       await writeFile(join(root, 'request/request.json'), JSON.stringify({ schema }));
       await writeFile(
         join(root, 'fixtures.json'),
-        JSON.stringify({ invalid: retryTooBig, valid: retryResponse }),
+        JSON.stringify({ invalid: retryTooBig, valid: retryResponse, file: writtenFile }),
       );
       await writeFile(join(root, 'model.mjs'), retryModel);
       await writeFile(join(root, 'driver.py'), driver);
@@ -344,6 +360,7 @@ asyncio.run(main())
       expect(result.error).toBeNull();
       expect(JSON.parse(result.output)).toStrictEqual(retryResponse);
       await expectRetriedSubmissions(root);
+      expect(await readFile(join(root, 'submission-0.pending'), 'utf8')).toBe(writtenFile.content);
       expectFinalizedRetry();
     } finally {
       await execute('docker', ['rm', '--force', model]).catch(() => undefined);

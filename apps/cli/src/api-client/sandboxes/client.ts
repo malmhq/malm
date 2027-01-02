@@ -1,5 +1,5 @@
 import { sandboxSettingsSchema, toJsonValue, type SandboxSettings } from '@malm/contracts';
-import type { loadAccount } from '../account.ts';
+import { accountCommand, type loadAccount } from '../account.ts';
 import { requestApiJson } from '../client.ts';
 import { CliError } from '../../errors.ts';
 
@@ -39,7 +39,7 @@ export const chooseSandbox = async (
     throw new CliError({
       code: 'SANDBOX_CHANGE_UNCERTAIN',
       message: 'The sandbox change was not confirmed.',
-      hint: 'Run malm sandboxes list to check the selection; choosing the same sandbox again is safe.',
+      hint: `Run ${accountCommand(account, 'sandboxes', 'list')} to check the selection; choosing the same sandbox again is safe.`,
     });
   }
 };

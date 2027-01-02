@@ -3,7 +3,7 @@ import { dirname, join, resolve } from 'node:path';
 import type { Command } from 'commander';
 import type { z } from 'zod';
 import { CliError } from '../../errors.ts';
-import { accountOptionArguments } from '../account.ts';
+import { accountOptionCommand, typedCommand } from '../account.ts';
 import { printProgress, printResult, shellArgument, type OutputMode } from '../../presentation.ts';
 import { setupAfterSkillRepair, skillsInstalledNotice } from '../management/lifecycle.ts';
 import { initializeEvaluation } from './setup/initialize.ts';
@@ -78,6 +78,7 @@ const synchronize = async (
     operation: () => setupEvaluation(account(), query, report),
     account: account(),
   });
+  const malm = await accountOptionCommand(account());
   printProgress(mode(), skillsInstalledNotice);
   printResult({ ...result, references: report.references, skipped: report.skipped }, mode(), {
     title: 'Configuration and inputs synchronized',
@@ -96,7 +97,7 @@ const synchronize = async (
           ]
         : []),
     ],
-    next: `${result.starter_placeholders ? 'eval.json still has the starter placeholders (the "Replace this prompt" text, your-tool). Replace them with your own task and tool, then run malm eval setup again.\n' : ''}Preview with ${['malm', ...(await accountOptionArguments(account())), 'eval', 'execute', '--evaluation', result.evaluation_id, '--dry-run'].map(shellArgument).join(' ')}. Live model access and capacity are not verified by setup.`,
+    next: `${result.starter_placeholders ? 'eval.json still has the starter placeholders (the "Replace this prompt" text, your-tool). Replace them with your own task and tool, then run ${malm} eval setup again.\n' : ''}Preview with ${malm} eval execute --evaluation ${result.evaluation_id} --dry-run. Live model access and capacity are not verified by setup.`,
   });
 };
 
@@ -107,15 +108,15 @@ export const registerEvaluationSetup = (
   evaluations
     .command('setup')
     .description('Create a local starter or synchronize reviewed configuration and explicit inputs')
-    .addHelpText(
-      'after',
-      [
+    .addHelpText('after', ({ command }) => {
+      const malm = typedCommand(command);
+      return [
         '',
         'Check eval.json offline, with no sign-in: malm format --check ./eval.json',
-        'Preview a saved evaluation: malm eval execute --evaluation <id> --dry-run',
-        'Model key: add it once with `malm secrets add <provider> --use model --from-env <VARIABLE>`.',
-      ].join('\n'),
-    )
+        `Preview a saved evaluation: ${malm} eval execute --evaluation <id> --dry-run`,
+        `Model key: add it once with \`${malm} secrets add <provider> --use model --from-env <VARIABLE>\`.`,
+      ].join('\n');
+    })
     .option(
       '--init',
       'Create an offline starter template and project Skills; never overwrite or upload',

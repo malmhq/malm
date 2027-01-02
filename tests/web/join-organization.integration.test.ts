@@ -40,7 +40,7 @@ const signUp = async (email: string, path = '/sign-in') => {
   expect.assert(browser);
   // Every test signs up from one address, which allows three codes a minute.
   await stack.resetRateLimits();
-  const page = await (await browser.newContext({ ignoreHTTPSErrors: true })).newPage();
+  const page = await (await browser.newContext()).newPage();
   await page.goto(`${appOrigin}${path}`);
   await page.getByLabel('Email').fill(email);
   await page.getByRole('button', { name: 'Continue with email' }).click();
@@ -116,7 +116,7 @@ test.skipIf(!dbUrl)('creating a new organization instead gives them their own', 
 /** A CLI login started, then a brand new person opening its link and signing up. */
 const signUpFromDeviceLink = async (email: string) => {
   expect.assert(browser);
-  const starter = await (await browser.newContext({ ignoreHTTPSErrors: true })).newPage();
+  const starter = await (await browser.newContext()).newPage();
   await starter.goto(`${appOrigin}/`);
   const device = deviceCodeSchema.parse(
     (await callApi(starter, '/api/auth/device/code', { client_id: 'malm-cli' })).body,

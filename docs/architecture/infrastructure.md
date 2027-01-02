@@ -52,12 +52,16 @@ route merges after the API that has it is live. Previews call the production API
 | `migrate` | One-shot: applies the migrations, then exits |
 | `database-roles` | One-shot: gives every role its login once migrations created it |
 | `api` | The API and its `/health` listener |
-| `report-publisher` | Renders and publishes reports |
+| `report-publisher` | Copies public runs into the publication bucket |
 | `controller-state` | One-shot: creates the controller's state root and coordinator id |
 | `controller` | The execution controller, with Harbor beside it |
 
 Every image is pinned by digest. Postgres and SeaweedFS keep their data in named
-volumes, so `up` again keeps it. Source builds are for a checkout only: a release
+volumes, so `up` again keeps it. Just before it starts anything, `up` creates
+those volumes itself, labelled with the home's directory and install id. `up`,
+`down` and `reset` refuse a project whose containers or volumes are another
+home's (`PROJECT_IN_USE`). The labels stay out of `compose.yaml`: Compose offers
+to recreate, and so empty, a volume whose definition changed. Source builds are for a checkout only: a release
 install pulls the images.
 
 ### Images
@@ -108,8 +112,9 @@ path for all of them.
   environment. The provider key comes from the organization's `sandbox` secret;
   the controller reads it, writes it root-only for the helper and keeps it out
   of records and evidence.
-- **A crash.** Recovery finds the sandbox by its id or labels and adopts it, or
-  removes it. Stops are only "stopped" once the provider or Docker confirms the
+- **A crash.** Recovery stops the sandbox by its id or labels and requeues the
+  work. On Modal it cannot find a leftover sandbox and records it as released,
+  unverified. Otherwise stops are only "stopped" once the provider or Docker confirms the
   kill; a short sandbox timeout is the backstop.
 - **Evidence.** Harbor writes the evidence onto the controller's disk, and
   capture seals it there into object storage. It never passes through a sandbox.
@@ -145,16 +150,17 @@ does, after the same warning.
   into the sandbox, and the controller touches the Docker daemon only for Docker.
 
 A saved action records a controller-local stop proof (`controller_local_child_v1`):
-the child cannot outlive the controller's container, and a crashed review is
-closed failed rather than replayed.
+the child cannot outlive the controller's container, so a crashed review is run
+again from the start.
 
 ## Cancellation and recovery
 
 `POST /v1/orgs/:orgId/executions/:id/cancel` records the request on the
 execution; the controller reads it and stops that execution's work. After a
-restart, `recoverControllerAttempt` (`controller/recovery.ts`) recovers only the
-recorded sandbox and never restarts the agent's work. A trial's sandbox is
-released only after its capture is verified and acknowledged in Postgres.
+restart, `recoverControllerAttempt` (`controller/recovery.ts`) stops the
+recorded sandbox and requeues the attempt from the start. An attempt that never
+launched is released; a start that fails three times, or with an unrecoverable
+code, ends with its cause. A trial's sandbox is released only after its capture is verified and acknowledged in Postgres.
 
 ## Other folders
 

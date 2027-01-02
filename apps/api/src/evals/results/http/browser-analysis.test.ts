@@ -159,7 +159,7 @@ afterAll(async () => {
 
 beforeEach(() => {
   vi.clearAllMocks();
-  authenticate.mockResolvedValue({ status: 'signed-in', user_id: userId });
+  authenticate.mockResolvedValue({ status: 'signed-in', user_id: userId, session_id: 'session_a' });
   member.mockResolvedValue('org:member');
   mocks.readAnalysis.mockResolvedValue(row);
   mocks.publicAnalysis.mockResolvedValue(current);

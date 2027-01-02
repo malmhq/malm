@@ -1,7 +1,7 @@
 import { agentModelLabel } from '@malm/eval-contracts';
 import type { Command } from 'commander';
 import type { z } from 'zod';
-import { loadAccount } from '../account.ts';
+import { accountCommand, accountOptionCommand, loadAccount } from '../account.ts';
 import type { executionListQuerySchema, executionSchema } from '@malm/eval-contracts';
 import { CliError } from '../../errors.ts';
 import { apiClientError } from '../client.ts';
@@ -76,6 +76,7 @@ const registerExecutionList = (
           ...(createdBefore ? { created_before: utcTime('--created-before', createdBefore) } : {}),
         };
         const result = await executionHistory(account(), query);
+        const malm = await accountOptionCommand(account());
         const filters = (
           [
             ['--evaluation', evaluation],
@@ -103,8 +104,8 @@ const registerExecutionList = (
             ].join(' · '),
           ]),
           next: result.next_cursor
-            ? `malm execution list${filters.join('')} --limit ${String(result.limit)} --cursor ${result.next_cursor}`
-            : 'Run malm execution show <execution-id> to read one execution.',
+            ? `${malm} execution list${filters.join('')} --limit ${String(result.limit)} --cursor ${result.next_cursor}`
+            : `Run ${malm} execution show <execution-id> to read one execution.`,
         });
       },
     );
@@ -128,14 +129,15 @@ const showStatus = async (
     throw apiClientError('EXECUTION_OPTIONS_INVALID', 'Select a valid execution ID.');
   }
   try {
-    const read = await readExecution(await loadAccount(account()), parsed.data);
+    const selected = await loadAccount(account());
+    const read = await readExecution(selected, parsed.data);
     const status = executionStatus(read);
     printResult(details ? read : status, mode(), {
       title: `Execution ${read.status}`,
       next:
         read.stage === 'done'
-          ? `Run malm execution results ${read.id} to read its results.`
-          : `Run malm execution show ${read.id} --watch to follow it until it is done.`,
+          ? `Run ${accountCommand(selected, 'execution', 'results', read.id)} to read its results.`
+          : `Run ${accountCommand(selected, 'execution', 'show', read.id, '--watch')} to follow it until it is done.`,
       fields: [
         ['Execution', read.id],
         ...stageFields(status),
@@ -196,22 +198,23 @@ const registerExecutionShow = (executions: Command, context: EvaluationCommandCo
 const cancellationSummary = (
   result: Awaited<ReturnType<typeof cancelExecution>>,
   execution: string,
+  malm: string,
 ) => {
   if (result.cancellation_recorded) {
     return {
       title: 'Cancellation recorded',
-      next: `Run malm execution show ${execution} --watch until the execution is terminal.`,
+      next: `Run ${malm} execution show ${execution} --watch until the execution is terminal.`,
     };
   }
   if (result.analysis_cancel_requested) {
     return {
       title: 'Analysis cancellation recorded',
-      next: `Run malm execution show ${execution} to see the analysis settle as cancelled.`,
+      next: `Run ${malm} execution show ${execution} to see the analysis settle as cancelled.`,
     };
   }
   return {
     title: 'Execution already terminal',
-    next: `Run malm execution results ${execution} to read the finished execution.`,
+    next: `Run ${malm} execution results ${execution} to read the finished execution.`,
   };
 };
 
@@ -226,7 +229,7 @@ const registerExecutionCancel = (
     .action(async (execution: string) => {
       const result = await cancelExecution(account(), { execution });
       printResult(result, mode(), {
-        ...cancellationSummary(result, execution),
+        ...cancellationSummary(result, execution, await accountOptionCommand(account())),
         fields: [['Status', result.execution.status]],
       });
     });

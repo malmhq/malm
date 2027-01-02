@@ -1,6 +1,7 @@
 import * as oauth from 'oauth4webapi';
 import { ApiError, type ApiErrorCode } from '@malm/contracts';
 import { ZodError } from 'zod';
+import { orgAdminRequired } from '../auth/auth-errors.ts';
 
 const authorizationErrors = {
   SECRET_TOKEN_LIFETIME:
@@ -29,6 +30,13 @@ export const denied = (
         ? 'Secret authorization failed. Check issuer, registered client, scopes and consent. No eval was replayed.'
         : authorizationErrors[code],
   });
+/** The browser does not belong to the person who started the sign-in, or they are no longer an admin. */
+export class BrowserRefusedError extends Error {}
+/** A browser sign-in needs a person who can finish it; keys made before creators were recorded have none. */
+export const starterUnknown = () =>
+  orgAdminRequired(
+    'This API key has no recorded creator, so nobody could finish the browser sign-in. Use a new API key, or sign in with malm login.',
+  );
 export const oauthDiscoveryUnavailable = (message: string) =>
   new ApiError({ status: 409, code: 'SECRET_OAUTH_DISCOVERY', message });
 export const secretChanged = (

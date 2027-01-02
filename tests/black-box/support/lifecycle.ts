@@ -81,8 +81,11 @@ const projectResources = async (project: string) => {
 
 /** What `docker compose down` without `--volumes` leaves: the data and no containers. */
 const removeContainers = async (project: string) => {
-  const ids = await dockerOutput(['ps', '--all', '--quiet', ...serviceFilter(project)]);
-  await dockerOutput(['rm', '--force', ...ids.trim().split('\n')]);
+  const listed = await dockerOutput(['ps', '--all', '--quiet', ...serviceFilter(project)]);
+  const ids = listed.split('\n').filter(Boolean);
+  if (ids.length > 0) {
+    await dockerOutput(['rm', '--force', ...ids]);
+  }
 };
 
 /**
@@ -119,6 +122,59 @@ export const secondHomeTries = async (account: Account, env: NodeJS.ProcessEnv) 
   await removeContainers(account.project);
   await tryAll();
   return { codes, changed };
+};
+
+/** A project deleted by hand, as `docker compose down --volumes` would: no home hears of it. */
+export const removeProject = async (project: string) => {
+  await removeContainers(project);
+  const listed = await dockerOutput(['volume', 'ls', '--quiet', ...serviceFilter(project)]);
+  const names = listed.split('\n').filter(Boolean);
+  if (names.length > 0) {
+    await dockerOutput(['volume', 'rm', ...names]);
+  }
+};
+
+/**
+ * Two homes install on one free Compose project at the same time. Then the winner's server is
+ * removed by hand, so its record outlives it, and the other home installs there. Returns what each
+ * home was told and what its commands changed of the other's server.
+ */
+export const twoHomesInstall = async (account: Account) => {
+  const { project } = account;
+  const homes = [
+    { ...account, apiKey: null },
+    { ...account, apiKey: null, home: await scratchDirectory('malm-black-box-second-home-') },
+  ];
+  const server = async (home: Account, ...args: string[]) => {
+    const ran = await malm(home, ['server', ...args], { cwd: repoRoot, timeoutMs: 1_500_000 });
+    return ran.envelope.error?.code ?? 'ok';
+  };
+  const up = async (home: Account) => server(home, 'up', '--port', String(await freePort()));
+
+  const atOnce = await Promise.all(homes.map(up));
+  const [winner, loser] = atOnce[0] === 'ok' ? homes : homes.toReversed();
+  if (winner === undefined || loser === undefined) {
+    throw new Error('Two homes were expected.');
+  }
+  const winnerServer = await projectResources(project);
+  const loserDown = await server(loser, 'down');
+  const winnerKept = (await projectResources(project)).join() === winnerServer.join();
+
+  await removeProject(project);
+  const loserUp = await up(loser);
+  await removeContainers(project);
+  const loserVolumes = await projectResources(project);
+  const staleDown = await server(winner, 'down');
+  const loserKept = (await projectResources(project)).join() === loserVolumes.join();
+  return {
+    atOnce: atOnce.toSorted(),
+    loserDown,
+    winnerKept,
+    loserUp,
+    staleDown,
+    loserKept,
+    ownDown: await server(loser, 'down'),
+  };
 };
 
 /** The permission bits of a file, for "owner-only" checks. */

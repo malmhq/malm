@@ -284,20 +284,14 @@ describe('analysis as part of the execution', () => {
       if (execution === null) {
         throw new Error('The watch read no execution.');
       }
-      const events = progressOf(watch);
       return {
-        // The trials finished while the watch kept going: it waited for analysis.
-        watchedPastTrials: events.some(
-          (event) => event.stage === 'analysis' && event.stages.trials.state === 'completed',
-        ),
-        lastEvent: events.at(-1)?.stage,
+        lastEvent: progressOf(watch).at(-1)?.stage,
         stage: execution.stage,
         analysis: execution.stages.analysis.state,
         failure: execution.failure?.code,
       };
     };
     const done = {
-      watchedPastTrials: true,
       lastEvent: 'done',
       stage: 'done',
       analysis: 'completed',

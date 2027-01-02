@@ -13,14 +13,17 @@ import {
 } from './actions/report.ts';
 import { claimControllerSavedAction, pendingControllerSavedActions } from './actions/saved.ts';
 import type { ControllerLoop } from './loop-state.ts';
+import { jobWaits } from './requeue-pass.ts';
 import { automaticReviewExclusions, automaticReviewKey } from './reviews.ts';
 
 /** The automatic review candidates this controller may claim now. */
 const automaticReviewCandidates = async (loop: ControllerLoop) => {
-  const { config, pool, parentJobs, retryAfter } = loop;
+  const { config, pool, parentJobs, retryAfter, waitingJobs } = loop;
   const { executions: excludedExecutions, reviews: excludedReviews } = automaticReviewExclusions([
     ...parentJobs.keys(),
     ...retryAfter.keys(),
+    // A replaced run ends in the background, which would erase the record of a review started meanwhile.
+    ...[...waitingJobs.keys()].map((key) => key.replace(/^replaced:/u, 'parent:')),
   ]);
   return pendingAutomaticReviews(pool, config.CONTROLLER_ID, {
     executions: [...excludedExecutions, ...loop.reviewsPassedOver],
@@ -61,7 +64,7 @@ const claimPendingReport = async (loop: ControllerLoop) => {
   let parent;
   for (const pending of await pendingControllerReports(pool, config.CONTROLLER_ID)) {
     const key = 'parent:' + pending.execution_id;
-    if (parentJobs.has(key) || retryAfter.has(key)) {
+    if (parentJobs.has(key) || retryAfter.has(key) || jobWaits(loop, key, pending.execution_id)) {
       continue;
     }
     try {
@@ -82,10 +85,8 @@ const claimSavedAction = async (loop: ControllerLoop) => {
   let parent;
   for (const candidate of await pendingControllerSavedActions(pool, config.CONTROLLER_ID)) {
     const { resources, ...pending } = candidate;
-    if (
-      parentJobs.has('parent:' + pending.execution_id) ||
-      retryAfter.has('parent:' + pending.execution_id)
-    ) {
+    const key = 'parent:' + pending.execution_id;
+    if (parentJobs.has(key) || retryAfter.has(key) || jobWaits(loop, key, pending.execution_id)) {
       continue;
     }
     const claimed = await claimControllerSavedAction(pool, pending, {
@@ -104,7 +105,8 @@ const claimPendingPreparation = async (loop: ControllerLoop) => {
   const { config, pool, parentJobs } = loop;
   let parent;
   for (const pending of await pendingControllerPreparations(pool, config.CONTROLLER_ID)) {
-    if (parentJobs.has('parent:' + pending.execution_id)) {
+    const key = 'parent:' + pending.execution_id;
+    if (parentJobs.has(key) || jobWaits(loop, key, pending.execution_id)) {
       continue;
     }
     const claimed = await claimControllerPreparation(pool, pending, {

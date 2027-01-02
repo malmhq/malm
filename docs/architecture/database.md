@@ -14,7 +14,7 @@ for product data and `auth` for Better Auth.
 | Executions               | `executions`, `execution_requests`, `execution_states`                                                                                                         |
 | Trials                   | `attempts`, keyed by `(execution_id, trial_id, attempt)`; there is no separate trials table                                                                    |
 | Grades, reviews, reports | `trial_actions`, `analyses`, `report_timings`                                                                                                                  |
-| Secrets                  | `secrets`                                                                                                                                                      |
+| Secrets                  | `secrets`, `plan_sign_ins`                                                                                                                                     |
 | Sandboxes                | `sandbox_selections`                                                                                                                                           |
 
 ## Organization ownership
@@ -39,12 +39,12 @@ run look the same.
 
 Each process connects with its own role (`apps/api/src/evals/database/tables/roles.ts`):
 
-| Role              | Writes                                                                                   |
-| ----------------- | ---------------------------------------------------------------------------------------- |
-| `malm_api`        | evaluations, uploads, publications, secrets, sandbox selections, executions and requests |
-| `malm_controller` | execution states, attempts, trial actions, analyses                                      |
-| `malm_auth`       | the `auth` schema                                                                        |
-| `malm_operator`   | organizations; reads executions and publications                                         |
+| Role              | Writes                                                                                                                                            |
+| ----------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `malm_api`        | evaluations, uploads, publications, secrets, sandbox selections, executions and requests, and the attempt and trial action rows a request creates |
+| `malm_controller` | execution states and status, attempts, trial actions, analyses, report timings                                                                    |
+| `malm_auth`       | the `auth` schema                                                                                                                                 |
+| `malm_operator`   | organizations; reads executions and publications                                                                                                  |
 
 The controller marks a trial attempt, a preparation, a saved action, a report
 or an analysis as taken with its `controller_id` (or the action's scope) under
@@ -54,9 +54,18 @@ mark is stale when its controller no longer holds its session advisory lock
 restarted, has its sandboxes stopped by label and its work directory deleted,
 and the row is reset in place and requeued from the start. A report that was
 already published stays published. Nothing resumes and nothing renews.
+A job whose sandbox is not confirmed stopped keeps its mark and its directory, so
+no second run starts beside it: the controller reports it, goes on with the work
+of other organizations and tries it again every 10 seconds or later. A trial that
+never started ends `failed` after five failures over 30 minutes.
 A trial whose start fails is requeued the same way, up to three starts; then, or
 at once when its error code cannot succeed on a retry, it ends `failed` with
 that cause.
+A running review, analysis or preparation asks every 10 to 15 seconds whether it
+may go on, and stops when it was cancelled, its organization is no longer active
+or another controller took it. A check the database does not answer does not stop
+it. A controller that loses its lock connection stops with all its jobs, and
+every final database write also checks the owner.
 An execution prepared by a sealed release that the controller image no longer
 holds can't finish, so after an upgrade the controller ends it as `failed` with
 `CONTROLLER_RELEASE_REPLACED`. The exception is an execution with only its report

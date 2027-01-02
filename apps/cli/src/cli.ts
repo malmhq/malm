@@ -2,10 +2,11 @@ import { Command, type CommanderError } from 'commander';
 import { CliError } from './errors.ts';
 import { registerCommands } from './commands.ts';
 import { apiClientError } from './api-client/client.ts';
+import { typedArguments } from './api-client/account-guidance.ts';
 import { accountOptionsSchema, defaultProfile } from './api-client/account.schema.ts';
 import { registerAccountCommands } from './api-client/account-commands.ts';
 import { registerStatusCommand } from './api-client/management/status-command.ts';
-import { outputMode, printResult } from './presentation.ts';
+import { outputMode, printResult, shellArgument } from './presentation.ts';
 import { registerPlanLoginCommands } from './claude-plan/commands.ts';
 import { registerSecretCommands } from './api-client/secrets/commands.ts';
 import { registerSandboxCommands } from './api-client/sandboxes/commands.ts';
@@ -170,11 +171,16 @@ export const commandInputError = (program: Command, error: CommanderError) => {
     /(?:required option|missing required argument) '([^']+)'/u,
   )?.[1];
   const suggestion = missing ? undefined : suggestedCommand(selected);
-  const next = [...argv, ...(suggestion ?? ['--help'])];
+  // A suggestion may reach a server; --help never does.
+  const next = suggestion
+    ? ['malm', ...typedArguments(program), ...argv.slice(1), ...suggestion]
+    : [...argv, '--help'];
   return new CliError({
     code: 'INVALID_ARGUMENTS',
     message: inputErrorMessage(selected, missing),
-    hint: suggestion ? `Did you mean ${next.join(' ')}?` : `Run ${argv.join(' ')} --help.`,
+    hint: suggestion
+      ? `Did you mean ${next.map(shellArgument).join(' ')}?`
+      : `Run ${argv.join(' ')} --help.`,
     exitCode: 2,
     details: {
       cause_code: error.code,

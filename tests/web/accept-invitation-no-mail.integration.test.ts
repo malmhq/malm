@@ -31,7 +31,7 @@ test.skipIf(!dbUrl)(
     expect.assert(stack);
     expect.assert(browser);
     const invite = await stack.createInvitation({ newPerson: true });
-    const context = await browser.newContext({ ignoreHTTPSErrors: true });
+    const context = await browser.newContext();
     const page = await context.newPage();
     await page.goto(`${appOrigin}/accept-invitation?id=${invite.invitationId}`);
     await page.getByRole('heading', { name: 'Create your account' }).waitFor();
