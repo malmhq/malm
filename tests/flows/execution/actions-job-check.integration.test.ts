@@ -17,7 +17,7 @@ import { controllerConfig } from '../../../apps/api/src/evals/executions/control
 import { coordinateController } from '../../../apps/api/src/evals/executions/controller/loop.ts';
 import { claimNewParentAction } from '../../../apps/api/src/evals/executions/controller/parent-claims.ts';
 import { runControllerPreparation } from '../../../apps/api/src/evals/executions/controller/preparation/main.ts';
-import { requeueStaleJobs } from '../../../apps/api/src/evals/executions/controller/requeue.ts';
+import { requeueStaleJobs } from '../../../apps/api/src/evals/executions/controller/requeue-pass.ts';
 import { runControllerSaved } from '../../../apps/api/src/evals/executions/controller/saved/main.ts';
 import { enrollOrganization } from '../../support/organizations.fixture.ts';
 import { dbUrl } from '../../support/disposable-postgres.fixture.ts';
@@ -113,6 +113,9 @@ vi.mock('../../../apps/api/src/evals/analysis/controller/prepare.ts', () => ({
 }));
 
 const next = id(5);
+const rethrow = (error: unknown) => {
+  throw error;
+};
 
 describe.skipIf(!dbUrl)('a running job checks that it may go on', () => {
   const suite = useActionsSuite();
@@ -383,7 +386,7 @@ describe.skipIf(!dbUrl)('a running job checks that it may go on', () => {
       await missedCheck();
       await missedCheck();
       // Meanwhile another controller finds nothing to take: the lock is the ownership.
-      await requeueStaleJobs(hostOf(next).config, pool);
+      await requeueStaleJobs(controllerLoop(hostOf(next), rethrow));
       expect(aborted()).toBe(false);
       await nextCheck();
       expect(aborted()).toBe(false);
@@ -439,7 +442,7 @@ describe.skipIf(!dbUrl)('a running job checks that it may go on', () => {
       expect(aborted()).toBe(false);
       endSession();
       await vi.waitFor(async () => {
-        await requeueStaleJobs(hostOf(next).config, pool);
+        await requeueStaleJobs(controllerLoop(hostOf(next), rethrow));
         expect(await ownerOf(job, execution)).not.toStrictEqual([{ owner: controller }]);
       });
       await job.takeOver(execution, request);

@@ -71,7 +71,7 @@ const captureAndRelease = async (
 
 /** Start one finalization or release recovery per pass, paging through recoverable attempts. */
 export const resumePendingRecoveries = async (loop: ControllerLoop) => {
-  const { config, pool, store, shutdown, control, scopes, retryAfter } = loop;
+  const { config, pool, store, shutdown, control, scopes, retryAfter, waitingJobs } = loop;
   const recoveries = await pendingControllerRecoveries(
     pool,
     config.CONTROLLER_ID,
@@ -80,7 +80,8 @@ export const resumePendingRecoveries = async (loop: ControllerLoop) => {
   let next = recoveries.length === 32 ? recoveries.at(-1) : undefined;
   for (const scope of recoveries) {
     const directory = controllerAttemptDirectory(config, scope);
-    if (scopes.has(directory) || retryAfter.has(directory)) {
+    // A waiting one reruns from the start; here it could end as never launched.
+    if (scopes.has(directory) || retryAfter.has(directory) || waitingJobs.has(directory)) {
       continue;
     }
     const entries = await readdir(directory).catch((error): string[] => {

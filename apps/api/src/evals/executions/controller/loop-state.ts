@@ -6,6 +6,18 @@ import type { ReportScope } from './diagnostics.ts';
 import type { readControllerCounts } from './monitoring.ts';
 import type { verifyControllerRuntime } from './release.ts';
 
+/** A held job whose requeue, or a replaced run whose end, failed or still waits its turn. */
+export type HeldJob = {
+  key: string;
+  org: string;
+  /** The run a release replacement must not end before this job's sandbox is stopped. */
+  execution?: string | undefined;
+  scope?: ReportScope | undefined;
+  trial?: string | undefined;
+  /** Resolves true when the job was reset. */
+  run: () => Promise<unknown>;
+};
+
 /** State one controller process shares between its coordination loop, jobs and metrics. */
 export type ControllerLoop = {
   config: ExecutionControllerConfig;
@@ -34,6 +46,10 @@ export type ControllerLoop = {
   parentJobs: Map<string, Promise<void>>;
   /** Set once the jobs this controller held before a restart are requeued. */
   ownAttemptsRequeued: boolean;
+  /** Set once every parent job this controller held before a restart was listed. */
+  ownJobsRequeued: boolean;
+  /** Held jobs to retry in the background, by key; none of them is claimed while it waits here. */
+  waitingJobs: Map<string, HeldJob>;
   recoveryAfter: Pick<ControllerScope, 'execution_id' | 'trial_id' | 'attempt'> | undefined;
   /** Set once a pass finds no execution pinned to a release this image lacks. */
   replacedReleasesSettled: boolean;

@@ -17,9 +17,9 @@ import { endReplacedReleaseExecutions } from './release-replaced.ts';
 import {
   requeueOwnAttempts,
   requeueOwnJobs,
-  requeueStaleAttempts,
   requeueStaleJobs,
-} from './requeue.ts';
+  retryWaitingJobs,
+} from './requeue-pass.ts';
 import { controllerAttemptsDirectory } from './runtime.ts';
 import { removeLeftoverCredentials } from './runtime/credentials.ts';
 import { deleteHeldProviderSecrets, loadHeldProviderSecrets } from './sandbox/model-secret.ts';
@@ -79,12 +79,14 @@ const runControllerIteration = async (loop: ControllerLoop) => {
   clearExpiredRetries(retryAfter);
   refreshControllerCounts(loop);
   if (!loop.ownAttemptsRequeued) {
-    await requeueOwnAttempts(config, pool);
-    await requeueOwnJobs(config, pool);
+    await requeueOwnAttempts(loop);
     loop.ownAttemptsRequeued = true;
   }
-  await requeueStaleAttempts(config, pool);
-  await requeueStaleJobs(config, pool);
+  if (!loop.ownJobsRequeued) {
+    loop.ownJobsRequeued = await requeueOwnJobs(loop);
+  }
+  await requeueStaleJobs(loop);
+  retryWaitingJobs(loop);
   // Before any work starts: an upgrade strands executions pinned to the replaced release.
   await endReplacedReleaseExecutions(loop);
   const parent = await claimNewParentAction(loop);
@@ -123,7 +125,7 @@ export const coordinateController = async (loop: ControllerLoop, session: Databa
     while (running()) {
       await delay(5000, undefined, { signal: shutdown.signal }).catch(() => {});
       if (running()) {
-        await session.execute(sql`SELECT 1`);
+        await session.execute(sql`SELECT pg_backend_pid()`);
       }
     }
   })().catch(() => {
