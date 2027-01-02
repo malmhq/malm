@@ -44,6 +44,21 @@ The CLI is `malm secrets list|add|connect|replace|delete|authorize`. Values come
 from a hidden prompt, an environment variable, stdin or the web page `connect`
 opens, never from arguments.
 
+`authorize` for `authorization_code` answers a Malm address that holds only ids:
+`/v1/orgs/:orgId/secrets/:secretId/oauth/consent`. Only the person who ran
+`authorize` may finish, while they are an admin of that organization; for an API
+key that is its creator, and a key with no recorded creator is refused at once.
+Their user id is saved with the pending sign-in. The browser must have their Malm
+session; without one it goes to sign-in and back. Only then does it go on to the
+provider, with a state bound to that session. The callback checks the person, the
+session and the admin role again before it uses the code. Opening the link in
+another browser changes nothing. A callback from another browser ends the pending
+sign-in its valid state belongs to, so `authorize` must run again. A sign-in
+expires after 10 minutes.
+
+Request traces never hold a query string (`observability/instrument.ts`), because
+a callback's query carries its code and state.
+
 ## Encryption
 
 Values are encrypted with AES-256-GCM, bound to `[org_id, id, revision]`
@@ -87,7 +102,8 @@ longer read it and fails.
 
 The Compose project mounts `secret-keys.json` as `SECRET_KEYS_FILE` for the
 API and controller. OAuth sign-in needs
-`SECRET_OAUTH_REDIRECT_URI` set to the API's `/v1/secrets/oauth/callback`. The
+`SECRET_OAUTH_REDIRECT_URI` set to the API's `/v1/secrets/oauth/callback`;
+`malm server up` fills it from the server's own address. The
 API accepts a loopback `http://127.0.0.1:<port>` callback only in its local
 mode (`LOCAL_PLAN_SECRETS=1`, which `malm server up` sets), and it registers a native client dynamically
 (RFC 8252) instead of publishing a client metadata document. It accepts an

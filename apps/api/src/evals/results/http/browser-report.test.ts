@@ -176,7 +176,7 @@ test('every JSON denial returns one uniform status, headers and body', async () 
   });
   bodies.push(await denied());
 
-  authenticate.mockResolvedValue({ status: 'signed-in', user_id: userId });
+  authenticate.mockResolvedValue({ status: 'signed-in', user_id: userId, session_id: 'session_a' });
   member.mockResolvedValue(null);
   bodies.push(await denied());
 
@@ -267,7 +267,7 @@ test('an identity outage is unavailable and never falls open', async () => {
   );
   const signedOut = await servers.publicApi.inject({ method: 'GET', url: reportUrl });
 
-  authenticate.mockResolvedValue({ status: 'signed-in', user_id: userId });
+  authenticate.mockResolvedValue({ status: 'signed-in', user_id: userId, session_id: 'session_a' });
   member.mockRejectedValue(
     new ApiError({
       status: 503,

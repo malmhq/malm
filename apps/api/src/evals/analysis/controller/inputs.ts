@@ -2,7 +2,7 @@ import { join } from 'node:path';
 import { randomUUID } from 'node:crypto';
 import { constants } from 'node:fs';
 import { link, mkdir, open, readFile, unlink } from 'node:fs/promises';
-import { sql } from 'drizzle-orm';
+import { and, eq, sql } from 'drizzle-orm';
 import type { z } from 'zod';
 import { ApiError, sha256 } from '@malm/contracts';
 import type { ObjectStore } from '@malm/object-storage';
@@ -13,32 +13,53 @@ import {
   analysisTrialsSchema,
 } from '@malm/eval-contracts';
 import { errorCode } from '@malm/os-compat';
+import { executionRequests } from '../../database/tables/execution-requests.ts';
+import { executionStates } from '../../database/tables/execution-states.ts';
+import { executions } from '../../database/tables/executions.ts';
 import type { analysisRowSchema } from '../analysis.schema.ts';
 import { analysisSourceQueryRowSchema } from '../analysis.schema.ts';
 import { analysisPreparationSource, analysisSourceCurrent } from '../source.ts';
 import { analysisControllerScope, grantAnalysisTransfer } from '../controller.ts';
 import { selectAnalysisInventory } from '../selection.ts';
-import { stageCapturedFiles } from '../../executions/controller/capture/transfers.ts';
+import { chargeOnce, stageCapturedFiles } from '../../executions/controller/capture/transfers.ts';
 import { reclaimTreeFromRuntime } from '../../executions/controller/runtime-directory.ts';
 
 type Row = z.infer<typeof analysisRowSchema>;
 
 const assertSourceCurrent = async (pool: Database, row: Row) => {
-  const current = analysisSourceQueryRowSchema.parse(
-    (
-      await pool.transaction(async (client) => {
-        // Forced tenant policies need the row's organization on this transaction.
-        await client.execute(sql`SELECT set_config('malm.org_id', ${row.org_id}, true)`);
-        return client.execute(
-          sql`SELECT e.config AS config_snapshot,st.result_head,r.request AS work_request
-          FROM malm.executions e
-          JOIN malm.execution_requests r ON r.org_id=e.org_id AND r.id=e.current_request_id
-          LEFT JOIN malm.execution_states st ON st.org_id=e.org_id AND st.execution_id=e.id
-          WHERE e.org_id=${row.org_id} AND e.evaluation_id=${row.evaluation_id} AND e.id=${row.execution_id}`,
-        );
+  const [found] = await pool.transaction(async (client) => {
+    // Forced tenant policies need the row's organization on this transaction.
+    await client.execute(sql`SELECT set_config('malm.org_id', ${row.org_id}, true)`);
+    return client
+      .select({
+        config_snapshot: executions.config,
+        result_head: executionStates.result_head,
+        work_request: executionRequests.request,
       })
-    ).rows[0],
-  );
+      .from(executions)
+      .innerJoin(
+        executionRequests,
+        and(
+          eq(executionRequests.org_id, executions.org_id),
+          eq(executionRequests.id, executions.current_request_id),
+        ),
+      )
+      .leftJoin(
+        executionStates,
+        and(
+          eq(executionStates.org_id, executions.org_id),
+          eq(executionStates.execution_id, executions.id),
+        ),
+      )
+      .where(
+        and(
+          eq(executions.org_id, row.org_id),
+          eq(executions.evaluation_id, row.evaluation_id),
+          eq(executions.id, row.execution_id),
+        ),
+      );
+  });
+  const current = analysisSourceQueryRowSchema.parse(found);
   if (!analysisSourceCurrent(row.source, current)) {
     throw new ApiError({
       status: 409,
@@ -109,13 +130,15 @@ export const stageAnalysisInputs = async (request: {
   const grant = (bytes: number, operations: number) =>
     grantAnalysisTransfer(pool, scope, { bytes, operations });
   const selection = await selectAnalysisInventory(row.source, { store, bucket, signal, grant });
+  const files = selection.trials.flatMap((trial) => trial.files);
+  const charged = await chargeOnce(grant, files);
   const trials: z.infer<typeof analysisTrialsSchema>['trials'] = [];
   for (const [index, selected] of selection.trials.entries()) {
     const target = 'source-' + String(index);
     await stageCapturedFiles({
       store,
       bucket,
-      transfer: { prefix: selected.prefix, staging: row.id, grant },
+      transfer: { prefix: selected.prefix, staging: row.id, grant: charged },
       directory: join(directory, target),
       files: selected.files,
       signal,

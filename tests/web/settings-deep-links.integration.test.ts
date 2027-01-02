@@ -174,7 +174,7 @@ test.skipIf(!dbUrl)('a person who is not signed in lands on the same dialog', as
   expect.assert(stack);
   expect.assert(browser);
   const owner = await stack.createMember();
-  const context = await browser.newContext({ ignoreHTTPSErrors: true });
+  const context = await browser.newContext();
   const page = await context.newPage();
   await page.goto(`${apiOrigin}/settings/secrets?add=example-api`);
   await page.getByLabel('Email').fill(owner.email);

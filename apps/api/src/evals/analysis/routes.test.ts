@@ -124,7 +124,7 @@ const provider = (cookie: string, login: string, userId: string) => ({
   authenticate: vi.fn<BrowserSession['authenticate']>((request) =>
     Promise.resolve(
       request.headers.get('cookie')?.split('; ').includes(cookie)
-        ? { status: 'signed-in', user_id: userId }
+        ? { status: 'signed-in', user_id: userId, session_id: 'session_a' }
         : { status: 'signed-out', reason: browserSessionNoSessionReason },
     ),
   ),

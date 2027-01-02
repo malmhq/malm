@@ -30,7 +30,7 @@ test.skipIf(!dbUrl)(
     expect.assert(stack);
     expect.assert(browser);
     const member = await stack.createMember();
-    const context = await browser.newContext({ ignoreHTTPSErrors: true });
+    const context = await browser.newContext();
     const signInTo = async (redirect: string) => {
       const page = await context.newPage();
       await page.goto(`${appOrigin}/sign-in?redirect=${encodeURIComponent(redirect)}`);

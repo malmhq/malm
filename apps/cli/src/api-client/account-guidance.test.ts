@@ -137,7 +137,11 @@ test('MALM_API_ORIGIN wins over a recorded local server origin', async () => {
     origin,
     ...userIdentity,
   });
-  expect(boundary.builtIn).toHaveBeenCalledExactlyOnceWith(origin, expect.any(Function), undefined);
+  expect(boundary.builtIn).toHaveBeenCalledExactlyOnceWith(
+    { origin, login: `malm --api-origin ${origin} --profile local login` },
+    expect.any(Function),
+    undefined,
+  );
   expect(boundary.save.mock.calls.map((call) => call[0])).toStrictEqual([
     profileEntryName(origin, 'local'),
   ]);

@@ -116,6 +116,16 @@ const allowLocalSignIn = async (): Promise<void> => {
   );
 };
 
+/** Written out, because a MALM_ORIGIN exported in the shell would replace the one in malm.env. */
+const writeOAuthCallback = async (origin: string): Promise<void> => {
+  const template = await readFile(composeFile(), 'utf8');
+  await writeFileAtomic(
+    composeFile(),
+    template.replace('${MALM_ORIGIN}/v1/secrets/', () => `${origin}/v1/secrets/`),
+    0o644,
+  );
+};
+
 /**
  * Render the project the daemon reads: the compose file and its SQL from the
  * package, the values the installer generated, and the API's key file.
@@ -132,6 +142,7 @@ export const writeComposeProject = async (options: {
   // The containers cover this folder with a tmpfs. Made here first, so Docker does not make it as root.
   await privateCredentialsFolder();
   await copyTemplate(options.templateDirectory);
+  await writeOAuthCallback(options.env.MALM_ORIGIN);
   if (options.publishAddress) {
     await publishOn(options.publishAddress);
   }

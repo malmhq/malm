@@ -13,13 +13,24 @@ import { setupConflict, setupFailure } from './evals/setup/errors.ts';
 import { printError } from '../presentation.ts';
 
 const identity = {
-  actor: { kind: 'api-key', id: 'fixture' },
+  actor: { kind: 'api-key' as const, id: 'fixture' },
   organization: {
     id: '20000000-0000-4000-8000-000000000001',
     name: 'Fixture',
     status: 'active' as const,
   },
 };
+
+const account = { origin: 'https://api.invalid', profile: 'default', identity };
+const flags = [
+  '--api-origin',
+  account.origin,
+  '--profile',
+  'default',
+  '--org',
+  identity.organization.id,
+];
+const malm = ['malm', ...flags].join(' ');
 
 const withServer = async (
   handler: (request: IncomingMessage, response: ServerResponse) => void,
@@ -151,6 +162,7 @@ test('wrapped setup and execution errors keep the server version error unchanged
       stage: 'create_definition',
       config: '/work/eval.json',
       pending: '/work/.malm/eval.json.lock.pending',
+      malm: 'malm',
       argv: ['malm', 'eval', 'setup'],
     }),
   ).toBe(unsupported);
@@ -159,6 +171,7 @@ test('wrapped setup and execution errors keep the server version error unchanged
     setupFailure(ordinary, {
       stage: 'create_definition',
       config: '/work/eval.json',
+      malm: 'malm',
       argv: ['malm', 'eval', 'setup'],
     }).code,
   ).toBe('SETUP_REJECTED');
@@ -167,11 +180,15 @@ test('wrapped setup and execution errors keep the server version error unchanged
 test('a conflict names a real evaluation and never resumes a retained receipt', () => {
   const evaluation = '20000000-0000-4000-8000-000000000001';
   const failure = setupFailure(
-    setupConflict('The cloud revision changed during setup.', { evaluationId: evaluation }),
+    setupConflict('The cloud revision changed during setup.', {
+      account,
+      evaluationId: evaluation,
+    }),
     {
       stage: 'save_definition',
       config: '/work/eval.json',
       pending: '/work/.malm/eval.json.lock.pending',
+      malm: 'malm',
       argv: ['malm', 'eval', 'setup', '--config', '/work/eval.json'],
     },
   );
@@ -181,9 +198,9 @@ test('a conflict names a real evaluation and never resumes a retained receipt', 
     next_action: failure.details?.['next_action'],
   }).toStrictEqual({
     code: 'SETUP_CONFLICT',
-    hint: `Read the newer cloud definition with malm eval show --evaluation ${evaluation} before removing the .malm/eval.lock.json entry, then run malm eval setup --evaluation ${evaluation} to update the existing evaluation. Delete the retained setup receipt at /work/.malm/eval.json.lock.pending before repeating setup.`,
+    hint: `Read the newer cloud definition with ${malm} eval show --evaluation ${evaluation} before removing the .malm/eval.lock.json entry, then run ${malm} eval setup --evaluation ${evaluation} to update the existing evaluation. Delete the retained setup receipt at /work/.malm/eval.json.lock.pending before repeating setup.`,
     next_action: {
-      argv: ['malm', 'eval', 'show', '--evaluation', evaluation],
+      argv: ['malm', ...flags, 'eval', 'show', '--evaluation', evaluation],
       cwd: process.cwd(),
     },
   });
@@ -202,6 +219,7 @@ test('a held setup guard keeps its delete-the-guard hint alongside the resume co
       stage: 'save_lock',
       config: '/work/eval.json',
       pending: '/work/.malm/eval.json.lock.pending',
+      malm: 'malm',
       argv: ['malm', 'eval', 'setup', '--config', '/work/eval.json'],
     },
   );
@@ -222,6 +240,7 @@ test('a held setup guard keeps its delete-the-guard hint alongside the resume co
 test('a conflict on first create does not tell the user to remove a lock entry', () => {
   const failure = setupFailure(
     setupConflict('The selected cloud definition differs from the saved creation request.', {
+      account,
       evaluationId: '20000000-0000-4000-8000-000000000002',
       firstCreate: true,
     }),
@@ -229,6 +248,7 @@ test('a conflict on first create does not tell the user to remove a lock entry',
       stage: 'save_definition',
       config: '/work/eval.json',
       pending: '/work/.malm/eval.json.lock.pending',
+      malm: 'malm',
       argv: ['malm', 'eval', 'setup', '--config', '/work/eval.json'],
     },
   );

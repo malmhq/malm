@@ -77,7 +77,7 @@ class OpenCodeBackend(AgentBackend):
             'enabled_providers': [provider],
             'provider': {provider: {'models': {model: model_config}, **({'options': {'baseURL': base_url.rstrip('/') + '/v1'}} if base_url else {})}},
             'permission': {'*': 'deny', 'read': 'allow', 'glob': 'allow', 'grep': 'allow',
-                           'bash': 'allow', 'external_directory': 'allow', 'submit_review': 'allow'},
+                           'bash': 'allow', 'edit': 'allow', 'external_directory': 'allow', 'submit_review': 'allow'},
         }
         if os.environ.get('OPENCODE_GO_WORKSPACE'):
             # The header holds the variable's name; OpenCode substitutes the value when it loads the config.

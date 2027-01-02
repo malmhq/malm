@@ -1,4 +1,5 @@
-import type { HumanResult } from '../../presentation.ts';
+import { originArguments } from '../../api-client/account-guidance.ts';
+import { shellArgument, type HumanResult } from '../../presentation.ts';
 import type { ComposeStatus } from './compose.schema.ts';
 
 /** What to run next, in the order that fixes the most likely problem first. */
@@ -17,7 +18,11 @@ const nextSteps = (status: ComposeStatus): string[] => {
   if (!status.compose.running) {
     return ['Run malm server up to start the recorded server again.'];
   }
-  return ['Run malm eval setup --init in an evaluation project.'];
+  // The last login may have chosen another server, so name the one this status is about.
+  const local = originArguments(status.state.origin, status.state.profile, undefined);
+  return [
+    `Run ${['malm', ...local].map(shellArgument).join(' ')} eval setup --init in an evaluation project.`,
+  ];
 };
 
 /** The addresses the operator chose, when they differ from the local one. */

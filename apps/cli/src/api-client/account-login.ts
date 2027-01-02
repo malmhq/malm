@@ -5,6 +5,7 @@ import { apiClientError, readIdentity } from './client.ts';
 import { builtInDeviceLogin, revokeDeviceTokens } from './device-login.ts';
 import {
   accountGuidance,
+  accountOptionCommand,
   credentialError,
   originProfile,
   selectedOrigin,
@@ -37,7 +38,10 @@ export const saveAccount = async (
   }
   const identity = await readIdentity(origin, key);
   if (identity.actor.kind !== 'api-key') {
-    throw apiClientError('KEY_INVALID', 'Save an organization API key or use malm login.');
+    throw apiClientError(
+      'KEY_INVALID',
+      `Save an organization API key or use ${await accountOptionCommand(options, 'login')}.`,
+    );
   }
   assertOrganization(options.org, identity.organization.id);
   const profile = await originProfile(origin, options.profile);
@@ -65,14 +69,14 @@ const STILL_WAITING_MILLISECONDS = 30_000;
 
 /** Narrates the wait on stderr, tty or not, so stdout stays one JSON result. */
 const deviceLoginWithNotices = async (
-  origin: string,
+  api: { origin: string; login: string },
   showCode: (url: string, code: string) => void,
   signal?: AbortSignal,
 ) => {
   let reminder: NodeJS.Timeout | undefined;
   try {
     const device = await builtInDeviceLogin(
-      origin,
+      api,
       (url, code) => {
         showCode(url, code);
         process.stderr.write('Waiting for approval in the browser.\n');
@@ -108,7 +112,8 @@ export const loginAccount = async (
   const name = profileEntryName(origin, profile);
   const { assertCredentialStoreUsable } = await import('../credentials/credentials.ts');
   await assertCredentialStoreUsable();
-  const device = await deviceLoginWithNotices(origin, showCode, signal);
+  const login = await accountOptionCommand(options, 'login');
+  const device = await deviceLoginWithNotices({ origin, login }, showCode, signal);
   if (device === undefined) {
     const guidance = await accountGuidance({
       ...options,
@@ -118,7 +123,7 @@ export const loginAccount = async (
     throw new CliError({
       code: 'DEVICE_LOGIN_UNAVAILABLE',
       message: 'This API does not offer built-in browser login.',
-      hint: 'Update the server to a version with built-in login, or use an organization API key with MALM_API_KEY or malm login --api-key-env MALM_API_KEY.',
+      hint: `Update the server to a version with built-in login, or use an organization API key with MALM_API_KEY or ${login} --api-key-env MALM_API_KEY.`,
       details: { next_action: guidance.credential_action },
     });
   }

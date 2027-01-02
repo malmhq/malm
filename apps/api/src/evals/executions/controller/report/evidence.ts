@@ -18,7 +18,7 @@ import {
 } from '../actions/report-commit.ts';
 import { readControllerSavedMetadata } from '../../../results/controller-saved.ts';
 import type { z } from 'zod';
-import { stageCapturedFiles } from '../capture/transfers.ts';
+import { chargeOnce, stageCapturedFiles } from '../capture/transfers.ts';
 import { controllerLogger } from '../../../../observability/logger.ts';
 
 export const controllerReportTransfer = (
@@ -242,13 +242,8 @@ const writeNoEvidence = async (
 
 const writeReportEvidence = async (read: ReportEvidenceRead, selected: Selected[]) => {
   const { config, failedReviews } = await readControllerReportInputs(read.pool, read.scope);
-  // Charged once: a grant for each group of files would wait on the database longer than the copies.
   const files = selected.flatMap(({ checkpoint }) => checkpoint?.files ?? []);
-  await read.transfer.grant(
-    files.reduce((bytes, file) => bytes + file.bytes, 0),
-    files.length,
-  );
-  const transfer = { ...read.transfer, grant: () => Promise.resolve() };
+  const transfer = { ...read.transfer, grant: await chargeOnce(read.transfer.grant, files) };
   for (const [ordinal, { entry, checkpoint }] of selected.entries()) {
     const target = join(read.directory, String(ordinal));
     if (!checkpoint) {

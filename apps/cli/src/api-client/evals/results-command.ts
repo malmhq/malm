@@ -1,5 +1,6 @@
 import type { Command } from 'commander';
 import type { z } from 'zod';
+import { accountOptionCommand } from '../account.ts';
 import { printResult, shellArgument } from '../../presentation.ts';
 import { failureCauseText } from './execution/status.ts';
 import { CliError } from '../../errors.ts';
@@ -95,7 +96,7 @@ export const registerExecutionResults = (
         title: result.data.message ?? 'Verified execution results',
         next: result.data.next_action
           ? result.data.next_action.argv.map(shellArgument).join(' ')
-          : `Run malm execution download ${execution} --output <new-or-empty-directory> to save the evidence and the analysis report.`,
+          : `Run ${await accountOptionCommand(account(), 'execution', 'download', execution)} --output <new-or-empty-directory> to save the evidence and the analysis report.`,
         fields: [
           ['Status', result.data.status],
           ['Verdict', result.data.verdict],

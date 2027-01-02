@@ -4,7 +4,12 @@ import { createHttpClient, readHttpBody } from '@malm/http-client';
 import { resolvePublicDestination } from '@malm/http-client/public-destination';
 import type { SecretCipher } from './encryption.ts';
 import { readCredentialsPayload } from './encryption.ts';
-import { beginAuthorization, finishAuthorization, type OAuthActor } from './oauth-consent.ts';
+import {
+  beginAuthorization,
+  cancelAuthorization,
+  consentUrl,
+  finishAuthorization,
+} from './oauth-consent.ts';
 import { authorizationError, denied, OAuthTransportError } from './oauth-errors.ts';
 import {
   oauthGrant,
@@ -134,9 +139,9 @@ export const secretOAuth = (
     persist: persistFor(cipher, tenant, row),
   });
   /** Provider HTTP runs here, between the caller's read and write transactions. */
-  const start = async (tenant: Tenant, row: Secret, actor?: OAuthActor) => {
+  const start = async (tenant: Tenant, row: Secret, userId?: string) => {
     try {
-      return await beginAuthorization(grantRequest(tenant, row), actor);
+      return await beginAuthorization(grantRequest(tenant, row), userId);
     } catch (error) {
       throw authorizationError(error);
     }
@@ -151,5 +156,14 @@ export const secretOAuth = (
   const runtime = async (tenant: Tenant, row: Secret, minimumSeconds: number) =>
     runtimeCredentials(grantRequest(tenant, row), minimumSeconds);
   const decodeState = (value: string) => decodeCallbackState(cipher, value);
-  return { start, complete, runtime, decodeState };
+  return {
+    start,
+    complete,
+    cancel: (tenant: Tenant, row: Secret, query: URLSearchParams) =>
+      cancelAuthorization(grantRequest(tenant, row), query),
+    runtime,
+    decodeState,
+    consentUrl: (row: Secret, browser: Parameters<typeof consentUrl>[2]) =>
+      consentUrl(dependencies, row, browser),
+  };
 };

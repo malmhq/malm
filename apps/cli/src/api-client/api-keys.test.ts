@@ -121,6 +121,8 @@ test('api-keys create --json returns the key in the data payload', async () => {
   expect(firstCall(boundary.print)[1]).toBe('json');
 });
 
+const malm = `malm --api-origin https://api.malmhq.com --profile default --org ${organization.id}`;
+
 test('api-keys list shows keys without their secrets', async () => {
   boundary.request.mockResolvedValue(listedKeys);
   await run(['api-keys', 'list']);
@@ -138,7 +140,7 @@ test('api-keys list shows keys without their secrets', async () => {
     fields: [
       ['continuous integration · malm_a', 'Expires 2027-03-02T00:00:00.000Z · last used never'],
     ],
-    next: 'Run malm api-keys create <name> to add a key, or malm api-keys delete <api_key_id> to revoke one.',
+    next: `Run ${malm} api-keys create <name> to add a key, or ${malm} api-keys delete <api_key_id> to revoke one.`,
   });
 });
 
@@ -164,7 +166,7 @@ test('api-keys delete sends DELETE and reports the deleted id', async () => {
   expect(human).toStrictEqual({
     title: 'Organization API key deleted',
     fields: [['Key', 'key_fixture']],
-    next: 'Run malm api-keys list to check the remaining keys.',
+    next: `Run ${malm} api-keys list to check the remaining keys.`,
   });
 });
 

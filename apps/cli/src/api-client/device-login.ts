@@ -11,11 +11,14 @@ import {
   deviceErrorSchema,
 } from './device-login.schema.ts';
 
-const loginError = (code: CliErrorCode, message: string) =>
+/** The API to sign in to, and the command that signs in to it again. */
+type LoginApi = { origin: string; login: string };
+
+const loginError = (login: string, code: CliErrorCode, message: string) =>
   new CliError({
     code,
     message,
-    hint: 'Check the selected Malm API and run malm login again.',
+    hint: `Check the selected Malm API and run ${login} again.`,
   });
 
 const BUILT_IN_CLIENT_ID = 'malm-cli';
@@ -36,18 +39,18 @@ const toDeviceTokens = (pair: z.infer<typeof builtInTokenPairSchema>): DeviceTok
   access_expires_at: new Date(Date.now() + pair.expires_in * 1000).toISOString(),
 });
 
-const loginCodeExpired = () =>
+const loginCodeExpired = (login: string) =>
   new CliError({
     code: 'DEVICE_CODE_EXPIRED',
-    message: 'The login code expired. Run malm login again.',
+    message: `The login code expired. Run ${login} again.`,
     hint: 'Start a new sign-in to get a fresh code.',
   });
 
-const loginCancelled = () =>
+const loginCancelled = (login: string) =>
   new CliError({
     code: 'LOGIN_CANCELLED',
     message: 'Login was cancelled.',
-    hint: 'Run malm login again when you are ready.',
+    hint: `Run ${login} again when you are ready.`,
     exitCode: 130,
   });
 
@@ -83,7 +86,11 @@ const devicePoster =
   };
 
 /** Requests the device code; `undefined` means the API has no built-in auth (404). */
-const startDeviceCode = async (post: DevicePost, signal: AbortSignal | undefined) => {
+const startDeviceCode = async (
+  post: DevicePost,
+  login: string,
+  signal: AbortSignal | undefined,
+) => {
   const start = await post('/api/auth/device/code', { client_id: BUILT_IN_CLIENT_ID }, signal);
   // Only a 404 means "no built-in auth here"; the body need not be ours, so decide
   // before parsing and never let a gateway page hide that answer.
@@ -92,12 +99,14 @@ const startDeviceCode = async (post: DevicePost, signal: AbortSignal | undefined
   }
   if (start.status !== 200) {
     throw loginError(
+      login,
       'DEVICE_LOGIN_UNAVAILABLE',
       `This API did not start the built-in device login (HTTP ${String(start.status)}).`,
     );
   }
   if (start.body === undefined) {
     throw loginError(
+      login,
       'DEVICE_LOGIN_UNAVAILABLE',
       'The API answered the device login with an unreadable response.',
     );
@@ -109,13 +118,16 @@ const startDeviceCode = async (post: DevicePost, signal: AbortSignal | undefined
  * A throttled, failing or unreachable API gave no verdict on the code. That counts as `slow_down`
  * (RFC 8628 section 3.5), and `failure` keeps what happened.
  */
-const settlePoll = (reply: Promise<DeviceReply>): Promise<DeviceReply & { failure?: unknown }> => {
+const settlePoll = (
+  login: string,
+  reply: Promise<DeviceReply>,
+): Promise<DeviceReply & { failure?: unknown }> => {
   const body = { error: 'slow_down' };
   return reply.then(
     (polled) => {
       const message = `The API answered the device login poll with HTTP ${String(polled.status)}.`;
       return withoutVerdict(polled.status)
-        ? { ...polled, body, failure: loginError('DEVICE_LOGIN_UNAVAILABLE', message) }
+        ? { ...polled, body, failure: loginError(login, 'DEVICE_LOGIN_UNAVAILABLE', message) }
         : polled;
     },
     (failure: unknown) => ({ status: 0, body, retryAfterMs: 0, failure }),
@@ -123,11 +135,12 @@ const settlePoll = (reply: Promise<DeviceReply>): Promise<DeviceReply & { failur
 };
 
 /** Reads a failed poll: `'wait'` and `'slow'` keep polling, everything else throws. */
-const pollVerdict = (polled: { status: number; body: unknown }): 'wait' | 'slow' => {
+const pollVerdict = (login: string, polled: { status: number; body: unknown }): 'wait' | 'slow' => {
   const decoded = deviceErrorSchema.safeParse(polled.body);
   if (!decoded.success) {
     // A throttled or failed poll is not a verdict on the code; say what happened.
     throw loginError(
+      login,
       'DEVICE_LOGIN_UNAVAILABLE',
       `The API answered the device login poll with HTTP ${String(polled.status)}.`,
     );
@@ -140,23 +153,24 @@ const pollVerdict = (polled: { status: number; body: unknown }): 'wait' | 'slow'
     return 'slow';
   }
   if (error === 'expired_token') {
-    throw loginCodeExpired();
+    throw loginCodeExpired(login);
   }
   if (error === 'access_denied') {
     throw new CliError({
       code: 'DEVICE_LOGIN_DENIED',
       message: 'Login was denied.',
-      hint: 'Run malm login again and approve the code in the browser.',
+      hint: `Run ${login} again and approve the code in the browser.`,
     });
   }
   throw loginError(
+    login,
     'DEVICE_LOGIN_REJECTED',
-    'The API refused this device code. Run malm login again.',
+    `The API refused this device code. Run ${login} again.`,
   );
 };
 
 const pollForTokens = async (
-  post: DevicePost,
+  { post, login }: { post: DevicePost; login: string },
   code: z.infer<typeof builtInDeviceCodeSchema>,
   signal: AbortSignal | undefined,
 ): Promise<DeviceTokens> => {
@@ -166,9 +180,10 @@ const pollForTokens = async (
   for (;;) {
     await sleep(wait, undefined, signal === undefined ? {} : { signal });
     if (Date.now() >= deadline) {
-      throw loginCodeExpired();
+      throw loginCodeExpired(login);
     }
     const polled = await settlePoll(
+      login,
       post(
         '/api/auth/cli/token',
         { device_code: code.device_code, client_id: BUILT_IN_CLIENT_ID },
@@ -178,7 +193,7 @@ const pollForTokens = async (
     if (polled.status === 200) {
       return toDeviceTokens(builtInTokenPairSchema.parse(polled.body));
     }
-    if (pollVerdict(polled) === 'slow') {
+    if (pollVerdict(login, polled) === 'slow') {
       interval += SLOW_DOWN_MILLISECONDS;
     }
     wait = Math.max(interval, polled.retryAfterMs);
@@ -195,26 +210,26 @@ const pollForTokens = async (
  * failure is reported rather than silently falling back to another flow.
  */
 export const builtInDeviceLogin = async (
-  apiOrigin: string,
+  { origin, login }: LoginApi,
   showCode: (url: string, code: string) => void,
   signal?: AbortSignal,
 ): Promise<DeviceTokens | undefined> => {
-  const post = devicePoster(createHttpClient(apiOrigin));
+  const post = devicePoster(createHttpClient(origin));
   try {
-    const code = await startDeviceCode(post, signal);
+    const code = await startDeviceCode(post, login, signal);
     if (code === undefined) {
       return undefined;
     }
     showCode(code.verification_uri, code.user_code);
-    return await pollForTokens(post, code, signal);
+    return await pollForTokens({ post, login }, code, signal);
   } catch (error) {
     if (error instanceof CliError) {
       throw error;
     }
     if (signal?.aborted) {
-      throw loginCancelled();
+      throw loginCancelled(login);
     }
-    throw loginError('DEVICE_LOGIN_UNAVAILABLE', 'Could not complete the device login.');
+    throw loginError(login, 'DEVICE_LOGIN_UNAVAILABLE', 'Could not complete the device login.');
   }
 };
 
@@ -224,11 +239,11 @@ export const builtInDeviceLogin = async (
  * or unreadable failure keeps its own code so a retry does not destroy the sign-in.
  */
 export const refreshDeviceTokens = async (
-  apiOrigin: string,
+  { origin, login }: LoginApi,
   refreshToken: string,
 ): Promise<DeviceTokens> => {
   try {
-    const response = await createHttpClient(apiOrigin)('/api/auth/cli/token/refresh', {
+    const response = await createHttpClient(origin)('/api/auth/cli/token/refresh', {
       method: 'POST',
       body: JSON.stringify({ refresh_token: refreshToken }),
       headers: { 'Content-Type': 'application/json', ...cliVersionHeaders() },
@@ -248,7 +263,7 @@ export const refreshDeviceTokens = async (
         throw new CliError({
           code: 'LOGIN_REFRESH_REJECTED',
           message: 'The saved sign-in can no longer be refreshed.',
-          hint: 'Run malm login again.',
+          hint: `Run ${login} again.`,
         });
       }
       throw new CliError({
@@ -267,7 +282,7 @@ export const refreshDeviceTokens = async (
     throw new CliError({
       code: 'LOGIN_REFRESH_UNAVAILABLE',
       message: 'Could not refresh the saved sign-in.',
-      hint: 'Check the selected Malm API and retry the command. If it then says the sign-in can no longer be refreshed, run malm login again.',
+      hint: `Check the selected Malm API and retry the command. If it then says the sign-in can no longer be refreshed, run ${login} again.`,
       retryable: true,
     });
   }

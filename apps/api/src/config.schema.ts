@@ -1,13 +1,10 @@
 import { z } from 'zod';
-import { sandboxProviderSchema } from '@malm/contracts';
+import { isLoopbackHost, sandboxProviderSchema } from '@malm/contracts';
 import { cliVersionSchema } from './cli-version.schema.ts';
 import { blankIsUnset, databasePoolSize } from './env.schema.ts';
 import { checkWebAppOrigin, checkWebAppPreviewDomain } from './auth/built-in/web-app-config.ts';
 import { checkSmtp, smtpShape } from './auth/built-in/mail.schema.ts';
 import { checkClaudeClient, claudeClientShape } from './secrets/claude-client.schema.ts';
-// RFC 8252 loopback hosts; `URL.hostname` keeps the brackets on IPv6.
-const isLoopbackHost = (hostname: string): boolean =>
-  ['127.0.0.1', '[::1]', 'localhost'].includes(hostname);
 
 export const apiConfigShape = z.object({
   DATABASE_URL: z.url(),

@@ -30,7 +30,9 @@ export const credentialsPayloadSchema = z.strictObject({
       expires_at: z.number().optional(),
       session: z
         .strictObject({
-          state: z.string().max(8192).optional(),
+          /** Who started a browser sign-in; only they may finish it. */
+          user_id: z.string().max(256).optional(),
+          nonce: z.string().max(256).optional(),
           verifier: z.string().max(256).optional(),
           device_code: secretValueSchema.optional(),
           expires_at: z.number(),
@@ -43,13 +45,15 @@ export const credentialsPayloadSchema = z.strictObject({
 });
 export const oauthStateSchema = z.strictObject({
   org_id: z.string(),
-  /** The Better Auth user id when a built-in CLI principal started the flow. */
-  built_in_user_id: z.string().min(1).max(256).optional(),
+  /** Who started the sign-in, and the Better Auth session of their browser. */
+  user_id: z.string().min(1).max(256),
+  session_id: z.string().min(1).max(256),
   id: z.string(),
   revision: z.number().int().positive(),
   nonce: z.string(),
   expires_at: z.number(),
 });
+export const oauthConsentParamsSchema = z.object({ orgId: z.uuid(), secretId: z.uuid() });
 export const oauthWireStateSchema = z.strictObject({
   key_id: z.string(),
   encrypted_token: z.string().max(8192),

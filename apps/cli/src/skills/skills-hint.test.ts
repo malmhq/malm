@@ -46,7 +46,7 @@ const run = async (...argv: string[]) => {
 test('a command in a project with an eval.json and no Skills says so once on stderr', async () => {
   await writeFile(join(directory, 'eval.json'), '{}');
   await run('whoami');
-  expect(stderr.split(missingSkillsHint)).toHaveLength(2);
+  expect(stderr.split(missingSkillsHint('malm'))).toHaveLength(2);
 });
 
 test('the hint never appears in JSON output', async () => {
