@@ -1,40 +1,9 @@
-import { Button, MarkdownRenderer } from '@malmhq/design-system';
-import { CaretDownIcon } from '@phosphor-icons/react';
+import { Button } from '@malmhq/design-system';
 import type { ReactNode } from 'react';
 import { useCallback, useState } from 'react';
 
-import type { components } from '#/lib/api-schema.gen';
-
-type Text = NonNullable<
-  components['schemas']['executionTraceResponse']['steps'][number]['message']
->;
-
-/** A step message: plain muted text, or markdown. */
-const Message = ({ text }: { text: Text }) => (
-  <>
-    {text.kind === 'markdown' ? (
-      // The renderer takes its colour from around it.
-      <div className="w-full text-muted-foreground">
-        <MarkdownRenderer size="sm">{text.value}</MarkdownRenderer>
-      </div>
-    ) : (
-      <p className="text-sm wrap-anywhere whitespace-pre-wrap text-muted-foreground">
-        {text.value}
-      </p>
-    )}
-    {text.truncated ? <p className="text-xs text-muted-foreground">Truncated</p> : null}
-  </>
-);
-
-/** A tool response in a code block. */
-const TextBlock = ({ text }: { text: Text }) => (
-  <>
-    <pre className="w-full rounded-md bg-muted-subtle p-4 font-mono text-sm leading-5 wrap-anywhere whitespace-pre-wrap dark:bg-muted/50">
-      <code>{text.value}</code>
-    </pre>
-    {text.truncated ? <p className="text-xs text-muted-foreground">Truncated</p> : null}
-  </>
-);
+import type { Text } from '#/features/trial-trace/trace-text';
+import { Message, ToolContent } from '#/features/trial-trace/trace-text';
 
 export interface Entry {
   key: string;
@@ -48,7 +17,9 @@ export interface Entry {
   title: ReactNode;
   summary?: string;
   body?: Text;
-  /** The full tool output; shown, with the row highlighted, only for the current step. */
+  /** The tool input, unless the title already says it all; shown with the response. */
+  input?: Text;
+  /** The full tool output; shown only for the open step, which is also highlighted. */
   response?: Text;
 }
 
@@ -92,32 +63,27 @@ const Tick = ({
 const RowContent = ({
   entry,
   open,
-  onSelect,
+  linked,
+  onToggle,
   time,
 }: {
   entry: Entry;
   open: boolean;
-  onSelect: () => void;
+  linked: boolean;
+  onToggle: () => void;
   time: ReactNode;
 }) => (
-  <div className={`flex min-w-0 flex-1 flex-col items-start ${open ? 'gap-2' : 'gap-1'}`}>
+  <div
+    className={`flex min-w-0 flex-1 flex-col items-start ${open && entry.isCall === true ? 'gap-2' : 'gap-1'}`}
+  >
     <div className="flex w-full items-center justify-between gap-3">
       <p className="min-w-0 flex-1 text-sm font-medium wrap-anywhere wrap-anywhere">
         {entry.title}
       </p>
       <span className="flex md:hidden">{time}</span>
     </div>
-    {entry.body === undefined ? null : <Message text={entry.body} />}
-    {open && entry.response !== undefined ? <TextBlock text={entry.response} /> : null}
-    {!open && entry.summary !== undefined ? (
-      <p className="font-mono text-xs wrap-anywhere text-muted-foreground">{entry.summary}</p>
-    ) : null}
-    {!open && entry.response !== undefined ? (
-      <Button variant="ghost" size="sm" onClick={onSelect}>
-        Show response
-        <CaretDownIcon aria-hidden />
-      </Button>
-    ) : null}
+    {entry.body === undefined ? null : <Message text={entry.body} startsOpen={linked} />}
+    <ToolContent entry={entry} open={open} onToggle={onToggle} />
   </div>
 );
 
@@ -131,20 +97,24 @@ const Row = ({
   entry,
   index,
   current,
+  open,
+  linked,
   last,
-  onSelect,
+  onToggle,
 }: {
   ref: typeof showRow | undefined;
   entry: Entry;
   index: number;
   current: boolean;
+  open: boolean;
+  /** The page was opened on this row. */
+  linked: boolean;
   last: boolean;
-  onSelect: (index: number) => void;
+  onToggle: (index: number) => void;
 }) => {
-  const select = useCallback(() => {
-    onSelect(index);
-  }, [index, onSelect]);
-  const open = current && entry.response !== undefined;
+  const toggle = useCallback(() => {
+    onToggle(index);
+  }, [index, onToggle]);
   const time = (
     <span className="font-mono text-xs whitespace-nowrap text-muted-foreground">{entry.time}</span>
   );
@@ -167,7 +137,7 @@ const Row = ({
         {entry.icon}
         {last ? null : <div className="w-px flex-1 bg-muted-foreground/30" />}
       </div>
-      <RowContent entry={entry} open={open} onSelect={select} time={time} />
+      <RowContent entry={entry} open={open} linked={linked} onToggle={toggle} time={time} />
     </li>
   );
 };
@@ -203,7 +173,30 @@ const useCurrentRows = (
             ],
       ),
   );
-  return { current, setCurrent, scrollTo: linked[0] };
+  return { current, setCurrent, linked: new Set(linked) };
+};
+
+/** The current rows are open until the reader closes them. */
+const useOpenRows = ({ current, setCurrent, linked }: ReturnType<typeof useCurrentRows>) => {
+  const [closed, setClosed] = useState<ReadonlySet<number>>(new Set());
+  const choose = useCallback(
+    (index: number) => {
+      setCurrent(new Set([index]));
+      setClosed(new Set());
+    },
+    [setCurrent],
+  );
+  const toggle = useCallback(
+    (index: number) => {
+      if (current.has(index) && !closed.has(index)) {
+        setClosed(new Set([...closed, index]));
+      } else {
+        choose(index);
+      }
+    },
+    [choose, closed, current],
+  );
+  return { current, closed, linked, choose, toggle };
 };
 
 const QuickScroll = ({
@@ -240,33 +233,37 @@ export const Steps = ({
   selectedStep?: number | undefined;
   selectedKey?: string | undefined;
 }) => {
-  const { current, setCurrent, scrollTo } = useCurrentRows(entries, selectedStep, selectedKey);
+  const { current, closed, linked, choose, toggle } = useOpenRows(
+    useCurrentRows(entries, selectedStep, selectedKey),
+  );
   const select = useCallback(
     (index: number) => {
-      setCurrent(new Set([index]));
+      choose(index);
       document.querySelector(`#step-${String(index)}`)?.scrollIntoView({ block: 'start' });
     },
-    [setCurrent],
+    [choose],
   );
-  const choose = useCallback(
-    (index: number) => {
-      setCurrent(new Set([index]));
-    },
-    [setCurrent],
-  );
+  const [scrollTo] = linked;
+  // Messages get their buttons in the render after they are measured, before the first paint.
+  const [isMeasured, setIsMeasured] = useState(false);
+  const measured = useCallback(() => {
+    setIsMeasured(true);
+  }, []);
   return (
     <div className="flex items-start gap-6 pl-2">
       <QuickScroll entries={entries} current={current} onSelect={select} />
-      <ol aria-label="Steps" className="flex min-w-0 flex-1 flex-col gap-1">
+      <ol ref={measured} aria-label="Steps" className="flex min-w-0 flex-1 flex-col gap-1">
         {entries.map((entry, index) => (
           <Row
             key={entry.key}
-            ref={index === scrollTo ? showRow : undefined}
+            ref={isMeasured && index === scrollTo ? showRow : undefined}
             entry={entry}
             index={index}
             current={current.has(index)}
+            open={current.has(index) && !closed.has(index)}
+            linked={linked.has(index)}
             last={index === entries.length - 1}
-            onSelect={choose}
+            onToggle={toggle}
           />
         ))}
       </ol>

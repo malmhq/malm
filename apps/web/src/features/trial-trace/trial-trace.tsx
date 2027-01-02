@@ -1,6 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
 import { useRouteContext } from '@tanstack/react-router';
-import { ChatTextIcon, TreeStructureIcon, XIcon } from '@phosphor-icons/react';
+import { ChatTextIcon, GearSixIcon, TreeStructureIcon, XIcon } from '@phosphor-icons/react';
 import { useMemo } from 'react';
 
 import { AgentIcons } from '#/components/agent-icons';
@@ -10,69 +10,97 @@ import type { Check } from '#/features/trial-detail/trial-data';
 import type { components } from '#/lib/api-schema.gen';
 
 import type { Entry } from '#/features/trial-trace/trace-steps';
+import { formatInput, formatOutput } from '#/features/trial-trace/format-tool-text';
 import { Steps } from '#/features/trial-trace/trace-steps';
+import type { Text } from '#/features/trial-trace/trace-text';
 
 type Trace = components['schemas']['executionTraceResponse'];
 type Step = Trace['steps'][number];
-type Text = NonNullable<Step['message']>;
+type Call = Step['tool_calls'][number];
 
 const sourceLabels: Record<string, string> = {
+  system: 'System prompt',
   user: 'User prompt',
   agent: 'Agent',
 };
 
 const clock = (iso: string) => new Date(iso).toLocaleTimeString('en-GB');
 
-const toolResponse = (call: Step['tool_calls'][number]): Text | undefined => {
-  const contents = call.outputs.flatMap((output) =>
-    output.content === null ? [] : [output.content],
+const toolInput = ({ input, label }: Call): { input?: Text } => {
+  const value = formatInput(input.value);
+  const addsNothing = !input.truncated && (value === '' || value.trim() === label);
+  return addsNothing ? {} : { input: { ...input, value } };
+};
+
+const toolResponse = (call: Call, agent: string): { response?: Text; summary?: string } => {
+  const contents = call.outputs.flatMap(({ content }) => (content === null ? [] : [content]));
+  const outputs = contents.map(({ value, truncated }) =>
+    formatOutput(value, { codex: agent === 'codex', cut: truncated }),
   );
-  return (
-    contents[0] && {
-      kind: 'plain',
-      value: contents.map((content) => content.value).join('\n\n'),
-      truncated: contents.some((content) => content.truncated),
-    }
+  return outputs[0] === undefined
+    ? {}
+    : {
+        summary: outputs[0].firstLine,
+        response: {
+          kind: 'plain',
+          value: outputs.map(({ text }) => text).join('\n\n'),
+          truncated: contents.some(({ truncated }) => truncated),
+        },
+      };
+};
+
+const sourceIcon = (source: string, kinds: string[]) => {
+  if (source === 'system') {
+    return <GearSixIcon aria-hidden className="size-4" />;
+  }
+  return source === 'user' ? (
+    <ChatTextIcon aria-hidden className="size-4" />
+  ) : (
+    <AgentIcons decorative kinds={kinds} />
   );
 };
 
-const entriesOf = (steps: Step[], kinds: string[]): Entry[] =>
-  steps.flatMap((step) => {
+/** Nothing to show. A step with no call keeps its row when a failed check points to it. */
+const isEmpty = (step: Step, checks: Check[]) =>
+  step.source === 'agent' &&
+  step.message?.truncated === false &&
+  step.message.value.trim() === '' &&
+  (step.tool_calls.length > 0 ||
+    !checks.some(
+      ({ verdict, details }) => verdict === 'failed' && details?.trace_step_id === step.step_id,
+    ));
+
+const entriesOf = (steps: Step[], agent: string, checks: Check[]): Entry[] => {
+  const kinds = [agent];
+  return steps.flatMap((step) => {
     const time = step.timestamp === undefined ? undefined : clock(step.timestamp);
     const message: Entry[] =
-      step.message === null
+      step.message === null || isEmpty(step, checks)
         ? []
         : [
             {
               key: `${step.step_id}-message`,
               stepId: step.step_id,
               time,
-              icon:
-                step.source === 'user' ? (
-                  <ChatTextIcon aria-hidden className="size-4" />
-                ) : (
-                  <AgentIcons decorative kinds={kinds} />
-                ),
+              icon: sourceIcon(step.source, kinds),
               title: sourceLabels[step.source] ?? step.source,
-              body: step.message,
+              // Markdown drops tags, which prompts use as plain words.
+              body: step.source === 'agent' ? step.message : { ...step.message, kind: 'plain' },
             },
           ];
-    const calls = step.tool_calls.map((call): Entry => {
-      const response = toolResponse(call);
-      return {
-        key: `${step.step_id}-${call.id ?? call.name}`,
-        stepId: step.step_id,
-        isCall: true,
-        time,
-        icon: <TreeStructureIcon aria-hidden className="size-4" />,
-        title: <span className="font-mono">{call.label}</span>,
-        ...(response === undefined
-          ? {}
-          : { response, summary: response.value.split('\n')[0] ?? '' }),
-      };
-    });
+    const calls = step.tool_calls.map((call): Entry => ({
+      key: `${step.step_id}-${call.id ?? call.name}`,
+      stepId: step.step_id,
+      isCall: true,
+      time,
+      icon: <TreeStructureIcon aria-hidden className="size-4" />,
+      title: <span className="font-mono">{call.label}</span>,
+      ...toolInput(call),
+      ...toolResponse(call, agent),
+    }));
     return [...message, ...calls];
   });
+};
 
 const checkKey = (kind: Check['kind'], id: string) => `check-${kind}-${id}`;
 
@@ -117,7 +145,10 @@ const withFailedChecks = (entries: Entry[], checks: Check[]) => {
 };
 
 const useEntries = (steps: Step[] | undefined, agent: string, checks: Check[]) =>
-  useMemo(() => withFailedChecks(entriesOf(steps ?? [], [agent]), checks), [steps, agent, checks]);
+  useMemo(
+    () => withFailedChecks(entriesOf(steps ?? [], agent, checks), checks),
+    [steps, agent, checks],
+  );
 
 export const TrialTrace = ({
   organizationId,

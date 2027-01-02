@@ -766,5 +766,8 @@
   "tests/support/finished-run.fixture.ts": {
     "coding-agent": 7,
     "judge": 2
+  },
+  "tests/web/trial-trace-content.integration.test.ts": {
+    "coding-agent": 1
   }
 }
