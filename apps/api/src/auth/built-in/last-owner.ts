@@ -1,5 +1,6 @@
 import { AsyncLocalStorage } from 'node:async_hooks';
 import { authLogger } from './auth-logger.ts';
+import { removeErrorValues } from './error-values.ts';
 
 /** The message of the refusal raised by `auth.keep_one_owner()` (migration 0024). */
 const LAST_OWNER = 'LAST_OWNER';
@@ -11,9 +12,11 @@ const isLastOwnerRefusal = (error: unknown): boolean =>
 
 /**
  * Better Auth answers a database error with an empty 500. This is its `onAPIError.onError`: it notes
- * the trigger's refusal for `answerLastOwner` and logs any other error as Better Auth would.
+ * the trigger's refusal for `answerLastOwner` and logs any other error as Better Auth would. Its
+ * router prints the same error object afterwards, so the query values leave it here.
  */
 export const noteLastOwner = (error: unknown) => {
+  removeErrorValues(error);
   const request = refused.getStore();
   if (request && isLastOwnerRefusal(error)) {
     request.lastOwner = true;

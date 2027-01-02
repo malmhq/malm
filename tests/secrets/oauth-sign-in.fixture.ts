@@ -56,7 +56,7 @@ const composeEnvironment = async (origin: string) => {
   return Object.fromEntries(filled);
 };
 
-const password = 'synthetic-oauth-password';
+export const password = 'synthetic-oauth-password';
 const cleanups: (() => Promise<unknown>)[] = [];
 
 /** An organization with an admin who has a password, as `malm server up` makes one. */
@@ -171,7 +171,7 @@ const startApi = async (scratch: string, provider: NodeJS.ProcessEnv) => {
   return { origin, auth, database, log, traces: collector.traces };
 };
 
-const startStack = async () => {
+const startStack = async (settings: Record<string, string>) => {
   const scratch = await mkdtemp(join(tmpdir(), 'malm-oauth-sign-in-'));
   cleanups.push(() => rm(scratch, { recursive: true, force: true }));
   const provider = await startOAuthProvider(scratch);
@@ -179,7 +179,7 @@ const startStack = async () => {
   for (const [name, value] of Object.entries(provider.env)) {
     vi.stubEnv(name, value);
   }
-  const api = await startApi(scratch, provider.env);
+  const api = await startApi(scratch, { ...provider.env, ...settings });
   const home = await createOrganization(api.auth, 'home');
   const people = {
     admin: home.email,
@@ -329,10 +329,10 @@ export const answer = ({ status, body }: Page) => ({
   body,
 });
 
-/** Starts the API and the fake provider for the tests of one file. */
-export const useSignInStack = () => {
+/** Starts the API, with any extra settings, and the fake provider for the tests of one file. */
+export const useSignInStack = (settings: Record<string, string> = {}) => {
   beforeAll(async () => {
-    stack = await startStack();
+    stack = await startStack(settings);
   }, 120_000);
   afterAll(async () => {
     vi.unstubAllEnvs();
