@@ -141,7 +141,11 @@ export const useBrowserReportServers = (mocks: BrowserReportMocks) => {
   beforeEach(() => {
     mocks.readExecutionEvaluationId.mockResolvedValue(evaluation);
     vi.clearAllMocks();
-    authenticate.mockResolvedValue({ status: 'signed-in', user_id: userId });
+    authenticate.mockResolvedValue({
+      status: 'signed-in',
+      user_id: userId,
+      session_id: 'session_a',
+    });
     member.mockResolvedValue('org:member');
     mocks.readControllerExecutionResultRow.mockResolvedValue(reportRow);
     readJson.mockResolvedValue(file);

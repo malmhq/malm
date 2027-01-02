@@ -94,10 +94,16 @@ test.skipIf(!dbUrl)(
       const start = await service.start(
         write,
         await inOrganization(runtime, principal, (tx) => readSecret(tx, orgA, secretId)),
+        'synthetic-user',
       );
       if (flow === 'authorization_code') {
         expect.assert('authorization_url' in start);
-        const authorization = new URL(start.authorization_url);
+        const authorization = new URL(
+          await service.consentUrl(
+            await inOrganization(runtime, principal, (tx) => readSecret(tx, orgA, secretId)),
+            { user_id: 'synthetic-user', session_id: 'synthetic-session' },
+          ),
+        );
         expect(authorization.searchParams.get('code_challenge_method')).toBe('S256');
         expect(authorization.searchParams.get('resource')).toBe('https://api.example.com/mcp');
         const state = authorization.searchParams.get('state');
@@ -316,9 +322,15 @@ test.skipIf(!dbUrl)(
     const start = await service.start(
       tenantFor(runtime, principal),
       await inOrganization(runtime, principal, (tx) => readSecret(tx, orgA, secretId)),
+      'synthetic-user',
     );
     expect.assert('authorization_url' in start);
-    const authorization = new URL(start.authorization_url);
+    const authorization = new URL(
+      await service.consentUrl(
+        await inOrganization(runtime, principal, (tx) => readSecret(tx, orgA, secretId)),
+        { user_id: 'synthetic-user', session_id: 'synthetic-session' },
+      ),
+    );
     expect(authorization.searchParams.get('client_id')).toBe(
       'https://api.example.com/v1/public/oauth-client',
     );

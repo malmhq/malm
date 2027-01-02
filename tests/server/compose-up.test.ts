@@ -234,18 +234,26 @@ describe('server up on Docker Compose', () => {
       given: (await readEnvFile(composeEnvFile()))['MALM_ORIGIN'],
       local: record?.origin,
       public: record?.public_origin,
+      callback: /SECRET_OAUTH_REDIRECT_URI: (.*)/u.exec(await readFile(composeFile(), 'utf8'))?.[1],
     };
   };
 
   test('gives out the public address, keeps it, and drops it for the local one', async () => {
     const local = 'http://127.0.0.1:3100';
     await upWith({});
-    expect(await addresses()).toStrictEqual({ given: local, local, public: undefined });
+    expect(await addresses()).toStrictEqual({
+      given: local,
+      local,
+      public: undefined,
+      callback: `${local}/v1/secrets/oauth/callback`,
+    });
 
     const set = {
       given: 'https://malm.example.com',
       local,
       public: 'https://malm.example.com',
+      // Written out, so a MALM_ORIGIN exported in the shell cannot change it.
+      callback: 'https://malm.example.com/v1/secrets/oauth/callback',
     };
     const first = await upWith({ publicOrigin: 'https://malm.example.com/' });
     expect(first.origin).toBe(local);
@@ -254,7 +262,12 @@ describe('server up on Docker Compose', () => {
     expect(await addresses()).toStrictEqual(set);
 
     await upWith({ publicOrigin: local });
-    expect(await addresses()).toStrictEqual({ given: local, local, public: undefined });
+    expect(await addresses()).toStrictEqual({
+      given: local,
+      local,
+      public: undefined,
+      callback: `${local}/v1/secrets/oauth/callback`,
+    });
   });
 
   const whyRefused: unknown = expect.stringContaining('https');
