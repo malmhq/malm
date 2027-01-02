@@ -329,7 +329,7 @@ describe.skipIf(!dbUrl)('a controller that restarts without its disk', () => {
   });
 
   /** A lost trial whose evidence is saved, in a run pinned to a release this controller lacks. */
-  const savedInReplacedRun = async (number: number) => {
+  const savedInReplacedExecution = async (number: number) => {
     await launchedThenLost(number);
     const action = {
       protocol: 'controller_execution_action_v1',
@@ -361,7 +361,7 @@ describe.skipIf(!dbUrl)('a controller that restarts without its disk', () => {
   };
 
   test('stops the machine of a trial that ends because an upgrade replaced its release', async () => {
-    await savedInReplacedRun(640);
+    await savedInReplacedExecution(640);
     const loop = loopWith();
     await requeueOwnAttempts(loop);
     expect(await machines()).toContain('own');
@@ -374,7 +374,7 @@ describe.skipIf(!dbUrl)('a controller that restarts without its disk', () => {
   });
 
   test('a replaced run with several saved trials waits once for each while the provider is down', async () => {
-    await savedInReplacedRun(650);
+    await savedInReplacedExecution(650);
     for (const repeat of ['2', '3', '4']) {
       const trialId = trial.trial_id.replace(/repeat-1$/u, `repeat-${repeat}`);
       await suite.admin.execute(sql`INSERT INTO malm.attempts
