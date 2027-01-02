@@ -189,7 +189,8 @@ export const platformErrorCodes = {
   },
   SECRET_REQUIRED: {
     status: 409,
-    meaning: 'An observer secret must be selected and synchronized before execution.',
+    meaning:
+      'A secret the eval names must be saved and synchronized with malm eval setup before execution.',
   },
   SECRET_SCOPE_MISMATCH: {
     status: 400,
