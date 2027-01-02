@@ -424,16 +424,6 @@ export const executionContainers = async (
   return names(stdout);
 };
 
-export const removeExecutionContainers = async (
-  project: string,
-  execution: string,
-): Promise<void> => {
-  const containers = await executionContainers(project, execution);
-  if (containers.length > 0) {
-    await docker('docker', ['rm', '--force', ...containers]);
-  }
-};
-
 /** Stop the server's controller container with no warning, then start it again, as a crash would. */
 export const crashController = async (project: string): Promise<void> => {
   const { stdout } = await docker('docker', [

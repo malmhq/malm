@@ -1,5 +1,5 @@
 import { serverContainerLabels } from '@malm/contracts';
-import { join } from 'node:path';
+import { basename, join } from 'node:path';
 import type { acquireReviewCredentials } from './credentials.ts';
 import type { parseForwardedReviewer } from './forwarding/environment.ts';
 import type { ReviewExecutionInput } from './review-runtime.schema.ts';
@@ -38,8 +38,13 @@ export const hardeningArguments = (container: string, network: string) => [
   '/tmp:rw,nosuid,nodev,size=512m',
 ];
 
-/** Labels that let `malm server down` find what a killed review of this server left behind. */
-export const labelArguments = (executionId: string | undefined) => [
+/**
+ * Labels that let `malm server down` and a restarted controller find what a killed review left behind.
+ * The controller stops a trial by its Compose project, so a review names its own after its scratch.
+ */
+export const labelArguments = (executionId: string | undefined, scratch: string) => [
+  '--label',
+  `com.docker.compose.project=${basename(scratch)}`,
   ...(executionId ? ['--label', `com.malm.evaluation-run=${executionId}`] : []),
   ...Object.entries(serverContainerLabels(process.env)).flatMap(([name, value]) => [
     '--label',
@@ -58,7 +63,7 @@ export const mountArguments = (input: ReviewExecutionInput, scratch: string) => 
   ...(input.planLogin
     ? ['--mount', `type=bind,src=${input.planLogin},dst=/run/malm-plan/login,readonly`]
     : []),
-  ...labelArguments(input.executionId),
+  ...labelArguments(input.executionId, scratch),
 ];
 
 export const environmentArguments = (

@@ -1,4 +1,5 @@
 import { expect, test, vi } from 'vitest';
+import { labelArguments } from '../docker-arguments.ts';
 import { openReviewNetwork } from './network.ts';
 
 const docker = vi.hoisted<{ calls: string[][] }>(() => ({ calls: [] }));
@@ -22,7 +23,7 @@ test('the review network and proxy carry the run label so server down can remove
       host: 'anthropic' as const,
       auth: { kind: 'api-key', key_env: 'TEST_KEY' },
     },
-    { executionId: 'analysis-1' },
+    { label: labelArguments('analysis-1', '/scratch/malm-review-attempt-1') },
   );
   const label = 'com.malm.evaluation-run=analysis-1';
   const create = docker.calls.find((args) => args[0] === 'network' && args[1] === 'create');

@@ -33,3 +33,30 @@ test('a requeue with a generic provider preparation record skips find and kill a
   expect(host.kill).not.toHaveBeenCalled();
   await expect(access(keyFile)).rejects.toThrow();
 });
+
+test('a requeue stops only the review scratch folders, whatever else a review saved', async () => {
+  state = await mkdtemp(join(tmpdir(), 'malm-controller-'));
+  const root = join(state, 'saved');
+  const scratch = (id: number) =>
+    `malm-review-attempt-00000000-0000-4000-8000-00000000000${String(id)}-aB3xY9`;
+  const directories = [
+    // A saved review keeps its scratch under its trial, an analysis under its own root.
+    join('trial', 'review-scratch', scratch(1)),
+    join('review-scratch', scratch(2)),
+    // What a reviewer can write: the right name in its own logs, or a near miss beside them.
+    join('trial', 'runtime', 'logs', scratch(3)),
+    join('trial', 'review-scratch', scratch(1), 'review', 'review-scratch', scratch(4)),
+    join('trial', 'review-scratch', 'malm-review-attempt-x'),
+  ];
+  for (const directory of directories) {
+    await mkdir(join(root, directory), { recursive: true });
+  }
+  await writeFile(join(root, 'trial', 'review-scratch', scratch(5)), '');
+  host.kill.mockResolvedValue(true);
+
+  await stopProviderReviews(providerControllerConfig({ CONTROLLER_STATE_DIRECTORY: state }), root);
+
+  expect(
+    host.kill.mock.calls.map(([, request]: { sandboxId: string }[]) => request?.sandboxId).sort(),
+  ).toStrictEqual([scratch(1), scratch(2)]);
+});

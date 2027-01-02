@@ -34,6 +34,7 @@ expect 'web only' 'backend=false web=true' "$(change_and_select pull_request app
 expect 'web and docs' 'backend=false web=true' "$(change_and_select pull_request apps/web/src/main.tsx docs/site/a.mdx)"
 expect 'api is a web dependency' 'backend=true web=true' "$(change_and_select pull_request apps/api/src/a.ts)"
 expect 'contracts is a web dependency' 'backend=true web=true' "$(change_and_select pull_request packages/contracts/a.ts)"
+expect 'eval-contracts is a web dependency' 'backend=true web=true' "$(change_and_select pull_request packages/eval-contracts/src/config/a.ts)"
 expect 'openapi spec is a web dependency' 'backend=false web=true' "$(change_and_select pull_request docs/site/reference/openapi.json)"
 expect 'web tests are web' 'backend=true web=true' "$(change_and_select pull_request tests/web/x.ts)"
 expect 'test support is shared' 'backend=true web=true' "$(change_and_select pull_request tests/support/x.ts)"
