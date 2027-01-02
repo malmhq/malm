@@ -51,7 +51,7 @@ describe.skipIf(!dbUrl)('a failed query leaves no value in the traces or the log
     SMTP_FROM: 'malm@example.test',
   });
 
-  test('during sign-in', async () => {
+  test('a failed insert keeps its statement', async () => {
     const { people, database } = fixture();
     const email = people.admin;
     const { rows } = await database.admin.execute(
@@ -78,7 +78,7 @@ describe.skipIf(!dbUrl)('a failed query leaves no value in the traces or the log
     expect(values.filter((value) => log.includes(value))).toStrictEqual([]);
   }, 60_000);
 
-  test('during a session check and an API key check', async () => {
+  test('a failed select keeps its statement', async () => {
     const { origin, orgId, apiKey } = fixture();
     const cookie = await signIn('admin');
     const signed = decodeURIComponent(cookie.slice(cookie.indexOf('=') + 1));
