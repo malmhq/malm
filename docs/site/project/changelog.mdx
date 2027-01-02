@@ -9,6 +9,36 @@ breaks an existing setup. See [Versioning and stability](/project/versioning).
 
 New releases are added here automatically.
 
+## [0.9.10](https://github.com/malmhq/malm/compare/v0.9.9...v0.9.10) (2027-01-02)
+
+
+### Features
+
+* **web:** confirm before an admin makes themselves a member ([#1056](https://github.com/malmhq/malm/issues/1056)) ([61e3325](https://github.com/malmhq/malm/commit/61e33254efd294a24d4000d27b90624f20451016))
+* **web:** make the trace readable ([#1058](https://github.com/malmhq/malm/issues/1058)) ([c0628de](https://github.com/malmhq/malm/commit/c0628de23cac099dd6c1e7bb09c45165effa1f0c))
+* **web:** open Executions from the Evaluations sidebar item ([#1057](https://github.com/malmhq/malm/issues/1057)) ([ab1992b](https://github.com/malmhq/malm/commit/ab1992b5b3f6e5fdd103667a9f52043fbf6b3dae))
+
+
+### Bug Fixes
+
+* **api:** a missed database check no longer stops a review, analysis or preparation ([#1077](https://github.com/malmhq/malm/issues/1077)) ([5c59232](https://github.com/malmhq/malm/commit/5c59232ce1fc5cdb552d8ced380ff1d982edcd56))
+* **api:** browser sign-in for secrets works again, for the admin who started it ([#1065](https://github.com/malmhq/malm/issues/1065)) ([71b226d](https://github.com/malmhq/malm/commit/71b226d386ab6189659c39f2ffc03752c9c297ae))
+* **api:** keep error texts in traces to the statement and stack ([#1078](https://github.com/malmhq/malm/issues/1078)) ([d5031da](https://github.com/malmhq/malm/commit/d5031da7f1333e0faedd824db3d7c7f4a695d81e))
+* **api:** keep the controller working when one job's sandbox cannot be stopped ([#1074](https://github.com/malmhq/malm/issues/1074)) ([fbb30ce](https://github.com/malmhq/malm/commit/fbb30ce18a25cbaaf81d06e0dcd3fe7cbb2320b5))
+* **cli:** keep the server flags in printed next steps ([#1061](https://github.com/malmhq/malm/issues/1061)) ([4ac4c47](https://github.com/malmhq/malm/commit/4ac4c47184eb5697f43220f217ed474d2489020f))
+* **cli:** never delete another home's data ([#1072](https://github.com/malmhq/malm/issues/1072)) ([3075b54](https://github.com/malmhq/malm/commit/3075b54a97e13bd29b5541f31713fbf30cf61f84))
+* **evals:** keep credential references and package versions in redacted evidence ([#1068](https://github.com/malmhq/malm/issues/1068)) ([0886059](https://github.com/malmhq/malm/commit/0886059af75fb3d40ef4c318bf3310c556287d1b))
+* **evals:** let reviewers save results without putting review text in the shell ([#1066](https://github.com/malmhq/malm/issues/1066)) ([19acaf6](https://github.com/malmhq/malm/commit/19acaf60eee2cdbc467e4820341a03d05307e412))
+* **evals:** remove a killed review's containers when the controller restarts ([#1073](https://github.com/malmhq/malm/issues/1073)) ([392eefe](https://github.com/malmhq/malm/commit/392eefe505cefc63acc6a45d95bb4d50c1bb13db))
+* keep a device sign-in polling through an outage until its code expires ([#1076](https://github.com/malmhq/malm/issues/1076)) ([efb1b55](https://github.com/malmhq/malm/commit/efb1b553a6325afe6dd62cef386e80d0a3eb632a))
+
+
+### Performance Improvements
+
+* **evals:** compile the Python standard library once in the evaluation image ([#1067](https://github.com/malmhq/malm/issues/1067)) ([a34449c](https://github.com/malmhq/malm/commit/a34449ccee6802303ecd013b3e4c0678f7ca09d8))
+* **evals:** leave unused Rust and Go parts out of the runtime images ([#1070](https://github.com/malmhq/malm/issues/1070)) ([5a9af61](https://github.com/malmhq/malm/commit/5a9af610a75c1b0ed6888f77659b1e4763a38511))
+* **evals:** prepare and save an analysis with far fewer transactions ([#1071](https://github.com/malmhq/malm/issues/1071)) ([ca48564](https://github.com/malmhq/malm/commit/ca4856484392bff819770f9cea7df8e15f979d1e))
+
 ## [0.9.9](https://github.com/malmhq/malm/compare/v0.9.8...v0.9.9) (2027-01-01)
 
 
