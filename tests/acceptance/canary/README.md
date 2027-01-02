@@ -1,6 +1,6 @@
 # Canary evals
 
-Committed Malm evals, one trial each, that cover the CLI, MCP and plugin interface kinds with each
+Committed Malm evals, one trial each except `claude-cli-slashinfra` (three), that cover the CLI, MCP and plugin interface kinds with each
 agent. The [shared sandbox suite](../sandbox-suite/README.md) runs three of them on local Docker, E2B or
 SlashInfra, and `tests/acceptance/canary.test.ts` validates all of them. For one eval that runs all three
 agents on Malm itself, see [Malm on Malm](../malm-on-malm/README.md).
@@ -16,7 +16,7 @@ malm eval execute --evaluation EVAL_ID
 
 ## Evals
 
-Each folder holds one `eval.json` with one agent, one scenario and one trial.
+Each folder holds one `eval.json` with one agent, one scenario and one trial, except `claude-cli-slashinfra` (three scenarios).
 Names start with the agent; the driver reads it from the name and expects a pass unless the name contains `-fail-`.
 
 - CLI: npm `semver`, PyPI `sqlite-utils`, an uploaded script (`claude-cli-local`, which also runs a setup script file) and a downloaded `jq`

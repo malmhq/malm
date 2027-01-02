@@ -3,7 +3,7 @@ import type { z } from 'zod';
 import { apiKeyCreatedSchema, apiKeyLifetimeDaysSchema, apiKeyListSchema } from '@malm/contracts';
 import { apiKeyRevokeResponseSchema } from './api-keys.schema.ts';
 import type { accountOptionsSchema } from './account.schema.ts';
-import { loadAccount } from './account.ts';
+import { accountCommand, loadAccount } from './account.ts';
 import { cliErrors } from '../errors.ts';
 import { requestApiJson } from './client.ts';
 import { printResult, type OutputMode } from '../presentation.ts';
@@ -110,7 +110,7 @@ export const registerApiKeyCommands = (
           `${key.name} · ${key.start}`,
           `Expires ${key.expires_at ?? 'never'} · last used ${key.last_used_at ?? 'never'}`,
         ]),
-        next: 'Run malm api-keys create <name> to add a key, or malm api-keys delete <api_key_id> to revoke one.',
+        next: `Run ${accountCommand(selected, 'api-keys', 'create')} <name> to add a key, or ${accountCommand(selected, 'api-keys', 'delete')} <api_key_id> to revoke one.`,
       });
     });
 
@@ -123,7 +123,7 @@ export const registerApiKeyCommands = (
       printResult(result, mode(), {
         title: 'Organization API key deleted',
         fields: [['Key', result.id]],
-        next: 'Run malm api-keys list to check the remaining keys.',
+        next: `Run ${accountCommand(selected, 'api-keys', 'list')} to check the remaining keys.`,
       });
     });
 };

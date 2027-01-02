@@ -8,7 +8,7 @@ import {
   executionCursorSchema,
 } from '@malm/eval-contracts';
 import type { z } from 'zod';
-import { loadAccount } from '../../account.ts';
+import { accountCommand, loadAccount } from '../../account.ts';
 import type { accountOptionsSchema } from '../../account.schema.ts';
 import {
   ApiHttpError,
@@ -79,12 +79,12 @@ const failureDetails = (error: Error, status: number | undefined) => {
   return { details: { status, ...apiError } };
 };
 
-const failureFields = (uncertain: boolean, action: 'read' | 'cancel') =>
+const failureFields = (uncertain: boolean, action: 'read' | 'cancel', malm = 'malm') =>
   uncertain
     ? {
         code: 'CANCELLATION_UNCERTAIN' as const,
         message: 'The API may have recorded cancellation.',
-        hint: 'Read status with malm execution show <execution-id>. Repeat cancellation only explicitly; do not create a replacement execution.',
+        hint: `Read status with ${malm} execution show <execution-id>. Repeat cancellation only explicitly; do not create a replacement execution.`,
       }
     : {
         code: 'EXECUTION_UNAVAILABLE' as const,
@@ -92,13 +92,14 @@ const failureFields = (uncertain: boolean, action: 'read' | 'cancel') =>
         hint: 'Check the selected account and execution IDs, then retry the read or explicit cancellation.',
       };
 
-const normalize = (error: Error, action: 'read' | 'cancel'): CliError => {
+/** Only a cancellation names a command, so only it passes `malm` with its server flags. */
+const normalize = (error: Error, action: 'read' | 'cancel', malm?: string): CliError => {
   if (unsupportedCliVersion(error) || (error instanceof CliError && action === 'read')) {
     return error;
   }
   const status = error instanceof ApiHttpError ? error.status : undefined;
   return new CliError({
-    ...failureFields(isUncertainCancel(status, action), action),
+    ...failureFields(isUncertainCancel(status, action), action, malm),
     retryable: action === 'read' && (status === undefined || status === 429 || status >= 500),
     ...failureDetails(error, status),
   });
@@ -228,7 +229,11 @@ export const cancelExecution = async (
       analysis_cancel_requested: execution.analysis_cancel_requested ?? false,
     };
   } catch (error) {
-    throw normalize(error instanceof Error ? error : new Error(), 'cancel');
+    throw normalize(
+      error instanceof Error ? error : new Error(),
+      'cancel',
+      accountCommand(account),
+    );
   }
 };
 

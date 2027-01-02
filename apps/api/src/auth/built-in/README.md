@@ -11,7 +11,7 @@ User-facing steps are in
 ## Flows
 
 - **Accounts.** Password sign-in is invite-only. There is no password sign-up
-  and no public organization creation (`index.ts`). The operator
+  and no public organization creation (`auth-config.ts`). The operator
   command in `admin.ts` (`pnpm --filter @malm/api auth:admin`) creates the first
   admin and prints invitations, reset links and unlocks.
   Owners and admins also invite up to 20 people at once on `/members`, one
@@ -67,7 +67,7 @@ manage keys. The routes are in `api-key-routes.ts` and the rules in `api-key.ts`
 - Passwords use Better Auth's default hasher and length rules, at least 8
   characters (`index.ts`, `invitation-register.ts`).
 - Reset and set-password links are single use, last one hour, are stored hashed,
-  and end the user's sessions and CLI logins (`index.ts`).
+  and end the user's sessions and CLI logins (`auth-config.ts`).
 - Five failed sign-ins for one email and client address within 15 minutes lock
   that pair for 15 minutes, and fifty failed sign-ins for one email across every
   client address lock the account for 15 minutes, for unknown emails too
@@ -80,7 +80,7 @@ manage keys. The routes are in `api-key-routes.ts` and the rules in `api-key.ts`
   IPv6 is keyed by /64.
 - Rate limits are on in every environment and stored in the database; email
   sign-in allows 30 requests per minute per address (`auth-config.ts`).
-- Origin checks stay on even when `NODE_ENV=test` (`index.ts`). Cookies use
+- Origin checks stay on even when `NODE_ENV=test` (`auth-config.ts`). Cookies use
   Better Auth's defaults: `HttpOnly`, `SameSite=Lax` and host-only.
 - CLI access tokens last one hour and refresh tokens 30 days. Only SHA-256 hashes
   are stored, and reusing a refresh token revokes the whole login (`cli-token.ts`).

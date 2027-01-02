@@ -83,7 +83,7 @@ report publisher, controller, Postgres and an S3-compatible object store
 ## Auth and trust boundaries
 
 Auth is built in (`apps/api/src/auth/built-in`, on Better Auth). Sign-in is
-email and password (accounts from an admin or an invitation; with email settings anyone can sign up with a code). `malm login`
+email and password (accounts from an admin or an invitation), an emailed code when email is set up (anyone can sign up with one), or Google and GitHub when configured. `malm login`
 uses the OAuth device grant; scripts use organization API keys. Every request
 re-reads the caller's membership.
 
@@ -95,9 +95,10 @@ mounts the user's Docker socket, so anything it runs can reach that daemon.
 A sandbox holds none of those. It gets:
 
 - no database URL, object-storage keys or cloud-management credentials;
-- a container or provider sandbox with Malm's labels, so a crash can find it;
+- a container or provider sandbox with Malm's labels, so recovery can find it
+  after a crash (except on Modal);
 - the open network a developer's own laptop has by default;
-- a model key the provider's proxy supplies, or the user's own key on local
-  Docker after a warning;
+- a model key the provider's proxy supplies, or, on local Docker and Modal, the
+  key itself after a warning; or the plan login;
 - only the `trial` secret values the evaluation names. A secret's destinations
   are checked when the eval is set up; the network does not enforce them.

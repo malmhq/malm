@@ -46,7 +46,7 @@ test.skipIf(!dbUrl)(
   async () => {
     expect.assert(browser && stack);
     const member = await stack.createMember();
-    const page = await (await browser.newContext({ ignoreHTTPSErrors: true })).newPage();
+    const page = await (await browser.newContext()).newPage();
     await page.goto(`${appOrigin}/`);
 
     // The CLI side: start a device login.

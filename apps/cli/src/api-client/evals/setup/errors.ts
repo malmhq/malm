@@ -1,18 +1,21 @@
 import { isErrorCode } from '../../../error-codes.ts';
 import { CliError } from '../../../errors.ts';
 import { ApiHttpError, unsupportedCliVersion } from '../../client.ts';
+import { accountArguments, accountCommand } from '../../account.ts';
 import { shellArgument } from '../../../presentation.ts';
 
 type SetupConflictRecovery = {
+  /** The account the conflicting setup ran with; the printed commands reach the same server. */
+  account: Parameters<typeof accountCommand>[0];
   evaluationId?: string;
   firstCreate?: boolean;
   evaluationDeleted?: boolean;
-  nextArgv?: string[];
   /** Set when the server rewrote the definition without a new revision: the lock entry is stale. */
   staleLock?: { fix: string };
 };
 
 const conflictHint = (recovery: SetupConflictRecovery) => {
+  const malm = accountCommand(recovery.account);
   if (recovery.staleLock) {
     return `${recovery.staleLock.fix} Then commit the new .malm/eval.lock.json if your repository tracks it.`;
   }
@@ -20,10 +23,10 @@ const conflictHint = (recovery: SetupConflictRecovery) => {
     return 'Repeat setup with the evaluation that matches this configuration.';
   }
   if (recovery.evaluationDeleted) {
-    return 'Remove the .malm/eval.lock.json entry for this configuration, then run malm eval setup without --evaluation to create a new evaluation.';
+    return `Remove the .malm/eval.lock.json entry for this configuration, then run ${malm} eval setup without --evaluation to create a new evaluation.`;
   }
   const id = recovery.evaluationId ?? '<id>';
-  return `Read the newer cloud definition with malm eval show --evaluation ${id} before removing the .malm/eval.lock.json entry, then run malm eval setup --evaluation ${id} to update the existing evaluation.`;
+  return `Read the newer cloud definition with ${malm} eval show --evaluation ${id} before removing the .malm/eval.lock.json entry, then run ${malm} eval setup --evaluation ${id} to update the existing evaluation.`;
 };
 
 /**
@@ -31,18 +34,23 @@ const conflictHint = (recovery: SetupConflictRecovery) => {
  * receipt or lock entry. `firstCreate: true` marks a first create, where no
  * lock entry exists yet and only the evaluation selected with `--evaluation`
  * is wrong. `evaluationDeleted: true` marks a lock entry whose evaluation the
- * server no longer returns. `nextArgv` overrides the read-first recovery with
- * the caller's account-scoped command.
+ * server no longer returns.
  */
-export const setupConflict = (message: string, recovery: SetupConflictRecovery = {}) => {
+export const setupConflict = (message: string, recovery: SetupConflictRecovery) => {
   // A revision conflict means someone else changed the cloud definition. The
   // next action must read it before the lock entry goes away, or a retry of the
   // same command loops on the same conflict.
-  const readArgv =
+  const nextArgv =
     !recovery.firstCreate && !recovery.evaluationDeleted && recovery.evaluationId
-      ? ['malm', 'eval', 'show', '--evaluation', recovery.evaluationId]
+      ? [
+          'malm',
+          ...accountArguments(recovery.account),
+          'eval',
+          'show',
+          '--evaluation',
+          recovery.evaluationId,
+        ]
       : null;
-  const nextArgv = recovery.nextArgv ?? readArgv;
   return new CliError({
     code: 'SETUP_CONFLICT',
     message,
@@ -55,13 +63,15 @@ type SetupFailureContext = {
   stage: string;
   config: string;
   pending?: string;
+  /** `malm` with the server flags of this setup. */
+  malm: string;
   argv: string[];
   input?: string;
   index?: number;
 };
 
-const lostResponseHint =
-  'If creation lost its response, locate the existing definition with malm eval list and add --evaluation <id>.';
+const lostResponseHint = (malm: string) =>
+  `If creation lost its response, locate the existing definition with ${malm} eval list and add --evaluation <id>.`;
 
 // A resume that cannot match the receipt repeats SETUP_SCOPE_INVALID; the way
 // out is deleting the local receipt, which discards the unfinished request.
@@ -69,9 +79,9 @@ const isMismatched = (cause: CliError | null, pending: string | undefined) =>
   isErrorCode(cause?.code, 'SETUP_SCOPE_INVALID') && pending !== undefined;
 
 /** The hint a recognised setup failure carries, or undefined when the failure has none. */
-const knownFailureHint = (cause: CliError, pending: string | undefined) => {
+const knownFailureHint = (cause: CliError, { pending, malm }: SetupFailureContext) => {
   if (isErrorCode(cause.code, 'SETUP_SCOPE_INVALID') && pending !== undefined) {
-    return `${cause.hint}. To discard the unfinished request instead, delete the retained setup receipt at ${pending}, then repeat setup without --resume. ${lostResponseHint}`;
+    return `${cause.hint}. To discard the unfinished request instead, delete the retained setup receipt at ${pending}, then repeat setup without --resume. ${lostResponseHint(malm)}`;
   }
   if (isErrorCode(cause.code, 'SETUP_CONFLICT')) {
     // Resuming a retained receipt repeats the same conflict; a conflict must also
@@ -86,14 +96,14 @@ const knownFailureHint = (cause: CliError, pending: string | undefined) => {
 };
 
 const failureHint = (cause: CliError | null, context: SetupFailureContext, next: string[]) => {
-  const known = cause ? knownFailureHint(cause, context.pending) : undefined;
+  const known = cause ? knownFailureHint(cause, context) : undefined;
   if (known) {
     return known;
   }
   if (context.pending) {
     // The server says what to check first; resuming alone would fail again.
     const fix = cause?.code === 'OBJECT_STORE_UNAVAILABLE' ? `${cause.hint} ` : '';
-    return `${fix}Resume the original setup: ${next.map(shellArgument).join(' ')}. ${lostResponseHint}`;
+    return `${fix}Resume the original setup: ${next.map(shellArgument).join(' ')}. ${lostResponseHint(context.malm)}`;
   }
   return cause?.hint ?? 'Correct the local prerequisite or account access, then repeat setup.';
 };

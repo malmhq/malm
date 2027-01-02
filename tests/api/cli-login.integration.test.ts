@@ -215,14 +215,16 @@ test.skipIf(!dbUrl)(
       member_role: 'owner',
       organization: { id: rows[0].id, name, status: 'active' },
     };
+    const flags = `--api-origin ${origin} --profile ${profile}`;
+    const malm = `malm ${flags} --org ${rows[0].id} --allow-loopback-http`;
     expect(await login).toStrictEqual(
-      success(identity, 'Run malm eval setup --init in an evaluation project.', origin),
+      success(identity, `Run ${malm} eval setup --init in an evaluation project.`, origin),
     );
     const logins = join(home, 'credentials/logins.json');
     expect((await stat(logins)).mode & 0o777).toBe(0o600);
     expect((await stat(dirname(logins))).mode & 0o777).toBe(0o700);
     expect(await run('whoami')).toStrictEqual(
-      success(identity, 'Run malm eval list to see this organization’s evaluations.'),
+      success(identity, `Run ${malm} eval list to see this organization’s evaluations.`),
     );
     const familyRevocation = async () =>
       (
@@ -236,7 +238,7 @@ test.skipIf(!dbUrl)(
     expect(await run('logout')).toStrictEqual(
       success(
         { profile, signed_out: true, server_revocation: 'revoked' },
-        'Run malm login to sign in again.',
+        `Run malm ${flags} --allow-loopback-http login to sign in again.`,
         origin,
       ),
     );

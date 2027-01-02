@@ -43,6 +43,9 @@ export const secretHttpsUrlSchema = urlSchema(
   secretHttpsUrlMessage,
   (url) => url.protocol === 'https:' && !url.username && !url.password && !url.hash,
 );
+/** The RFC 8252 loopback hosts; `URL.hostname` keeps the brackets on IPv6. */
+export const isLoopbackHost = (hostname: string): boolean =>
+  ['127.0.0.1', '[::1]', 'localhost'].includes(hostname);
 const staticSecretAuthSchema = z.strictObject({ type: z.literal('static') });
 const oauthSecretAuthSchema = z.strictObject({
   type: z.literal('oauth2'),
@@ -215,7 +218,22 @@ export const secretOAuthStartSchema = z.strictObject({
 /** OAuth start or poll receipt: pending consent details, or the authorized state. */
 export const secretOAuthStartReceiptSchema = z.strictObject({
   status: z.enum(['pending', 'authorized']),
-  authorization_url: secretHttpsUrlSchema.optional(),
+  /** A Malm address: https, or plain http on the local server's loopback host. */
+  authorization_url: z
+    .union([
+      secretHttpsUrlSchema,
+      // Only the text the URL parser writes back: no other spelling of the host.
+      urlSchema(
+        secretHttpsUrlMessage,
+        (url, value) =>
+          url.protocol === 'http:' &&
+          isLoopbackHost(url.hostname) &&
+          !url.username &&
+          !url.password &&
+          url.href === value,
+      ),
+    ])
+    .optional(),
   verification_uri: secretHttpsUrlSchema.optional(),
   user_code: z.string().max(128).optional(),
   expires_at: z.iso.datetime().optional(),

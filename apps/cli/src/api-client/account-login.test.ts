@@ -120,7 +120,11 @@ test('built-in login saves a v3 profile bound to the approved organization', asy
   boundary.builtIn.mockResolvedValue(issued);
   boundary.identity.mockResolvedValue(userIdentity);
   await loginAccount(builtInOptions, vi.fn());
-  expect(boundary.builtIn).toHaveBeenCalledWith(builtInOrigin, expect.any(Function), undefined);
+  expect(boundary.builtIn).toHaveBeenCalledWith(
+    { origin: builtInOrigin, login: [...builtInArgv, 'login'].join(' ') },
+    expect.any(Function),
+    undefined,
+  );
   expect(boundary.save).toHaveBeenCalledWith(
     expect.any(String),
     JSON.stringify({ schema_version: 3, origin: builtInOrigin, organization_id: id, ...issued }),
@@ -132,7 +136,7 @@ test('a server without built-in login fails before verifying an identity', async
   expect(await loginAccount(builtInOptions, vi.fn()).catch(errorFields)).toStrictEqual({
     code: 'DEVICE_LOGIN_UNAVAILABLE',
     message: 'This API does not offer built-in browser login.',
-    hint: 'Update the server to a version with built-in login, or use an organization API key with MALM_API_KEY or malm login --api-key-env MALM_API_KEY.',
+    hint: `Update the server to a version with built-in login, or use an organization API key with MALM_API_KEY or ${builtInArgv.join(' ')} login --api-key-env MALM_API_KEY.`,
     details: {
       next_action: {
         argv: [...builtInArgv, 'login', '--api-key-env', 'MALM_API_KEY'],

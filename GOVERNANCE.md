@@ -35,25 +35,20 @@ question, an acceptance or a reasoned decline.
 
 Issues use these labels:
 
-| Label              | Meaning                                                        |
-| ------------------ | -------------------------------------------------------------- |
-| `bug`              | Something does not work as documented.                         |
-| `feature`          | A request for new behavior.                                    |
-| `docs`             | A documentation problem or gap.                                |
-| `question`         | A usage question; most belong in Discussions Q&A.              |
-| `triage`           | Not yet reviewed by the maintainer on triage.                  |
-| `needs-repro`      | Waiting for a reproduction from the reporter.                  |
-| `accepted`         | Confirmed and in scope; ready for work.                        |
-| `wontfix`          | Out of scope or declined, with the reason in the issue.        |
-| `area:cli`         | The `malm` CLI and its Skills.                                 |
-| `area:api`         | The API server.                                                |
-| `area:controller`  | The controller that schedules and runs trials.                 |
-| `area:docs`        | The documentation site and READMEs.                            |
-| `area:self-host`   | Running Malm on your own machine or cluster.                   |
-| `good first issue` | A small, well-scoped issue suitable for a first contribution.  |
-| `help wanted`      | Accepted work where outside help is welcome.                   |
+| Label              | Meaning                                                       |
+| ------------------ | ------------------------------------------------------------- |
+| `bug`              | Something does not work as documented.                        |
+| `enhancement`      | A request for new behavior.                                   |
+| `documentation`    | A documentation problem or gap.                               |
+| `question`         | A usage question; most belong in Discussions Q&A.             |
+| `wontfix`          | Out of scope or declined, with the reason in the issue.       |
+| `area: install`    | Installing and updating Malm.                                 |
+| `area: runs`       | Running evals.                                                |
+| `area: tests`      | Tests and CI.                                                 |
+| `good first issue` | A small, well-scoped issue suitable for a first contribution. |
+| `help wanted`      | Accepted work where outside help is welcome.                  |
 
-The issue forms add `triage` to every new issue. Labels prefixed `autorelease:`
+The bug form adds `bug`. Labels prefixed `autorelease:`
 belong to the release tooling.
 
 Security reports do not go through issue triage. Follow [SECURITY.md](SECURITY.md)

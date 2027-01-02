@@ -1,6 +1,7 @@
 import type { Command } from 'commander';
 import type { z } from 'zod';
 import type { accountOptionsSchema } from '../../account.schema.ts';
+import { accountOptionCommand } from '../../account.ts';
 import { printResult, type OutputMode } from '../../../presentation.ts';
 import { listTrialGrades } from './grading/list.ts';
 
@@ -25,6 +26,7 @@ export const registerExecutionHistory = (
     .option('--cursor <id>', 'Continue after this trial ID')
     .action(async (execution: string, query: z.input<typeof trialOptionsSchema>) => {
       const page = await listTrials(account(), { ...query, execution });
+      const malm = await accountOptionCommand(account());
       printResult(page, mode(), {
         title: page.items.length ? 'Execution trials' : 'No further trials',
         fields: page.items.map((item) => [
@@ -33,8 +35,8 @@ export const registerExecutionHistory = (
         ]),
         next:
           page.next_cursor === null
-            ? `Run malm execution attempts --evaluation ${page.evaluation_id} --execution ${page.execution_id} --trial <id> to read a trial’s attempts.`
-            : `Continue with malm execution trials ${page.execution_id} --limit ${String(page.items.length)} --cursor ${page.next_cursor}.`,
+            ? `Run ${malm} execution attempts --evaluation ${page.evaluation_id} --execution ${page.execution_id} --trial <id> to read a trial’s attempts.`
+            : `Continue with ${malm} execution trials ${page.execution_id} --limit ${String(page.items.length)} --cursor ${page.next_cursor}.`,
       });
     });
   executions
@@ -48,6 +50,7 @@ export const registerExecutionHistory = (
     .option('--cursor <number>', 'Continue after this grade revision (default: 0)')
     .action(async (query: z.input<typeof gradeOptionsSchema>) => {
       const page = await listTrialGrades(account(), query);
+      const malm = await accountOptionCommand(account());
       printResult(page, mode(), {
         title: page.items.length ? 'Grading request history' : 'No further grading requests',
         fields: page.items.map((item) => [
@@ -56,8 +59,8 @@ export const registerExecutionHistory = (
         ]),
         next:
           page.next_cursor === null
-            ? `Run malm execution results ${page.execution_id} to read verified results.`
-            : `Continue with malm execution grades --evaluation ${page.evaluation_id} --execution ${page.execution_id} --trial ${page.trial_id} --attempt ${String(page.attempt)} --limit ${String(page.items.length)} --cursor ${String(page.next_cursor)}.`,
+            ? `Run ${malm} execution results ${page.execution_id} to read verified results.`
+            : `Continue with ${malm} execution grades --evaluation ${page.evaluation_id} --execution ${page.execution_id} --trial ${page.trial_id} --attempt ${String(page.attempt)} --limit ${String(page.items.length)} --cursor ${String(page.next_cursor)}.`,
       });
     });
   executions
@@ -70,6 +73,7 @@ export const registerExecutionHistory = (
     .option('--cursor <number>', 'Continue after this attempt number (default: 0)')
     .action(async (query: z.input<typeof attemptOptionsSchema>) => {
       const page = await listTrialAttempts(account(), query);
+      const malm = await accountOptionCommand(account());
       printResult(page, mode(), {
         title: page.items.length ? 'Retained trial attempts' : 'No further attempts',
         fields: page.items.map((item) => [
@@ -78,8 +82,8 @@ export const registerExecutionHistory = (
         ]),
         next:
           page.next_cursor === null
-            ? `Run malm execution grades --evaluation ${page.evaluation_id} --execution ${page.execution_id} --trial ${page.trial_id} --attempt <number> to read its grading requests.`
-            : `Continue with malm execution attempts --evaluation ${page.evaluation_id} --execution ${page.execution_id} --trial ${page.trial_id} --limit ${String(page.items.length)} --cursor ${String(page.next_cursor)}.`,
+            ? `Run ${malm} execution grades --evaluation ${page.evaluation_id} --execution ${page.execution_id} --trial ${page.trial_id} --attempt <number> to read its grading requests.`
+            : `Continue with ${malm} execution attempts --evaluation ${page.evaluation_id} --execution ${page.execution_id} --trial ${page.trial_id} --limit ${String(page.items.length)} --cursor ${String(page.next_cursor)}.`,
       });
     });
 };

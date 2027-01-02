@@ -129,7 +129,7 @@ const fixture = (race?: 'state' | 'replacement' | 'database') => {
       active = false;
     }
   };
-  secretRoutes(api, tenant, { cipher });
+  secretRoutes(api, tenant, { cipher, userOf: () => Promise.resolve('fixture-user') });
   provider.mockReset().mockImplementation((path: string) => {
     phases.push(path);
     // The provider call must never run with a tenant transaction open.

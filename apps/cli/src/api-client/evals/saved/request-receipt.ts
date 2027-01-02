@@ -11,6 +11,7 @@ import {
   savedRequestHash,
   type workerControlCheckpointSchema,
 } from '@malm/eval-contracts';
+import { accountCommand } from '../../account.ts';
 import { apiClientError } from '../../client.ts';
 import { readLocalJson, writeLocalJson } from '../../files/local.ts';
 import type { scopeFor } from '../setup/definition.ts';
@@ -26,11 +27,15 @@ export type SavedAction = 'grade' | 'rerun' | 'render' | 'judge';
 type Evidence = Awaited<ReturnType<typeof loadEvidence>>;
 type Manifest = NonNullable<Evidence['manifest']>;
 
+/** The command that starts a new execution on the same server. */
+const executeCommand = ({ account }: SavedRequest) => accountCommand(account, 'eval', 'execute');
+
 /** One parsed saved-action request and the account scope it is bound to. */
 export type SavedRequest = {
   action: SavedAction;
   errorPrefix: ReturnType<typeof savedErrorPrefix>;
   options: z.infer<typeof savedActionOptionsSchema>;
+  account: Parameters<typeof accountCommand>[0];
   binding: ReturnType<typeof scopeFor>;
   scope: { orgId: string; evaluationId: string; executionId: string };
   signal: AbortSignal;
@@ -107,7 +112,7 @@ const baselineUnavailable = (saved: SavedRequest) => {
     ? new CliError({
         code: 'RERUN_BASELINE_UNAVAILABLE',
         message,
-        hint: 'This execution cannot be rerun. Start a new execution with `malm eval execute`.',
+        hint: `This execution cannot be rerun. Start a new execution with \`${executeCommand(saved)}\`.`,
       })
     : apiClientError(`${saved.errorPrefix}_BASELINE_UNAVAILABLE`, message);
 };
@@ -127,7 +132,11 @@ const refuseUnpreparedRerun = (saved: SavedRequest, manifest: Manifest) => {
     isControllerCheckpoint(manifest) &&
     !manifest.preparation_sha256
   ) {
-    throw new CliError({ code: 'RERUN_NOT_PREPARED', ...rerunNotPrepared });
+    throw new CliError({
+      code: 'RERUN_NOT_PREPARED',
+      ...rerunNotPrepared,
+      hint: rerunNotPrepared.hint.replace('malm eval execute', executeCommand(saved)),
+    });
   }
 };
 

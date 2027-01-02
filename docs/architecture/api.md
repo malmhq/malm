@@ -33,15 +33,14 @@ on the app's credentialed calls.
 
 Every route must declare `config.access`: `public`, `organization`,
 `organization_admin`, `internal`, `built_in_auth`, `browser_session`,
-`html_page`, `oauth_callback`, `identity` or `web_app` (the static web app and
-its catch-all page route). Startup fails if a route's access
+`html_page`, `oauth_callback`, `identity`, `public_run` (results and traces of a
+public run) or `web_app` (the static web app and its catch-all page route). Startup fails if a route's access
 does not fit its listener or path. For example, `public` routes must be `GET` or
 `HEAD` under `/v1/public/`.
 
 ## Routes
 
-- **Auth** (`src/auth`): `/api/auth/*` (Better Auth), the sign-in, device,
-  members, invitation and password pages, `/v1/me` and
+- **Auth** (`src/auth`): `/api/auth/*` (Better Auth), the `/members` page, `/v1/me` and
   `/v1/orgs/:orgId/api-keys`.
 - **Secrets** (`src/secrets`): `/v1/orgs/:orgId/secrets` and the
   OAuth callback. See [Secrets](customer-secrets.md).
