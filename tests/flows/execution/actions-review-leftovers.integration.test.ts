@@ -11,11 +11,12 @@ import { controllerExecutionActionSchema, controllerSavedIdentity } from '@malm/
 import { afterAll, beforeAll, describe, expect, test, vi } from 'vitest';
 import { controllerConfig } from '../../../apps/api/src/evals/executions/controller/config.fixture.ts';
 import {
-  requeueAction,
+  requeueFailedAction,
   requeueOwnJobs,
-} from '../../../apps/api/src/evals/executions/controller/requeue.ts';
+} from '../../../apps/api/src/evals/executions/controller/requeue-pass.ts';
 import { dbUrl } from '../../support/disposable-postgres.fixture.ts';
 import { controller, evaluation, id, org, useActionsSuite } from './actions.fixture.ts';
+import { controllerLoop } from './controller-loop.fixture.ts';
 
 // Opt in explicitly: needs Docker and a first-run image pull.
 const skipDocker = process.env['MALM_GRADING_CONTAINER_TEST'] !== '1';
@@ -40,6 +41,10 @@ const kill = async (child: ChildProcess) => {
     child.kill('SIGKILL');
     await exited;
   }
+};
+
+const rethrow = (error: unknown) => {
+  throw error;
 };
 
 /** Runs the real reviewer launch in its own process, as the controller's review child does. */
@@ -218,7 +223,9 @@ exec python3 "$@"
         networks: ['malm-review', 'malm-review'],
       });
 
-      await requeueOwnJobs(config, suite.controllerDb);
+      await requeueOwnJobs(
+        controllerLoop({ config, pool: suite.controllerDb, store: suite.store }, rethrow),
+      );
 
       expect({
         containers: await containers(),
@@ -249,13 +256,12 @@ exec python3 "$@"
       CONTROLLER_PYTHON: '/usr/bin/false',
     });
 
-    // A job that fails on a live controller is requeued once, and nothing retries it.
-    const requeued = await requeueAction(config, suite.controllerDb, {
-      org_id: org,
-      execution_id: execution,
-      trial_id: null,
-      ownedBy: controller,
-    });
+    // The first try succeeds: a leftover container is no reason to hold the job back.
+    const requeued = await requeueFailedAction(
+      controllerLoop({ config, pool: suite.controllerDb, store: suite.store }, rethrow),
+      { org_id: org, execution_id: execution, trial_id: null },
+      action.scope,
+    );
 
     const { rows } = await suite.admin.execute(
       sql`SELECT e.status,s.action FROM malm.executions e
