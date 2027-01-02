@@ -19,8 +19,14 @@ import { trialCapturePrefix } from '../executions/controller/capture/verify.ts';
 import { capturePrefix } from '../execution-workers/evidence/allocation.ts';
 import { readControllerSavedMetadata } from '../results/controller-saved.ts';
 import type { AnalysisStoredSource } from './analysis.schema.ts';
-import { invalid, noCaptured, tooLarge, verifyTrial } from './trial-verification.ts';
-import type { Entry, File, Metadata, Reference, Scope } from './trial-verification.ts';
+import {
+  chargeCheckpoints,
+  invalid,
+  noCaptured,
+  tooLarge,
+  verifyTrial,
+} from './trial-verification.ts';
+import type { Entry, File, Grant, Metadata, Reference, Scope } from './trial-verification.ts';
 
 type Source = AnalysisStoredSource;
 
@@ -97,15 +103,8 @@ export type AnalysisSelection = {
   unavailable: Entry[];
 };
 
-type Grant = (bytes: number, operations: number) => Promise<void>;
-
-const readMetadata =
-  (options: { store: ObjectStore; bucket: string; signal: AbortSignal; grant: Grant }): Metadata =>
-  async (ref, schema) => {
-    const { store, bucket, signal, grant } = options;
-    await grant(ref.bytes, 1);
-    return readControllerSavedMetadata({ store, bucket, ref, schema, signal });
-  };
+/** Reads metadata that its caller has already charged. */
+type Access = { metadata: Metadata; grant: Grant };
 
 const capturePrefixFor = (scope: Scope) =>
   capturePrefix({
@@ -159,9 +158,10 @@ const assertReadySelection = (source: Extract<Source, { kind: 'ready' }>) => {
 /** Read and verify a frozen ready source: one entry per selected trial, no result pages. */
 const selectReadyInventory = async (
   source: Extract<Source, { kind: 'ready' }>,
-  metadata: Metadata,
+  { metadata, grant }: Access,
 ): Promise<AnalysisSelection> => {
   assertReadySelection(source);
+  await chargeCheckpoints(grant, source.entries);
   const configSha256 = canonicalJson(toJsonValue(source.config)).hash;
   let expected: { input_sha256: string; preparation_sha256: string | null } | null = null;
   const tally: Tally = { trials: [], files: 0, bytes: 0 };
@@ -207,7 +207,7 @@ type FinalizedSource = Exclude<Source, { kind: 'ready' }>;
 type PageWalk = {
   parent: FinalizedSource['manifest'];
   scope: z.infer<typeof controllerActionClaimSchema>;
-  metadata: Metadata;
+  access: Access;
   tally: Tally;
   unavailable: Entry[];
   seenPages: Set<string>;
@@ -224,7 +224,8 @@ const readResultPage = async (walk: PageWalk, ref: Reference) => {
     throw invalid();
   }
   walk.seenPages.add(ref.sha256);
-  const page = await walk.metadata(ref, controllerResultPageSchema);
+  await walk.access.grant(ref.bytes, 1);
+  const page = await walk.access.metadata(ref, controllerResultPageSchema);
   if (
     !sameJson(controllerActionClaimSchema.strip().parse(page), walk.scope) ||
     page.selection_sha256 !== walk.parent.selection_sha256
@@ -249,7 +250,7 @@ const acceptPageEntry = async (walk: PageWalk, entry: Entry) => {
     return;
   }
   const { parent, scope } = walk;
-  const verified = await verifyTrial(walk.metadata, {
+  const verified = await verifyTrial(walk.access.metadata, {
     entry,
     ref: entry.checkpoint,
     scope,
@@ -261,7 +262,7 @@ const acceptPageEntry = async (walk: PageWalk, entry: Entry) => {
 
 const selectFinalizedInventory = async (
   source: FinalizedSource,
-  metadata: Metadata,
+  access: Access,
 ): Promise<AnalysisSelection> => {
   const parent = source.manifest;
   if (parent.result_entries > analysisInputLimits.attempts) {
@@ -270,7 +271,7 @@ const selectFinalizedInventory = async (
   const walk: PageWalk = {
     parent,
     scope: controllerActionClaimSchema.strip().parse(parent),
-    metadata,
+    access,
     tally: { trials: [], files: 0, bytes: 0 },
     unavailable: [],
     seenPages: new Set(),
@@ -280,6 +281,7 @@ const selectFinalizedInventory = async (
   let ref = parent.result_pages;
   while (ref) {
     const page = await readResultPage(walk, ref);
+    await chargeCheckpoints(access.grant, page.entries);
     for (const entry of page.entries) {
       await acceptPageEntry(walk, entry);
     }
@@ -320,13 +322,12 @@ export const selectAnalysisInventory = (
   source: Source,
   access: { store: ObjectStore; bucket: string; signal: AbortSignal; grant?: Grant },
 ): Promise<AnalysisSelection> => {
-  const metadata = readMetadata({
-    store: access.store,
-    bucket: access.bucket,
-    signal: access.signal,
+  const { store, bucket, signal } = access;
+  const charged: Access = {
+    metadata: (ref, schema) => readControllerSavedMetadata({ store, bucket, ref, schema, signal }),
     grant: access.grant ?? (() => Promise.resolve()),
-  });
+  };
   return 'kind' in source
-    ? selectReadyInventory(source, metadata)
-    : selectFinalizedInventory(source, metadata);
+    ? selectReadyInventory(source, charged)
+    : selectFinalizedInventory(source, charged);
 };

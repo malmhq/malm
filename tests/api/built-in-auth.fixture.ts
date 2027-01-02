@@ -483,6 +483,7 @@ export const useBuiltInAuthServer = (
         create: builtInAuth.createOrganizationApiKey,
         list: builtInAuth.listOrganizationApiKeys,
         revoke: builtInAuth.revokeOrganizationApiKey,
+        creator: builtInAuth.apiKeyCreatorId,
       },
       builtInCli: {
         verify: builtInAuth.verifyCliAccessToken,

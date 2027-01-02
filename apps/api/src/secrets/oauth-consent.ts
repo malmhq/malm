@@ -1,21 +1,36 @@
 import * as oauth from 'oauth4webapi';
 import { ApiError, secretHttpsUrlSchema } from '@malm/contracts';
 import { readCredentialsPayload } from './encryption.ts';
-import { denied } from './oauth-errors.ts';
+import { BrowserRefusedError, denied, starterUnknown } from './oauth-errors.ts';
 import {
   oauthGrant,
   requestClientCredentials,
   storeToken,
   type Grant,
   type GrantRequest,
+  type OAuthDependencies,
   type Payload,
+  type Secret,
 } from './oauth-grant.ts';
-import { sealCallbackState } from './oauth-state.ts';
+import { sealCallbackState, sentState } from './oauth-state.ts';
 
-/** The built-in user id of whoever started a browser authorization. */
-export type OAuthActor = { id: string };
+/** Where a browser authorization starts: on Malm, with nothing but ids in the address. */
+export const secretOAuthConsentPath = '/v1/orgs/:orgId/secrets/:secretId/oauth/consent';
+export const consentLink = (redirectUri: string, orgId: string, secretId: string) =>
+  new URL(
+    secretOAuthConsentPath.replace(':orgId', orgId).replace(':secretId', secretId),
+    redirectUri,
+  ).href;
+
 type Session = NonNullable<NonNullable<Payload['oauth']>['session']>;
 
+const liveSession = (retained: Payload) => {
+  const session = retained.oauth?.session;
+  if (!session || session.expires_at < Date.now()) {
+    throw denied('SECRET_CONSENT_EXPIRED');
+  }
+  return session;
+};
 const startDeviceAuthorization = async ({ dependencies, persist }: GrantRequest, grant: Grant) => {
   const { metadata, client, authentication, parameters, payload } = grant;
   const result = await oauth.processDeviceAuthorizationResponse(
@@ -75,48 +90,86 @@ const authorizationUrl = async (
   }
   return url;
 };
+const callbackUnavailable = () =>
+  new ApiError({
+    status: 503,
+    code: 'SECRET_OAUTH_CALLBACK_UNAVAILABLE',
+    message:
+      'The operator must configure the registered HTTPS OAuth callback URL before browser authorization.',
+  });
 const startBrowserAuthorization = async (
   { dependencies, row, persist }: GrantRequest,
   grant: Grant,
-  actor?: OAuthActor,
+  userId: string | undefined,
 ) => {
-  const { cipher, redirectUri } = dependencies;
+  const { redirectUri } = dependencies;
   if (!redirectUri || !grant.metadata.authorization_endpoint) {
-    throw new ApiError({
-      status: 503,
-      code: 'SECRET_OAUTH_CALLBACK_UNAVAILABLE',
-      message:
-        'The operator must configure the registered HTTPS OAuth callback URL before browser authorization.',
-    });
+    throw callbackUnavailable();
   }
-  const expires = Date.now() + 600000,
-    verifier = oauth.generateRandomCodeVerifier();
-  const state = sealCallbackState(cipher, {
-    org_id: row.org_id,
-    ...(actor ? { built_in_user_id: actor.id } : {}),
-    id: row.id,
-    revision: row.revision,
-    nonce: oauth.generateRandomState(),
-    expires_at: expires,
-  });
-  const url = await authorizationUrl(grant.metadata.authorization_endpoint, grant, {
-    redirectUri,
-    state,
-    verifier,
-  });
+  const expires = Date.now() + 600000;
   await persist({
     ...grant.payload,
-    oauth: { session: { state, verifier, expires_at: expires } },
+    oauth: {
+      session: {
+        user_id: userId,
+        nonce: oauth.generateRandomState(),
+        verifier: oauth.generateRandomCodeVerifier(),
+        expires_at: expires,
+      },
+    },
   });
   return {
     status: 'pending' as const,
-    authorization_url: url.href,
+    authorization_url: consentLink(redirectUri, row.org_id, row.id),
     expires_at: new Date(expires).toISOString(),
   };
 };
 
-/** Start consent, or finish a client-credentials grant at once. */
-export const beginAuthorization = async (request: GrantRequest, actor?: OAuthActor) => {
+/** A signed-in person and the Malm session of their browser. */
+type Browser = { user_id: string; session_id: string };
+
+/** The provider address for the browser of the person who started the sign-in. It saves nothing. */
+export const consentUrl = async (
+  dependencies: OAuthDependencies,
+  row: Secret,
+  browser: Browser,
+) => {
+  const { cipher, redirectUri } = dependencies;
+  const session = liveSession(readCredentialsPayload(cipher, row));
+  if (session.user_id !== browser.user_id) {
+    throw new BrowserRefusedError();
+  }
+  const grant = await oauthGrant(dependencies, row);
+  const { authorization_endpoint: endpoint } = grant.metadata;
+  if (!redirectUri || !endpoint) {
+    throw callbackUnavailable();
+  }
+  if (!session.nonce || !session.verifier) {
+    throw denied();
+  }
+  const state = sealCallbackState(cipher, {
+    org_id: row.org_id,
+    id: row.id,
+    revision: row.revision,
+    user_id: browser.user_id,
+    session_id: browser.session_id,
+    nonce: session.nonce,
+    expires_at: session.expires_at,
+  });
+  const url = await authorizationUrl(endpoint, grant, {
+    redirectUri,
+    state,
+    verifier: session.verifier,
+  });
+  return url.href;
+};
+
+/** Start consent for the person asking, or finish a client-credentials grant at once. */
+export const beginAuthorization = async (request: GrantRequest, userId?: string) => {
+  const { auth } = request.row;
+  if (!userId && auth.type === 'oauth2' && auth.flow === 'authorization_code') {
+    throw starterUnknown();
+  }
   const grant = await oauthGrant(request.dependencies, request.row, true);
   // Reauthorizing a delivered grant requires an explicit credential replacement.
   if (grant.payload.oauth?.access_token) {
@@ -129,7 +182,7 @@ export const beginAuthorization = async (request: GrantRequest, actor?: OAuthAct
   if (grant.auth.flow === 'device_code') {
     return startDeviceAuthorization(request, grant);
   }
-  return startBrowserAuthorization(request, grant, actor);
+  return startBrowserAuthorization(request, grant, userId);
 };
 
 const slowDownSeconds = (error: unknown) => {
@@ -180,6 +233,15 @@ const pollDeviceCode = async (
     return { pending: { status: 'pending' as const, interval_seconds: interval } };
   }
 };
+/** End the sign-in a returned state belongs to, so its code and state are worth nothing. */
+export const cancelAuthorization = async (
+  { dependencies, row, persist }: GrantRequest,
+  query: URLSearchParams,
+) => {
+  const payload = readCredentialsPayload(dependencies.cipher, row);
+  sentState(dependencies.cipher, liveSession(payload), query);
+  await persist({ ...payload, oauth: undefined });
+};
 const exchangeAuthorizationCode = async (
   { dependencies }: GrantRequest,
   grant: Grant,
@@ -187,13 +249,14 @@ const exchangeAuthorizationCode = async (
 ) => {
   const { metadata, client, authentication, parameters } = grant;
   const { redirectUri } = dependencies;
-  if (!query || !session.state || !session.verifier || !redirectUri) {
+  if (!query || !session.verifier || !redirectUri) {
     throw denied();
   }
+  const state = sentState(dependencies.cipher, session, query);
   if (query.has('iss') && query.get('iss') !== metadata.issuer) {
     throw denied();
   }
-  const response = oauth.validateAuthResponse(metadata, client, query, session.state);
+  const response = oauth.validateAuthResponse(metadata, client, query, state);
   return oauth.processAuthorizationCodeResponse(
     metadata,
     client,
@@ -209,18 +272,16 @@ const exchangeAuthorizationCode = async (
   );
 };
 
-const liveSession = (retained: Payload) => {
-  const session = retained.oauth?.session;
-  if (!session || session.expires_at < Date.now()) {
-    throw denied('SECRET_CONSENT_EXPIRED');
+/** A device code that is missing or polled too early waits; so does a browser sign-in until its callback. */
+const stillPending = (flow: string, session: Session, query?: URLSearchParams) => {
+  if (flow === 'authorization_code' && !query) {
+    return { status: 'pending' as const };
   }
-  return session;
-};
-/** A device code that is missing or polled before its interval stays pending. */
-const devicePollNotDue = (flow: string, session: Session) =>
-  flow === 'device_code' && (!session.device_code || Date.now() < (session.next_poll_at ?? 0))
+  return flow === 'device_code' &&
+    (!session.device_code || Date.now() < (session.next_poll_at ?? 0))
     ? { status: 'pending' as const, interval_seconds: session.interval_seconds ?? 5 }
     : undefined;
+};
 /** The live consent session, or an immediate answer when none is needed or due. */
 const consentSession = ({ dependencies, row }: GrantRequest, query?: URLSearchParams) => {
   const retained = readCredentialsPayload(dependencies.cipher, row);
@@ -231,7 +292,7 @@ const consentSession = ({ dependencies, row }: GrantRequest, query?: URLSearchPa
     return { answer: { status: 'authorized' as const } };
   }
   const session = liveSession(retained);
-  const pending = devicePollNotDue(row.auth.flow, session);
+  const pending = stillPending(row.auth.flow, session, query);
   return pending ? { answer: pending } : { session };
 };
 /** Poll a device code or exchange a browser callback code, then store the token. */

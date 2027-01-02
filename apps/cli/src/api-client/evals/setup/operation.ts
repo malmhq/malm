@@ -11,13 +11,7 @@ import type { evalLockEntrySchema } from './setup.schema.ts';
 import { setupOperationSchema, evalLockSchema } from './setup.schema.ts';
 import { prepareLockDirectory, applySecretPins } from './lock.ts';
 import type { openInputs } from './files.ts';
-import {
-  definitionMatches,
-  jsonHash,
-  readDefinition,
-  readDefinitionArgv,
-  scopeFor,
-} from './definition.ts';
+import { definitionMatches, jsonHash, readDefinition, scopeFor } from './definition.ts';
 import { attachSetupSecrets } from '../../secrets/setup.ts';
 import { setupConflict } from './errors.ts';
 import type { SetupOptions, SetupSource } from './source.ts';
@@ -144,19 +138,18 @@ const staleLockFix = async (context: OperationContext, id: string) => {
 const lockConflict = async (context: OperationContext, current: StoredDefinition) => {
   const { previous, account, progress } = context;
   const id = previous?.evaluation_id ?? '';
-  const nextArgv = current ? { nextArgv: readDefinitionArgv(account, id) } : {};
   progress.deletedEvaluation = current === null;
   if (current && current.revision === previous?.revision) {
     return setupConflict(
       'The server was upgraded and rewrote how this evaluation is stored without a new revision, so .malm/eval.lock.json holds the old hash.',
-      { evaluationId: id, staleLock: await staleLockFix(context, id), ...nextArgv },
+      { account, evaluationId: id, staleLock: await staleLockFix(context, id) },
     );
   }
   return setupConflict(
     current
       ? 'The cloud revision or stored definition differs from this local lock entry. Read the newer cloud definition before updating.'
       : 'The locked evaluation no longer exists on the server.',
-    { evaluationId: id, evaluationDeleted: progress.deletedEvaluation, ...nextArgv },
+    { account, evaluationId: id, evaluationDeleted: progress.deletedEvaluation },
   );
 };
 

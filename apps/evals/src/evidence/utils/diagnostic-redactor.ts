@@ -1,4 +1,4 @@
-import { parseJson, secretValueForms, type JsonValue } from '@malm/contracts';
+import { parseJson, secretValueForms } from '@malm/contracts';
 import { planCredentials } from '@malm/eval-contracts';
 import {
   credentialRules as defaultCredentialRules,
@@ -6,6 +6,7 @@ import {
   type Rules,
 } from '@visulima/redact';
 import { EVALUATION_REDACTION_TEXT } from '../redaction.constants.ts';
+import { redactJson } from './redact-json.ts';
 
 const credentialName = '(?:token|password|secret|api[_-]?key|credential|private[_-]?key|[_-]pat)';
 /** Everything before the value: `--flag `, or `name=`/`name:` with an optional shell `export`. */
@@ -28,6 +29,9 @@ const redactAssignment = (match: string): string => {
   return (/^export\s+[\w-]+=/u.exec(match)?.[0] ?? '') + EVALUATION_REDACTION_TEXT;
 };
 
+/** `npm:vitest@5.1.2` is a package version; the library's URL login rule reads it as `:password@host`. */
+const packageVersion = String.raw`(?<=(?:^|[\s"'\x60=(])npm)(?=:\w+@\d+\.\d+\.\d+(?:-[a-z]+(?:\.\d+)*)?(?:$|[\s"'\x60,;)\\]|\.(?:$|\s)))`;
+
 const credentialRules: Rules = [
   {
     key: 'oauth-token',
@@ -35,9 +39,15 @@ const credentialRules: Rules = [
       /\b(?:eyJ[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+|sk-ant-oat\d+-[A-Za-z0-9_-]+)\b/gu,
     replacement: EVALUATION_REDACTION_TEXT,
   },
-  ...defaultCredentialRules.map((rule) =>
-    typeof rule === 'object' ? { ...rule, replacement: EVALUATION_REDACTION_TEXT } : rule,
-  ),
+  ...defaultCredentialRules.map((rule) => {
+    if (typeof rule !== 'object') {
+      return rule;
+    }
+    const redacted = { ...rule, replacement: EVALUATION_REDACTION_TEXT };
+    return rule.key === 'basic_auth'
+      ? { ...redacted, pattern: `(?!${packageVersion})${String(rule.pattern)}` }
+      : redacted;
+  }),
   {
     key: 'credential-header',
     pattern: /\b(?:authorization|proxy-authorization|cookie|set-cookie)\s*[:=]\s*[^\r\n]+/giu,
@@ -55,10 +65,6 @@ const credentialRules: Rules = [
     replacement: redactAssignment,
   },
 ];
-
-/** One rule decides which object keys hold credentials, wherever evidence is sanitized. */
-export const sensitiveKeyPattern =
-  /(?:token|password|secret|api.*key|credential|private.*key|[_-]pat)$|^(?:(?:proxy-)?authorization|(?:set-)?cookie|pat)$/iu;
 
 /** Known values and common credential forms are removed before any diagnostic is persisted. */
 export const createDiagnosticRedactor = (
@@ -80,33 +86,20 @@ export const createDiagnosticRedactor = (
     }
     return text;
   };
-  const sanitize = (value: JsonValue): JsonValue => {
-    if (typeof value === 'string') {
-      return stringAnonymize(replaceKnown(value), rules);
-    }
-    if (Array.isArray(value)) {
-      return value.map(sanitize);
-    }
-    if (value !== null && typeof value === 'object') {
-      return Object.fromEntries(
-        Object.entries(value)
-          .filter(([key]) => replaceKnown(key) === key)
-          .map(([key, item]) => [
-            key,
-            sensitiveKeyPattern.test(key) ? EVALUATION_REDACTION_TEXT : sanitize(item),
-          ]),
-      );
-    }
-    return value;
-  };
+  const redactText = (value: string): string => stringAnonymize(replaceKnown(value), rules);
   return (text: string): string => {
     if (mode === 'structured') {
       try {
-        return JSON.stringify(sanitize(parseJson(text)));
+        return JSON.stringify(
+          redactJson(parseJson(text), {
+            text: redactText,
+            key: (key) => replaceKnown(key) === key,
+          }),
+        );
       } catch {
         // Malformed output remains diagnostic text, not an invented model response.
       }
     }
-    return stringAnonymize(replaceKnown(text), rules);
+    return redactText(text);
   };
 };

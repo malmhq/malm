@@ -1,7 +1,6 @@
 import { openDatabase } from './database/connection.ts';
 import type { Transaction } from './database/connection.ts';
 import {
-  ApiError,
   apiErrorResponseSchema,
   cliVersionUnsupportedCode,
   type ActorPrincipal,
@@ -10,7 +9,6 @@ import {
 import { expect, onTestFinished, test, vi } from 'vitest';
 import { buildServers } from './server.ts';
 import { inOrganization, inOrganizationWrite } from './database/client.ts';
-import { secretCipher } from './secrets/encryption.ts';
 import { unusedBuiltIn } from './auth/built-in/unused.fixture.ts';
 import { tenantClient } from './database/tenant-client.fixture.ts';
 
@@ -403,42 +401,6 @@ test('a built-in CLI credential outside the OAuth access path never reaches a ve
     });
   }
   expect(builtInCli.verify.mock.calls).toStrictEqual([]);
-});
-
-test('the secret callback re-checks admin with the built-in verifier', async () => {
-  const cipher = secretCipher({ active: 'test', keys: { test: 'ab'.repeat(32) } });
-  const builtInCli = builtInCliFixture();
-  builtInCli.requireAdmin.mockImplementation(() =>
-    Promise.reject(
-      new ApiError({ status: 403, code: 'ORG_ADMIN_REQUIRED', message: 'Membership changed.' }),
-    ),
-  );
-  const { publicApi } = await servers({
-    builtInCli,
-    secrets: cipher,
-    secretRedirectUri: 'https://api.example.com/v1/secrets/oauth/callback',
-  });
-  const state = Buffer.from(
-    JSON.stringify(
-      cipher.encrypt(
-        JSON.stringify({
-          org_id: organization.id,
-          built_in_user_id: 'built-in-user',
-          id: '90000000-0000-4000-8000-000000000001',
-          revision: 1,
-          nonce: 'fixture',
-          expires_at: Date.now() + 60_000,
-        }),
-        { org_id: 'oauth', id: 'callback', revision: 1 },
-      ),
-    ),
-  ).toString('base64url');
-
-  const response = await publicApi.inject({
-    url: `/v1/secrets/oauth/callback?state=${state}&code=fixture`,
-  });
-  expect({ status: response.statusCode }).toStrictEqual({ status: 400 });
-  expect(builtInCli.requireAdmin.mock.calls).toStrictEqual([[organization.id, 'built-in-user']]);
 });
 
 const cliVersionVerify = () =>

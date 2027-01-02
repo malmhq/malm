@@ -6,7 +6,7 @@ import {
   evaluationUpdateSchema,
 } from '@malm/eval-contracts';
 import type { z } from 'zod';
-import { accountArguments, type loadAccount } from '../../account.ts';
+import { accountCommand, type loadAccount } from '../../account.ts';
 import { requestApiJson, readApiJson, apiClientError } from '../../client.ts';
 import type { setupOperationSchema } from './setup.schema.ts';
 import { setupConflict } from './errors.ts';
@@ -18,11 +18,6 @@ export const sealedConfigHash = (execution: {
   config_snapshot: Parameters<typeof toJsonValue>[0];
   sealed_config_sha256?: string | undefined;
 }) => execution.sealed_config_sha256 ?? jsonHash(execution.config_snapshot);
-/** The command that reads the newer cloud definition before a conflicting retry. */
-export const readDefinitionArgv = (
-  account: Awaited<ReturnType<typeof loadAccount>>,
-  evaluationId: string,
-) => ['malm', ...accountArguments(account), 'eval', 'show', '--evaluation', evaluationId];
 export const scopeFor = (account: Awaited<ReturnType<typeof loadAccount>>) => ({
   origin: account.origin,
   profile: account.profile,
@@ -68,11 +63,7 @@ const revisionConflict = (
   account: Account,
   target: { evaluationId: string; firstCreate: boolean },
   message: string,
-) =>
-  setupConflict(message, {
-    ...target,
-    ...(target.firstCreate ? {} : { nextArgv: readDefinitionArgv(account, target.evaluationId) }),
-  });
+) => setupConflict(message, { account, ...target });
 
 /** The definition is already saved: its revision must still be the one the receipt expects. */
 const readSavedDefinition = async (
@@ -104,12 +95,13 @@ const readRecoveredCreate = async (
     throw new CliError({
       code: 'SETUP_CREATE_UNCERTAIN',
       message: 'The previous definition creation may have succeeded.',
-      hint: 'Use malm eval list to locate it, then repeat setup --resume --evaluation <id>. This command will not create another definition.',
+      hint: `Use ${accountCommand(account, 'eval', 'list')} to locate it, then repeat setup --resume --evaluation <id>. This command will not create another definition.`,
     });
   }
   const current = await readDefinition(account, recoveryId);
   if (!definitionMatches(operation, current)) {
     throw setupConflict('The selected cloud definition differs from the saved creation request.', {
+      account,
       evaluationId: recoveryId,
       firstCreate: true,
     });

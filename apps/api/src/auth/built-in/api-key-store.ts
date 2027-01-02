@@ -237,6 +237,16 @@ export const listOrganizationApiKeys = async (database: AuthDatabase, organizati
   });
 };
 
+/** The id of the user who created a key; undefined when it was not recorded. */
+export const apiKeyCreatorId = async (database: AuthDatabase, keyId: string) => {
+  const [key] = await database
+    .select({ metadata: apikey.metadata })
+    .from(apikey)
+    .where(eq(apikey.id, keyId))
+    .limit(1);
+  return apiKeyMetadataColumnSchema.safeParse(key?.metadata).data?.created_by;
+};
+
 /**
  * Revokes a key by deleting its row, scoped to the caller's organization: a
  * key id from another organization matches nothing and is refused 404 without

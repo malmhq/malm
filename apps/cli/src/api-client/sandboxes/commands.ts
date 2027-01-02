@@ -7,7 +7,7 @@ import {
   secretNameSchema,
 } from '@malm/contracts';
 import type { SandboxProviderInfo, SandboxSettings } from '@malm/contracts';
-import { loadAccount } from '../account.ts';
+import { accountCommand, loadAccount, typedCommand } from '../account.ts';
 import { registerConnect, type AccountOptions } from '../connect.ts';
 import type { OutputMode } from '../../presentation.ts';
 import { printResult } from '../../presentation.ts';
@@ -35,35 +35,43 @@ const checkSecretName = (secret: string | undefined) => {
   }
 };
 
-const providerInfo = (settings: SandboxSettings, name: string): SandboxProviderInfo => {
+const providerInfo = (
+  settings: SandboxSettings,
+  name: string,
+  malm: string,
+): SandboxProviderInfo => {
   const info = settings.providers.find((provider) => provider.name === name);
   if (info === undefined) {
     throw new CliError({
       code: 'SANDBOX_PROVIDER_UNKNOWN',
       message: `${name} is not a sandbox provider.`,
-      hint: `Run malm sandboxes list to see the providers: ${sandboxProviderOr()}.`,
+      hint: `Run ${malm} sandboxes list to see the providers: ${sandboxProviderOr()}.`,
     });
   }
   return info;
 };
 
-/** The commands that make a provider usable, in order. The key never appears in them. */
+/**
+ * The commands that make a provider usable, in order. The key never appears in them.
+ * `malm` carries the server flags; the docs page has none.
+ */
 export const setupCommands = (
   info: Pick<SandboxProviderInfo, 'blocker' | 'secret'> & {
     name: string;
     credentials: readonly { name: string }[];
   },
+  malm = 'malm',
 ): string[] => {
   if (info.blocker === 'server_key_unavailable') {
     return [];
   }
   if (info.secret !== null) {
-    return [`malm sandboxes use ${info.name} --secret ${info.secret}`];
+    return [`${malm} sandboxes use ${info.name} --secret ${info.secret}`];
   }
   // A secret named after the provider may already exist without every variable, so use a new name.
   const secretName = info.blocker === 'variables_missing' ? `${info.name}-sandbox` : info.name;
   const names = info.credentials.map((credential) => credential.name);
-  const create = (flags: string) => `malm secrets add ${secretName} --use sandbox ${flags}`;
+  const create = (flags: string) => `${malm} secrets add ${secretName} --use sandbox ${flags}`;
   const secret = () => {
     if (names.length === 0) {
       return [];
@@ -77,19 +85,22 @@ export const setupCommands = (
   };
   return [
     ...secret(),
-    `malm sandboxes use ${info.name}${names.length === 0 ? '' : ` --secret ${secretName}`}`,
+    `${malm} sandboxes use ${info.name}${names.length === 0 ? '' : ` --secret ${secretName}`}`,
   ];
 };
 
 // Only a one-credential provider without a key shape can have a stored plain key that is not selected.
-const alreadyStored = (info: SandboxProviderInfo) =>
+const alreadyStored = (info: SandboxProviderInfo, malm: string) =>
   info.credentials.length === 1 && info.credentials[0]?.shape === null
-    ? ` If you already stored this key, run malm sandboxes use ${info.name} --secret <its name>.`
+    ? ` If you already stored this key, run ${malm} sandboxes use ${info.name} --secret <its name>.`
     : '';
 
 /** What a provider still lacks and the command that fixes it, or `null` when it is ready. */
-const missing = (info: SandboxProviderInfo): { message: string; hint: string } | null => {
-  const fix = `Run, in order: ${setupCommands(info).join(' ; ')}`;
+const missing = (
+  info: SandboxProviderInfo,
+  malm: string,
+): { message: string; hint: string } | null => {
+  const fix = `Run, in order: ${setupCommands(info, malm).join(' ; ')}`;
   switch (info.blocker) {
     case null:
       return null;
@@ -98,23 +109,23 @@ const missing = (info: SandboxProviderInfo): { message: string; hint: string } |
     case 'variables_missing':
       return {
         message: `No active sandbox secret holds a valid value for all of: ${info.credentials.map((credential) => credential.name).join(', ')}. A variable is missing or holds a value of the wrong shape.`,
-        hint: `${fix}. If a secret with that name already exists, choose another name. To fix a value of the wrong shape, run malm secrets replace <name> --secret-stdin.${alreadyStored(info)}`,
+        hint: `${fix}. If a secret with that name already exists, choose another name. To fix a value of the wrong shape, run ${malm} secrets replace <name> --secret-stdin.${alreadyStored(info, malm)}`,
       };
     case 'server_key_unavailable':
       return {
         message: `The server cannot use a stored key for ${info.name}: its secret encryption key file is missing or is not the one the secret was saved with.`,
-        hint: `Ask whoever runs the Malm server to restore that file (SECRET_KEYS_FILE; a local server keeps it in ~/.malm/server/compose/secret-keys.json). If it is lost and the server has another, save the key again: malm secrets add <new name> --use sandbox, then malm sandboxes use ${info.name} --secret <new name>.`,
+        hint: `Ask whoever runs the Malm server to restore that file (SECRET_KEYS_FILE; a local server keeps it in ~/.malm/server/compose/secret-keys.json). If it is lost and the server has another, save the key again: ${malm} secrets add <new name> --use sandbox, then ${malm} sandboxes use ${info.name} --secret <new name>.`,
       };
   }
 };
 
-const showNext = (info: SandboxProviderInfo, commands: readonly string[]): string => {
+const showNext = (info: SandboxProviderInfo, malm: string): string => {
   if (info.blocker === 'server_key_unavailable') {
-    return 'Ask whoever runs the Malm server to restore its secret encryption key file (secret-keys.json), then run malm sandboxes show again.';
+    return `Ask whoever runs the Malm server to restore its secret encryption key file (secret-keys.json), then run ${malm} sandboxes show again.`;
   }
-  const run = `Run, in order: ${commands.join(' ; ')}`;
+  const run = `Run, in order: ${setupCommands(info, malm).join(' ; ')}`;
   return info.blocker === 'variables_missing'
-    ? `${run}${alreadyStored(info).replace(/^ /, '\n')}`
+    ? `${run}${alreadyStored(info, malm).replace(/^ /, '\n')}`
     : run;
 };
 
@@ -127,6 +138,7 @@ const registerList = (command: Command, accountOptions: AccountOptions, mode: ()
     .description('Show every sandbox provider and whether this organization can use it')
     .action(async () => {
       const account = await loadAccount(accountOptions());
+      const malm = accountCommand(account);
       const result = await listSandboxes(account);
       const selected = result.selection.provider;
       const warnings = isSandboxProvider(selected) ? sandboxFactWarnings(selected, true) : [];
@@ -145,7 +157,7 @@ const registerList = (command: Command, accountOptions: AccountOptions, mode: ()
           ...(warnings.length === 0 ? [] : [['Warning', warnings.join(' ')] as const]),
         ],
         next: [
-          'Run malm sandboxes show <provider> to see what a provider needs, then malm sandboxes use <provider>.',
+          `Run ${malm} sandboxes show <provider> to see what a provider needs, then ${malm} sandboxes use <provider>.`,
           ...warnings.map((warning) => `Warning: ${warning}`),
         ].join('\n'),
         ...(warnings.length === 0 ? {} : { tone: 'warning' as const }),
@@ -160,8 +172,9 @@ const registerShow = (command: Command, accountOptions: AccountOptions, mode: ()
     .description('Show what a provider needs and the commands that set it up, in order')
     .action(async (provider: string) => {
       const account = await loadAccount(accountOptions());
-      const info = providerInfo(await listSandboxes(account), provider);
-      const commands = setupCommands(info);
+      const malm = accountCommand(account);
+      const info = providerInfo(await listSandboxes(account), provider, malm);
+      const commands = setupCommands(info, malm);
       const warnings = sandboxFactWarnings(info.name, true);
       printResult({ ...info, commands }, mode(), {
         title: `Sandbox provider ${info.name}`,
@@ -181,7 +194,7 @@ const registerShow = (command: Command, accountOptions: AccountOptions, mode: ()
           ['Commands', commands.join(' ; ')],
           ...(warnings.length === 0 ? [] : [['Warning', warnings.join(' ')] as const]),
         ],
-        next: [showNext(info, commands), ...warnings.map((w) => `Warning: ${w}`)].join('\n'),
+        next: [showNext(info, malm), ...warnings.map((w) => `Warning: ${w}`)].join('\n'),
         ...(warnings.length === 0 ? {} : { tone: 'warning' as const }),
       });
     });
@@ -201,9 +214,10 @@ const registerUse = (command: Command, accountOptions: AccountOptions, mode: () 
     .action(async (provider: string, options: { secret?: string }) => {
       checkSecretName(options.secret);
       const account = await loadAccount(accountOptions());
-      const info = providerInfo(await listSandboxes(account), provider);
+      const malm = accountCommand(account);
+      const info = providerInfo(await listSandboxes(account), provider, malm);
       // A named --secret is the server's to decide; without one, say what is missing first.
-      const lacking = options.secret === undefined ? missing(info) : null;
+      const lacking = options.secret === undefined ? missing(info, malm) : null;
       if (lacking !== null) {
         throw new CliError({ code: 'SANDBOX_NOT_READY', ...lacking });
       }
@@ -225,7 +239,7 @@ const registerUse = (command: Command, accountOptions: AccountOptions, mode: () 
         title: `Sandbox set to ${result.selection.provider}`,
         fields,
         next: [
-          `Run malm eval execute --evaluation <id> to run trials on ${result.selection.provider}.`,
+          `Run ${malm} eval execute --evaluation <id> to run trials on ${result.selection.provider}.`,
           ...warnings.map((warning) => `Warning: ${warning}`),
         ].join('\n'),
         ...(warnings.length === 0 ? {} : { tone: 'warning' as const }),
@@ -258,7 +272,7 @@ const registerSandboxConnect = (
           throw new CliError({
             code: 'SANDBOX_INPUT_INVALID',
             message: 'That sandbox provider takes no key here.',
-            hint: `Pass one of: ${hosted.join(', ')}. Local Docker needs no key: malm sandboxes use docker.`,
+            hint: `Pass one of: ${hosted.join(', ')}. Local Docker needs no key: ${typedCommand(command)} sandboxes use docker.`,
             exitCode: 2,
           });
         }
@@ -266,8 +280,9 @@ const registerSandboxConnect = (
       page: (name) => `/settings/sandboxes?connect=${name}`,
       state: async (account, name) => {
         const settings = await listSandboxes(account);
-        const info = providerInfo(settings, name);
-        const lacking = missing(info);
+        const malm = accountCommand(account);
+        const info = providerInfo(settings, name, malm);
+        const lacking = missing(info, malm);
         if (lacking !== null && info.blocker === 'server_key_unavailable') {
           throw new CliError({ code: 'SANDBOX_NOT_READY', ...lacking });
         }

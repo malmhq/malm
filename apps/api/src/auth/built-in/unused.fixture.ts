@@ -12,7 +12,7 @@ export const unusedBuiltIn: Pick<
 > = {
   builtInAuth: { handler: () => Promise.resolve(new Response(null, { status: 404 })) },
   verifyBuiltInApiKey: (): Promise<ActorPrincipal> => unused(),
-  builtInApiKeys: { create: unused, list: unused, revoke: unused },
+  builtInApiKeys: { create: unused, list: unused, revoke: unused, creator: unused },
   organizationLogos: { read: unused, replace: unused },
   builtInCli: { verify: unused, userIdentity: () => Promise.resolve({}), requireAdmin: unused },
 };

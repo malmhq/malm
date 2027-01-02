@@ -130,6 +130,10 @@ test.each(['not JSON', 'null', '{"schema_version":4}', '{"schema_version":"2"}']
     expect(boundary.revoke).not.toHaveBeenCalled();
   },
 );
+const apiAt = (origin: string) => ({
+  origin,
+  login: `malm --api-origin ${origin} --profile built-in --org ${id}${origin.startsWith('http:') ? ' --allow-loopback-http' : ''} login`,
+});
 test('an expiring built-in profile refreshes once and saves the new pair', async () => {
   vi.stubEnv('MALM_API_KEY', undefined);
   let stored = JSON.stringify(builtInProfile(-1_000));
@@ -144,7 +148,7 @@ test('an expiring built-in profile refreshes once and saves the new pair', async
   boundary.identity.mockResolvedValue(userIdentity);
   const loaded = await loadAccount(builtInOptions);
   expect(loaded.key).toBe('oauth:mcli_at_rotated');
-  expect(boundary.refresh).toHaveBeenCalledExactlyOnceWith(builtInOrigin, 'mcli_rt_fixture');
+  expect(boundary.refresh).toHaveBeenCalledExactlyOnceWith(apiAt(builtInOrigin), 'mcli_rt_fixture');
   expect(JSON.parse(stored)).toStrictEqual({
     schema_version: 3,
     origin: builtInOrigin,
@@ -163,7 +167,7 @@ test('a 401 ORG_CLI_TOKEN_INVALID on the identity check refreshes once and retri
     storeLoopbackProfile(origin);
     const loaded = await loadAccount(loopbackOptions(origin));
     expect(loaded.identity).toStrictEqual(userIdentity);
-    expect(boundary.refresh).toHaveBeenCalledExactlyOnceWith(origin, 'mcli_rt_fixture');
+    expect(boundary.refresh).toHaveBeenCalledExactlyOnceWith(apiAt(origin), 'mcli_rt_fixture');
     expect(seen).toStrictEqual(['/v1/me mcli_at_fixture', '/v1/me mcli_at_rotated']);
   });
 });
@@ -187,7 +191,7 @@ test('a watch that outlives its access token refreshes once and keeps polling', 
     spent.add('mcli_at_watch');
     expect(await poll()).toStrictEqual(userIdentity);
     expect(await poll()).toStrictEqual(userIdentity);
-    expect(boundary.refresh).toHaveBeenCalledExactlyOnceWith(origin, 'mcli_rt_fixture');
+    expect(boundary.refresh).toHaveBeenCalledExactlyOnceWith(apiAt(origin), 'mcli_rt_fixture');
     expect(seen).toStrictEqual([
       '/v1/me mcli_at_watch',
       '/v1/me mcli_at_watch',
@@ -226,10 +230,10 @@ test('parallel requests on a spent token share one refresh even when the save fa
       userIdentity,
       userIdentity,
     ]);
-    expect(boundary.refresh).toHaveBeenCalledExactlyOnceWith(origin, 'mcli_rt_fixture');
+    expect(boundary.refresh).toHaveBeenCalledExactlyOnceWith(apiAt(origin), 'mcli_rt_fixture');
     expect(seen.filter((line) => line.endsWith('mcli_at_rotated'))).toHaveLength(3);
     expect(stderr).toHaveBeenCalledWith(
-      'Malm could not save the refreshed sign-in. Run malm login before your next command.\n',
+      `Malm could not save the refreshed sign-in. Run ${apiAt(origin).login} before your next command.\n`,
     );
   });
 });

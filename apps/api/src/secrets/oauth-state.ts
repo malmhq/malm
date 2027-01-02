@@ -46,3 +46,17 @@ export const decodeCallbackState = (cipher: SecretCipher, value: string) => {
   }
   return state;
 };
+
+/** The returned state, once it is known to carry this sign-in's nonce and person. */
+export const sentState = (
+  cipher: SecretCipher,
+  session: { nonce?: string | undefined; user_id?: string | undefined },
+  query: URLSearchParams,
+) => {
+  const state = query.get('state') ?? '';
+  const { nonce, user_id } = decodeCallbackState(cipher, state);
+  if (!session.nonce || nonce !== session.nonce || user_id !== session.user_id) {
+    throw denied();
+  }
+  return state;
+};

@@ -137,14 +137,14 @@ const submitSavedAction = async (submission: SavedSubmission) => {
     evaluationId: options.evaluation,
     executionId: options.execution,
   };
-  const saved = { action, errorPrefix, options, binding, scope, signal };
+  const saved = { account, action, errorPrefix, options, binding, scope, signal };
   const prepared = options.resume
     ? await resumeSavedReceipt(saved, options.resume)
     : await prepareSavedReceipt(saved, context);
   if ('dry_run' in prepared) {
     return prepared;
   }
-  return postSavedAction({ ...saved, account }, prepared);
+  return postSavedAction(saved, prepared);
 };
 
 export const requestSavedEvaluation = async (

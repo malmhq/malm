@@ -25,7 +25,6 @@ import { createSecret, changeSecret, readSecret, listSecrets } from './service.t
 import { requireAddresses } from './addresses.ts';
 import { secretMetadata } from './metadata.ts';
 import { secretOAuth } from './oauth.ts';
-import type { OAuthActor } from './oauth-consent.ts';
 import { secretChanged } from './oauth-errors.ts';
 import { planSignInRoutes } from './plan-sign-in-routes.ts';
 
@@ -34,7 +33,8 @@ type SecretRouteOptions = {
   cipher?: SecretCipher | undefined;
   redirectUri?: string | undefined;
   claudeClient?: ClaudeClient | undefined;
-  actor?: ((request: FastifyRequest) => OAuthActor | undefined) | undefined;
+  /** The person behind a request: the signed-in user, or the creator of its API key. */
+  userOf: (request: FastifyRequest) => Promise<string | undefined>;
 };
 const root = '/v1/orgs/:orgId/secrets';
 
@@ -43,8 +43,8 @@ const oauthRoutes = (
   tenant: Tenant,
   {
     redirectUri,
-    actor,
     requireCipher,
+    userOf,
   }: Omit<SecretRouteOptions, 'cipher'> & {
     requireCipher: () => SecretCipher;
   },
@@ -79,7 +79,7 @@ const oauthRoutes = (
         const write = <T>(work: (tx: Transaction, org: { id: string }) => Promise<T>) =>
           tenant(request, work);
         return action === 'authorize'
-          ? service.start(write, row, actor?.(request))
+          ? service.start(write, row, await userOf(request))
           : service.complete(write, row);
       },
     );
@@ -162,7 +162,7 @@ const aiProviderRoutes = (
 export const secretRoutes = (
   api: ZodApp,
   tenant: Tenant,
-  { cipher, redirectUri, actor, claudeClient }: SecretRouteOptions,
+  { cipher, redirectUri, claudeClient, userOf }: SecretRouteOptions,
 ) => {
   const requireCipher = () => {
     if (!cipher) {
@@ -221,5 +221,5 @@ export const secretRoutes = (
   changeRoutes(api, tenant, requireCipher);
   aiProviderRoutes(api, tenant, { requireCipher, claudeSignIn: claudeClient !== undefined });
   planSignInRoutes(api, tenant, { cipher, claudeClient });
-  oauthRoutes(api, tenant, { redirectUri, actor, requireCipher });
+  oauthRoutes(api, tenant, { redirectUri, requireCipher, userOf });
 };

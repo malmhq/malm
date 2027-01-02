@@ -1,7 +1,8 @@
 import { getSessionCookie } from 'better-auth/cookies';
 import { ApiError } from '@malm/contracts';
 export type BrowserSessionState =
-  { status: 'signed-in'; user_id: string } | { status: 'signed-out'; reason: string };
+  | { status: 'signed-in'; user_id: string; session_id: string }
+  | { status: 'signed-out'; reason: string };
 
 /** The reason a request with no session cookie is redirected to sign in. */
 export const browserSessionNoSessionReason = 'session-cookie-missing';
@@ -20,7 +21,10 @@ const unavailable = () =>
     message: 'Identity verification is unavailable.',
   });
 
-type SessionLookup = (headers: Headers) => Promise<{ user: { id: string } } | null>;
+type SessionLookup = (headers: Headers) => Promise<{
+  user: { id: string };
+  session: { id: string };
+} | null>;
 
 /**
  * Cookie-session identity for browser report reads, from the built-in Better
@@ -49,7 +53,7 @@ export const browserSession = (options: {
     if (!session) {
       return { status: 'signed-out', reason: 'session-invalid' };
     }
-    return { status: 'signed-in', user_id: session.user.id };
+    return { status: 'signed-in', user_id: session.user.id, session_id: session.session.id };
   },
   member: async (orgId, userId) => {
     try {

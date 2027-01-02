@@ -8,6 +8,7 @@ import { secretMetadataSchema } from '@malm/contracts';
 import { CommanderError } from 'commander';
 import { commandInputError, createCli } from '../../cli.ts';
 import type * as accountModule from '../account.ts';
+import { accountCommand } from '../account.ts';
 import type * as apiClientModule from '../client.ts';
 
 const boundary = vi.hoisted(() => ({
@@ -323,7 +324,7 @@ test('a saved sandbox secret points at choosing a sandbox', async () => {
   }
   const printed = write.mock.calls.map(([text]) => String(text)).join('');
   expect(JSON.parse(printed)).toMatchObject({
-    next: 'Run malm sandboxes use <provider> --secret e2b-key to run trials on a provider.',
+    next: `Run ${accountCommand(account, 'sandboxes', 'use')} <provider> --secret e2b-key to run trials on a provider.`,
   });
 });
 
@@ -339,7 +340,7 @@ test('a saved model secret does not point at eval setup', async () => {
   }
   const printed = write.mock.calls.map(([text]) => String(text)).join('');
   expect(JSON.parse(printed)).toMatchObject({
-    next: 'eval.json cannot reference this secret. Run malm ai-providers list to check it.',
+    next: `eval.json cannot reference this secret. Run ${accountCommand(account, 'ai-providers', 'list')} to check it.`,
   });
 });
 

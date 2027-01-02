@@ -149,26 +149,6 @@ describe.skipIf(!dbUrl)('OAuth CLI profiles on disposable PostgreSQL', () => {
         headers: { authorization: 'Bearer mcli_at_first-profile', 'malm-credential-type': 'oauth' },
       });
       expect(denied.statusCode).toBe(403);
-      const state = Buffer.from(
-        JSON.stringify(
-          cipher.encrypt(
-            JSON.stringify({
-              org_id: org,
-              built_in_user_id: 'user_teammate',
-              id: id(9),
-              revision: 1,
-              nonce: 'fixture',
-              expires_at: Date.now() + 60_000,
-            }),
-            { org_id: 'oauth', id: 'callback', revision: 1 },
-          ),
-        ),
-      ).toString('base64url');
-      const callback = await servers.publicApi.inject({
-        url: `/v1/secrets/oauth/callback?state=${state}&code=fixture`,
-      });
-      expect(callback.statusCode).toBe(400);
-      expect(requireAdmin).toHaveBeenCalledExactlyOnceWith(org, 'user_teammate');
       access.delete('mcli_at_first-profile');
       expect((await read('mcli_at_first-profile', list(org))).statusCode).toBe(403);
       expect((await read('mcli_at_teammate', list(org))).statusCode).toBe(200);
