@@ -32,7 +32,6 @@ test.skipIf(!dbUrl)(
   async () => {
     expect.assert(browser);
     const context = await browser.newContext({
-      ignoreHTTPSErrors: true,
       viewport: { width: 375, height: 667 },
     });
     await context.grantPermissions(['clipboard-read', 'clipboard-write'], { origin: appOrigin });
@@ -63,7 +62,7 @@ test.skipIf(!dbUrl)(
 test.skipIf(!dbUrl)('on Malm Cloud the agent prompt links the Cloud guide', async () => {
   expect.assert(browser);
   const cloudApi = 'https://api.malmhq.com';
-  const context = await browser.newContext({ ignoreHTTPSErrors: true });
+  const context = await browser.newContext();
   await context.grantPermissions(['clipboard-read', 'clipboard-write'], { origin: appOrigin });
   // The same built app, told its API is Malm Cloud's. Nothing leaves the machine.
   await context.route(`${appOrigin}/assets/*.js`, (route) => {

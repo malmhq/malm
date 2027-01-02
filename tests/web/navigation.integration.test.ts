@@ -31,7 +31,7 @@ const cors = {
 
 test.skipIf(!dbUrl)('the agent prompt is in the address: Back, Forward and reload', async () => {
   expect.assert(browser);
-  const context = await browser.newContext({ ignoreHTTPSErrors: true });
+  const context = await browser.newContext();
   const page = await context.newPage();
   await page.goto(`${appOrigin}/sign-in?redirect=%2Fsettings`);
   const form = page.getByLabel('Email');
