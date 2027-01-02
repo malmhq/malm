@@ -3,7 +3,7 @@ import { join } from 'node:path';
 import { jsonObjectSchema } from '@malm/contracts';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import type * as Account from './api-client/account.ts';
-import { loadAccount, saveAccount } from './api-client/account.ts';
+import { accountCommand, loadAccount, saveAccount } from './api-client/account.ts';
 import type * as Definition from './api-client/evals/setup/definition.ts';
 import { readDefinition } from './api-client/evals/setup/definition.ts';
 import type * as ExecutionAccess from './api-client/evals/execution/access.ts';
@@ -221,7 +221,7 @@ test('execution show prints the status object once and exits 0 whatever the verd
       created_at: failedExecution.created_at,
       updated_at: failedExecution.updated_at,
     },
-    next: `Run malm execution results ${executionId} to read its results.`,
+    next: `Run ${accountCommand(account, 'execution', 'results', executionId)} to read its results.`,
   });
 });
 

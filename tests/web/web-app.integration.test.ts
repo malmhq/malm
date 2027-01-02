@@ -27,7 +27,7 @@ afterAll(async () => {
 
 const open = async () => {
   expect.assert(browser);
-  const context = await browser.newContext({ ignoreHTTPSErrors: true });
+  const context = await browser.newContext();
   const page = await context.newPage();
   await page.goto(`${appOrigin}/`);
   return page;

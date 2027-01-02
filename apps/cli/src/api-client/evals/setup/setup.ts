@@ -3,6 +3,7 @@ import { toJsonValue } from '@malm/contracts';
 import type { z } from 'zod';
 import type { AccountOptions } from '../../account-guidance.ts';
 import { loadAccount, accountOptionArguments } from '../../account.ts';
+import { shellArgument } from '../../../presentation.ts';
 import { apiClientError } from '../../client.ts';
 import { optionalLocalJson, writeLocalJson } from '../../files/local.ts';
 import { setupOperationSchema, type setupOptionsSchema } from './setup.schema.ts';
@@ -153,6 +154,7 @@ const configureEvaluation = async (
       stage: progress.stage,
       config: source.path,
       ...(progress.retained ? { pending: source.pending } : {}),
+      malm: ['malm', ...progress.continuationOptions].map(shellArgument).join(' '),
       argv: recoveryArgv(context),
       ...(progress.activeInput
         ? { input: progress.activeInput.path, index: progress.activeInput.index }

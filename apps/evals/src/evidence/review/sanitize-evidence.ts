@@ -1,9 +1,7 @@
 import { extname } from 'node:path';
 import { parseJson, secretValueForms } from '@malm/contracts';
-import {
-  sensitiveKeyPattern,
-  type createDiagnosticRedactor,
-} from '../utils/diagnostic-redactor.ts';
+import type { createDiagnosticRedactor } from '../utils/diagnostic-redactor.ts';
+import { redactJson } from '../utils/redact-json.ts';
 import type { ReviewEvidenceSource } from '@malm/eval-contracts';
 
 export const maximumBodyBytes = 64 * 1024 * 1024;
@@ -44,35 +42,22 @@ const containsSecret = (secrets: string[], body: Buffer): boolean =>
 
 type JsonSanitization = { unsafeKey: boolean; redacted: boolean };
 
-const sanitizeJsonValue = (
-  packaging: Packaging,
-  state: JsonSanitization,
-  entry: { key: string; value: string | number | boolean | null | object },
-): string | number | boolean | null | object => {
-  const { key, value } = entry;
-  state.unsafeKey ||= packaging.redact(key) !== key;
-  if (sensitiveKeyPattern.test(key)) {
-    state.redacted ||= value !== '[REDACTED]';
-    return '[REDACTED]';
-  }
-  const sanitized =
-    typeof value === 'string' ? parseJson(packaging.redactValue(JSON.stringify(value))) : value;
-  state.redacted ||= sanitized !== value;
-  return sanitized;
-};
-
 const sanitizeJson = (
   packaging: Packaging,
   state: JsonSanitization,
   json: { text: string; space?: number | undefined },
 ): string => {
   try {
-    return JSON.stringify(
-      parseJson(json.text),
-      (key, value: string | number | boolean | null | object) =>
-        sanitizeJsonValue(packaging, state, { key, value }),
-      json.space,
-    );
+    const parsed = parseJson(json.text);
+    const sanitized = redactJson(parsed, {
+      text: (value) => parseJson(packaging.redactValue(JSON.stringify(value))),
+      key: (key) => {
+        state.unsafeKey ||= packaging.redact(key) !== key;
+        return true;
+      },
+    });
+    state.redacted ||= JSON.stringify(sanitized) !== JSON.stringify(parsed);
+    return JSON.stringify(sanitized, null, json.space);
   } catch {
     // Preserve malformed text; validation gaps belong to the manifest, not invented data.
     const sanitized = packaging.redact(json.text);

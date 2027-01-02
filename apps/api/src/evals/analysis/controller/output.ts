@@ -3,7 +3,11 @@ import type { ObjectStore } from '@malm/object-storage';
 import { analysisArtifactLimits } from '@malm/eval-contracts';
 import type { z } from 'zod';
 import type { analysisOutputSchema } from './controller.schema.ts';
-import { uploadCapturedFiles } from '../../executions/controller/capture/transfers.ts';
+import {
+  chargeOnce,
+  movesPerUpload,
+  uploadCapturedFiles,
+} from '../../executions/controller/capture/transfers.ts';
 
 type AnalysisPublication = {
   store: ObjectStore;
@@ -26,10 +30,13 @@ export const publishAnalysisOutput = async ({
   if (encoded.bytes.length > analysisArtifactLimits.metadata) {
     throw new InvariantError('Analysis checkpoint metadata exceeds its publication bound.');
   }
+  // Identical contents share one object, which is sent and charged once.
+  const distinct = [...new Map(output.manifest.files.map((file) => [file.sha256, file])).values()];
+  const charged = await chargeOnce(grant, distinct, movesPerUpload);
   await uploadCapturedFiles({
     store,
     bucket,
-    transfer: { prefix, staging: output.manifest.analysis_id, grant },
+    transfer: { prefix, staging: output.manifest.analysis_id, grant: charged },
     directory: output.directory,
     files: output.manifest.files,
     signal,

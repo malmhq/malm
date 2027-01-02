@@ -10,6 +10,7 @@ import type {
   checkpointReferenceSchema,
   controllerResultEntrySchema,
 } from '@malm/eval-contracts';
+import { chargeOnce } from '../executions/controller/capture/transfers.ts';
 import { trialCaptureKey } from '../executions/controller/capture/verify.ts';
 import { controllerSavedKey } from '../results/controller-saved.ts';
 
@@ -20,6 +21,7 @@ export type Metadata = <S extends z.ZodType<object>>(
   ref: Reference,
   schema: S,
 ) => Promise<z.infer<S>>;
+export type Grant = (bytes: number, operations: number) => Promise<void>;
 export type Scope = { org_id: string; evaluation_id: string; execution_id: string };
 
 type Checkpoint = z.infer<typeof controllerTrialCheckpointSchema>;
@@ -113,6 +115,15 @@ const baselineInvalid = (
     controllerActionClaimSchema.strip().parse(revision),
   ) ||
   baselineGradeInvalid(baseline, revision);
+
+/** Charge every checkpoint that verifying these entries reads. */
+export const chargeCheckpoints = (grant: Grant, entries: readonly Entry[]) =>
+  chargeOnce(
+    grant,
+    entries.flatMap(({ checkpoint, grading_revision }) =>
+      checkpoint ? [checkpoint, ...(grading_revision ? [grading_revision.checkpoint] : [])] : [],
+    ),
+  );
 
 /**
  * Verify one acknowledged captured attempt against its source scope, configuration and the exact

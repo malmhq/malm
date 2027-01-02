@@ -10,10 +10,11 @@ import { openCaptureFile } from './files.ts';
 import { reclaimTreeFromRuntime } from '../runtime-directory.ts';
 
 type CheckpointFile = z.infer<typeof checkpointFileSchema>;
+type Grant = (bytes: number, operations: number) => Promise<void>;
 type Transfer = {
   prefix: string;
   staging: string;
-  grant: (bytes: number, operations: number) => Promise<void>;
+  grant: Grant;
 };
 type Request = {
   store: ObjectStore;
@@ -147,6 +148,24 @@ const inTransferSlot = async <T>(transfer: () => Promise<T>) => {
   }
 };
 
+/**
+ * Charge a whole list at once and return the grant for moving it, which asks the database nothing:
+ * a grant for each group of files would wait on the database longer than the copies.
+ */
+export const chargeOnce = async (
+  grant: Grant,
+  files: readonly { bytes: number }[],
+  movesPerFile = 1,
+) => {
+  if (files.length) {
+    await grant(
+      files.reduce((bytes, file) => bytes + file.bytes * movesPerFile, 0),
+      files.length * movesPerFile,
+    );
+  }
+  return () => Promise.resolve();
+};
+
 /** Every started transfer settles before the first failure is thrown. */
 const settleAll = async (transfers: Promise<void>[]) => {
   const failed = (await Promise.allSettled(transfers)).find(
@@ -207,6 +226,9 @@ export const verifySealedFiles = async ({
   }
 };
 
+/** Staging moves a file twice and sealing three times. */
+export const movesPerUpload = 5;
+
 type Upload = Request & { file: CheckpointFile };
 
 const stagingKey = ({ transfer, file }: Upload) =>
@@ -250,11 +272,7 @@ export const uploadCapturedFiles = async (request: Request & { files: Checkpoint
   for (let start = 0; start < files.length; start += copiesAtOnce) {
     request.signal.throwIfAborted();
     const group = files.slice(start, start + copiesAtOnce);
-    // Staging moves a file twice and sealing three times.
-    await request.transfer.grant(
-      group.reduce((bytes, file) => bytes + file.bytes * 5, 0),
-      group.length * 5,
-    );
+    await chargeOnce(request.transfer.grant, group, movesPerUpload);
     await settleAll(
       group.map((file) =>
         inTransferSlot(async () => {

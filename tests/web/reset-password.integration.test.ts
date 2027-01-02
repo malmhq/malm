@@ -26,7 +26,7 @@ afterAll(async () => {
 
 const open = async (url: string) => {
   expect.assert(browser);
-  const context = await browser.newContext({ ignoreHTTPSErrors: true });
+  const context = await browser.newContext();
   const page = await context.newPage();
   const referers: string[] = [];
   page.on('request', (request) => referers.push(request.headers()['referer'] ?? ''));

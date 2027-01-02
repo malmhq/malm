@@ -90,6 +90,8 @@ const startServer = async (script: Script) => {
   };
 };
 
+const apiOf = ({ origin }: { origin: string }) => ({ origin, login: 'malm login' });
+
 const open = new Set<Awaited<ReturnType<typeof startServer>>>();
 const deviceServer = async (script: Script) => {
   const server = await startServer(script);
@@ -105,7 +107,7 @@ test('built-in login shows the server code verbatim and returns the pair', async
   const server = await deviceServer({ polls: [pair] });
   const shown: Array<[string, string]> = [];
   const started = Date.now();
-  const tokens = await builtInDeviceLogin(server.origin, (url, code) => {
+  const tokens = await builtInDeviceLogin(apiOf(server), (url, code) => {
     shown.push([url, code]);
   });
   expect(shown).toStrictEqual([[`${server.origin}/device`, 'ABCD-EFGH']]);
@@ -137,7 +139,7 @@ test.each([
 ])('built-in login rejects an unsafe verification URI before displaying it (%s)', async (url) => {
   const server = await deviceServer({ code: json(200, deviceCode(url)) });
   const showCode = vi.fn();
-  await expect(builtInDeviceLogin(server.origin, showCode)).rejects.toMatchObject({
+  await expect(builtInDeviceLogin(apiOf(server), showCode)).rejects.toMatchObject({
     code: 'DEVICE_LOGIN_UNAVAILABLE',
     message: 'Could not complete the device login.',
   });
@@ -149,7 +151,7 @@ test('built-in login keeps polling while the code is pending', async () => {
   const server = await deviceServer({
     polls: [json(400, { error: 'authorization_pending' }), pair],
   });
-  const tokens = await builtInDeviceLogin(server.origin, () => undefined);
+  const tokens = await builtInDeviceLogin(apiOf(server), () => undefined);
   expect(tokens?.access_token).toBe('mcli_at_fixture');
   expect(server.polls).toHaveLength(2);
 });
@@ -158,7 +160,7 @@ test('slow_down widens the poll interval by five seconds', async () => {
   const server = await deviceServer({
     polls: [json(400, { error: 'slow_down' }), pair],
   });
-  await builtInDeviceLogin(server.origin, () => undefined);
+  await builtInDeviceLogin(apiOf(server), () => undefined);
   expect(server.polls).toHaveLength(2);
   const [first, second] = server.polls;
   expect((second ?? 0) - (first ?? 0)).toBeGreaterThanOrEqual(5_900);
@@ -174,7 +176,7 @@ test.each([
   ],
 ])('a %s poll answers a stable error', async (error, code, message) => {
   const server = await deviceServer({ polls: [json(400, { error })] });
-  await expect(builtInDeviceLogin(server.origin, () => undefined)).rejects.toMatchObject({
+  await expect(builtInDeviceLogin(apiOf(server), () => undefined)).rejects.toMatchObject({
     code,
     message,
   });
@@ -184,7 +186,7 @@ test('a 404 on the device code means the API has no built-in auth', async () => 
   const server = await deviceServer({
     code: json(404, { code: 'NOT_FOUND', message: 'Not found.' }),
   });
-  await expect(builtInDeviceLogin(server.origin, () => undefined)).resolves.toBeUndefined();
+  await expect(builtInDeviceLogin(apiOf(server), () => undefined)).resolves.toBeUndefined();
   expect(server.polls).toHaveLength(0);
 });
 
@@ -192,13 +194,13 @@ test('a 404 with no readable body still means the API has no built-in auth', asy
   // A gateway or proxy answers 404 with an empty or non-JSON body; only the status
   // means "no built-in auth here", so it must not become a hard error.
   const server = await deviceServer({ code: { status: 404 } });
-  await expect(builtInDeviceLogin(server.origin, () => undefined)).resolves.toBeUndefined();
+  await expect(builtInDeviceLogin(apiOf(server), () => undefined)).resolves.toBeUndefined();
   expect(server.polls).toHaveLength(0);
 });
 
 test('any other device-code failure is reported instead of falling back', async () => {
   const server = await deviceServer({ code: json(500, { error: 'server_error' }) });
-  await expect(builtInDeviceLogin(server.origin, () => undefined)).rejects.toMatchObject({
+  await expect(builtInDeviceLogin(apiOf(server), () => undefined)).rejects.toMatchObject({
     code: 'DEVICE_LOGIN_UNAVAILABLE',
   });
   expect(server.polls).toHaveLength(0);
@@ -209,7 +211,7 @@ test('an abort stops polling without a token', async () => {
     polls: [json(400, { error: 'authorization_pending' })],
   });
   const controller = new AbortController();
-  const running = builtInDeviceLogin(server.origin, () => undefined, controller.signal);
+  const running = builtInDeviceLogin(apiOf(server), () => undefined, controller.signal);
   setTimeout(() => {
     controller.abort();
   }, 200);
@@ -219,7 +221,7 @@ test('an abort stops polling without a token', async () => {
 
 test('a refresh rotates the pair once', async () => {
   const server = await deviceServer({});
-  await expect(refreshDeviceTokens(server.origin, 'mcli_rt_fixture')).resolves.toMatchObject({
+  await expect(refreshDeviceTokens(apiOf(server), 'mcli_rt_fixture')).resolves.toMatchObject({
     access_token: 'mcli_at_fixture',
     refresh_token: 'mcli_rt_fixture',
   });
@@ -230,7 +232,7 @@ test('a refused rotation is a stable error that asks for a new login', async () 
   const server = await deviceServer({
     polls: [json(400, { error: 'invalid_grant', error_description: 'Invalid refresh token' })],
   });
-  await expect(refreshDeviceTokens(server.origin, 'mcli_rt_spent')).rejects.toMatchObject({
+  await expect(refreshDeviceTokens(apiOf(server), 'mcli_rt_spent')).rejects.toMatchObject({
     code: 'LOGIN_REFRESH_REJECTED',
     hint: 'Run malm login again.',
   });
@@ -239,7 +241,7 @@ test('a refused rotation is a stable error that asks for a new login', async () 
 
 test('a failed refresh keeps the sign-in and is not retried', async () => {
   const server = await deviceServer({ polls: [json(503, { error: 'server_error' })] });
-  await expect(refreshDeviceTokens(server.origin, 'mcli_rt_fixture')).rejects.toMatchObject({
+  await expect(refreshDeviceTokens(apiOf(server), 'mcli_rt_fixture')).rejects.toMatchObject({
     code: 'LOGIN_REFRESH_UNAVAILABLE',
     retryable: true,
     details: { status: 503 },

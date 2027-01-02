@@ -21,26 +21,30 @@ import { startFakeS3 } from '../../support/object-storage.fixture.ts';
 import { createFinishedExecution } from '../../support/finished-run.fixture.ts';
 
 // The real staging hands each file to the runtime's group, which only the controller may do.
-vi.mock('../../../apps/api/src/evals/executions/controller/capture/transfers.ts', () => ({
-  stageCapturedFiles: async ({
-    store,
-    bucket,
-    transfer,
-    directory,
-    files,
-  }: Parameters<typeof stageCapturedFiles>[0]) => {
-    for (const file of files) {
-      const target = join(directory, file.path);
-      await mkdir(dirname(target), { recursive: true });
-      const source = await store.readVerified({
-        bucket,
-        key: `${transfer.prefix}/objects/${file.sha256}`,
-        ...file,
-      });
-      await writeFile(target, source);
-    }
-  },
-}));
+vi.mock(
+  '../../../apps/api/src/evals/executions/controller/capture/transfers.ts',
+  async (original) => ({
+    ...(await original<object>()),
+    stageCapturedFiles: async ({
+      store,
+      bucket,
+      transfer,
+      directory,
+      files,
+    }: Parameters<typeof stageCapturedFiles>[0]) => {
+      for (const file of files) {
+        const target = join(directory, file.path);
+        await mkdir(dirname(target), { recursive: true });
+        const source = await store.readVerified({
+          bucket,
+          key: `${transfer.prefix}/objects/${file.sha256}`,
+          ...file,
+        });
+        await writeFile(target, source);
+      }
+    },
+  }),
+);
 
 const bucket = 'no-evidence-trial';
 

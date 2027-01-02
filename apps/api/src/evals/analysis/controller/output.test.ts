@@ -100,8 +100,8 @@ test('publishes a large analysis several files at a time, each distinct content 
     return Promise.resolve();
   });
   expect(seen).toStrictEqual({ open: 0, most: 16, written: 38 });
-  // One database grant per group of files, then one for the manifest.
-  expect(grants.map(([, operations]) => operations)).toStrictEqual([80, 80, 30, 2]);
+  // One database grant for every file, then one for the manifest.
+  expect(grants.map(([, operations]) => operations)).toStrictEqual([190, 2]);
 });
 
 test('publications running at once share one bound on open uploads', async () => {

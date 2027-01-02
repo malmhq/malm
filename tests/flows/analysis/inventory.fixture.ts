@@ -40,6 +40,31 @@ export const storeFor = (bodies: Map<string, Uint8Array>): MetadataStore => ({
   close: vi.fn(),
 });
 
+/** A store that adds up what it really serves, and a grant that adds up what is charged. */
+export const meteredStore = (bodies: Map<string, Uint8Array>) => {
+  const store = storeFor(bodies);
+  const served = { bytes: 0, operations: 0 };
+  const charged = { bytes: 0, operations: 0 };
+  return {
+    served,
+    charged,
+    store: {
+      ...store,
+      readVerified: async (reference: { sha256: string }) => {
+        const body = await store.readVerified(reference);
+        served.bytes += bodies.get(reference.sha256)?.length ?? 0;
+        served.operations += 1;
+        return body;
+      },
+    },
+    grant: (bytes: number, operations: number) => {
+      charged.bytes += bytes;
+      charged.operations += operations;
+      return Promise.resolve();
+    },
+  };
+};
+
 export type Fixture = Awaited<ReturnType<typeof analysisFixture>>;
 export const readPage = (fixture: Fixture) =>
   controllerResultPageSchema.parse(parseJson(Buffer.from(fixture.page.bytes).toString('utf8')));
