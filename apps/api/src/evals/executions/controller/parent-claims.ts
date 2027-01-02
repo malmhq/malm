@@ -22,6 +22,7 @@ const automaticReviewCandidates = async (loop: ControllerLoop) => {
   const { executions: excludedExecutions, reviews: excludedReviews } = automaticReviewExclusions([
     ...parentJobs.keys(),
     ...retryAfter.keys(),
+    // A replaced run ends in the background, which would erase the record of a review started meanwhile.
     ...[...waitingJobs.keys()].map((key) => key.replace(/^replaced:/u, 'parent:')),
   ]);
   return pendingAutomaticReviews(pool, config.CONTROLLER_ID, {
