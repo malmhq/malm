@@ -3,7 +3,13 @@ import { afterEach, expect, test, vi } from 'vitest';
 import { builtInDeviceLogin, refreshDeviceTokens, revokeDeviceTokens } from './device-login.ts';
 import { builtInDeviceCodeSchema } from './device-login.schema.ts';
 
-type Reply = { status: number; body?: unknown };
+type Reply = {
+  status: number;
+  body?: unknown;
+  headers?: Record<string, string>;
+  /** Never answers, or drops the connection. */
+  fault?: 'hang' | 'reset';
+};
 type Script = { code?: Reply; polls?: Reply[] };
 
 const json = (status: number, body: unknown): Reply => ({ status, body });
@@ -38,7 +44,16 @@ const startServer = async (script: Script) => {
     // Drain the request body so the socket can answer.
     request.resume();
     const write = (reply: Reply) => {
+      if (reply.fault !== undefined) {
+        if (reply.fault === 'reset') {
+          request.socket.destroy();
+        }
+        return;
+      }
       response.statusCode = reply.status;
+      for (const [name, value] of Object.entries(reply.headers ?? {})) {
+        response.setHeader(name, value);
+      }
       if (reply.body === undefined) {
         response.end();
         return;
@@ -165,6 +180,69 @@ test('slow_down widens the poll interval by five seconds', async () => {
   const [first, second] = server.polls;
   expect((second ?? 0) - (first ?? 0)).toBeGreaterThanOrEqual(5_900);
 }, 20_000);
+
+test('a throttled poll keeps the longer interval for the polls after it', async () => {
+  const server = await deviceServer({
+    polls: [json(429, { error: 'slow_down' }), json(400, { error: 'authorization_pending' }), pair],
+  });
+  await builtInDeviceLogin(apiOf(server), () => undefined);
+  expect(server.polls).toHaveLength(3);
+  const [, second, third] = server.polls;
+  expect((third ?? 0) - (second ?? 0)).toBeGreaterThanOrEqual(5_900);
+}, 20_000);
+
+test('a poll without a verdict is asked again more slowly while the code is valid', async () => {
+  const replies: Array<[Reply, number]> = [
+    [json(429, { error: 'Too many requests' }), 5_900],
+    [json(503, { error: 'server_error' }), 5_900],
+    [{ status: 502 }, 5_900],
+    [{ ...json(429, {}), headers: { 'retry-after': '8' } }, 7_900],
+    [{ status: 0, fault: 'reset' }, 5_900],
+    // The client waits 10 seconds for an answer first.
+    [{ status: 0, fault: 'hang' }, 15_900],
+  ];
+  const waits = await Promise.all(
+    replies.map(async ([reply]) => {
+      const server = await deviceServer({ polls: [reply, pair] });
+      const tokens = await builtInDeviceLogin(apiOf(server), () => undefined);
+      expect(tokens?.access_token).toBe('mcli_at_fixture');
+      expect(server.polls).toHaveLength(2);
+      return (server.polls[1] ?? 0) - (server.polls[0] ?? 0);
+    }),
+  );
+  for (const [index, [, least]] of replies.entries()) {
+    expect(waits[index]).toBeGreaterThanOrEqual(least);
+  }
+}, 30_000);
+
+test('a login that runs out of time names the failure that used it up', async () => {
+  const failures: Array<[Reply, string]> = [
+    [json(503, { error: 'server_error' }), 'The API answered the device login poll with HTTP 503.'],
+    [{ status: 0, fault: 'reset' }, 'Could not complete the device login.'],
+  ];
+  await Promise.all(
+    failures.map(async ([reply, message]) => {
+      const code = json(200, { ...deviceCode('http://127.0.0.1:3100/device'), expires_in: 10 });
+      const server = await deviceServer({ code, polls: [reply] });
+      await expect(builtInDeviceLogin(apiOf(server), () => undefined)).rejects.toMatchObject({
+        code: 'DEVICE_LOGIN_UNAVAILABLE',
+        message,
+      });
+      expect(server.polls).toHaveLength(2);
+    }),
+  );
+}, 20_000);
+
+test('an abort stops a login whose poll gets no answer', async () => {
+  const server = await deviceServer({ polls: [{ status: 0, fault: 'hang' }] });
+  const controller = new AbortController();
+  const running = builtInDeviceLogin(apiOf(server), () => undefined, controller.signal);
+  setTimeout(() => {
+    controller.abort();
+  }, 1_500);
+  await expect(running).rejects.toMatchObject({ code: 'LOGIN_CANCELLED', exitCode: 130 });
+  expect(server.polls).toHaveLength(1);
+});
 
 test.each([
   ['expired_token', 'DEVICE_CODE_EXPIRED', 'The login code expired. Run malm login again.'],

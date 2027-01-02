@@ -35,6 +35,9 @@ const fetchResponse = (response: ProviderResponse, body: Uint8Array) =>
       ...(response.headers['www-authenticate']
         ? { 'www-authenticate': String(response.headers['www-authenticate']) }
         : {}),
+      ...(response.headers['retry-after']
+        ? { 'retry-after': String(response.headers['retry-after']) }
+        : {}),
     },
   });
 /** Discovery and token endpoints are customer input: resolve public IPs and pin every connection. */
