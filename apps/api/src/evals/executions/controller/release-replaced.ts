@@ -17,6 +17,7 @@ import { controllerLaunchFactSchema } from './config.schema.ts';
 import { controllerAttemptDirectory } from './runtime.ts';
 import { removeDeliveredCredentials } from './runtime/credentials.ts';
 import { optionalControllerFact } from './state.ts';
+import { stopUnrecordedSandbox } from './stop-unrecorded.ts';
 import { removeProviderSandbox } from './release-replaced-provider.ts';
 import {
   closeExecution,
@@ -95,6 +96,8 @@ const removeExecutionResources = async (loop: ControllerLoop, action: Action) =>
     );
     if (fact) {
       await removeProviderSandbox(config, fact.operation, held.sandbox);
+    } else {
+      await stopUnrecordedSandbox(config, pool, held.scope);
     }
     // Its release is gone, so the attempt can never be captured.
     await removeDeliveredCredentials(root);

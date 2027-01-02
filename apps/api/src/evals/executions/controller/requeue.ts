@@ -27,6 +27,7 @@ import { unsealCaptureTree } from './capture/files.ts';
 import { stopSandboxesByLabel } from './sandbox/provider.ts';
 import { optionalControllerFact } from './state.ts';
 import { stopProviderReviews } from './reviewers/provider.ts';
+import { stopUnrecordedSandbox } from './stop-unrecorded.ts';
 
 /** A start that could not be checked leaves this mark beside the attempt directory, which requeue deletes. */
 export const uncheckedStartMark = (root: string) => `${root}.unchecked-start`;
@@ -70,7 +71,9 @@ export const requeueAttempt = async (
     root + '/launch-intent.json',
     controllerLaunchFactSchema,
   );
-  const checked = fact ? await stopSandboxesByLabel(config, fact.operation) : true;
+  const checked = fact
+    ? await stopSandboxesByLabel(config, fact.operation)
+    : await stopUnrecordedSandbox(config, pool, scope);
   // rm cannot empty the capture's read-only folders.
   await unsealCaptureTree(join(root, 'capture'));
   await rm(root, { recursive: true, force: true });
