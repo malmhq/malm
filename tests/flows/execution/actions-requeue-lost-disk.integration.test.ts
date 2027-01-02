@@ -10,6 +10,7 @@ import { claimTrialAttempt } from '../../../apps/api/src/evals/executions/contro
 import { endReplacedReleaseExecutions } from '../../../apps/api/src/evals/executions/controller/release-replaced.ts';
 import {
   requeueOwnAttempts,
+  requeueStaleJobs,
   retryWaitingJobs,
 } from '../../../apps/api/src/evals/executions/controller/requeue-pass.ts';
 import { requeueAttempt } from '../../../apps/api/src/evals/executions/controller/requeue.ts';
@@ -92,6 +93,16 @@ describe.skipIf(!dbUrl)('a controller that restarts without its disk', () => {
     (await readdir(state, { recursive: true }).catch(() => [])).filter((name) =>
       name.endsWith('provider-key'),
     );
+  /** The attempts whose leftover machine could not be checked. */
+  const unchecked = async () =>
+    (await readdir(state, { recursive: true }).catch(() => [])).filter((name) =>
+      name.endsWith('.unchecked-start'),
+    ).length;
+  const retry = async (loop: ReturnType<typeof controllerLoop>) => {
+    loop.retryAfter.clear();
+    retryWaitingJobs(loop);
+    await Promise.all(loop.parentJobs.values());
+  };
   const sentKeys = async () =>
     (await readFile(join(runtime, 'keys.log'), 'utf8').catch(() => '')).split('\n').filter(Boolean);
   const attempt = async (number: number) =>
@@ -194,17 +205,17 @@ describe.skipIf(!dbUrl)('a controller that restarts without its disk', () => {
       attempt: [{ status: 'preparing', controller_id: controller }],
       keyFiles: [],
     });
-    loop.retryAfter.clear();
-    retryWaitingJobs(loop);
-    await Promise.all(loop.parentJobs.values());
+    await retry(loop);
     expect({
       errors: errors.length,
+      unchecked: await unchecked(),
       waiting: loop.waitingJobs.size,
       attempt: await attempt(610),
       keyFiles: await keyFiles(),
       calls: (await sentKeys()).length,
     }).toStrictEqual({
       errors: 1,
+      unchecked: 1,
       waiting: 0,
       attempt: [{ status: 'queued', controller_id: null }],
       keyFiles: [],
@@ -223,7 +234,65 @@ describe.skipIf(!dbUrl)('a controller that restarts without its disk', () => {
     } finally {
       await use('active');
     }
-    expect({ errors, attempt: await attempt(615), calls: await sentKeys() }).toStrictEqual({
+    expect({
+      errors,
+      attempt: await attempt(615),
+      calls: await sentKeys(),
+      unchecked: await unchecked(),
+    }).toStrictEqual({
+      errors: [],
+      attempt: [{ status: 'queued', controller_id: null }],
+      calls: [],
+      unchecked: 1,
+    });
+  });
+
+  test('never sends the key of the chosen provider to the one the trial ran on', async () => {
+    await launchedThenLost(616, { provider: 'slashinfra' });
+    await requeueOwnAttempts(loopWith());
+    expect({
+      attempt: await attempt(616),
+      calls: await sentKeys(),
+      unchecked: await unchecked(),
+    }).toStrictEqual({
+      attempt: [{ status: 'queued', controller_id: null }],
+      calls: [],
+      unchecked: 1,
+    });
+  });
+
+  test('a key file that cannot be read delays the trial, and its machine is stopped later', async () => {
+    await launchedThenLost(617);
+    const keysFile = join(runtime, 'keys.json');
+    await writeFile(keysFile, 'unreadable');
+    const errors: unknown[] = [];
+    const loop = loopWith(errors);
+    await requeueOwnAttempts(loop);
+    expect({
+      errors: errors.length,
+      waiting: loop.waitingJobs.size,
+      machines: await machines(),
+      attempt: await attempt(617),
+    }).toStrictEqual({
+      errors: 1,
+      waiting: 1,
+      machines: [...others, 'own'],
+      attempt: [{ status: 'preparing', controller_id: controller }],
+    });
+    await writeFile(keysFile, JSON.stringify(keys));
+    await retry(loop);
+    expect({ machines: await machines(), attempt: await attempt(617) }).toStrictEqual({
+      machines: others,
+      attempt: [{ status: 'queued', controller_id: null }],
+    });
+  });
+
+  test('requeues the trial of a gone controller without asking the provider', async () => {
+    await launchedThenLost(625, { holder: neighbour });
+    await writeFile(join(runtime, 'down'), '');
+    const errors: unknown[] = [];
+    await requeueStaleJobs(loopWith(errors));
+    expect({ errors, attempt: await attempt(625), calls: await sentKeys() }).toStrictEqual({
       errors: [],
       attempt: [{ status: 'queued', controller_id: null }],
       calls: [],
@@ -248,21 +317,27 @@ describe.skipIf(!dbUrl)('a controller that restarts without its disk', () => {
   test('requeues a modal trial without asking the provider', async () => {
     await launchedThenLost(630, { provider: 'modal' });
     await requeueOwnAttempts(loopWith());
-    expect({ attempt: await attempt(630), calls: await sentKeys() }).toStrictEqual({
+    expect({
+      attempt: await attempt(630),
+      calls: await sentKeys(),
+      unchecked: await unchecked(),
+    }).toStrictEqual({
       attempt: [{ status: 'queued', controller_id: null }],
       calls: [],
+      unchecked: 0,
     });
   });
 
-  test('stops the machine of a trial that ends because an upgrade replaced its release', async () => {
-    await launchedThenLost(640);
+  /** A lost trial whose evidence is saved, in a run pinned to a release this controller lacks. */
+  const savedInReplacedRun = async (number: number) => {
+    await launchedThenLost(number);
     const action = {
       protocol: 'controller_execution_action_v1',
       scope: {
         org_id: org,
         evaluation_id: evaluation,
-        execution_id: id(640),
-        request_id: id(740),
+        execution_id: id(number),
+        request_id: id(number + 100),
         controller_id: controller,
         action_revision: 1,
       },
@@ -279,10 +354,14 @@ describe.skipIf(!dbUrl)('a controller that restarts without its disk', () => {
       },
     };
     await suite.admin.execute(sql`UPDATE malm.execution_states
-      SET action=${JSON.stringify(action)}::jsonb WHERE execution_id=${id(640)}::uuid`);
+      SET action=${JSON.stringify(action)}::jsonb WHERE execution_id=${id(number)}::uuid`);
     // Its evidence is saved, so the trial is not requeued: ending the run releases it.
     await suite.admin.execute(sql`UPDATE malm.attempts SET capture='{"state":"applied"}'::jsonb
-      WHERE execution_id=${id(640)}::uuid`);
+      WHERE execution_id=${id(number)}::uuid`);
+  };
+
+  test('stops the machine of a trial that ends because an upgrade replaced its release', async () => {
+    await savedInReplacedRun(640);
     const loop = loopWith();
     await requeueOwnAttempts(loop);
     expect(await machines()).toContain('own');
@@ -292,5 +371,33 @@ describe.skipIf(!dbUrl)('a controller that restarts without its disk', () => {
       keyFiles: await keyFiles(),
       status: (await attempt(640))[0]?.['status'],
     }).toStrictEqual({ machines: others, keyFiles: [], status: 'failed' });
+  });
+
+  test('a replaced run with several saved trials waits once for each while the provider is down', async () => {
+    await savedInReplacedRun(650);
+    for (const repeat of ['2', '3', '4']) {
+      const trialId = trial.trial_id.replace(/repeat-1$/u, `repeat-${repeat}`);
+      await suite.admin.execute(sql`INSERT INTO malm.attempts
+        SELECT (jsonb_populate_record(a,jsonb_build_object('trial_id',${trialId}::text))).*
+        FROM malm.attempts a WHERE execution_id=${id(650)}::uuid AND trial_id=${trial.trial_id}`);
+    }
+    await writeFile(join(runtime, 'down'), '');
+    const errors: unknown[] = [];
+    const loop = loopWith(errors);
+    await endReplacedReleaseExecutions(loop);
+    for (let tries = 0; tries < 6 && loop.waitingJobs.size; tries += 1) {
+      await retry(loop);
+    }
+    expect({
+      errors,
+      waiting: loop.waitingJobs.size,
+      statuses: (await attempt(650)).map(({ status }) => status),
+    }).toStrictEqual({
+      errors: Array.from({ length: 4 }, (): unknown =>
+        expect.objectContaining({ code: 'SANDBOX_PROVIDER_UNREACHABLE' }),
+      ),
+      waiting: 0,
+      statuses: ['failed', 'failed', 'failed', 'failed'],
+    });
   });
 });

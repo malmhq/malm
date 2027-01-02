@@ -56,9 +56,10 @@ and the row is reset in place and requeued from the start. A report that was
 already published stays published. Nothing resumes and nothing renews.
 A job whose sandbox is not confirmed stopped keeps its mark and its directory, so
 no second run starts beside it: the controller reports it, goes on with the work
-of other organizations and tries it again every 10 seconds or later. A trial whose
-directory was lost with the controller's disk is stopped from its row instead, and
-goes on after a second failed try or when the sandbox key is gone. A trial that
+of other organizations and tries it again every 10 seconds or later. When a
+controller restarts without its disk, its own trials are stopped from their rows
+instead, and each goes on after a second failed try or when the sandbox key is
+gone. A trial that
 never started ends `failed` after five failures over 30 minutes.
 A trial whose start fails is requeued the same way, up to three starts; then, or
 at once when its error code cannot succeed on a retry, it ends `failed` with
